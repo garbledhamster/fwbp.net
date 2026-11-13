@@ -147,3 +147,71 @@ await withBrowser(async browser => {
   await page.close();
 });
 console.log('Campaign day persists across tabs and reload, ends on leave and expiry, and recovers a closed save connection on End day.');
+
+await withBrowser(async browser => {
+  const { page, press, tray, openGame, errors } = await practicePage(browser, { mobile: true });
+  const profile = await profileCommand(page);
+  assert.equal((await profileCommand(page, { type: 'buy', id: 'starter-license', revision: profile.revision })).status, 'bought');
+  const first = (await profileCommand(page, { type: 'begin-day' })).profile.day;
+  const open = (day, cellId) => profileCommand(page, { type: 'open-hole', dayId: day.id, cellId });
+  await open(first, 'A3');
+  const reef = await open(first, 'A2');
+  const landed = (day, fish, key) => profileCommand(page, {
+    type: 'award', outcome: 'landed', key, dayId: day.id, cellId: 'A2',
+    fishKey: fish.key, speciesId: fish.speciesId, catch: { points: 10 },
+  });
+  for (const [index, fish] of reef.profile.day.rosters.A2.entries()) {
+    assert.equal((await landed(first, fish, `before-night:${index}`)).status, 'awarded');
+  }
+  assert.equal((await open(first, 'A2')).status, 'hole-quiet');
+  const picker = page.getByRole('dialog', { name: 'Choose an outing' });
+  const map = page.locator('.fishing-map[open]');
+  const spot = id => map.locator(`[data-map-cell="${id}"]`);
+  const drill = map.locator('[data-map-drill]');
+  const campaign = () => press(picker.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+  await openGame();
+  await campaign();
+  await press(spot('A2'), 'Enter');
+  assert.match(await map.locator('[data-map-forecast]').textContent(), /26 °F.*stays open/i);
+  await press(map.locator('[data-map-end]'), 'Enter');
+  await picker.waitFor();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await openGame();
+  await campaign();
+  const second = (await profileCommand(page)).day;
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual(second.opened, ['A2']);
+  assert.equal(second.rosters.A2.length, 3, 'the exhausted hole has fish again');
+  assert.equal(await spot('A3').getAttribute('data-hole-frozen'), '');
+  assert.match(await spot('A2').getAttribute('aria-label'), /stayed open overnight/i);
+  await press(spot('A2'), 'Enter');
+  assert.match(await map.locator('[data-map-ice]').textContent(), /stayed open/i);
+  if (process.env.FISHING_EVIDENCE_DIR) {
+    await map.locator('[data-map-ice]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/overnight-holes-mobile.png` });
+  }
+  assert.match(await map.locator('[data-map-allowance]').textContent(), /2 of 2 new holes/);
+  assert.equal(await drill.textContent(), 'Fish this hole');
+  await press(drill, 'Enter');
+  await tray.locator('[data-exit]:enabled').waitFor();
+  assert.equal(await page.locator('.fishing-drill').isVisible(), false);
+  assert.equal((await landed(first, reef.profile.day.rosters.A2[0], 'late:0')).status, 'stale-day');
+  assert.equal((await landed(second, second.rosters.A2[0], 'after-night:0')).status, 'awarded');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await openGame();
+  await campaign();
+  assert.equal((await profileCommand(page)).day.rosters.A2.length, 2);
+  await press(spot('A3'), 'Enter');
+  assert.equal(await drill.textContent(), 'Drill hole');
+  assert.match(await map.locator('[data-map-ice]').textContent(), /froze overnight/i);
+  assert.equal((await open(second, 'B2')).status, 'hole-opened');
+  assert.equal((await open(second, 'E4')).status, 'hole-opened');
+  assert.equal((await open(second, 'A3')).status, 'daily-limit');
+  await press(map.locator('[data-map-end]'), 'Enter');
+  await picker.waitFor();
+  await campaign();
+  assert.deepEqual((await profileCommand(page)).day.opened, ['B2'], 'the same reef hole freezes on a colder night');
+  assert.equal(await spot('A2').getAttribute('data-hole-frozen'), '');
+  assert.deepEqual(errors, []);
+});
+console.log('Overnight temperature and habitat determine which holes stay open, refill, and save a drilling slot.');

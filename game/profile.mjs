@@ -380,19 +380,49 @@ function saveClock(profile, { elapsedMs, dayId }) {
   return { profile: { ...profile, elapsedMs }, status: 'clock-saved' };
 }
 
+// Simulated air temperatures. The map's water layer describes habitat near the bottom.
+const overnightLowsF = [26, 16, 21, 30, 8, 24];
+const freezeAtF = { 'Weed edge': 28, 'Reef edge': 22, 'Deep basin': 14 };
+
+export function overnightLow(day) {
+  return overnightLowsF[((day.number ?? 1) - 1) % overnightLowsF.length];
+}
+
+export function holeFreezesOvernight(cell, lowF) {
+  return lowF <= freezeAtF[cell.habitat];
+}
+
+export function newHolesRemaining(day) {
+  return day.allowance - day.opened.length + (day.overnight?.open.length ?? 0);
+}
+
 function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
   const { day } = profile;
   if (type === 'begin-day') {
     if (day) return { profile, status: 'day-current' };
+    const { overnight, ...betweenDays } = profile;
+    const opened = overnight?.open ?? [];
+    const goalId = campaignGoal(profile)?.speciesId;
+    const rosters = Object.fromEntries(opened.map(id => {
+      const cell = lakeMap.cells.find(cell => cell.id === id);
+      return [id, createCampaignRoster(cell, profile.elapsedMs, undefined, goalId)];
+    }));
     return {
-      profile: { ...profile, revision: profile.revision + 1,
-        day: { id: crypto.randomUUID(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } },
+      profile: { ...betweenDays, revision: profile.revision + 1,
+        day: { id: crypto.randomUUID(), number: (overnight?.dayNumber ?? 0) + 1, allowance: 2, drillReduction: 0,
+          opened, rosters, ...(overnight && { overnight }) } },
       status: 'day-started',
     };
   }
   if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
   if (type === 'end-day') {
-    const next = { ...profile, revision: profile.revision + 1 };
+    const lowF = overnightLow(day);
+    const overnight = { dayNumber: day.number ?? 1, lowF, open: [], frozen: [] };
+    for (const id of day.opened) {
+      const cell = lakeMap.cells.find(cell => cell.id === id);
+      if (cell) overnight[holeFreezesOvernight(cell, lowF) ? 'frozen' : 'open'].push(id);
+    }
+    const next = { ...profile, revision: profile.revision + 1, overnight };
     delete next.day;
     return { profile: next, status: 'day-ended' };
   }
@@ -402,7 +432,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
   const alreadyOpen = day.opened.includes(cellId);
   const roster = day.rosters[cellId];
   if (alreadyOpen && Array.isArray(roster)) return { profile, status: roster.length ? 'hole-current' : 'hole-quiet' };
-  if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
+  if (!alreadyOpen && newHolesRemaining(day) <= 0) return { profile, status: 'daily-limit' };
   const currentElapsed = Number.isSafeInteger(elapsedMs) && elapsedMs >= 0 ? elapsedMs : profile.elapsedMs;
   const goal = campaignGoal(profile);
   const newRoster = createCampaignRoster(cell, currentElapsed, undefined, goal?.speciesId);

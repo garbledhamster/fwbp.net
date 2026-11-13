@@ -1,5 +1,6 @@
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
+import { holeFreezesOvernight, newHolesRemaining, overnightLow } from './profile.mjs?v=overnight-holes';
 export const mapCells = lakeMap.cells;
 export const firstShoreHole = mapCells.find((cell) => cell.area === 'starter-shore').id;
 const map = document.createElement('dialog');
@@ -41,10 +42,12 @@ map.innerHTML = `<div class="fishing-map-scroll">
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
     <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
     <section class="fishing-map-inspector" aria-labelledby="map-hole-title"><h3 id="map-hole-title"></h3>
-      <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p><p data-map-fish></p>
+      <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p>
+      <p data-map-ice hidden></p><p data-map-forecast></p><p data-map-fish></p>
       <p data-map-history hidden>Past catch here. See Your Lake for your catch history.</p><p data-map-budget></p>
       <ul class="fishing-map-markers" aria-label="Map markers">
         <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
+        <li data-map-frozen-key hidden><span class="fishing-map-frozen-mark" aria-hidden="true"></span>Froze overnight</li>
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
       </ul>
       <p data-map-goal></p>
@@ -69,6 +72,7 @@ help.className = 'fishing-picker fishing-frame fishing-map-help';
 help.setAttribute('aria-labelledby', 'map-help-title');
 help.innerHTML = `<h2 id="map-help-title">Bryan’s map tips</h2>
   <p data-map-layer-tip></p><p data-map-habitat-tip></p>
+  <p>The overnight air forecast tells you which spots can stay open. Shallow weed edges freeze first, reef edges can stay open on milder nights, and deep basins can stay open when it gets colder. An open hole gets fresh fish in the morning and saves you a drill.</p>
   <button type="button" data-map-help-close>Back to the map</button>`;
 const drill = document.createElement('dialog');
 drill.className = 'fishing-picker fishing-drill';
@@ -99,8 +103,9 @@ const habitatTips = {
 const quietMessage = 'This hole is quiet. Choose another spot to fish.';
 function drawMap() {
   const cell = mapCells.find((c) => c.id === selected);
-  const { allowance, opened, rosters } = context.day;
-  const remaining = allowance - opened.length;
+  const { allowance, opened, rosters, overnight } = context.day;
+  const remaining = newHolesRemaining(context.day);
+  const lowF = overnightLow(context.day);
   const accessible = context.hasAccess(cell.area);
   const access = accessible ? 'Unlocked' : 'Locked';
   const alreadyOpen = opened.includes(cell.id);
@@ -115,9 +120,12 @@ function drawMap() {
     const owned = context.hasAccess(c.area);
     const open = opened.includes(c.id);
     const pastCatch = pastCatches.has(c.id);
+    const frozen = !open && overnight?.frozen.includes(c.id);
+    const stayedOpen = overnight?.open.includes(c.id);
+    const iceLabel = stayedOpen ? ', hole stayed open overnight' : open ? ', hole open' : frozen ? ', hole froze overnight' : '';
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${pastCatch ? ', past catch' : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${iceLabel}${pastCatch ? ', past catch' : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
     button.dataset.spotAccess = owned ? 'unlocked' : 'locked';
@@ -125,6 +133,7 @@ function drawMap() {
     button.dataset.depth = temperature ? 'off' : depthBand;
     button.dataset.temperature = temperature ? String(c.temperatureF) : 'off';
     button.toggleAttribute('data-hole-open', open);
+    button.toggleAttribute('data-hole-frozen', Boolean(frozen));
     button.toggleAttribute('data-past-catch', pastCatch);
   }
   map.querySelector('[data-depth-legend]').hidden = temperature;
@@ -138,6 +147,19 @@ function drawMap() {
   accessLabel.textContent = access;
   map.querySelector('[data-map-permit-name]').textContent =
     `Mille Lacs permit · ${accessible ? 'Owned' : 'Required'}`;
+  const ice = map.querySelector('[data-map-ice]');
+  const stayedOpen = overnight?.open.includes(cell.id);
+  const froze = !alreadyOpen && overnight?.frozen.includes(cell.id);
+  ice.hidden = !stayedOpen && !froze;
+  ice.textContent = stayedOpen ? `Stayed open overnight at ${overnight.lowF} °F · No drilling needed`
+    : froze ? `Froze overnight at ${overnight.lowF} °F · Drill to fish here` : '';
+  map.querySelector('[data-map-frozen-key]').hidden = !map.querySelector('[data-hole-frozen]');
+  const freezesTonight = holeFreezesOvernight(cell, lowF);
+  const forecast = alreadyOpen
+    ? (freezesTonight ? 'Hole freezes' : 'Hole stays open')
+    : (freezesTonight ? 'A hole here would freeze' : 'A hole here would stay open');
+  map.querySelector('[data-map-forecast]').textContent =
+    `Tonight’s air low: ${lowF} °F · ${forecast}`;
   const present = new Set(roster?.map((fish) => fish.speciesId));
   const familiar = collectibleSpecies.filter(({ id }) => present.has(id) && recognized.has(id)).map(({ name }) => name);
   const fishInfo = map.querySelector('[data-map-fish]');

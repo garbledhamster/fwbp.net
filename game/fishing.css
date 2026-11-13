@@ -1058,7 +1058,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   font-weight: 800;
   line-height: 1;
 }
-.fishing-map-cells button[data-hole-open] { padding-bottom: 13px; }
+.fishing-map-cells button:is([data-hole-open], [data-hole-frozen]) { padding-bottom: 13px; }
 .fishing-map-cells button[data-spot-access="unlocked"] { border: 2px solid #bff4c9; }
 .fishing-map-cells button[data-spot-access="locked"] { padding-bottom: 19px; }
 .fishing-map-cells .fishing-map-lock-mark {
@@ -1070,19 +1070,23 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   pointer-events: none;
 }
 .fishing-map-cells button[data-spot-access="locked"] .fishing-map-lock-mark { display: grid; }
-.fishing-map-cells button[data-spot-access="locked"][data-hole-open]::after { display: none; }
+.fishing-map-cells button[data-spot-access="locked"]::after { display: none; }
 .fishing-map .fishing-map-cells button:enabled:hover {
   background: var(--map-shade);
   box-shadow: inset 0 0 0 2px #fff4d4;
 }
-.fishing-map-cells button[data-hole-open]::after, .fishing-map-open-mark {
+.fishing-map-cells button:is([data-hole-open], [data-hole-frozen])::after,
+.fishing-map-open-mark, .fishing-map-frozen-mark {
   width: 18px;
   height: 11px;
   border: 2px solid #dceff0;
   border-radius: 50%;
   background: #071922;
 }
-.fishing-map-cells button[data-hole-open]::after {
+.fishing-map-cells button[data-hole-frozen]::after, .fishing-map-frozen-mark {
+  background: repeating-linear-gradient(135deg, #a5d7e6 0 2px, #31566b 2px 4px);
+}
+.fishing-map-cells button:is([data-hole-open], [data-hole-frozen])::after {
   content: '';
   position: absolute;
   bottom: 4px;
@@ -1103,6 +1107,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   right: 5px;
 }
 .fishing-map-markers { margin-block: 8px 0; }
+.fishing-map .fishing-map-markers li[hidden] { display: none; }
 .fishing-map-cells button[aria-pressed="true"] { outline: 3px solid #78f5ff; z-index: 1; }
 .fishing-map button:focus-visible { outline: 3px solid #fff5a3; outline-offset: 4px; }
 .fishing-map-inspector { padding: 16px; background: #10212b; border: 1px solid #7fabb7; border-radius: 8px; }
@@ -1115,7 +1120,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   color: #fff2ce;
 }
 .fishing-map-inspector [data-map-access-label][data-spot-access="unlocked"] { color: #bff4c9; }
-.fishing-map-inspector [data-map-fish] { color: #b4edf2; font-weight: 700; }
+.fishing-map-inspector :is([data-map-fish], [data-map-ice]) { color: #b4edf2; font-weight: 700; }
 .fishing-map-inspector [data-map-history] { color: var(--map-catch); }
 .fishing-map-actions {
   display: flex;

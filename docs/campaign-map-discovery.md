@@ -7,7 +7,7 @@ The grid helps the player decide where to drill. Drilling reveals which familiar
 1. Before drilling, select a spot to see its depth, habitat, and permit. A marker can show that the player caught something there before. The species and locations from those catches are in Your Lake.
 2. Open a hole to see the names of fish already recognized through Your Lake that are present today. If none match, show “No familiar fish spotted here yet.” That leaves the player a reason to try the hole.
 3. Land a fish in Campaign to record its species and spot. A first catch in Campaign or Practice makes that species recognizable. Study in Your Lake unlocks the species' lure hint.
-4. Revisit a hole or reload during the same fishing day to find its remaining fish. A new fishing day starts a new roster. Saved catches and past catch markers carry forward.
+4. Revisit a hole or reload during the same fishing day to find its remaining fish. At the end of the day, the forecast air low and the spot’s habitat determine whether the hole freezes. Holes that stay open get a fresh roster the next day and use no drilling slot. Drill again to fish a spot that froze. Saved catches and past catch markers carry forward.
 
 Once the last fish is caught, the hole stays quiet for that day. The catch screen lets the player move to another spot. A fish that gets away can still be at the hole.
 
@@ -28,11 +28,13 @@ When a player opens a new hole in suitable habitat, the active quest species is 
 
 Temperature helps explain winter habitat. The game continues to use habitat and time of day to shape encounters. A walleye tip can connect a drop-off to structure and dawn or dusk to low light. [Minnesota DNR ice fishing for walleye](https://www.dnr.state.mn.us/gofishing/ice-fishing-walleye.html)
 
+The simulated overnight air low is separate from the water temperature layer. In the game, weed edges freeze at 28 °F or colder, reef edges at 22 °F or colder, and deep basins at 14 °F or colder. The selected spot shows what tonight’s low means for a hole there.
+
 ## Checks for implementation
 
 - Before a spot is drilled, the map, its accessible labels, and Bryan's clues leave its fish unknown.
 - When opening a spot, the player sees only recognized species actually present there.
 - A new Campaign catch updates Your Lake, its spot's history, and the current roster together. Retrying the same catch save records it once.
-- Moving away and reloading preserve the current day's roster and its drilling allowance. The next fishing day resets the open holes and keeps the catch history.
+- Moving away and reloading preserve the current day's roster and its drilling allowance. The next fishing day marks holes that froze and refills the ones that stayed open.
 - Existing Your Lake species still count. Catch locations are recorded starting with the new save format.
 - Each shade has a text equivalent. Bryan's help opens by mouse, touch, or keyboard and returns focus to his portrait. [W3C guidance on use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color)
