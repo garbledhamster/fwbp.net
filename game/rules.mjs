@@ -77,6 +77,7 @@ function hookWindow(run, fish) {
   if (run.campaign.anglerRanks) {
     const ranks = run.biteRanks ?? run.campaign.anglerRanks;
     const window = { from: 520, until: 2920 + 180 * ranks.hook + (run.campaign.paidHookTimingMs ?? 0), buffer: 220 };
+    if (run.campaign.tutorial) window.until += 3000;
     for (const item of [hook, line, ...(run.campaign.baits ?? [])]) {
       if (fish && item?.lure === fish.lure) window.until += item.windowMs ?? 0;
     }
@@ -85,7 +86,6 @@ function hookWindow(run, fish) {
   const window = reelWindow({ ...run.skills, control: lineControlRank, quick: run.campaign.lureWorkRank ?? 0 });
   window.from -= run.campaign.hookEarlyMs ?? 0;
   window.until += run.campaign.hookLateMs ?? 0;
-  if (run.campaign.tutorial) window.until += 3000;
   if (hook && hook.lure === fish?.lure) window.until += hook.windowMs;
   if (line && line.lure === fish?.lure) window.until += line.windowMs;
   const bait = run.campaign.baits?.find(item => item.lure === fish?.lure);
@@ -112,11 +112,9 @@ function startLineFight(run, fish, encounter, now) {
     lineStrength: run.campaign?.lineStrength ?? starterLineStrength, startDepth, pull, hookedAt: now, elapsed: 0,
     distance: startDepth, remaining: startDepth, paidOut: startDepth, tension: restingLoad,
     x: 0, y: 0, slack: 0, tight: false, pullUp: false,
-    ...(run.campaign?.tutorial && { tutorialTug: true }),
   };
   run.stage = 'fight';
   run.last = now;
-  if (run.fight.tutorialTug) sampleFight(run);
 }
 
 function sampleFight(run) {
@@ -124,7 +122,7 @@ function sampleFight(run) {
   const phase = fight.elapsed % surgeCycleMs;
   const surge = Math.max(0, Math.min(phase / 600, 1, (1800 - phase) / 700));
   const roomToRun = Math.min(1, fight.remaining / reelLength);
-  fight.y = (fight.tutorialTug ? fight.pull + 1.6 : fight.pull * surge) * roomToRun;
+  fight.y = fight.pull * surge * roomToRun;
   fight.distance = fight.remaining + fight.y;
   fight.x = Math.sin(phase * 2 * Math.PI / surgeCycleMs) * (fight.pull / 2.8) * roomToRun;
   fight.slack = Math.max(0, fight.paidOut - fight.distance);
@@ -132,12 +130,6 @@ function sampleFight(run) {
   fight.tight = fight.tension >= tightLoad;
   fight.pullUp = fight.remaining === 0;
   if (fight.tension > fight.lineStrength) {
-    if (run.campaign?.tutorial) {
-      const encounter = run.encounters[run.index];
-      startLineFight(run, lakes[run.lake].fish[encounter.species], encounter, fight.hookedAt + fight.elapsed);
-      run.reaction = 'snapped';
-      return;
-    }
     run.snap = { tension: fight.tension, lineStrength: fight.lineStrength };
     miss(run, 'snapped');
     run.cue = `Line snapped at ${fight.tension} lb on ${fight.lineStrength} lb line.`;
@@ -186,10 +178,6 @@ function moveLineFight(run, action, target, reelEffort) {
   if (action === 'loosen') {
     const room = Math.max(0, fight.distance + reelLength - fight.paidOut);
     fight.paidOut += Math.min(room, stroke);
-    if (fight.tutorialTug) {
-      fight.tutorialTug = false;
-      run.reaction = null;
-    }
   } else if (action === 'lift') {
     if (!fight.pullUp) throw Error('Reel the fish to the ice hole first.');
     if (fight.tight) throw Error('Loosen the line before pulling up.');
@@ -275,9 +263,11 @@ export function start(now, random = Math.random, lake = 'mille-lacs', { practice
 }
 
 export function startTutorial(now) {
-  return start(now, () => .5, 'mille-lacs', {
+  // Each tap reels in line so the lesson can teach the rhythm predictably.
+  return start(now, () => .95, 'mille-lacs', {
     campaign: {
       tutorial: true,
+      anglerRanks: { line: 0, rhythm: 0, hook: 0 },
       hole: { id: 'tutorial', area: starterArea, depthFt: 10, habitat: 'Weed edge' },
       roster: [{ key: 'tutorial:perch', speciesId: 'perch', lane: 1, sizeRoll: .4, colorRoll: 0 }],
     },
@@ -595,6 +585,8 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
     const centerX = width * candidate.x / 100;
     const centerY = band.top + band.height * candidate.y / 100;
     const verticalReach = Math.max(64, Math.min(98, band.height * .18));
+    // Give the tutorial cue room for the lure to bounce upward on the next jig.
+    const nearReach = verticalReach - (run.campaign.tutorial ? 25 : 0);
     const lane = candidate.lane;
     const fish = candidate.motion ??= { x: centerX, y: centerY, right: lane !== 2, turn: lane === 2 ? 0 : 1 };
     if (fish.fled) return [];
@@ -655,7 +647,8 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
     }
     return [{ slot, x: fish.x, y: fish.y, right: fish.right, facing: Math.cos(fish.turn * Math.PI),
       mood: fish.flee ? 'flee' : approaching ? 'approach' : away ? 'away' : null,
-      near: !fish.flee && Math.abs(eye.x - fish.x) <= reach && Math.abs(eye.y - fish.y) <= verticalReach,
+      near: !fish.flee && Math.abs(eye.x - fish.x) <= reach
+        && Math.abs(eye.y - fish.y) <= nearReach,
     }];
   });
   if (first) {

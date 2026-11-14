@@ -63,13 +63,19 @@ In Practice, each landed fish earns 10 XP toward Level 2, separate from its scor
 
 The lure hangs from the ice hole on one continuous line. Jig bounces it vertically, and the fish comes to inspect it. The tackle tray and lure share one SVG icon sheet, with labels on the controls.
 
-The first reel uses the gold timing band. In Practice, Bryan tells you to wait at the bite and calls “Yeah, reel it!” when the window opens. A bite before the fish’s deadline gives you the full reel window. If the window closes, press **Reel** to resolve the attempt. You can jig again if the fish still has time left. In Practice and the tutorial, **Loosen** when the line tightens, **Reel** when it clears, and **Pull up** when the fish reaches the ice hole. Reeling against a tight line raises tension and can break it. In Ranked, the server decides timing and points, and a standard common fish can land on the first reel.
+The first reel uses the gold timing band. In Practice, Bryan tells you to wait at the bite and calls “Yeah, reel it!” when the window opens. A bite before the fish’s deadline gives you the full reel window. If the window closes, press **Reel** to resolve the attempt. You can jig again if the fish still has time left. In Practice, **Loosen** when the line tightens, **Reel** when it clears, and **Pull up** when the fish reaches the ice hole. Reeling against a tight line raises tension and can break it. In Ranked, the server decides timing and points, and a standard common fish can land on the first reel.
 
 
-Bryan speaks in the Field Comic bubble during Practice and the tutorial. A slipped hook, a catch, and a fish that runs out its timer each use a different portrait. Use **Try again** in the bubble to jig after a missed hook, or **Next fish** after a catch or departure. While a fish is hooked, the cue beside the line shows whether to reel up or loosen.
+Bryan speaks in the Field Comic bubble during Practice. A slipped hook, a catch, and a fish that runs out its timer each use a different portrait. Use **Try again** in the bubble to jig after a missed hook, or **Next fish** after a catch or departure. While a fish is hooked, the cue beside the line shows whether to reel up or loosen.
 
 In Practice, a wrong lure makes the fish back away. Rare fish leave after two wrong jigs and other fish leave after three. The next encounter starts with a fresh count. Scroll upward again at the ice hole to bring the lure in. It stays visible at the rim when you stop scrolling.
 
+
+### Tutorial with Bryan
+
+Lower the jig to the perch’s depth by dragging, scrolling, or using the arrow keys. Tap or click the water, or press **J**, to jig. Wait for Bryan’s hook cue, then tap, click, or press **R**. Keep using the same input to reel. The perch takes line when you stop.
+
+The lesson gives you a longer hook window. Jig again after a missed hook, or choose **Retry tutorial** if the perch gets away. After landing it, open the Campaign map or replay the lesson. Tutorial catches and time stay out of your Campaign save.
 
 ### Campaign
 

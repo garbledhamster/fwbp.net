@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function checkTutorial(browser, input) {
   const mobile = input === 'touch' || input === 'landscape';
@@ -17,8 +17,7 @@ async function checkTutorial(browser, input) {
   });
   const readSave = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
   const cue = () => status.textContent();
-  const marker = page.locator('[data-line-gesture-marker]');
-  const balance = marker.getByRole('meter', { name: 'Line balance' });
+  const meter = page.getByRole('meter', { name: 'Reel feedback' });
   const touch = mobile && await page.context().newCDPSession(page);
   const capture = async stage => {
     if (process.env.FISHING_EVIDENCE_DIR) {
@@ -28,90 +27,92 @@ async function checkTutorial(browser, input) {
   async function gesture(direction, distance = 100) {
     const box = await tray.boundingBox();
     const x = 35;
-    const y = Math.max(50, box.y / 2);
+    const y = box.y / 2;
     if (!touch) {
       await page.mouse.move(x, y);
       await page.mouse.wheel(0, direction * distance);
     } else {
       const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
-      const length = Math.min(distance, Math.max(40, Math.floor(box.y / 2) - 10));
+      const length = Math.min(distance, Math.floor(box.y / 2) - 8);
       await send('touchStart', [{ x, y }]);
       for (const part of [.25, .5, .75, 1]) {
         await send('touchMove', [{ x, y: y + part * direction * length }]);
       }
+      // A held drag settles at the selected depth without a flick.
+      await tick(100);
       await send('touchEnd', []);
     }
     await page.waitForTimeout(30);
+  }
+
+  const tap = async key => {
+    if (input === 'keyboard') return page.keyboard.press(key);
+    const y = (await tray.boundingBox()).y * .42;
+    if (mobile) await page.touchscreen.tap(32, y);
+    else await page.mouse.click(32, y);
+  };
+  async function findPerch() {
+    await page.locator('.fishing-swimmer[data-species="perch"]').waitFor();
+    for (let stroke = 0; stroke < 25 && !/to jig/i.test(await cue()); stroke++) {
+      const down = !/ up\b/i.test(await cue());
+      if (input === 'keyboard') await page.keyboard.press(down ? 'ArrowDown' : 'ArrowUp');
+      else await gesture(down ? 1 : -1, 65);
+      await tick(460);
+    }
+    assert.match(await cue(), /to jig/i);
+  }
+  async function hookPerch() {
+    await tap('j');
+    await waitForBite();
+    assert.match(await cue(), /bite.*wait/i);
+    await tick(650);
+    assert.match(await cue(), /now.*hook/i);
+    await capture('hook');
+    await tap('r');
+    await meter.waitFor();
+    assert.match(await cue(), /keep .* to reel/i);
   }
 
   await enter('Tutorial with Bryan');
   await tick(100);
   assert.match(await tray.innerText(), /Bryan’s practice hole.*Tutorial/s);
   assert.equal(await tray.getByRole('timer').isVisible(), false);
-  assert.deepEqual(baseline.day.opened, ['A3']);
-  await page.locator('.fishing-swimmer[data-species="perch"]').waitFor();
-  for (let stroke = 0; stroke < 12 && /bring the lure near/i.test(await cue()); stroke++) {
-    const down = /(?:scroll|swipe) down/i.test(await cue());
-    if (input === 'keyboard') await page.keyboard.press(down ? 'ArrowDown' : 'ArrowUp');
-    else await gesture(down ? 1 : -1, 65);
-    await tick(460);
-  }
-  const workLure = async () => {
-    if (/coming in/i.test(await cue())) return;
-    assert.match(await cue(), /to jig/i);
-    if (input === 'keyboard') await page.keyboard.press('j');
-    else await gesture(-1, 42);
-  };
-  await workLure();
-  await waitForBite();
-  assert.match(await cue(), /wait for.*gold/i);
-  const setHook = async () => {
-    if (input === 'keyboard') await page.keyboard.press('r');
-    else await press(marker.locator('button'));
-  };
+  assert.equal(await tray.getByRole('button', { name: 'Loosen' }).isVisible(), false);
+  assert.match(await cue(), /down.*perch/i);
+  await findPerch();
   if (input === 'wheel') {
-    await tick(5400);
-    assert.match(await cue(), /missed gold/i);
-    await setHook();
-    await tick(350);
-    assert.match(await cue(), /try again/i);
-    await workLure();
+    await tap('j');
     await waitForBite();
+    await tick(7500);
+    assert.match(await cue(), /slipped the hook/i);
+    await findPerch();
   }
-  await tick(1000);
-  assert.match(await cue(), /gold!.*set the hook/i);
-  await capture('gold');
-  await setHook();
-  await balance.waitFor();
-  assert.match(await balance.getAttribute('aria-valuetext'), /tight/i);
-  assert.match(await cue(), /down.*loosen/i);
-  const guide = await marker.locator('[data-fight-guide]').boundingBox();
-  const fish = await page.locator('.fishing-target.is-hooked').boundingBox();
-  assert.ok(guide.x + guide.width <= fish.x - 11, 'the line balance guide leaves a gap beside the perch');
-  await capture('tight');
-  const fightMove = direction => input === 'keyboard'
-    ? page.keyboard.press(direction > 0 ? 'l' : 'r') : gesture(direction);
+  await hookPerch();
+  const beforePause = await lineDepth(page);
+  await tick(500);
+  assert.ok(await lineDepth(page) > beforePause + 8, 'the perch takes line between taps');
+  await capture('fight');
   if (input === 'wheel') {
-    await tick(320);
-    await fightMove(-1);
-    assert.match(await cue(), /line snapped.*try again/i);
-    assert.match(await balance.getAttribute('aria-valuetext'), /tight/i);
+    await tick(8200);
+    assert.match(await cue(), /got away/i);
+    await press(button('Retry tutorial'));
+    await tick(100);
+    await findPerch();
+    await hookPerch();
   }
-  await tick(350);
-  await fightMove(1);
-  assert.doesNotMatch(await balance.getAttribute('aria-valuetext'), /tight/i);
-  for (let move = 0; move < 14 && !(await cue()).includes('Tutorial complete'); move++) {
-    await tick(320);
-    await fightMove((await balance.getAttribute('aria-valuetext')).includes('Tight') ? 1 : -1);
+  for (let move = 0; move < 100 && await meter.isVisible(); move++) {
+    await tap('r');
+    await tick(300);
   }
   assert.match(await cue(), /landed a yellow perch/i);
   assert.match(await cue(), /tutorial complete/i);
+  assert.equal(await action.evaluate(el => el === document.activeElement), true);
   await capture('landed');
-  assert.deepEqual(await readSave(), baseline, 'practice does not save a catch, award, or time');
+  assert.deepEqual(await readSave(), baseline, 'the tutorial keeps the existing Campaign save intact');
   if (input === 'wheel') {
     await press(button('Replay tutorial'));
     await tick(100);
-    assert.doesNotMatch(await cue(), /tutorial complete/i);
+    assert.match(await cue(), /down.*perch/i);
     await press(button('Skip tutorial'));
   } else await press(action);
   await page.locator('.fishing-map').waitFor();
@@ -121,7 +122,7 @@ async function checkTutorial(browser, input) {
 }
 
 await withBrowser(async browser => {
-  for (const input of ['wheel', 'touch', 'landscape', 'keyboard']) {
+  for (const input of ['landscape', 'keyboard', 'touch', 'wheel']) {
     await checkTutorial(browser, input);
     console.log(`PASS Bryan’s tutorial from the outing picker to a landed perch and Campaign map (${input})`);
   }

@@ -1656,6 +1656,7 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 }
 @media (max-height: 450px) and (orientation: landscape) {
   .fishing-bryan-callout { bottom: calc(var(--tray-inset, 125px) + 2px); }
+  body:has(.fishing-tray[data-tutorial]) .fishing-bryan-callout { left: 19%; }
   .fishing-bryan-callout .fishing-bryan-portrait { height: 22px; --bryan-height: 99px; --bryan-width: 156px; }
   .fishing-catch-popup[open] { gap: 4px; padding-block: 6px; }
   .fishing-catch-header { grid-template-columns: auto 1fr; align-items: end; }

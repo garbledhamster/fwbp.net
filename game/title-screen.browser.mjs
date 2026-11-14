@@ -68,7 +68,7 @@ await withBrowser(async browser => {
     assert.equal(await openTutorial.evaluate(el => el === document.activeElement), true);
     await openTutorial.click();
     await tutorial.getByRole('button', { name: 'Tutorial with Bryan', exact: true }).click();
-    await tray.waitFor();
+    await tray.getByRole('button', { name: 'Menu' }).waitFor();
     await tick(100);
     assert.match(await tray.innerText(), /Bryan’s practice hole.*Tutorial/s);
     assert.deepEqual(errors, []);

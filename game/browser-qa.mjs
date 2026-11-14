@@ -199,8 +199,6 @@ export async function practicePage(browser, { mobile = false, viewport, configur
           if (Math.abs(depthGap) > tolerance) {
             const surface = document.querySelector('.fishing-route');
             const wheel = deltaY => surface.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
-            // The tutorial still uses a legacy upward wheel stroke to jig.
-            if (depthGap < 0 && !document.body.hasAttribute('data-campaign-angler')) wheel(.01);
             wheel(depthGap / .54);
           }
           return { depthGap, horizontalGap: Math.abs(nearest.x - lure.x), width: lake.width, species: nearest.species };

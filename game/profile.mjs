@@ -1,3 +1,4 @@
+import { createSaveId } from './save-id.mjs';
 import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=angler-1';
 import lakeMap from './lake-map-data.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=angler-1';
@@ -386,7 +387,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
     if (day) return { profile, status: 'day-current' };
     return {
       profile: { ...profile, revision: profile.revision + 1,
-        day: { id: crypto.randomUUID(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } },
+        day: { id: createSaveId(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } },
       status: 'day-started',
     };
   }
