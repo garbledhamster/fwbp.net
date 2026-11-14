@@ -68,17 +68,17 @@
 <h2 id="choices-title">Choose artwork</h2>
 <div class="choices" id="artwork-fields">
   <div class="design-field">
-    <span class="field-label" id="primary-label">Primary</span>
-    <details class="design-menu" id="primary">
-      <summary aria-labelledby="primary-label primary-choice"><span class="design-choice-name" id="primary-choice">None</span></summary>
-      <ul class="design-options" aria-labelledby="primary-label"></ul>
+    <span class="field-label" id="front-label">Front</span>
+    <details class="design-menu" id="front">
+      <summary aria-labelledby="front-label front-choice"><span class="design-choice-name" id="front-choice">None</span></summary>
+      <ul class="design-options" aria-labelledby="front-label"></ul>
     </details>
   </div>
-  <div class="design-field" id="secondary-field">
-    <span class="field-label" id="secondary-label">Secondary</span>
-    <details class="design-menu" id="secondary">
-      <summary aria-labelledby="secondary-label secondary-choice"><span class="design-choice-name" id="secondary-choice">None</span></summary>
-      <ul class="design-options" aria-labelledby="secondary-label"></ul>
+  <div class="design-field" id="back-field">
+    <span class="field-label" id="back-label">Back</span>
+    <details class="design-menu" id="back">
+      <summary aria-labelledby="back-label back-choice"><span class="design-choice-name" id="back-choice">None</span></summary>
+      <ul class="design-options" aria-labelledby="back-label"></ul>
     </details>
   </div>
 </div>
@@ -134,10 +134,14 @@ function printAt(state,label,slot) {
   const art = state[slot];
   return {label,art,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
 }
-const positions = state => products[state.product].back
-  ? [printAt(state,"Front",state.primarySide==="back"?"secondary":"primary"),
-     printAt(state,"Back",state.primarySide==="back"?"primary":"secondary")]
-  : [printAt(state,products[state.product].position,"primary")];
+function printLocations(state) {
+  const product = products[state.product];
+  if (!product.back) return [{label:product.position, slot:"primary"}];
+  const [front, back] = state.primarySide === "back" ? ["secondary","primary"] : ["primary","secondary"];
+  return [{label:"Front", slot:front}, {label:"Back", slot:back}];
+}
+const positions = (state, locations = printLocations(state)) =>
+  locations.map(({label,slot}) => printAt(state,label,slot));
 const variant = state => catalog[state.model].colors[state.color]?.sizes[state.size];
 const canAdd = state => Boolean(variant(state)) && (settings.allowBlank || positions(state).some(print=>print.art));
 const defaultColors = {tee:"White",sweatshirt:"Sport Grey",hat:"Khaki",mug:"White",sticker:"White",longsleeve:"White",hoodie:"White"};
@@ -217,10 +221,12 @@ function decal(key,ink="Black") {
   }
   return icon;
 }
-const artworkFields = ["primary", "secondary"].map(slot => {
-  const menu = $(slot);
+const artworkFields = ["front", "back"].map((side, index) => {
+  const menu = $(side);
   const trigger = menu.querySelector("summary");
-  const name = $(slot + "-choice");
+  const label = $(side + "-label");
+  const name = $(side + "-choice");
+  const currentSlot = () => printLocations(state)[index].slot;
   const list = menu.querySelector("ul");
   const inkField = document.createElement("label");
   inkField.className = "ink-field";
@@ -231,9 +237,8 @@ const artworkFields = ["primary", "secondary"].map(slot => {
   chip.setAttribute("aria-hidden","true");
   inkLabel.append(chip, document.createTextNode(" Logo color"));
   inkField.append(inkLabel, inkSelect);
-  inkSelect.setAttribute("aria-label",slot==="primary"?"Primary logo color":"Secondary logo color");
   for (const color of Object.keys(inkColors)) inkSelect.append(new Option(color,color));
-  inkSelect.onchange = () => run({type:"ink",slot,value:inkSelect.value});
+  inkSelect.onchange = () => run({type:"ink",slot:currentSlot(),value:inkSelect.value});
   menu.after(inkField);
   const options = ["", ...Object.keys(artwork)].map(key => {
     const row = document.createElement("li");
@@ -242,7 +247,7 @@ const artworkFields = ["primary", "secondary"].map(slot => {
     button.append(decal(key), document.createTextNode(artName(key)));
     button.onclick = () => {
       menu.open = false;
-      run({type:"art",slot,value:key});
+      run({type:"art",slot:currentSlot(),value:key});
       trigger.focus();
     };
     row.append(button);
@@ -259,11 +264,11 @@ const artworkFields = ["primary", "secondary"].map(slot => {
     event.preventDefault();
     const current = options.findIndex(({button}) => button === document.activeElement);
     const delta = event.key === "ArrowDown" ? 1 : -1;
-    const next = current < 0 ? options.findIndex(({key}) => key === state[slot]) : (current + delta + options.length) % options.length;
+    const next = current < 0 ? options.findIndex(({key}) => key === state[currentSlot()]) : (current + delta + options.length) % options.length;
     menu.open = true;
     options[next].button.focus();
   });
-  return {slot,menu,trigger,name,options,inkField,inkSelect,chip};
+  return {menu,trigger,label,name,options,inkField,inkSelect,chip};
 });
 document.addEventListener("click", event => {
   for (const {menu} of artworkFields) if (!menu.contains(event.target)) menu.open = false;
@@ -377,12 +382,17 @@ function renderVariants() {
   $("catalog-note").textContent = product.title+" · Printful U.S. catalog snapshot, Nov 13, 2026. Mockups and artwork placement are approximate."+placementNote;
 }
 function render(notice="") {
-  const product=products[state.product], prints=positions(state), apparel=product.back;
+  const product=products[state.product], apparel=product.back;
+  const locations = printLocations(state);
+  const prints = positions(state, locations);
   renderVariants();
   for(const [key,button] of productButtons)button.setAttribute("aria-pressed",String(key===state.product));
-  $("secondary-field").hidden = !apparel;
-  if (!apparel) $("secondary").open = false;
-  for (const {slot,trigger,name,options,inkField,inkSelect,chip} of artworkFields) {
+  $("back-field").hidden = !apparel;
+  if (!apparel) $("back").open = false;
+  locations.forEach(({label: location, slot}, index) => {
+    const {label,trigger,name,options,inkField,inkSelect,chip} = artworkFields[index];
+    label.textContent = apparel ? location : "Primary · " + location;
+    inkSelect.setAttribute("aria-label", (apparel ? location : "Primary") + " logo color");
     const key = state[slot];
     name.textContent = artName(key);
     trigger.querySelector(".decal")?.remove();
@@ -392,10 +402,8 @@ function render(notice="") {
     inkSelect.value = ink;
     chip.style.background = inkColors[ink];
     for (const option of options) option.button.setAttribute("aria-pressed", String(option.key === key));
-  }
+  });
   $("swap").hidden=!apparel;
-  $("primary-label").textContent=apparel?"Primary · "+(state.primarySide==="back"?"Back":"Chest"):"Primary · "+product.position;
-  $("secondary-label").textContent="Secondary · "+(state.primarySide==="back"?"Chest":"Back");
   $("figures").classList.toggle("single",!apparel);
   $("figures").replaceChildren(...(apparel?[
     figure("Front",blanks[state.product]?state.product:null,prints[0],64,31,14),
