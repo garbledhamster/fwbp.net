@@ -6,6 +6,14 @@ Once you choose an outing, you fish in the lake beneath the site. The site conte
 
 Open [the game link](https://fwbp.net/play/) to go straight to the title screen. On iPhone, use **Share → Add to Home Screen** and leave **Open as Web App** on if Safari shows it. On Android, open the browser menu and choose **Install app** when offered. The Home Screen app opens at the title screen, and leaving an outing brings you back there. The installed app can keep its own save separate from the browser. The game needs a connection to load.
 
+## End of a Campaign day
+
+Choose **End day** from the map or Pause. When the outing finishes, choose **Day Recap**. Pick any fish to see its size, age, grade, quality, hole, XP, hook and line beside its illustration. Collect its coin reward there or by species in My Lake. Both screens use the same claims.
+
+The earnings count includes the day’s catch rewards, including coins already collected or spent. Best day tracks the largest catch total since this update. The recap shows available skill points and opens Angler Skills and Tackle Shop in place. **Start next day** takes you to the Mille Lacs map with a fresh hole allowance. Reloading or leaving the recap lets you open it again from Campaign. Uncollected rewards remain available in My Lake.
+
+The frame and plates are WebP assets in `assets/fishing/ui/`. The shop, gear inventory and bait slots use the illustrated tackle in `assets/fishing/tackle/`. Hover or focus a card to see its description, or hold it on a phone. The browser uses separate plate images for rest, hover or focus, and press.
+
 ## Strategy
 
 The first outing should teach you how to find, hook and land a fish. Show how the fish responds to a jig, cue the player when it bites, and show its name, rarity and points when it lands. Ranked play offers a nickname prompt after an outing with a catch. The same lake, fish illustrations and warm lamp color make the game feel like part of Bryan’s site.

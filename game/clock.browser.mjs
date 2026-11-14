@@ -102,7 +102,7 @@ await withBrowser(async browser => {
   await tick(27500);
   await action.getByText('Next fish', { exact: true }).waitFor();
   await page.clock.fastForward(20 * 60 * 1000);
-  assert.match(await action.textContent(), /Fish again/i, 'an idle campaign outing ends at expiry');
+  assert.match(await action.textContent(), /Day Recap/i, 'an idle campaign outing ends at expiry');
   const atExpiry = (await savedProfile()).elapsedMs;
   assert.ok(atExpiry <= beforePractice.elapsedMs + 20 * 60 * 1000);
   await tick(10000);

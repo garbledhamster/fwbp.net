@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { practicePage, withBrowser } from './browser-qa.mjs';
+
+const command = (page, input) => page.evaluate(async input => {
+  const { applyProfile, loadProfile } = await import('./game/profile.mjs');
+  return input ? applyProfile(input) : loadProfile();
+}, input);
+
+async function seedCatch(page, day, cellId, index, fish, quality) {
+  return command(page, {
+    type: 'award', key: `recap-test:${index}`, mode: 'campaign', outcome: 'landed',
+    dayId: day.id, cellId, fishKey: fish.key, speciesId: fish.speciesId,
+    catch: {
+      speciesId: fish.speciesId, length: 9.5, age: 4, offense: 8, quality, points: 10, grade: 'Standard',
+      line: { id: 'starter-line', name: 'Starter line' }, hook: { id: 'starter-hook', name: 'Standard hooks' },
+    },
+  });
+}
+
+await withBrowser(async browser => {
+  for (const viewport of [{ width: 1200, height: 760 }, { width: 320, height: 720 }, { width: 720, height: 320 }]) {
+    const mobile = viewport.width < 800;
+    const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile, reducedMotion: mobile ? 'reduce' : 'no-preference' });
+    const { page, press, openGame, errors, tick } = await practicePage(context, { viewport, mobile });
+    const openCampaign = async () => {
+      await openGame();
+      await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    };
+    const map = page.getByRole('dialog', { name: /Campaign.*Mille Lacs/ });
+    const recap = page.getByRole('dialog', { name: 'Day Recap' });
+    const permit = await command(page, { type: 'begin-day' });
+    await command(page, { type: 'buy', id: 'starter-license', revision: permit.profile.revision });
+    const day = (await command(page)).day;
+    const holes = await command(page, { type: 'open-hole', dayId: day.id, cellId: 'A3' });
+    const roster = holes.profile.day.rosters.A3;
+    const first = await seedCatch(page, day, 'A3', 0, roster[0], 1);
+    const second = await seedCatch(page, day, 'A3', 1, roster[1], 2);
+    assert.equal(first.status, 'awarded');
+    assert.equal(second.status, 'awarded');
+    const total = first.pendingCoins + second.pendingCoins;
+    await openGame();
+    if (process.env.FISHING_SCREENSHOTS) await page.screenshot({
+      path: `${process.env.FISHING_SCREENSHOTS}/outings-${viewport.width}.png`,
+    });
+    await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await recap.waitFor();
+    assert.equal((await command(page)).day, undefined);
+    assert.equal((await command(page)).bestDayCoins, total);
+    if (!mobile) {
+      assert.match(await recap.locator('[data-recap-total]').textContent(), /^0 coins$/);
+      await tick(300);
+      const halfway = parseInt(await recap.locator('[data-recap-total]').textContent(), 10);
+      assert.ok(halfway > 0 && halfway < total);
+      await tick(900);
+    }
+    assert.equal(await recap.locator('[data-recap-total]').textContent(), `${total} coins`);
+    assert.equal(await recap.locator('[data-recap-best]').textContent(), `${total} coins`);
+    assert.equal(await recap.locator('[data-recap-points]').textContent(), '2');
+    assert.equal(await recap.locator('[data-recap-catch]').count(), 2);
+    assert.equal(await recap.locator('[data-recap-details]').getByText('9.5 in').count(), 1);
+    assert.equal(await recap.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+
+    const evidence = process.env.FISHING_SCREENSHOTS;
+    if (evidence) await page.screenshot({ path: `${evidence}/day-recap-${viewport.width}.png` });
+    const claim = recap.locator('[data-recap-claim]');
+    await press(claim, 'Enter');
+    await recap.locator('[data-recap-status]').filter({ hasText: 'collected' }).waitFor();
+    assert.equal((await command(page)).coins, first.pendingCoins);
+    assert.equal(await claim.isDisabled(), true);
+    assert.equal((await command(page, { type: 'collect-catch', key: 'recap-test:0' })).status, 'nothing-to-claim');
+    // A My Lake claim made elsewhere settles the individual recap entry too.
+    const rival = await page.context().newPage();
+    await rival.goto(page.url(), { waitUntil: 'domcontentloaded' });
+    const [lakeClaim, duplicate] = await Promise.all([
+      command(rival, { type: 'collect-fish', speciesId: roster[1].speciesId }),
+      command(page, { type: 'collect-catch', key: 'recap-test:1' }),
+    ]);
+    await rival.close();
+    assert.deepEqual([lakeClaim.status, duplicate.status].sort(), ['claimed', 'nothing-to-claim']);
+    assert.equal((await command(page)).coins, total);
+
+    await press(recap.getByRole('button', { name: 'Tackle Shop', exact: true }), 'Enter');
+    const shop = page.getByRole('dialog', { name: 'Tackle shop' });
+    await shop.locator('[data-shop-balance]').filter({ hasText: `${total} coins` }).waitFor();
+    const pictures = shop.locator('[data-shop-grid] .tackle-art');
+    assert.equal(await pictures.count(), 11);
+    await pictures.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    if (evidence) await page.screenshot({ path: `${evidence}/tackle-shop-${viewport.width}.png` });
+    await press(shop.getByRole('button', { name: 'Back to recap' }), 'Enter');
+    await recap.waitFor();
+    await recap.locator('[data-recap-catch]').nth(1).getByText('Collected').waitFor();
+    await press(recap.locator('[data-recap-catch]').nth(1), 'Enter');
+    assert.equal(await claim.isDisabled(), true);
+    await press(recap.getByRole('button', { name: 'Angler Skills' }), 'Enter');
+    const skills = page.getByRole('dialog', { name: 'Angler Skills' });
+    await press(skills.getByRole('button', { name: /Add one rank/ }).first(), 'Enter');
+    await skills.getByRole('status').filter({ hasText: 'Rank added' }).waitFor();
+    await press(skills.getByRole('button', { name: 'Back to recap' }), 'Enter');
+    await recap.locator('[data-recap-points]').filter({ hasText: '1' }).waitFor();
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openCampaign();
+    await recap.waitFor();
+    await press(recap.getByRole('button', { name: 'Start next day' }), 'Enter');
+    await map.waitFor();
+    const next = (await command(page)).day;
+    assert.notEqual(next.id, day.id);
+    assert.deepEqual(next.opened, []);
+    await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await recap.getByText('No fish caught today.').waitFor();
+    assert.equal(await recap.locator('[data-recap-best]').textContent(), `${total} coins`);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+console.log('PASS: day recap, tally, rewards, shop, skills, reload, and next-day map on desktop and touch');

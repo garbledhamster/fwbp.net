@@ -175,7 +175,10 @@ async function checkOuting(browser) {
       remainingDay = await savedDay();
     }
     assert.equal(remainingDay, undefined, 'Finish outing clears the saved day before Fish again');
-    await press(resultButton('Fish again'), 'Enter');
+    await press(resultButton('Day Recap'), 'Enter');
+    await page.getByRole('dialog', { name: 'Day Recap' }).waitFor();
+    assert.equal(await page.locator('[data-recap-catch]').count(), 6, 'all six real landings reach the recap');
+    await press(page.locator('[data-recap-next]'), 'Enter');
     await tray.waitFor({ state: 'hidden' });
     await map.waitFor();
     await press(map.locator('[data-map-back]'), 'Enter');

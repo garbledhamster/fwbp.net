@@ -144,7 +144,8 @@ await withBrowser(async browser => {
   assert.equal(await marks.count(), 3);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
   await press(map.locator('[data-map-end]'), 'Enter');
-  await showMap();
+  await press(page.locator('[data-recap-next]'), 'Enter');
+  await map.waitFor();
   assert.equal(await marks.count(), 0);
   assert.match(await allowance.textContent(), /2 of 2 new holes/);
   assert.equal((await profileCommand(page)).day.drillReduction, 0);

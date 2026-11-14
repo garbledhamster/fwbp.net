@@ -129,7 +129,7 @@ async function nextDay(qa) {
   const { page, press } = qa;
   const map = page.locator('.fishing-map[open]');
   await press(map.locator('[data-map-end]'), 'Enter');
-  await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+  await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
   assert.equal(await map.locator('[data-hole-open]').count(), 0);
   return map;
@@ -222,7 +222,15 @@ async function verifyOuting(browser) {
   await assertGoalClue(resumed.locator('[data-map-goal]'), pikeClue);
   assert.equal(await resumed.locator('[data-map-cell="A3"]').getAttribute('data-hole-open'), '');
   assert.deepEqual((await profileCommand(page)).day, saved.day);
-  const next = await nextDay(qa);
+  await press(resumed.locator('[data-map-end]'), 'Enter');
+  const recap = page.getByRole('dialog', { name: 'Day Recap' });
+  await recap.waitFor();
+  assert.equal(await recap.locator('[data-recap-catch]').count(), 2);
+  assert.match(await recap.locator('[data-recap-catch]').first().textContent(), /Northern pike.*Collected/s);
+  assert.match(await recap.locator('[data-recap-catch]').last().textContent(), /Yellow perch.*coins/s);
+  await press(recap.locator('[data-recap-next]'), 'Enter');
+  const next = page.locator('.fishing-map[open]');
+  await next.waitFor();
   await assertGoalClue(next.locator('[data-map-goal]'), pikeClue);
   assert.notEqual((await profileCommand(page)).day.id, saved.day.id);
   await press(next.getByRole('button', { name: /E4, Weed edge, 10 ft/ }), 'Enter');

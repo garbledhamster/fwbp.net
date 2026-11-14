@@ -34,7 +34,7 @@ async function checkArt(dialog, file) {
 
 await withBrowser(async browser => {
   for (const size of ['desktop', 'phone', 'landscape']) {
-    const { page, openGame, press, selectTackle, closeDialog, errors } = await practicePage(browser, {
+    const { page, openGame, press, selectTackle, closeDialog, errors, tick } = await practicePage(browser, {
       mobile: size !== 'desktop',
       viewport: size === 'landscape' ? { width: 720, height: 320 } : undefined,
     });
@@ -47,20 +47,41 @@ await withBrowser(async browser => {
     const openSkills = picker.getByRole('button', { name: 'Angler Skills', exact: true });
     await picker.waitFor();
     const cards = [
-      [campaign, 'mille-lacs-dawn.webp', true],
-      [tutorial, 'bryan-jig-portrait.webp', false],
-      [openShop, 'tackle-shop.webp', true],
-      [openSkills, 'bryan-walleye-portrait.webp', false],
+      [campaign, 'mille-lacs-dawn.webp'],
+      [tutorial, 'bryan-jig-portrait.webp'],
+      [openShop, 'tackle-shop.webp'],
+      [openSkills, 'bryan-walleye-portrait.webp'],
     ];
-    for (const [card, file, onLeft] of cards) {
+    for (const [card, file] of cards) {
       await checkArt(card, file);
       assert.ok(await inDialogViewport(picker, card), `${size}: ${await card.innerText()} fits on screen`);
       const art = await card.locator(`img[src$="/${file}"]`).boundingBox();
-      const copy = await card.locator('.fishing-outing-copy').boundingBox();
-      assert.ok(onLeft ? art.x + art.width <= copy.x : copy.x + copy.width <= art.x,
-        `${size}: ${file} is on the ${onLeft ? 'left' : 'right'} of the copy`);
+      const copy = await card.locator('strong').boundingBox();
+      assert.ok(art.y + art.height <= copy.y, `${size}: ${file} sits above the label`);
+      assert.match(await card.evaluate(el => getComputedStyle(el).borderImageSource), /plate-(rest|hover)/);
+      assert.match(await picker.evaluate(el => getComputedStyle(el).borderImageSource), /case-frame/);
     }
     assert.ok(await picker.evaluate(el => el.scrollWidth <= el.clientWidth), 'the outing menu has no horizontal overflow');
+    if (size === 'desktop') {
+      await tutorial.hover();
+      const help = picker.locator('.fishing-art-help');
+      await help.waitFor();
+      assert.match(await tutorial.evaluate(el => getComputedStyle(el).borderImageSource), /plate-hover/);
+      await page.mouse.down();
+      assert.match(await tutorial.evaluate(el => getComputedStyle(el).borderImageSource), /plate-held/);
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    if (size === 'phone') {
+      const touch = await page.context().newCDPSession(page);
+      const { x, y, width, height } = await tutorial.boundingBox();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{x: x + width / 2, y: y + height / 2}] });
+      await tick(500);
+      await picker.locator('.fishing-art-help').waitFor();
+      assert.match(await tutorial.evaluate(el => getComputedStyle(el).borderImageSource), /plate-held/);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      assert.ok(await picker.isVisible(), 'a touch hold previews the card without activating it');
+    }
     await capture(page, `${size}-outings`);
 
     await press(openSkills);
@@ -71,10 +92,10 @@ await withBrowser(async browser => {
 
     await press(tutorial);
     const training = page.getByRole('dialog', { name: 'Tutorial', exact: true });
+    await capture(page, `${size}-tutorial`);
     await checkArt(training, 'bryan-jig-portrait.webp');
     const lesson = training.getByRole('button', { name: 'Tutorial with Bryan', exact: true });
     const practice = training.getByRole('button', { name: 'Practice', exact: true });
-    await capture(page, `${size}-tutorial`);
     for (const target of [lesson, practice, training.getByRole('button', { name: 'Back to outings' })]) {
       assert.ok(await inDialogViewport(training, target), `${size}: "${await target.innerText()}" fits on screen`);
       assert.ok((await target.boundingBox()).height >= 44);

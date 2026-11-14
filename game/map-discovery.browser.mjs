@@ -116,7 +116,7 @@ await withBrowser(async browser => {
     assert.equal(await drillButton.isDisabled(), true);
     assert.deepEqual((await save()).day.rosters[spotId], []);
     await press(map.locator('[data-map-end]'), 'Enter');
-    await press(campaign, 'Enter');
+    await press(page.locator('[data-recap-next]'), 'Enter');
     await map.waitFor();
     await press(spot, 'Enter');
     assert.notEqual((await save()).day.id, opened.id);

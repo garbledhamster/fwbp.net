@@ -1,12 +1,14 @@
-import { createSaveId } from './save-id.mjs';
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mobile-map';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-save';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
 import { lureTip } from './species-catalog.mjs';
-import { openYourLake } from './collection.mjs?v=day-save';
+import { openYourLake } from './collection.mjs?v=day-recap';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { spriteHref } from './lake-sprites.mjs';
+import { createSaveId } from './save-id.mjs';
+import { openDayRecap } from './day-recap.mjs';
+import { addMenuHelp } from './menu-help.mjs';
 
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
@@ -86,10 +88,14 @@ function showBryanCue(cue) {
   caption.textContent = detail;
 }
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
+const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
+const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
+const categoryArt = { bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
 titleScreen.innerHTML = `
+  <img class="fishing-title-bryan" src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions">
     <button type="button" data-start-game autofocus>Start Game</button>
@@ -101,53 +107,41 @@ picker.className = 'fishing-picker fishing-outing-picker fishing-frame';
 picker.setAttribute('aria-labelledby', 'fishing-picker-title');
 picker.innerHTML = `
   <section class="fishing-menu-page" data-picker-page="outings" aria-labelledby="fishing-picker-title">
-    <header class="fishing-menu-masthead">
-      <p class="fishing-menu-kicker">Ice Fishing with Bryan</p>
-      <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
-      <p data-outing-message role="status"></p>
-    </header>
-    <div class="fishing-outing-choices">
-      <button type="button" class="fishing-outing-card fishing-outing-campaign" data-mode="campaign" data-area="${starterArea}" aria-labelledby="campaign-label" aria-describedby="campaign-description">
-        <img src="./assets/fishing/mille-lacs-dawn.webp" alt="" width="1104" height="460">
-        <span class="fishing-outing-copy">
-          <span class="fishing-menu-kicker">Mille Lacs Lake</span>
+    <div class="fishing-outing-deck">
+      <header class="fishing-menu-masthead fishing-outing-cover">
+        <div>
+          <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
+          <p class="fishing-menu-kicker">Mille Lacs Lake</p>
+        </div>
+        <img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
+        <p data-outing-message role="status"></p>
+      </header>
+      <div class="fishing-outing-choices">
+        <button type="button" class="fishing-outing-card fishing-outing-campaign" data-mode="campaign" data-area="${starterArea}" aria-labelledby="campaign-label" aria-describedby="campaign-description">
+          <span class="fishing-card-art"><img src="./assets/fishing/mille-lacs-dawn.webp" alt="" width="1104" height="460"></span>
           <strong id="campaign-label">Campaign</strong>
-          <span id="campaign-description">Pick a hole and fish with your own tackle.</span>
-        </span>
-        <span class="fishing-menu-arrow" aria-hidden="true">→</span>
-      </button>
-      <button type="button" class="fishing-outing-card fishing-outing-tutorial" data-open-tutorial aria-labelledby="tutorial-label" aria-describedby="tutorial-description">
-        <img src="./assets/branding/bryan-jig-portrait.webp" alt="">
-        <span class="fishing-outing-copy">
-          <span class="fishing-menu-kicker">Bryan’s practice hole</span>
+          <span id="campaign-description" class="fishing-announcement">Pick a hole and fish with your own tackle.</span>
+        </button>
+        <button type="button" class="fishing-outing-card fishing-outing-tutorial" data-open-tutorial aria-labelledby="tutorial-label" aria-describedby="tutorial-description">
+          <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560"></span>
           <strong id="tutorial-label">Tutorial</strong>
-          <span id="tutorial-description">Fish with Bryan or practice on your own.</span>
-        </span>
-        <span class="fishing-menu-arrow" aria-hidden="true">→</span>
-      </button>
-      <button type="button" class="fishing-outing-card fishing-outing-shop" data-open-shop aria-labelledby="shop-entry-label" aria-describedby="shop-entry-description">
-        <span class="fishing-outing-art" aria-hidden="true">
-          <img src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460">
-          <img src="./assets/fishing/marnie.webp" alt="" width="256" height="256">
-        </span>
-        <span class="fishing-outing-copy">
+          <span id="tutorial-description" class="fishing-announcement">Fish with Bryan or practice on your own.</span>
+        </button>
+        <button type="button" class="fishing-outing-card fishing-outing-shop" data-open-shop aria-labelledby="shop-entry-label" aria-describedby="shop-entry-description">
+          <span class="fishing-card-art fishing-card-shop"><img src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460"><img src="./assets/fishing/marnie.webp" alt="" width="256" height="256"></span>
           <strong id="shop-entry-label">Tackle shop</strong>
-          <span id="shop-entry-description">Buy bait and gear from Marnie.</span>
-        </span>
-        <span class="fishing-menu-arrow" aria-hidden="true">→</span>
-      </button>
-      <button type="button" class="fishing-outing-card fishing-outing-skills" data-open-skills aria-labelledby="skills-entry-label" aria-describedby="skills-entry-description">
-        <img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="560" height="634">
-        <span class="fishing-outing-copy">
+          <span id="shop-entry-description" class="fishing-announcement">Buy bait and gear from Marnie.</span>
+        </button>
+        <button type="button" class="fishing-outing-card fishing-outing-skills" data-open-skills aria-labelledby="skills-entry-label" aria-describedby="skills-entry-description">
+          <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="560" height="634"></span>
           <strong id="skills-entry-label">Angler Skills</strong>
-          <span id="skills-entry-description">Spend points earned from Campaign catches.</span>
-        </span>
-        <span class="fishing-menu-arrow" aria-hidden="true">→</span>
-      </button>
+          <span id="skills-entry-description" class="fishing-announcement">Spend points earned from Campaign catches.</span>
+        </button>
+      </div>
     </div>
     <form method="dialog" class="fishing-menu-footer fishing-outing-footer">
       <button>Back to the site</button>
-      ${endpoint ? `<button type="button" data-mode="ranked" aria-description="Fish for a score on the public board.">${icon('quick')} Ranked</button>` : ''}
+      ${endpoint ? `<button type="button" data-mode="ranked" aria-description="Fish for a score on the public board.">Ranked</button>` : ''}
     </form>
   </section>
   <section class="fishing-menu-page" data-picker-page="tutorial" aria-labelledby="fishing-tutorial-title" hidden>
@@ -196,7 +190,7 @@ shop.innerHTML = `
           <p><strong>Marnie</strong> · Shopkeeper</p>
         </div>
       </div>
-      <div class="fishing-shop-ledger"><strong data-shop-balance></strong><span class="fishing-power">Power <small>Provisional mark</small></span></div>
+      <div class="fishing-shop-ledger"><strong data-shop-balance></strong></div>
     </div>
     <img class="fishing-dialog-art" src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460" loading="lazy">
   </div>
@@ -229,7 +223,7 @@ pause.innerHTML = `
   <h2 id="fishing-pause-title" tabindex="-1">Paused</h2>
   <section data-pause-panel="menu">
     <p>Your fish and the outing clock will wait here.</p>
-    <p data-pause-day hidden>Leaving ends the day and closes today’s holes.</p>
+    <p data-pause-day hidden>End the day to review catches and collect rewards.</p>
     <p data-pause-error role="status"></p>
     <div class="fishing-menu-actions">
       <button type="button" data-action="skills" data-tutorial-hide>Angler Skills</button>
@@ -237,6 +231,7 @@ pause.innerHTML = `
       <button type="button" data-action="shop" data-tutorial-hide>${icon('shop')} Tackle shop</button>
       <button type="button" data-action="your-lake" data-open-your-lake data-tutorial-hide>${icon('your-lake')} My Lake</button>
       <button type="button" data-action="controls">${icon('controls')} Controls</button>
+      <button type="button" data-action="end-day" data-pause-end hidden>End day</button>
       <button type="button" data-action="leave">Leave outing</button>
     </div>
     <div class="fishing-website-links"><h3>On the website</h3>
@@ -301,7 +296,7 @@ tray.innerHTML = `
       </div>
       <div class="fishing-row fishing-tools">
         <div class="fishing-lures" role="group" aria-label="Lures">
-          ${Object.entries(lures).map(([id, name]) => `<button type="button" data-lure="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
+          ${Object.entries(lures).map(([id, name]) => `<button type="button" data-lure="${id}">${tackleArt(id)}<span>${name}</span></button>`).join('')}
           <button type="button" data-reel-up hidden>${icon('reel')}<span>Reel up</span></button>
         </div>
         <div class="fishing-actions" role="group" aria-label="Fishing actions">
@@ -311,7 +306,7 @@ tray.innerHTML = `
       </div>
     </div>
     <div class="fishing-row fishing-skills" hidden aria-label="Spend one skill point">
-      ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
+      ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${tackleArt(id)}<span>${name}</span></button>`).join('')}
     </div>
     <div class="fishing-practice-choice" role="group" aria-label="Choose a skill" hidden>
       <p>Next fish skips the choice.</p>
@@ -741,7 +736,7 @@ function renderShop() {
   shopBalance.textContent = coins(profile.coins);
   shop.dataset.pane = shopPane;
   shop.querySelector('[data-shop-categories]').innerHTML = Object.entries(shopLabels).map(([id, label]) =>
-    `<button type="button" data-shop-category="${id}">${icon(id)} ${label}</button>`).join('');
+    `<button type="button" data-shop-category="${id}">${tackleArt(categoryArt[id])} ${label}</button>`).join('');
   shopList.innerHTML = `<div class="fishing-shop-grid" data-shop-grid>` +
     Object.entries(shopLabels).map(([category, label]) => {
       const items = shopItems.filter(item => item.category === category);
@@ -749,12 +744,12 @@ function renderShop() {
       return `<section aria-labelledby="shop-${category}" data-category="${category}"><h3 id="shop-${category}" tabindex="-1">${label}</h3>
         <div class="fishing-item-grid">${items.map(item => {
           const state = shopItemState(item);
-          return `<button type="button" data-shop-select="${item.id}" aria-pressed="${item.id === shopSelection}">
-            ${icon(item.category === 'line' ? 'line' : item.lure ?? item.category)}<strong>${item.name}</strong><span>${state.owned ? state.equipped ? 'Equipped' : 'Owned' : coins(item.cost)}</span><small>${state.status}</small></button>`;
+          return `<button type="button" data-shop-select="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === shopSelection}">
+            ${itemArt(item)}<strong>${item.name}</strong><span>${state.owned ? state.equipped ? 'Equipped' : 'Owned' : coins(item.cost)}</span><small>${state.status}</small></button>`;
         }).join('')}</div></section>`;
     }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" tabindex="-1" aria-label="Selected tackle">
       <button type="button" data-shop-grid-back>Back to tackle</button>
-      <div class="fishing-inspector-content">${icon(selected.category === 'line' ? 'line' : selected.lure ?? selected.category)}<h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${selected.effect}</p>
+      <div class="fishing-inspector-content">${itemArt(selected)}<h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${selected.effect}</p>
       <p>Status: ${shopItemState(selected).status}</p><p>Equipment changes apply to your next Campaign outing.</p></div>
       <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
@@ -807,15 +802,15 @@ function renderGear() {
   gearSelection = selected.id;
   content.dataset.pane = gearPane;
   content.innerHTML = `<details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
-    <dl class="fishing-loadout"><dt>This outing</dt><dd>${icon('line')} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
-      <dt>Next Campaign outing</dt><dd>${icon('line')} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
+    <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
+      <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
     <p>Equipment and newly bought bait apply next Campaign outing. Practice uses starter tackle.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
-    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" aria-pressed="${item.id === gearSelection}">${icon(item.category === 'line' ? 'line' : item.lure ?? item.category)}<strong>${item.name}</strong><small>${gearItemStatus(item)}</small></button>`).join('')}</div></section>`).join('')}
+    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<strong>${item.name}</strong><small>${gearItemStatus(item)}</small></button>`).join('')}</div></section>`).join('')}
     <div data-gear-milestone></div><p>Practice: two catches reach Level 2. Choose Line Control for a longer hook window or Lift for an extra first clear pull.</p>
     </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" tabindex="-1" aria-label="Selected gear">
       <button type="button" data-gear-grid-back>Back to inventory</button>
-      <div class="fishing-inspector-content">${icon(selected.category === 'line' ? 'line' : selected.lure ?? selected.category)}<h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${selected.effect}</p><p>${gearItemStatus(selected)}</p></div>
+      <div class="fishing-inspector-content">${itemArt(selected)}<h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${selected.effect}</p><p>${gearItemStatus(selected)}</p></div>
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
       ${!profile.owned.includes(selected.id) ? `<button type="button" data-view-shop="${selected.id}">View in shop</button>` : shopItemState(selected).canEquip && !shopItemState(selected).equipped ? `<button type="button" data-shop-action="equip" aria-label="Equip ${selected.name}">Equip</button>` : ''}</div>
     </section></div><p data-gear-message role="status"></p>`;
@@ -870,6 +865,7 @@ export function openPause() {
   pauseOpener = document.activeElement;
   pauseRelease = acquireSuspension();
   pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
+  pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
   pause.querySelector('[data-pause-error]').textContent = '';
   showPausePanel('menu');
@@ -897,15 +893,20 @@ pause.addEventListener('click', async event => {
   const destination = control.dataset.action;
   if (destination === 'resume') pause.close();
   if (destination === 'back') { const parent = pausePanel; showPausePanel('menu'); pause.querySelector(`[data-action="${parent}"]`)?.focus(); }
-  if (destination === 'leave') {
+  if (destination === 'end-day' || destination === 'leave') {
     leavingOuting = true;
     const ended = mode !== 'campaign' || await finishCampaignDay();
     leavingOuting = false;
     if (ended) {
       pause.close();
-      leave({ next: tutorial || mode === 'practice' ? 'tutorial' : 'home' });
+      if (destination === 'end-day') {
+        leave({ next: 'recap' });
+        showCampaignRecap(profile);
+      } else {
+        leave({ next: tutorial || mode === 'practice' ? 'tutorial' : 'home' });
+      }
     }
-    else pause.querySelector('[data-pause-error]').textContent = 'Couldn’t end the day. Try leaving again.';
+    else pause.querySelector('[data-pause-error]').textContent = 'Couldn’t end the day. Try again.';
   }
   if (destination === 'skills') void openCampaignSkills();
   if (destination === 'controls') showPausePanel('controls');
@@ -929,7 +930,7 @@ function setShopBusy(value) {
   shop.querySelector('[data-shop-resume]').disabled = value;
 }
 
-export async function openShop({ itemId, onClose } = {}) {
+export async function openShop({ itemId, onClose, backLabel = 'Back' } = {}) {
   // A pending catch must settle before a purchase can use its balance.
   if (!tray.hidden && (busy || catchSaveFailed || !usesLinePhysics())) return;
   if (shopBusy || shop.open) return;
@@ -957,7 +958,7 @@ export async function openShop({ itemId, onClose } = {}) {
   });
   shopRelease = acquireSuspension();
   if (picker.open) picker.close();
-  shop.querySelector('[data-shop-back]').textContent = onClose ? 'Back' : returnToPause ? 'Back to Pause' : 'Back to outings';
+  shop.querySelector('[data-shop-back]').textContent = onClose ? backLabel : returnToPause ? 'Back to Pause' : 'Back to outings';
   setShopBusy(true);
   shopBalance.textContent = '';
   shopList.replaceChildren();
@@ -1049,7 +1050,7 @@ function openDetails(id, opener) {
   if (!item) return;
   detailsOpener = opener;
   itemDetails.querySelector('h2').textContent = item.name;
-  itemDetails.querySelector('[data-item-description]').innerHTML = `${icon(item.category)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? profile.equipped[item.category] === id ? 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
+  itemDetails.querySelector('[data-item-description]').innerHTML = `${itemArt(item)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? profile.equipped[item.category] === id ? 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
   itemDetails.showModal();
 }
 itemDetails.addEventListener('close', () => detailsOpener?.focus({ preventScroll: true }));
@@ -2041,7 +2042,7 @@ function render() {
   const [actionIcon, label] = tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
     seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : 'Jig'], bite: ['reel', 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
-    missed: ['next', 'Next fish'], done: ['next', 'Fish again'],
+    missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
   setAction(actionIcon, label);
   renderDialogue(linePhysics, baitOnly);
@@ -2770,8 +2771,8 @@ async function activatePrimary(reelEffort) {
     if (!failed && mode === 'campaign') {
       if (!await finishCampaignDay()) { setStatus('Couldn’t end the day. Try again.'); return; }
       if (tray.hidden || state?.stage !== 'done') return;
-      leave();
-      return showLakeMap(false);
+      leave({ next: 'recap' });
+      return showCampaignRecap(profile);
     }
     return begin(failed ? 'practice' : mode);
   }
@@ -2883,6 +2884,19 @@ mapButton.addEventListener('click', () => {
   if (tutorial) return finishTutorial();
   endAttemptIfNeeded(() => void showLakeMap(true));
 });
+function showCampaignRecap(saved) {
+  if (!saved?.dayRecap) return showOutingPicker(undefined, 'This day ended in another tab.');
+  openDayRecap(saved, {
+    onMap: next => {
+      selectedHole = firstShoreHole;
+      void showLakeMap(false, next.day.id);
+    },
+    onExit: () => showOutingPicker(),
+    onShop: onClose => openShop({ onClose, backLabel: 'Back to recap' }),
+    onSkills: onClose => openCampaignSkills({ onClose }),
+  });
+}
+
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
 async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea) {
   if (mapOpening) return;
@@ -2901,6 +2915,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   } finally { mapOpening = false; }
   if (current !== generation) { releaseMap(); return; }
   profile = loaded;
+  if (!active && profile.dayRecap) { releaseMap(); return showCampaignRecap(profile); }
   function staleDay() {
     releaseMap();
     if (active) leave();
@@ -2927,8 +2942,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     onStale: staleDay,
     onEnd: () => {
       releaseMap();
-      if (active) leave();
-      showOutingPicker(preferredArea);
+      if (active) leave({ next: 'recap' });
+      showCampaignRecap(profile);
     },
     onFish: cell => {
       selectedHole = cell.id;
@@ -3091,7 +3106,7 @@ const skillsDialog = document.createElement('dialog');
 skillsDialog.className = 'fishing-picker fishing-frame fishing-campaign-skills';
 skillsDialog.setAttribute('aria-label', 'Angler Skills');
 document.body.append(skillsDialog);
-let skillsRelease, skillsOpener, skillsSaving = false;
+let skillsRelease, skillsOpener, skillsReturn, skillsSaving = false;
 const canSpendSkills = () => tray.hidden || (mode === 'campaign' && !tutorial &&
   (state?.stage === 'done' || (state?.stage === 'landed' && Boolean(settledCatch) && !busy)));
 
@@ -3123,10 +3138,11 @@ function renderCampaignSkills(message = '') {
         <button type="button" data-technique="${id}" aria-label="Add one rank to ${name}" ${!canSpend || capped || !progress.points ? 'disabled' : ''}>${capped ? 'Maximum rank' : '+1 rank'}</button></article>`;
     }).join('')}</section>
     <p>${canSpend ? 'New ranks take effect on your next fish.' : 'Spend points after a saved catch or between outings.'}</p>
-    <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button><button type="button" data-skills-close>Back</button></footer>`;
+    <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button><button type="button" data-skills-close>${skillsReturn ? 'Back to recap' : 'Back'}</button></footer>`;
 }
-async function openCampaignSkills() {
+async function openCampaignSkills({ onClose } = {}) {
   if (skillsDialog.open) return;
+  skillsReturn = onClose;
   skillsOpener = document.activeElement;
   skillsRelease = acquireSuspension();
   skillsDialog.innerHTML = '<p>Opening your skills…</p><button data-skills-close>Back</button>';
@@ -3135,7 +3151,19 @@ async function openCampaignSkills() {
   catch { skillsDialog.innerHTML = '<p>Couldn’t read your skills. Close and try again.</p><button data-skills-close>Back</button>'; }
 }
 picker.querySelector('[data-open-skills]').addEventListener('click', openCampaignSkills);
-skillsDialog.addEventListener('close', () => { skillsRelease?.(); skillsRelease = undefined; skillsOpener?.focus({ preventScroll: true }); });
+const tackleHelp = control => shopItems.find(item => item.id === control.dataset.menuHelp)?.effect;
+addMenuHelp(picker, '.fishing-outing-card', control => document.getElementById(control.getAttribute('aria-describedby'))?.textContent);
+addMenuHelp(shop, '[data-menu-help]', tackleHelp);
+addMenuHelp(pause, '[data-menu-help]', tackleHelp);
+
+skillsDialog.addEventListener('close', () => {
+  skillsRelease?.();
+  skillsRelease = undefined;
+  const onClose = skillsReturn;
+  skillsReturn = undefined;
+  if (onClose) onClose();
+  else skillsOpener?.focus({ preventScroll: true });
+});
 skillsDialog.addEventListener('cancel', event => { event.stopPropagation(); if (skillsSaving) event.preventDefault(); });
 skillsDialog.addEventListener('click', async event => {
   if (skillsSaving) return;

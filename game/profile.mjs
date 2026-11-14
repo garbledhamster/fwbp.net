@@ -1,6 +1,6 @@
-import { createSaveId } from './save-id.mjs';
 import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=angler-1';
 import lakeMap from './lake-map-data.mjs';
+import { createSaveId } from './save-id.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=angler-1';
 
 const speciesIds = new Set(lakes['mille-lacs'].fish.map(fish => fish.id));
@@ -246,6 +246,17 @@ export function dailyLakeQuest(profile, now = new Date()) {
   return { ...lakeQuest, ...current };
 }
 
+export function campaignDayCatch(profile, key) {
+  const record = profile.campaignCatchRewards?.[key];
+  if (!record) return;
+  return {
+    key, ...record,
+    fish: profile.landedFish?.[key],
+    cellId: profile.catchLocations?.[key]?.cellId,
+    xp: profile.awards[key],
+  };
+}
+
 function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign', dayId, cellId, fishKey }) {
   const points = fish?.points;
   const localMode = mode === 'campaign' || mode === 'practice';
@@ -313,7 +324,11 @@ function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign
       }),
       ...(dailyQuest && { dailyQuest }),
       ...(hasLocation && {
-        day: { ...profile.day, rosters: { ...profile.day.rosters, [cellId]: remaining } },
+        day: { ...profile.day, rosters: { ...profile.day.rosters, [cellId]: remaining },
+          catchKeys: [...(profile.day.catchKeys ?? []), key] },
+        campaignCatchRewards: { ...profile.campaignCatchRewards,
+          [key]: { speciesId, coins: hasSpecimen ? pendingCoins : creditedCoins, discovery: hasSpecimen && discovery, claimed: !hasSpecimen } },
+
         catchLocations: { ...profile.catchLocations, [key]: { cellId, speciesId } },
       }),
       ...(completesGoal && { goalCatches: [...(profile.goalCatches ?? []), key] }),
@@ -325,15 +340,39 @@ function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign
   };
 }
 
-function claimLakeReward(profile, { type, speciesId }) {
+function claimLakeReward(profile, { type, speciesId, key }) {
   const quest = type === 'collect-quest' ? dailyLakeQuest(profile) : undefined;
+  const catchReward = type === 'collect-catch' && Object.hasOwn(profile.campaignCatchRewards ?? {}, key)
+    ? profile.campaignCatchRewards[key] : undefined;
+  const catchClaim = type === 'collect-catch';
+  if (catchClaim && (!catchReward || catchReward.claimed)) return { profile, status: 'nothing-to-claim' };
+  if (catchClaim) speciesId = catchReward.speciesId;
   const fish = !quest && speciesIds.has(speciesId) ? profile.fishRewards?.[speciesId] : undefined;
-  const coins = quest && quest.count === quest.target && !quest.claimed ? quest.coins : fish?.coins ?? 0;
+  const coins = quest ? (quest.count === quest.target && !quest.claimed ? quest.coins : 0)
+    : catchClaim ? catchReward.coins : fish?.coins ?? 0;
   if (!Number.isSafeInteger(coins) || coins < 1) return { profile, status: 'nothing-to-claim' };
-  if (!Number.isSafeInteger(profile.coins + coins)) return { profile, status: 'invalid' };
-  const reward = quest
-    ? { dailyQuest: { day: quest.day, count: quest.count, claimed: true } }
-    : { fishRewards: { ...profile.fishRewards, [speciesId]: { coins: 0, discovery: false } } };
+  if (!Number.isSafeInteger(profile.coins + coins) || (!quest && coins > (fish?.coins ?? 0))) {
+    return { profile, status: 'invalid' };
+  }
+  let reward;
+  if (quest) {
+    reward = { dailyQuest: { day: quest.day, count: quest.count, claimed: true } };
+  } else {
+    const receipts = { ...profile.campaignCatchRewards };
+    for (const [catchKey, entry] of Object.entries(receipts)) {
+      if (entry.speciesId === speciesId && !entry.claimed && (!catchClaim || key === catchKey)) {
+        receipts[catchKey] = { ...entry, claimed: true };
+      }
+    }
+    const remaining = fish.coins - coins;
+    reward = {
+      fishRewards: { ...profile.fishRewards, [speciesId]: {
+        coins: remaining,
+        discovery: remaining > 0 && fish.discovery && !catchReward?.discovery,
+      } },
+      ...(profile.campaignCatchRewards && { campaignCatchRewards: receipts }),
+    };
+  }
   return {
     profile: { ...profile, ...reward, revision: profile.revision + 1, coins: profile.coins + coins },
     status: 'claimed',
@@ -383,17 +422,28 @@ function saveClock(profile, { elapsedMs, dayId }) {
 
 function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
   const { day } = profile;
-  if (type === 'begin-day') {
+  if (type === 'begin-day' || type === 'next-day') {
+    if (type === 'next-day' && (!profile.dayRecap || profile.dayRecap.id !== dayId)) {
+      return { profile, status: day ? 'day-current' : 'stale-day' };
+    }
     if (day) return { profile, status: 'day-current' };
-    return {
-      profile: { ...profile, revision: profile.revision + 1,
-        day: { id: createSaveId(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } },
-      status: 'day-started',
-    };
+    if (type === 'begin-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
+    const next = { ...profile, revision: profile.revision + 1,
+      day: { id: createSaveId(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } };
+    delete next.dayRecap;
+    return { profile: next, status: 'day-started' };
   }
-  if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
+  if (!day || day.id !== dayId) {
+    return { profile, status: type === 'end-day' && profile.dayRecap?.id === dayId ? 'day-ended' : 'stale-day' };
+  }
   if (type === 'end-day') {
-    const next = { ...profile, revision: profile.revision + 1 };
+    const catchKeys = day.catchKeys ?? [];
+    const earned = catchKeys.reduce((sum, key) => sum + (campaignDayCatch(profile, key)?.coins ?? 0), 0);
+    const next = {
+      ...profile, revision: profile.revision + 1,
+      dayRecap: { id: day.id, catchKeys, earned },
+      bestDayCoins: Math.max(profile.bestDayCoins ?? 0, earned),
+    };
     delete next.day;
     return { profile: next, status: 'day-ended' };
   }
@@ -457,10 +507,10 @@ export function applyProfile(command) {
     if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
     if (command?.type === 'clock') return saveClock(profile, command);
-    if (['begin-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
+    if (['begin-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);
     if (command?.type === 'award') return award(profile, command);
-    if (['collect-fish', 'collect-quest'].includes(command?.type)) return claimLakeReward(profile, command);
+    if (['collect-fish', 'collect-catch', 'collect-quest'].includes(command?.type)) return claimLakeReward(profile, command);
     if (command?.type === 'buy' || command?.type === 'equip') return shop(profile, command);
     return { profile, status: 'invalid' };
   });

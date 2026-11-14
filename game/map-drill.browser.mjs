@@ -101,7 +101,10 @@ await withBrowser(async (browser) => {
     assert.equal(await page.locator('.lake > .dive:visible').count(), 7, 'leaving restores the site lake');
     await qa.openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    await press(page.locator('[data-recap-next]'), 'Enter');
+    await map.waitFor();
     await press(map.locator('[data-map-end]'), 'Enter');
+    await press(page.locator('[data-recap-exit]'), 'Enter');
     await qa.chooseMode('Campaign', 'C1');
     assert.equal(await tray.locator('meter').getAttribute('max'), '12', 'new equipment applies next outing');
     assert.ok(await page.locator('.lake > .dive:visible').count() > bands, 'deep holes extend the playable water');

@@ -39,6 +39,7 @@ await withBrowser(async browser => {
     const grid=shop.locator('[data-shop-grid]');
     await press(shop.locator('[data-shop-category="license"]'));
     const bottomTile=shop.locator('[data-shop-select="starter-license"]');
+    await bottomTile.focus({ preventScroll: true });
     const scrollBefore=await grid.evaluate(el=>el.scrollTop);
     await press(bottomTile);
     if(viewport.width<600){

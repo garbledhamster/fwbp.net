@@ -61,10 +61,14 @@ await withBrowser(async browser => {
   assert.equal(savedDay.rosters.E4.length, 3);
   await other.close();
 
+  const recap = page.getByRole('dialog', { name: 'Day Recap' });
   async function campaignMap() {
     await openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
-    await page.locator('.fishing-map[open]').waitFor();
+    const map = page.locator('.fishing-map[open]');
+    await map.or(recap).waitFor();
+    if (await recap.isVisible()) await press(recap.locator('[data-recap-next]'), 'Enter');
+    await map.waitFor();
   }
 
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -106,16 +110,16 @@ await withBrowser(async browser => {
   assert.equal((await profileCommand(page, { type: 'end-day', dayId: first.id })).status, 'stale-day');
   assert.deepEqual((await profileCommand(page)).day, next);
   await press(page.locator('[data-map-end]'), 'Enter');
-  await page.getByRole('dialog', { name: 'Choose an outing' }).waitFor();
+  await recap.waitFor();
   assert.equal((await profileCommand(page)).day, undefined);
-
-  const picker = page.getByRole('dialog', { name: 'Choose an outing' });
-  const third = (await profileCommand(page, { type: 'begin-day' })).profile.day;
+  await press(recap.locator('[data-recap-next]'), 'Enter');
+  await page.locator('.fishing-map[open]').waitFor();
+  const third = (await profileCommand(page)).day;
   await profileCommand(page, open('A3', third.id));
   const beforeEnd = (await profileCommand(page, open('E4', third.id))).profile;
-  await press(picker.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
   await press(page.locator('[data-map-cell="A3"]'), 'Enter');
   await press(page.locator('[data-map-drill]'), 'Enter');
+  await press(page.locator('[data-drill-skip]'), 'Enter');
   await tray.locator('[data-exit]:enabled').waitFor();
   await press(tray.locator('[data-open-map]'), 'Enter');
   await page.locator('.fishing-map[open]').waitFor();
@@ -124,21 +128,21 @@ await withBrowser(async browser => {
   await page.evaluate(() => window.campaignConnections.forEach(connection => connection.close()));
   await press(page.locator('[data-map-end]'), 'Enter');
   const saveError = page.locator('.fishing-map[open]').getByText('Couldn’t end the day. Try again.', { exact: true });
-  await picker.or(saveError).waitFor();
-  assert.ok(await picker.isVisible(), 'End day must recover from a closed save connection');
+  await recap.or(saveError).waitFor();
+  assert.ok(await recap.isVisible(), 'End day must recover from a closed save connection');
   await tray.waitFor({ state: 'hidden' });
   const afterEnd = await profileCommand(page);
   assert.equal(afterEnd.day, undefined);
   assert.equal(afterEnd.coins, beforeEnd.coins);
   assert.deepEqual(afterEnd.awards, beforeEnd.awards);
 
-  await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+  await press(recap.locator('[data-recap-next]'), 'Enter');
   assert.match(await page.locator('.fishing-map[open] [data-map-allowance]').textContent(), /2 of 2 new holes/);
   await press(page.locator('[data-map-drill]'), 'Enter');
   await press(page.locator('[data-drill-skip]'), 'Enter');
   await tray.locator('[data-exit]:enabled').waitFor();
   await page.clock.fastForward(20 * 60 * 1000);
-  assert.match(await tray.locator('.fishing-action').textContent(), /Fish again/);
+  assert.match(await tray.locator('.fishing-action').textContent(), /Day Recap/);
   await page.waitForFunction(async () => {
     const { loadProfile } = await import('./game/profile.mjs');
     return !(await loadProfile()).day;

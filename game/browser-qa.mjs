@@ -121,6 +121,9 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       const permit = page.locator('.fishing-permit');
       const drill = page.locator('.fishing-drill');
       const wallet = tray.locator('[data-wallet]');
+      const recap = page.locator('.fishing-day-recap[open]');
+      await map.and(page.locator('[open]')).or(recap).waitFor();
+      if (await recap.isVisible()) await press(recap.locator('[data-recap-next]'), 'Enter');
       await map.waitFor();
       if (spot) await press(map.locator(`[data-map-cell="${spot}"]`), 'Enter');
       await press(map.locator('[data-map-drill]'), 'Enter');
