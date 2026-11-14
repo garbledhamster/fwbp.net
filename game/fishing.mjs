@@ -1873,7 +1873,6 @@ function animateBite() {
     clearBite();
     releaseCampaignSwimmer();
     render();
-    focusPrimaryControl();
     return;
   }
   if (anglerOuting() && advanceCampaignBite(run, outingTime.dateNow(), { depthPx: anglerDepth() })) {
@@ -2182,7 +2181,7 @@ function render() {
     button.disabled = busy || level === 2;
   }
   if (state) timing.style.setProperty('--window-start', `${state.window.from / state.window.until * 100}%`);
-  timing.hidden = state?.stage !== 'bite' || failed;
+  timing.hidden = state?.stage !== 'bite' || failed || (audioTutorial() && tutorialAudioMode === 'untimed');
   form.hidden = !token || state?.stage !== 'done' || state.score <= 0 || state.submitted || failed;
   log.hidden = tutorial || !state?.discoveries.length;
   log.querySelector('ul').replaceChildren(...(state?.discoveries ?? []).map(entry => {
@@ -3055,7 +3054,8 @@ audioLesson.innerHTML = `<h2 id="audio-lesson-title" tabindex="-1">Learn the fis
   <p><label>Lake ambience <select data-fishing-ambience><option value="standard">Standard</option>
     <option value="quiet">Quiet</option><option value="off">Off</option></select></label></p>
   <p role="status" data-audio-message></p></div>
-  <footer class="fishing-frame-footer"><button type="button" data-close-audio>Back to fishing</button></footer>`;
+  <footer class="fishing-frame-footer"><button type="button" data-untimed-again hidden>Return to untimed practice</button>
+  <button type="button" data-close-audio>Back to fishing</button></footer>`;
 tray.after(audioLesson);
 const soundCheck = audioLesson.querySelector('[data-fishing-sound]');
 const ambienceSelect = audioLesson.querySelector('[data-fishing-ambience]');
@@ -3078,23 +3078,37 @@ function showSoundLesson(opener) {
   audioMessage.textContent = '';
   audioLesson.querySelector('[data-close-audio]').textContent =
     state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
+  audioLesson.querySelector('[data-untimed-again]').hidden = tutorialAudioMode !== 'timed';
   audioLesson.showModal();
   audioLesson.querySelector('h2').focus();
 }
 
 reviewButton.addEventListener('click', () => showSoundLesson(reviewButton));
-audioLesson.addEventListener('close', () => {
+function closeSoundLesson() {
   audioRequest++;
   tutorialAudio.stop();
   reviewRelease?.();
   reviewRelease = undefined;
+  audioLesson.close();
   if (!tray.hidden) render();
   if (reviewOpener !== action && !reviewOpener?.hidden) reviewOpener?.focus({ preventScroll: true });
   else if (!tray.hidden) focusPrimaryControl();
+}
+audioLesson.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeSoundLesson();
+});
+audioLesson.querySelector('[data-untimed-again]').addEventListener('click', () => {
+  previewLesson = 'untimed';
+  closeSoundLesson();
+  if (pause.open) {
+    pause.addEventListener('close', () => { void begin('tutorial').then(focusPrimaryControl); }, { once: true });
+    pause.close();
+  } else void begin('tutorial').then(focusPrimaryControl);
 });
 audioLesson.querySelector('[data-close-audio]').addEventListener('click', () => {
   void tutorialAudio.unlock();
-  audioLesson.close();
+  closeSoundLesson();
 });
 audioLesson.addEventListener('click', async event => {
   const sample = event.target.closest('[data-audio-example]');

@@ -1920,3 +1920,8 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
   color: inherit;
   background: #183d4d;
 }
+
+.fishing-audio-lesson .fishing-frame-footer {
+  gap: .5rem;
+  flex-wrap: wrap;
+}

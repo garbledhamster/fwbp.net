@@ -115,7 +115,14 @@ async function exercise(browser, { mobile = false, silent = false } = {}) {
     await activate(action);
     await status.getByText(matches.tight).waitFor();
     await land();
-    await button('Start Campaign').waitFor();
+    await activate(button('Start Campaign'));
+    await page.getByRole('dialog', { name: 'Campaign · Mille Lacs' }).waitFor();
+  }
+  if (silent) {
+    await activate(button('Return to untimed practice'));
+    await action.filter({ hasText: /^Jig$/ }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.fishing-action'));
+    assert.equal(await status.getAttribute('aria-live'), 'polite');
   }
   assert.deepEqual(errors, []);
   await page.close();
