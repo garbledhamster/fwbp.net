@@ -1882,3 +1882,41 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
   }
   .fishing-menu-page { width: min(100%, 780px); margin-inline: auto; }
 }
+
+.fishing-audio-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .5rem;
+}
+
+.fishing-audio-examples button,
+.fishing-pause [data-close-audio],
+.fishing-actions [data-audio-line] {
+  min-height: 44px;
+}
+
+[data-tutorial-audio] .fishing-actions:has([data-audio-line]:not([hidden])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-tutorial-audio] .fishing-actions [role="status"] {
+  grid-column: 1 / -1;
+}
+[data-tutorial-audio] .fishing-actions [role="status"]:empty {
+  position: absolute;
+}
+
+.fishing-audio-lesson[open] {
+  display: flex;
+  flex-direction: column;
+}
+.fishing-audio-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.fishing-audio-lesson select {
+  font: inherit;
+  color: inherit;
+  background: #183d4d;
+}

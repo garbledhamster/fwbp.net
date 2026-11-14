@@ -3,6 +3,16 @@ import lakeMap from './lake-map-data.mjs';
 import { createSaveId } from './save-id.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=angler-1';
 
+// Private VPN previews can run over HTTP, where randomUUID is unavailable.
+export function randomId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 const speciesIds = new Set(lakes['mille-lacs'].fish.map(fish => fish.id));
 export const shopItems = [
   { id: 'starter-line', category: 'line', name: 'Starter line', cost: 0, effect: '8 lb line. Adds 100 ms to set the hook with Jig.', strength: 8, lure: 'jig', windowMs: 100 },
@@ -140,7 +150,8 @@ function starterProfile() {
 
 function openDatabase() {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('fwbp-campaign', 1);
+    const preview = globalThis.location?.pathname.startsWith('/audio-preview/');
+    const request = indexedDB.open(preview ? 'fwbp-audio-preview' : 'fwbp-campaign', 1);
     request.onupgradeneeded = () => request.result.createObjectStore(storeName);
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {

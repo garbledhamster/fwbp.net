@@ -86,6 +86,8 @@ function hookWindow(run, fish) {
   const window = reelWindow({ ...run.skills, control: lineControlRank, quick: run.campaign.lureWorkRank ?? 0 });
   window.from -= run.campaign.hookEarlyMs ?? 0;
   window.until += run.campaign.hookLateMs ?? 0;
+  if (run.campaign.tutorialAudio === 'timed') window.until += 2000;
+  if (run.campaign.tutorialAudio === 'untimed') window.until = Infinity;
   if (hook && hook.lure === fish?.lure) window.until += hook.windowMs;
   if (line && line.lure === fish?.lure) window.until += line.windowMs;
   const bait = run.campaign.baits?.find(item => item.lure === fish?.lure);
@@ -138,7 +140,7 @@ function sampleFight(run) {
 
 // Advance through the same samples even if the browser misses a frame.
 export function advanceLineFight(run, now) {
-  if ((!run.campaign && !run.practice) || run.stage !== 'fight') return false;
+  if (run.campaign?.tutorialAudio === 'untimed' || (!run.campaign && !run.practice) || run.stage !== 'fight') return false;
   const fight = run.fight;
   const elapsed = Math.floor((Math.min(now, run.expires) - fight.hookedAt) / fightStepMs) * fightStepMs;
   let changed = false;
@@ -262,16 +264,27 @@ export function start(now, random = Math.random, lake = 'mille-lacs', { practice
   return run;
 }
 
-export function startTutorial(now) {
-  // Each tap reels in line so the lesson can teach the rhythm predictably.
-  return start(now, () => .95, 'mille-lacs', {
+export function startTutorial(now, audioMode) {
+  // Predictable reeling keeps the Campaign lesson repeatable.
+  const run = start(now, () => .95, 'mille-lacs', {
     campaign: {
       tutorial: true,
+      tutorialAudio: audioMode,
       anglerRanks: { line: 0, rhythm: 0, hook: 0 },
       hole: { id: 'tutorial', area: starterArea, depthFt: 10, habitat: 'Weed edge' },
       roster: [{ key: 'tutorial:perch', speciesId: 'perch', lane: 1, sizeRoll: .4, colorRoll: 0 }],
     },
   });
+  if (audioMode === 'untimed') run.expires = Infinity;
+  return run;
+}
+
+export function advanceTutorialBite(run, now) {
+  if (run.campaign?.tutorialAudio !== 'timed' || run.stage !== 'bite') return false;
+  if (now - run.biteAt <= hookWindow(run).until) return false;
+  missCampaignHook(run, now);
+  run.version++;
+  return true;
 }
 
 export function publicRun(run) {
@@ -327,7 +340,14 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
   const encounter = run.encounters[run.index];
   const target = lakes[run.lake].fish[encounter?.species];
   if (jig) {
-    if (run.holes) {
+    if (run.campaign?.tutorialAudio && input.lure === 'jig') {
+      const saved = run.holes[run.campaign.holeId];
+      const perch = saved.candidates[0];
+      saved.active = 0;
+      run.encounters[run.index] = { ...run.encounters[run.index], ...perch };
+      run.committed = true;
+      startBite(run, now);
+    } else if (run.holes) {
       run.waterJig = { lure: input.lure };
       run.reaction = null;
     } else if (input.lure === target.lure) {

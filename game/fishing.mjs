@@ -1,6 +1,7 @@
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mobile-map';
+import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
 import { lureTip } from './species-catalog.mjs';
 import { openYourLake } from './collection.mjs?v=day-recap';
@@ -16,6 +17,20 @@ const anglerOuting = () => mode === 'campaign';
 // Keep the previous Campaign controls available while trying the bait-only tray.
 const launchParams = new URLSearchParams(location.search);
 const restoreCampaignLiveButtons = launchParams.get('campaign-live-buttons') === '1';
+const audioPreview = launchParams.get('audio-preview') === '1' || location.pathname.startsWith('/audio-preview/');
+const audioSettingsKey = 'fwbp-tutorial-audio';
+const audioSettings = { sound: true, ambience: 'standard' };
+try {
+  const saved = JSON.parse(localStorage.getItem(audioSettingsKey));
+  if (typeof saved?.sound === 'boolean') audioSettings.sound = saved.sound;
+  if (['off', 'quiet', 'standard'].includes(saved?.ambience)) audioSettings.ambience = saved.ambience;
+} catch { /* Sound settings are optional on this browser. */ }
+const tutorialAudio = createTutorialAudio(audioSettings);
+let tutorialAudioMode, previewLesson, previewHiddenRelease, openingSoundLesson;
+let bitePhase, lastTension, lastSnap, reviewOpener, reviewRelease;
+let audioRequest = 0;
+const audioTutorial = () => tutorial && Boolean(tutorialAudioMode);
+
 const directGameLaunch = launchParams.get('play') === '1' ||
   navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const endpoint = document.querySelector('meta[name="fishing-api"]')?.content;
@@ -163,7 +178,7 @@ picker.innerHTML = `
             <li>${icon('hook')}<strong>Hook</strong><small>Wait for the cue</small></li>
             <li>${icon('reel')}<strong>Land</strong><small>Keep tapping</small></li>
           </ol>
-          <button type="button" class="fishing-lesson-start" data-mode="tutorial">Tutorial with Bryan <span aria-hidden="true">→</span></button>
+          <button type="button" class="fishing-lesson-start" data-mode="tutorial">${audioPreview ? 'Learn the sounds' : 'Tutorial with Bryan'} <span aria-hidden="true">→</span></button>
         </div>
       </section>
       <section class="fishing-training-practice" aria-labelledby="fishing-practice-title">
@@ -230,6 +245,7 @@ pause.innerHTML = `
       <button type="button" data-action="gear" data-tutorial-hide>${icon('gear')} Gear</button>
       <button type="button" data-action="shop" data-tutorial-hide>${icon('shop')} Tackle shop</button>
       <button type="button" data-action="your-lake" data-open-your-lake data-tutorial-hide>${icon('your-lake')} My Lake</button>
+      <button type="button" data-action="sound" hidden>Sound and cue practice</button>
       <button type="button" data-action="controls">${icon('controls')} Controls</button>
       <button type="button" data-action="end-day" data-pause-end hidden>End day</button>
       <button type="button" data-action="leave">Leave outing</button>
@@ -301,6 +317,7 @@ tray.innerHTML = `
         </div>
         <div class="fishing-actions" role="group" aria-label="Fishing actions">
           <button type="button" class="fishing-action"></button>
+          <button type="button" data-audio-line hidden>Line status</button>
           <button type="button" data-loosen hidden>${icon('loosen')}<span>Loosen</span></button>
         </div>
       </div>
@@ -410,6 +427,15 @@ const meter = pressure.querySelector('meter');
 const pullsText = pressure.querySelector('[data-pulls]');
 const timing = tray.querySelector('.fishing-timing');
 const status = tray.querySelector('.fishing-status');
+const lineStatusButton = tray.querySelector('[data-audio-line]');
+const spokenLine = document.createElement('span');
+spokenLine.setAttribute('role', 'status');
+lineStatusButton.after(spokenLine);
+lineStatusButton.addEventListener('click', () => {
+  if (!state?.fight) return;
+  const advice = tensionText[tensionState(state.fight)];
+  spokenLine.replaceChildren(document.createTextNode(advice));
+});
 const words = status.querySelector('.fishing-words');
 const result = status.querySelector('.fishing-result');
 const speech = tray.querySelector('.fishing-speech');
@@ -485,6 +511,7 @@ export function acquireSuspension() {
   const first = !outingTime.suspended;
   const releaseTime = outingTime.acquire();
   if (first) {
+    if (audioTutorial()) tutorialAudio.stop();
     lineTouch = lurePress = campaignPointer = undefined;
     if (wheelBurst) {
       wheelBurst.phase = undefined;
@@ -506,6 +533,7 @@ export function acquireSuspension() {
       document.body.removeAttribute('data-fishing-paused');
       pausedAnimations.forEach(animation => { if (animation.playState === 'paused') animation.play(); });
       pausedAnimations = [];
+      if (audioTutorial() && state?.stage !== 'landed') resumeTutorialAudio();
       if (mode === 'campaign' && cameraLag) nudgeDepth(0);
     }
   };
@@ -867,6 +895,7 @@ export function openPause() {
   pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
+  pause.querySelector('[data-action="sound"]').hidden = !audioTutorial();
   pause.querySelector('[data-pause-error]').textContent = '';
   showPausePanel('menu');
   pause.showModal();
@@ -891,6 +920,7 @@ pause.addEventListener('click', async event => {
   if (!control || shopBusy || leavingOuting) return;
   const current = ++pauseGeneration;
   const destination = control.dataset.action;
+  if (destination === 'sound') showSoundLesson(control);
   if (destination === 'resume') pause.close();
   if (destination === 'back') { const parent = pausePanel; showPausePanel('menu'); pause.querySelector(`[data-action="${parent}"]`)?.focus(); }
   if (destination === 'end-day' || destination === 'leave') {
@@ -1225,7 +1255,7 @@ function positionLineGestureMarker(water, x, y) {
   const label = phase === 'jig' ? 'Jig lure' : missedWindow ? 'Try again' : 'Set hook';
   if (lureAction.getAttribute('aria-label') !== label) lureAction.setAttribute('aria-label', label);
   if (lureAction.getAttribute('aria-disabled') !== String(waiting)) lureAction.setAttribute('aria-disabled', String(waiting));
-  lureAction.hidden = fighting;
+  lureAction.hidden = audioTutorial() || fighting;
   fightGuide.hidden = !fighting;
   lineGestureMarker.hidden = false;
   const { offsetLeft = 0, offsetTop = 0, width = innerWidth } = window.visualViewport ?? {};
@@ -1439,6 +1469,10 @@ function fightCue(fight) {
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
   if (anglerOuting()) return 'Tap to reel. Pause and the fish dives.';
+  if (audioTutorial()) {
+    const advice = tensionText[tensionState(fight)];
+    return state.reaction === 'snapped' ? `Line snapped. Try again. ${advice}` : advice;
+  }
   if (fight.tight) return 'Hey, the line’s tight, loosen it up a bit!';
   return fight.pullUp ? 'You’re at the hole. Pull it up!' : 'Reel it up toward the hole.';
 }
@@ -1490,6 +1524,7 @@ function animateLineFight() {
       return;
     }
     const { fight } = state;
+    hearFight(fight);
     const takingUpSlack = previous.tension < 1.5 && fight.tension >= 1.5;
     if (!anglerOuting() && mode === 'campaign' && takingUpSlack && fight.y > previous.y && !lineKick) {
       kickLine('surge', .7 + fight.pull / 4);
@@ -1520,6 +1555,32 @@ function fishToLure() {
   const eye = searchEye(iceCeiling.getBoundingClientRect());
   const scene = target.parentElement.getBoundingClientRect();
   biteDepth = (eye.y - scene.top) / scene.height;
+}
+
+function tensionState(fight) {
+  return fight.tight ? 'tight' : fight.pullUp ? 'lift' :
+    fight.tension < lineBalanceLimits.low ? 'slack' : 'balanced';
+}
+
+const tensionText = {
+  tight: 'Line tight. Loosen.', lift: 'At the hole. Pull up.',
+  slack: 'Line slack. Reel in.', balanced: 'Line balanced. Reel.',
+};
+
+function hearFight(fight) {
+  if (!audioTutorial() || !fight) return;
+  const tension = tensionState(fight);
+  const snapped = state.reaction === 'snapped';
+  if (snapped && !lastSnap) tutorialAudio.play('snap');
+  else if (tension !== lastTension) tutorialAudio.play(tension);
+  lastSnap = snapped;
+  lastTension = tension;
+}
+
+function updateTutorialAnnouncements() {
+  const sounding = audioTutorial() && audioSettings.sound && tutorialAudio.ready();
+  const announcement = sounding && ['bite', 'fight'].includes(state?.stage) ? 'off' : 'polite';
+  if (status.getAttribute('aria-live') !== announcement) status.setAttribute('aria-live', announcement);
 }
 
 function setStatus(message, detail = '') {
@@ -1624,7 +1685,7 @@ function renderTackleControls() {
   const blocked = busy || !seeking;
   const returned = seeking && !submerged && document.activeElement === reelUp;
   for (const slot of slots) slot.disabled = blocked || submerged;
-  reelUp.hidden = !seeking || !submerged;
+  reelUp.hidden = audioTutorial() || !seeking || !submerged;
   reelUp.disabled = blocked;
   if (returned) slots.find(slot => slot.dataset.lure === lure)?.focus({ preventScroll: true });
 }
@@ -1782,6 +1843,15 @@ function showPracticeBite(elapsed) {
     setStatus('Missed the jig. Aim at it while the window is gold.');
     return;
   }
+  if (audioTutorial()) {
+    const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
+    if (bitePhase !== phase && !outingTime.suspended) {
+      bitePhase = phase;
+      tutorialAudio.play(phase);
+    }
+    setStatus(wait ? 'Bite. Wait for the hook cue.' : passed ? 'Missed the hook. Try again.' : 'Set the hook now.');
+    return;
+  }
   setStatus(wait ? 'That’s a bite! Wait for gold.'
     : passed ? (campaign ? 'Missed the window. Click or tap to try again.' : 'Missed the window. Reel in and try again.')
       : campaign ? 'Yeah, reel it! Click or tap the jig.' : 'Yeah, reel it!');
@@ -1789,6 +1859,7 @@ function showPracticeBite(elapsed) {
 
 function clearBite() {
   outingTime.cancel(frame);
+  bitePhase = undefined;
   timing.style.removeProperty('--position');
   missedJigAt = -Infinity;
 }
@@ -1796,6 +1867,15 @@ function clearBite() {
 function animateBite() {
   if (tray.hidden || state?.stage !== 'bite') return;
   const elapsed = (token ? outingTime.now() : outingTime.dateNow()) - biteAt;
+  if (audioTutorial() && advanceTutorialBite(run, outingTime.dateNow())) {
+    tutorialAudio.play('miss');
+    state = publicRun(run);
+    clearBite();
+    releaseCampaignSwimmer();
+    render();
+    focusPrimaryControl();
+    return;
+  }
   if (anglerOuting() && advanceCampaignBite(run, outingTime.dateNow(), { depthPx: anglerDepth() })) {
     const next = publicRun(run);
     if (next.stage !== 'bite') {
@@ -1812,7 +1892,10 @@ function animateBite() {
   timing.style.setProperty('--position', `${Math.min(100, elapsed / state.window.until * 100)}%`);
   if (!token && !practiceError) showPracticeBite(elapsed);
   if (usesLinePhysics()) positionFishingLine();
-  if (anglerOuting() || elapsed < state.window.until || (!token && elapsed === state.window.until)) {
+  const checkNextFrame = Number.isFinite(state.window.until)
+    ? elapsed < state.window.until || (!token && elapsed === state.window.until)
+    : elapsed < state.window.from;
+  if (anglerOuting() || checkNextFrame) {
     frame = outingTime.frame(animateBite);
   }
 }
@@ -1975,6 +2058,7 @@ function render() {
   tray.dataset.mode = mode;
   tray.toggleAttribute('data-tutorial', tutorial);
   tray.toggleAttribute('data-line-physics', linePhysics);
+  tray.toggleAttribute('data-tutorial-audio', audioTutorial());
   tray.toggleAttribute('data-campaign-bait-only', baitOnly);
   tray.toggleAttribute('data-angler-active', anglerOuting() && ['seek', 'bite', 'fight'].includes(state?.stage));
   tray.toggleAttribute('data-angler-fight', anglerOuting() && state?.stage === 'fight');
@@ -2039,12 +2123,18 @@ function render() {
     const progress = level === 1 ? `${xp} / ${practiceLevelXp} XP to Level 2` : `Level 2 · ${xp} XP`;
     if (practiceProgress.textContent !== progress) practiceProgress.textContent = progress;
   }
-  const [actionIcon, label] = tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
-    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : 'Jig'], bite: ['reel', 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
+  lineStatusButton.hidden = !audioTutorial() || !state?.fight;
+  spokenLine.hidden = lineStatusButton.hidden;
+  if (spokenLine.hidden) spokenLine.textContent = '';
+  reviewButton.hidden = !audioTutorial() || tutorialLanded;
+  const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
+    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : 'Jig'], bite: ['reel', audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
   setAction(actionIcon, label);
+  // The focused action stays available for switch control and screen readers through the cue.
+  updateTutorialAnnouncements();
   renderDialogue(linePhysics, baitOnly);
   action.disabled = busy || !state;
   exit.disabled = usesLinePhysics() && (busy || !state || catchSaveFailed);
@@ -2104,6 +2194,9 @@ function render() {
 }
 
 async function begin(selectedMode = mode, hole, savedProfile) {
+  audioRequest++;
+  tutorialAudio.stop();
+  lastTension = lastSnap = undefined;
   stopOutingClock();
   const fromAction = document.activeElement === action;
   dismissCelebration();
@@ -2127,6 +2220,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   busy = true;
   failed = false;
   tutorial = selectedMode === 'tutorial';
+  tutorialAudioMode = tutorial && audioPreview ? (previewLesson ?? 'untimed') : undefined;
   mode = tutorial ? 'campaign' : selectedMode;
   document.body.toggleAttribute('data-campaign-camera', mode === 'campaign');
   document.body.toggleAttribute('data-campaign-angler', anglerOuting());
@@ -2165,7 +2259,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       try { profile = await loadProfile(); } catch { profile = undefined; }
       if (current !== generation) return;
     }
-    outingId ??= createSaveId();
+    outingId ??= tutorial ? undefined : createSaveId();
     const equipment = mode === 'campaign' ? profile : undefined;
     outingEquipment = equipment ? { ...equipment.equipped } : { line: 'starter-line', hook: 'starter-hook' };
     const equippedLine = shopItems.find(item => item.id === equipment?.equipped.line);
@@ -2176,7 +2270,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
     const baits = shopItems.filter(item => item.category === 'bait' && equipment?.owned.includes(item.id));
     const elapsedMs = mode === 'campaign' ? profile?.elapsedMs ?? 0 : 0;
     const now = outingTime.dateNow();
-    run = tutorial ? startTutorial(now) : start(now, () => Math.random(), undefined, {
+    run = tutorial ? startTutorial(now, tutorialAudioMode) : start(now, () => Math.random(), undefined, {
       practice: mode === 'practice',
       campaign: mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs } : undefined,
@@ -2189,6 +2283,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   placeFish();
   render();
   syncCountdown(serverNow);
+  if (audioTutorial() && !openingSoundLesson) resumeTutorialAudio();
   if (!token && (tutorial || (fromAction && document.activeElement === document.body))) action.focus({ preventScroll: true });
 }
 
@@ -2225,12 +2320,19 @@ async function enter(event) {
 }
 
 async function startSelected(selectedMode, hole, savedProfile) {
+  openingSoundLesson = audioPreview && selectedMode === 'tutorial';
+  if (openingSoundLesson) previewLesson = 'untimed';
   picker.close();
   tray.hidden = false;
   document.body.classList.add('fishing');
   exit.focus({ preventScroll: true });
   const current = generation + 1;
   await begin(selectedMode, hole, savedProfile);
+  if (openingSoundLesson && audioTutorial() && current === generation) {
+    openingSoundLesson = false;
+    showSoundLesson(action);
+    return;
+  }
   // Loading a local profile temporarily disables Menu and drops browser focus.
   // Restore it once this outing is ready, unless the player focused a control.
   if (current === generation && !tray.hidden && !exit.disabled &&
@@ -2240,6 +2342,11 @@ async function startSelected(selectedMode, hole, savedProfile) {
 }
 
 function leave({ next = 'home' } = {}) {
+  audioRequest++;
+  tutorialAudio.stop();
+  tutorialAudioMode = previewLesson = undefined;
+  previewHiddenRelease?.();
+  previewHiddenRelease = undefined;
   stopOutingClock();
   tutorial = false;
   campaignDayId = undefined;
@@ -2303,12 +2410,23 @@ picker.addEventListener('click', event => {
   } else if (choice) void startSelected(choice.dataset.mode);
 });
 exit.addEventListener('click', () => usesLinePhysics() ? openPause() : leave());
+document.addEventListener('visibilitychange', () => {
+  if (!audioTutorial()) return;
+  if (document.hidden) previewHiddenRelease ??= acquireSuspension();
+  else {
+    previewHiddenRelease?.();
+    previewHiddenRelease = undefined;
+    resumeTutorialAudio();
+  }
+});
 window.addEventListener('pagehide', () => {
+  if (audioTutorial()) tutorialAudio.stop();
   if (!clock) return;
   suspendedClock = outingElapsed();
   stopOutingClock();
 });
 window.addEventListener('pageshow', event => {
+  if (event.persisted && audioTutorial()) resumeTutorialAudio();
   if (event.persisted && suspendedClock !== undefined) startOutingClock(suspendedClock);
   suspendedClock = undefined;
 });
@@ -2334,7 +2452,7 @@ document.addEventListener('keydown', event => {
     if (slot && !slot.hidden && !slot.disabled) slot.click();
     return;
   }
-  if (Object.hasOwn(scrollKeys, event.key)) {
+  if (!audioTutorial() && Object.hasOwn(scrollKeys, event.key)) {
     const step = event.key.startsWith('Arrow') ? 48
       : event.key.startsWith('Page') ? tray.getBoundingClientRect().top * .85
       : document.documentElement.scrollHeight;
@@ -2677,6 +2795,17 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
       : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerOuting() ? anglerDepth() : undefined }) };
     if (current !== generation) return;
     ({ state, serverNow } = result);
+    if (audioTutorial()) {
+      if (state.stage === 'landed' && prior.stage !== 'landed') {
+        tutorialAudio.stop();
+        tutorialAudio.play('landed');
+      } else if (state.reaction === 'slipped-hook' && prior.stage === 'bite') {
+        tutorialAudio.play('miss');
+      } else if (state.fight) {
+        if (state.fight.remaining < prior.fight?.remaining) tutorialAudio.play('reel');
+        hearFight(state.fight);
+      }
+    }
     if (mode === 'campaign' && !anglerOuting()) {
       if (prior.stage === 'fight' && state.stage === 'fight' && (move === 'reel' || move === 'loosen')) {
         kickLine(move, reelEffort);
@@ -2702,7 +2831,27 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
     if (state.stage === 'missed' || (state.stage === 'done' && prior.stage !== 'landed')) swimAway();
     else if (state.index !== prior.index) placeFish();
     if (prior.stage === 'fight' && state.stage !== 'fight') outingTime.cancel(fightFrame);
-    if (state.stage === 'bite' && !state.hole) {
+    if (audioTutorial() && state.stage === 'bite' && prior.stage !== 'bite') {
+      tutorialAudio.play('jig');
+      stopDepthMotion();
+      cameraLag = 0;
+      target = campaignSwimmers.get(0);
+      if (target) {
+        campaignSwimmers.delete(0);
+        target.className = 'fishing-target is-biting';
+        target.dataset.candidate = '0';
+        const band = scenes[state.fish.depth].getBoundingClientRect();
+        const fish = target.getBoundingClientRect();
+        const water = lake.getBoundingClientRect();
+        campaignBiteAnchor = {
+          slot: 0, x: (fish.left + fish.width / 2 - water.left) / water.width,
+          depth: Math.min(1, Math.max(0, (fish.top + fish.height / 2 - band.top) / band.height)),
+        };
+      }
+      biteAt = appliedAt;
+      clearBite();
+      animateBite();
+    } else if (state.stage === 'bite' && !state.hole) {
       if (usesLinePhysics()) fishToLure();
       biteAt = token ? sentAt : appliedAt;
       clearBite();
@@ -2740,6 +2889,11 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
       reframeHookedFish();
     }
   }
+  if (audioTutorial() && state.stage === 'landed' && prior.stage !== 'landed') {
+    status.tabIndex = -1;
+    status.focus({ preventScroll: true });
+    return;
+  }
   if ((tutorial && ['landed', 'missed', 'done'].includes(state.stage)) || focused === action || (move === 'upgrade' && skillRow.hidden && practiceChoice.hidden)) focusPrimaryControl();
   if (focused === loosen) (loosen.disabled || loosen.hidden ? action : loosen).focus({ preventScroll: true });
 }
@@ -2765,6 +2919,7 @@ async function activatePrimary(reelEffort) {
   const startedBeforeMiss = jigActivation || fightActivation;
   jigActivation = fightActivation = false;
   if (startedBeforeMiss && (['missed', 'done'].includes(state.stage) || (state.hole && state.stage === 'bite'))) return;
+  if (audioTutorial() && state.stage === 'landed' && tutorialAudioMode === 'untimed') return startTimedCatch();
   if (tutorial && state.stage === 'landed') return finishTutorial();
   if (tutorial && ['missed', 'done'].includes(state.stage)) return begin('tutorial');
   if (failed || state.stage === 'done') {
@@ -2784,7 +2939,7 @@ async function activatePrimary(reelEffort) {
   return perform(move, move === 'jig' ? { lure } : {}, { reelEffort });
 }
 action.addEventListener('click', event => {
-  if (event.detail && !anglerOuting() && mode === 'campaign' && state?.stage === 'bite') return lureAction.focus({ preventScroll: true });
+  if (!audioTutorial() && event.detail && !anglerOuting() && mode === 'campaign' && state?.stage === 'bite') return lureAction.focus({ preventScroll: true });
   void activatePrimary();
 });
 campaignViewport.addEventListener('click', event => {
@@ -2872,7 +3027,100 @@ tutorialReplay.type = 'button';
 tutorialReplay.textContent = 'Replay tutorial';
 tutorialReplay.hidden = true;
 mapButton.after(tutorialReplay);
-tutorialReplay.addEventListener('click', () => { if (tutorial && !gameBlocked()) void begin('tutorial'); });
+tutorialReplay.addEventListener('click', () => {
+  if (!tutorial || gameBlocked()) return;
+  void begin('tutorial').then(focusPrimaryControl);
+});
+
+const reviewButton = document.createElement('button');
+reviewButton.type = 'button';
+reviewButton.textContent = 'Review sounds';
+reviewButton.hidden = true;
+tutorialReplay.after(reviewButton);
+
+const audioLesson = document.createElement('dialog');
+audioLesson.className = 'fishing-pause fishing-frame fishing-audio-lesson';
+audioLesson.setAttribute('aria-labelledby', 'audio-lesson-title');
+const examples = [
+  ['bite', 'Bite. Wait'], ['hook', 'Two clicks. Set the hook'],
+  ['slack', 'Slack. Reel in'], ['balanced', 'Balanced. Reel'],
+  ['tight', 'Tight. Loosen'], ['lift', 'At the hole. Pull up'],
+  ['miss', 'Missed hook. Try again'], ['landed', 'Splash. Fish landed'],
+];
+audioLesson.innerHTML = `<h2 id="audio-lesson-title" tabindex="-1">Learn the fishing sounds</h2>
+  <div class="fishing-audio-content"><p>Play each sound as often as you like. During practice, take your time and use the named fishing buttons. Use J to jig, R to hook or reel, and L to loosen on a keyboard.</p>
+  <div class="fishing-audio-examples">${examples.map(([key, label]) =>
+    `<button type="button" data-audio-example="${key}">${label}</button>`).join('')}</div>
+  <p><label><input type="checkbox" data-fishing-sound> Game sound</label></p>
+  <p><label>Lake ambience <select data-fishing-ambience><option value="standard">Standard</option>
+    <option value="quiet">Quiet</option><option value="off">Off</option></select></label></p>
+  <p role="status" data-audio-message></p></div>
+  <footer class="fishing-frame-footer"><button type="button" data-close-audio>Back to fishing</button></footer>`;
+tray.after(audioLesson);
+const soundCheck = audioLesson.querySelector('[data-fishing-sound]');
+const ambienceSelect = audioLesson.querySelector('[data-fishing-ambience]');
+const audioMessage = audioLesson.querySelector('[data-audio-message]');
+
+function resumeTutorialAudio() {
+  const request = ++audioRequest;
+  void tutorialAudio.unlock().then(ready => {
+    if (request !== audioRequest || !audioTutorial() || outingTime.suspended || tray.hidden) return;
+    if (ready && state?.stage !== 'landed') tutorialAudio.startLake();
+    updateTutorialAnnouncements();
+  });
+}
+
+function showSoundLesson(opener) {
+  reviewOpener = opener;
+  reviewRelease ??= acquireSuspension();
+  soundCheck.checked = audioSettings.sound;
+  ambienceSelect.value = audioSettings.ambience;
+  audioMessage.textContent = '';
+  audioLesson.querySelector('[data-close-audio]').textContent =
+    state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
+  audioLesson.showModal();
+  audioLesson.querySelector('h2').focus();
+}
+
+reviewButton.addEventListener('click', () => showSoundLesson(reviewButton));
+audioLesson.addEventListener('close', () => {
+  audioRequest++;
+  tutorialAudio.stop();
+  reviewRelease?.();
+  reviewRelease = undefined;
+  if (!tray.hidden) render();
+  if (reviewOpener !== action && !reviewOpener?.hidden) reviewOpener?.focus({ preventScroll: true });
+  else if (!tray.hidden) focusPrimaryControl();
+});
+audioLesson.querySelector('[data-close-audio]').addEventListener('click', () => {
+  void tutorialAudio.unlock();
+  audioLesson.close();
+});
+audioLesson.addEventListener('click', async event => {
+  const sample = event.target.closest('[data-audio-example]');
+  if (!sample) return;
+  const request = ++audioRequest;
+  const ready = await tutorialAudio.unlock();
+  if (request !== audioRequest || !audioLesson.open) return;
+  if (ready) {
+    audioMessage.textContent = '';
+    tutorialAudio.play(sample.dataset.audioExample, { preview: true });
+  } else {
+    audioMessage.textContent = audioSettings.sound ? 'Sound is unavailable. You can still practise with the text cues.' : 'Game sound is off.';
+  }
+});
+audioLesson.addEventListener('change', () => {
+  audioRequest++;
+  audioSettings.sound = soundCheck.checked;
+  audioSettings.ambience = ambienceSelect.value;
+  tutorialAudio.configure();
+  try { localStorage.setItem(audioSettingsKey, JSON.stringify(audioSettings)); } catch { /* Settings are optional. */ }
+});
+
+function startTimedCatch() {
+  previewLesson = 'timed';
+  return begin('tutorial').then(focusPrimaryControl);
+}
 
 function finishTutorial() {
   leave({ next: 'map' });
@@ -3034,6 +3282,10 @@ function renderCampaignSearch(eye) {
   }
   const jigInput = coarsePointer.matches ? 'Swipe up' : 'Scroll up';
   const depthInput = coarsePointer.matches ? 'Swipe' : 'Scroll';
+  if (audioTutorial()) {
+    setStatus(practiceError ?? (state.reaction === 'slipped-hook' ? 'Missed the hook. Choose Try again to jig.' : 'The jig is at the perch’s depth. Choose Jig, then listen.'));
+    return;
+  }
   const message = fish.some(swimmer => swimmer.mood === 'approach') ? 'It’s coming to the jig.'
     : fish.some(swimmer => swimmer.mood === 'away') ? 'It backed off. Try a different lure.'
       : state.reaction === 'slipped-hook' ? `It slipped the hook. ${jigInput} to jig again.`
