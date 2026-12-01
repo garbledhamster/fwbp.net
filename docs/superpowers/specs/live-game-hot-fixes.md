@@ -76,9 +76,9 @@ This is the maintained record for the next hot fixes. Add later feedback to the 
 
 Joe reported these four changes on December 1, 2026. The opening comparison uses the existing Campaign, Tutorial and Tackle Shop art. Exact ticket and release links are recorded below as work lands.
 
-| Live change | Implementation ticket |
-| --- | --- |
-| Full-screen outing board | [#42](https://github.com/garbledhamster/fwbp.net/issues/42) |
-| Painted captions and main-screen buttons | [#43](https://github.com/garbledhamster/fwbp.net/issues/43) |
-| Auger, fixed ice and shavings | [#44](https://github.com/garbledhamster/fwbp.net/issues/44) |
-| Available and collected rewards | [#45](https://github.com/garbledhamster/fwbp.net/issues/45) |
+| Live change | Implementation ticket | Numbered release |
+| --- | --- | --- |
+| Full-screen outing board | [#42](https://github.com/garbledhamster/fwbp.net/issues/42) | [v54](https://fwbp.net/v54/play/) |
+| Painted captions and main-screen buttons | [#43](https://github.com/garbledhamster/fwbp.net/issues/43) | [v54](https://fwbp.net/v54/play/) |
+| Auger, fixed ice and shavings | [#44](https://github.com/garbledhamster/fwbp.net/issues/44) | [v54](https://fwbp.net/v54/play/) |
+| Available and collected rewards | [#45](https://github.com/garbledhamster/fwbp.net/issues/45) | [v55](https://fwbp.net/v55/play/) |
