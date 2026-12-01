@@ -42,6 +42,8 @@ html:has(body[data-campaign-camera]), body[data-campaign-camera] {
 .fishing .lake[data-campaign-water] { padding-block-end: max(50svh, 160px); }
 .fishing .dive-actor[data-fish] { visibility: hidden; }
 .fishing-background-fish {
+  --swim-direction: -1;
+  --swim-reach: clamp(52px, 33vw, 455px);
   display: none;
   position: absolute;
   z-index: 0;
@@ -50,10 +52,34 @@ html:has(body[data-campaign-camera]), body[data-campaign-camera] {
   pointer-events: none;
   opacity: .54;
   filter: saturate(.55);
+  animation: lake-fish-pass var(--swim-time) ease-in-out var(--swim-delay) infinite;
 }
 body.fishing:has(.fishing-tray[data-line-physics]) .fishing-background-fish { display: block; }
-.fishing-background-fish svg { display: block; width: 100%; }
-.fishing-background-fish[data-facing-right] svg { scale: -1 1; }
+.fishing-background-fish[data-facing-right] { --swim-direction: 1; }
+.fishing-background-fish svg {
+  display: block;
+  width: 100%;
+  scale: calc(-1 * var(--swim-direction)) 1;
+  animation: lake-fish-turn var(--swim-time) ease-in-out var(--swim-delay) infinite;
+}
+@keyframes lake-fish-pass {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(calc(.52 * var(--swim-direction) * var(--swim-reach)), -9px); }
+  50% { transform: translate(calc(var(--swim-direction) * var(--swim-reach)), 4px); }
+  75% { transform: translate(calc(.48 * var(--swim-direction) * var(--swim-reach)), 11px); }
+}
+@keyframes lake-fish-turn {
+  3%, 46% { transform: scaleX(1); }
+  52%, 95% { transform: scaleX(-1); }
+  0%, 100% { transform: scaleX(0); }
+}
+body:has(dialog[open]) .fishing-background-fish,
+body:has(dialog[open]) .fishing-background-fish svg { animation-play-state: paused; }
+body[data-reduced] .fishing-background-fish,
+body[data-reduced] .fishing-background-fish svg { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fishing-background-fish, .fishing-background-fish svg { animation: none; }
+}
 .fishing-tray { position: fixed; z-index: 10; inset: auto 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); background: #102a2a; border-top: 1px solid var(--rule); box-shadow: 0 -8px 30px #05191960; }
 .fishing-tray-inner { max-width: 560px; margin: auto; display: grid; gap: 7px; }
 .fishing-row { display: flex; gap: 6px; align-items: center; }
@@ -84,35 +110,75 @@ body.fishing:has(.fishing-tray[data-line-physics]) .fishing-background-fish { di
   z-index: -1;
   overflow: clip;
   pointer-events: none;
-  background: #244740;
   --scene-art: url('../assets/fishing/lake/under-the-ice.webp');
+  --scene-sky: #d2adac;
+  --water-top-color: #3f552a;
+  --water-deep-color: #303f25;
+  --lakebed-dark: #34391f;
   --rim-fraction: .23;
   --rim-x: 50vw;
   --rim-y: 24svh;
+  --tray-height: 160px;
   --scene-width: max(100vw, min(125vw, 90svh), calc(2 * var(--rim-x)), calc(200vw - 2 * var(--rim-x)));
+  --scene-height: calc(var(--scene-width) * .666667);
   --paint-x: calc(var(--rim-x) - var(--scene-width) / 2);
-  --shore-height: max(calc(var(--scene-width) * .666667 * var(--rim-fraction)), calc(var(--rim-y) * .66));
-  /* Extend the original sky above the horizon when the camera follows the rim
-     into the middle of a portrait screen. Keep the painted shore in proportion. */
-  background-image: var(--scene-art);
-  background-repeat: no-repeat;
-  background-size: max(var(--scene-width), calc((var(--rim-y) - var(--shore-height) + 24px) * 14)) auto;
-  background-position: center top;
+  --shore-height: calc(var(--scene-height) * var(--rim-fraction));
+  --floor-width: max(var(--scene-width), 102svh);
+  --depth-to-bed: clamp(430px, calc(280px + 80svh), 1520px);
+  --bed-y: max(calc(100dvh - var(--tray-height) + 18px), calc(var(--rim-y) + var(--depth-to-bed)));
+  --bed-height: min(calc(var(--floor-width) * .40), max(0px, calc(var(--bed-y) - var(--rim-y))));
+  background:
+    radial-gradient(circle at 21px 14px, #f2e7b720 .5px, transparent 1.3px) 0 var(--rim-y) / 117px 107px,
+    radial-gradient(circle at 47px 33px, #bbf4ef13 .7px, transparent 1.5px) 0 var(--rim-y) / 149px 131px,
+    radial-gradient(ellipse 42vw 88svh at var(--rim-x) var(--rim-y), #d9d39321, transparent 78%),
+    linear-gradient(var(--scene-sky) var(--rim-y), var(--water-top-color) var(--rim-y),
+      var(--water-deep-color) min(calc(var(--rim-y) + 100svh), calc(var(--bed-y) - 95px)),
+      var(--water-deep-color) calc(var(--bed-y) - 95px),
+      var(--lakebed-dark) calc(var(--bed-y) - 12px));
 }
-.fishing-scenery[data-habitat="practice"] { --scene-art: url('../assets/fishing/lake/cutaway-midday.webp'); }
+.fishing-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(0px, var(--rim-y));
+  background: var(--scene-art) center top / max(var(--scene-width), calc(var(--rim-y) * 6.8)) auto no-repeat;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.fishing-scenery[data-habitat="practice"] {
+  --scene-art: url('../assets/fishing/lake/cutaway-midday.webp');
+  --scene-sky: #ded4d7;
+  --water-top-color: #4c654c;
+  --water-deep-color: #354b3a;
+  --lakebed-dark: #353c2c;
+}
 .fishing-scenery:is([data-habitat="shore"], [data-habitat="practice"]):is([data-light="dusk"], [data-light="night"]) {
   --scene-art: url('../assets/fishing/lake/cutaway-dusk.webp');
+  --scene-sky: #9e828d;
+  --water-top-color: #333d2d;
+  --water-deep-color: #252f27;
+  --lakebed-dark: #282d20;
 }
 .fishing .fishing-scenery[data-habitat="weed"] {
   --scene-art: url('../assets/fishing/lake/weed-edge.webp');
+  --scene-sky: #5689d3;
+  --water-top-color: #074751;
+  --water-deep-color: #062f38;
+  --lakebed-dark: #313929;
   --rim-fraction: .253;
 }
 .fishing .fishing-scenery[data-habitat="reef"] {
   --scene-art: url('../assets/fishing/lake/deep-reef.webp');
+  --scene-sky: #2b345d;
+  --water-top-color: #052f3c;
+  --water-deep-color: #041f31;
+  --lakebed-dark: #363830;
   --rim-fraction: .254;
 }
 .fishing .fishing-scenery[data-habitat="basin"] {
   --scene-art: url('../assets/fishing/lake/mille-lacs-deep-basin.webp');
+  --scene-sky: #888ab2;
+  --water-top-color: #074b59;
+  --water-deep-color: #05313e;
+  --lakebed-dark: #393229;
   --rim-fraction: .265;
 }
 .fishing-scenery[data-light="dusk"]:is([data-habitat="reef"], [data-habitat="basin"], [data-habitat="weed"]) { filter: brightness(.83) saturate(.85); }
@@ -121,22 +187,24 @@ body.fishing:has(.fishing-tray[data-line-physics]) .fishing-background-fish { di
   content: "";
   position: absolute;
   inset-inline: 0;
+  z-index: 1;
   background-image: var(--scene-art);
   background-repeat: no-repeat;
+  background-size: var(--scene-width) auto;
 }
 .fishing .fishing-scenery::before {
   top: calc(var(--rim-y) - var(--shore-height));
-  height: var(--shore-height);
-  mask-image: linear-gradient(transparent, #000 28%);
-  background-size: var(--scene-width) calc(100% / var(--rim-fraction));
+  height: calc(var(--shore-height) + var(--scene-height) * .39);
+  mask-image: linear-gradient(transparent, #000 16%, #000 62%, transparent);
   background-position: var(--paint-x) top;
 }
 .fishing .fishing-scenery::after {
-  /* Below the surface, pan through the painting as the player lowers the jig. */
-  top: clamp(-130svh, var(--rim-y), 100%);
-  bottom: 0;
-  background-size: var(--scene-width) calc(100% / (1 - var(--rim-fraction)));
-  background-position: var(--paint-x) bottom;
+  /* The lakebed and shore keep their shape. Only the water between them grows. */
+  top: calc(var(--bed-y) - var(--bed-height));
+  height: var(--bed-height);
+  mask-image: linear-gradient(transparent, #000 32%, #000 89%, transparent);
+  background-size: var(--floor-width) auto;
+  background-position: calc(var(--rim-x) - var(--floor-width) / 2) bottom;
 }
 body.fishing .dive-ceiling { transform: none !important; }
 .fishing-target {
@@ -380,8 +448,8 @@ body.fishing .dive-ceiling { transform: none !important; }
 }
 .fishing-line-path {
   fill: none;
-  stroke: #ffedbd;
-  stroke-width: 1.5;
+  stroke: var(--rig-line-color, #ffedbd);
+  stroke-width: var(--rig-line-width, 1.5);
   stroke-linecap: round;
 }
 .fishing-bite-ripple {
@@ -394,13 +462,15 @@ body.fishing .dive-ceiling { transform: none !important; }
   stroke: #fffde3;
   stroke-width: 1.5;
 }
-.fishing-line[data-line-cue="hook"] .fishing-line-path { stroke-width: 2.3; }
-.fishing-line:is([data-line-tight], [data-line-pull="reel"], [data-line-pull="surge"]) .fishing-line-path {
-  stroke: #ffda91;
-  stroke-width: 2.3;
+.fishing-line:is([data-line-cue="hook"], [data-line-tight], [data-line-pull="reel"], [data-line-pull="surge"]) .fishing-line-path {
+  stroke: var(--rig-pull-color, #ffda91);
+  stroke-width: calc(var(--rig-line-width, 1.5) + .65);
 }
-.fishing-line-rig use { fill: none; stroke: #ffedbd; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fishing-line-eye { fill: #f2ba58; stroke: #6a552c; stroke-width: .75; }
+.fishing-line-rig:not([data-bait="live-minnow"]) [data-rig-minnow] {
+  filter: grayscale(.83) saturate(.6);
+  opacity: .76;
+}
 .fishing-line-callout path { fill: none; stroke: #ffedbd; stroke-width: 1.4; }
 .fishing-line-callout text {
   fill: #fff1cf;
@@ -1821,8 +1891,6 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 body[data-reduced] .fishing-catch-popup .fishing-reward-art svg,
 body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: none; }
 
-.fishing-hook-fallback { fill: none; stroke: #ffedbd; stroke-width: 1.7; }
-.fishing-route:has(.campaign-scene[data-ready]) .fishing-hook-fallback { opacity: 0; }
 [data-angler-active] .fishing-tray-inner > .fishing-dialogue {
   grid-column: 1 / -1;
   display: block;

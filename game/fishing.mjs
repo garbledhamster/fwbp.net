@@ -9,6 +9,7 @@ import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=painted-fish';
 import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
+import { createRigAppearance } from './rig-appearance.mjs';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
@@ -49,14 +50,16 @@ const backgroundFish = {
   bottomfish: [['muskie', 76, 31], ['rock-bass', 22, 71]],
 };
 
-for (const band of water) {
-  for (const [id, x, y] of backgroundFish[band.dataset.dive] ?? []) {
+for (const [depth, band] of water.entries()) {
+  for (const [index, [id, x, y]] of (backgroundFish[band.dataset.dive] ?? []).entries()) {
     const fish = document.createElement('div');
     fish.className = 'fishing-background-fish';
     fish.setAttribute('aria-hidden', 'true');
     fish.toggleAttribute('data-facing-right', x < 50);
     fish.style.left = `${x}%`;
     fish.style.top = `${y}%`;
+    fish.style.setProperty('--swim-time', `${20 + (depth * 3 + index * 7) % 13}s`);
+    fish.style.setProperty('--swim-delay', `-${(depth * 5 + index * 12) % 23}s`);
     fish.innerHTML = illustratedFish(id, 'sprite');
     band.append(fish);
   }
@@ -69,6 +72,7 @@ const campaignViewport = lake.closest('.fishing-route');
 const scenery = document.createElement('div');
 scenery.className = 'fishing-scenery';
 scenery.setAttribute('aria-hidden', 'true');
+scenery.innerHTML = '<span class="fishing-sky"></span>';
 lake.before(scenery);
 const anglerMeter = document.createElement('div');
 anglerMeter.className = 'fishing-angler-meter';
@@ -345,18 +349,26 @@ const line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 line.classList.add('fishing-line');
 line.setAttribute('hidden', '');
 line.setAttribute('aria-hidden', 'true');
-line.innerHTML = `<path class="fishing-line-path"/><g class="fishing-line-rig">
-  <path class="fishing-hook-fallback" d="M0 0v7l3 2 3-2-1-3" hidden/>
+line.innerHTML = `<defs><linearGradient id="fishing-waxworm-light" x2="0" y2="1">
+  <stop stop-color="#fff5bf"/><stop offset=".55" stop-color="#e9b869"/><stop offset="1" stop-color="#be7838"/>
+</linearGradient></defs>
+<path class="fishing-line-path"/><g class="fishing-line-rig">
   <circle class="fishing-bite-ripple" hidden/><circle class="fishing-bite-flash" hidden/>
-  <use width="24" height="24"/><path data-rig-bait hidden d="M3 6q8 2 3 7t5 6" fill="none" stroke="#efc389" stroke-width="3"/><circle class="fishing-line-eye" r="2.6"/>
+  <image data-rig-art/>
+  <image data-rig-minnow href="./assets/fishing/tackle/minnow.webp" width="25" height="12" hidden/>
+  <g data-rig-waxworm hidden>
+    <path d="M-.5 1.3C1 5.5 3.5 9.2 7.7 8.7c3.4-.4 5-3.3 3.2-4.9-.8-.7-2 0-2.5 1-1 2-3.4.5-4.3-.7C2.7 2.1 2-.8.5-.4c-.8.2-1.3 1-.9 1.7Z"
+      fill="url(#fishing-waxworm-light)" stroke="#7e542d" stroke-width=".6"/>
+    <path d="m1.4 3.9 1.6-.8m.4 3.2 1.2-1.1m1.1 2.5.4-1.4m1.9 1.7-.2-1.5m2.3.4-.8-1"
+      stroke="#a37040" stroke-width=".7" fill="none"/>
+  </g><circle class="fishing-line-eye" r="1.5"/>
 </g><g class="fishing-line-callout" hidden>
   <path d="M-4 -3l-13 -12h-8"/><text x="-29" y="-12" text-anchor="end"></text>
 </g>`;
 lake.append(line);
-const linePath = line.querySelector('path');
-const lineRig = line.querySelector('g');
-const hookFallback = lineRig.querySelector('.fishing-hook-fallback');
-const lineLure = line.querySelector('use');
+const linePath = line.querySelector('.fishing-line-path');
+const lineRig = line.querySelector('.fishing-line-rig');
+const paintRig = createRigAppearance(line);
 const lineCallout = line.querySelector('.fishing-line-callout');
 const biteRipple = line.querySelector('.fishing-bite-ripple');
 const biteFlash = line.querySelector('.fishing-bite-flash');
@@ -1167,8 +1179,6 @@ const fishMouths = {
   perch: [16 / 172, 37 / 66], 'rock-bass': [8 / 160, 53 / 92], walleye: [14 / 172, 39 / 66],
   pike: [7 / 230, 42 / 72], smallmouth: [8 / 172, 48 / 80], muskie: [7 / 245, 42 / 72],
 };
-const lureEyes = { jig: [8, 3], spoon: [14, 3], minnow: [4, 12] };
-
 function mouthOffset(id, right) {
   const [x, y] = fishMouths[id];
   return [right ? 1 - x : x, y];
@@ -1377,26 +1387,23 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
   // Register the painted opening with the rig after the camera has moved.
   scenery.style.setProperty('--rim-x', `${water.left + x0}px`);
   scenery.style.setProperty('--rim-y', `${water.top + y0}px`);
-  linePath.setAttribute('d', lineShape(x0, y0, x, y, slack, fight));
+  scenery.style.setProperty('--tray-height', `${tray.offsetHeight}px`);
+  const facingRight = Boolean(fight && (anglerOuting()
+    ? Number(target.style.getPropertyValue('--fight-facing')) < 0
+    : target.hasAttribute('data-facing-right')));
+  const rig = paintRig(lure, tutorial ? undefined : run?.campaign, Boolean(fight), facingRight);
+  const lineEye = { x: x + rig.x, y: y + rig.y };
+  linePath.setAttribute('d', lineShape(x0, y0, lineEye.x, lineEye.y, slack, fight));
   if (campaignScene) {
     const viewport = campaignViewport.getBoundingClientRect();
     campaignScene.draw({
-      start: { x: x0, y: y0 }, eye: { x, y },
+      start: { x: x0, y: y0 }, eye: lineEye, style: rig.style,
       scrollX: viewport.left - water.left, scrollY: viewport.top - water.top,
-      bend: fight ? 0 : slack, linePull: fight?.feedback === 'reel',
-      attached: Boolean(fight), ready: state.stage === 'bite' && outingTime.dateNow() - biteAt >= state.window.from,
+      bend: fight ? 0 : slack, linePull: Boolean(fight?.tight || line.dataset.linePull),
+      ready: state.stage === 'bite' && outingTime.dateNow() - biteAt >= state.window.from,
     });
   }
   lineRig.setAttribute('transform', `translate(${x} ${y})`);
-  const [lureX, lureY] = lureEyes[lure];
-  const carriedBait = mode === 'campaign' && run?.campaign?.baits?.find(item => item.lure === lure);
-  lineRig.querySelector('[data-rig-bait]').toggleAttribute('hidden', !carriedBait || Boolean(eye));
-  lineRig.dataset.bait = carriedBait?.id ?? '';
-  lineLure.setAttribute('href', `./assets/tackle-icons.svg#${lure}`);
-  lineLure.setAttribute('x', -lureX);
-  lineLure.setAttribute('y', -lureY);
-  lineLure.toggleAttribute('hidden', Boolean(eye) && !(state.hole && state.stage === 'bite'));
-  hookFallback.toggleAttribute('hidden', !(anglerOuting() && fight));
   paintLineCue(cue);
   positionLineGestureMarker(water, x, y);
   const showHint = mode !== 'campaign' && fight && !fight.pullUp && eye.y >= 25 && eye.y < tray.getBoundingClientRect().top;
@@ -2246,7 +2253,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   render();
   if (anglerOuting()) {
     try {
-      const { mountCampaignScene } = await import('./campaign-scene.mjs');
+      const { mountCampaignScene } = await import('./campaign-scene.mjs?v=equipped-rig');
       if (current !== generation) return;
       campaignScene = mountCampaignScene(campaignViewport);
     } catch {
@@ -2272,7 +2279,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       if (current !== generation) return;
     }
     outingId ??= tutorial ? undefined : createSaveId();
-    const equipment = mode === 'campaign' ? profile : undefined;
+    const equipment = mode === 'campaign' && !tutorial ? profile : undefined;
     outingEquipment = equipment ? { ...equipment.equipped } : { line: 'starter-line', hook: 'starter-hook' };
     const equippedLine = shopItems.find(item => item.id === equipment?.equipped.line);
     const lineStrength = equippedLine?.strength;

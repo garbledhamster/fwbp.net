@@ -3,7 +3,8 @@ import { practicePage, withBrowser } from './browser-qa.mjs';
 
 async function fightGeometry(page) {
   return page.locator('.fishing-line-path').evaluate(path => {
-    const point = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const rig = document.querySelector('.fishing-line-rig[data-attached]');
+    const point = new DOMPoint().matrixTransform(rig.getScreenCTM());
     const start = path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
     const target = document.querySelector('.fishing-target');
     const fish = target.getBoundingClientRect();

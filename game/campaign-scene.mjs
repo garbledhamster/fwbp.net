@@ -31,28 +31,18 @@ export function mountCampaignScene(viewport) {
         painted = frame;
         rig.clear();
         if (!frame) return;
-        const { start, eye, bend, attached, ready, linePull, scrollX, scrollY } = frame;
+        const { start, eye, style, bend, ready, linePull, scrollX, scrollY } = frame;
         camera.setScroll(scrollX, scrollY);
-        const lineEye = attached ? { x: eye.x - 5, y: eye.y - 4 } : eye;
         const curve = new Phaser.Curves.QuadraticBezier(
           new Phaser.Math.Vector2(start.x, start.y),
           new Phaser.Math.Vector2(start.x + bend, start.y + (eye.y - start.y) * .72),
-          new Phaser.Math.Vector2(lineEye.x, lineEye.y),
+          new Phaser.Math.Vector2(eye.x, eye.y),
         );
-        rig.lineStyle(linePull ? 2.1 : 1.5, linePull ? 0xffdc91 : 0xffedbd);
+        const color = Number.parseInt((linePull ? style.pull : style.color).slice(1), 16);
+        rig.lineStyle(style.width + (linePull ? .65 : 0), color);
         rig.strokePoints(curve.getPoints(32), false);
-        rig.fillStyle(0xffd688).fillCircle(lineEye.x, lineEye.y, 2.4);
-        if (attached) {
-          // The shank starts at the line eye and the tip returns to the mouth.
-          rig.lineStyle(1.7, 0xffefc7);
-          rig.beginPath();
-          rig.moveTo(lineEye.x, lineEye.y);
-          rig.lineTo(eye.x - 5, eye.y + 3);
-          rig.lineTo(eye.x - 2, eye.y + 5);
-          rig.lineTo(eye.x + 1, eye.y + 3);
-          rig.lineTo(eye.x, eye.y);
-          rig.strokePath();
-        } else if (ready) {
+        rig.fillStyle(0xffd688).fillCircle(eye.x, eye.y, 1.5);
+        if (ready) {
           rig.lineStyle(2, 0xffd75b, .95).strokeCircle(eye.x, eye.y, 12);
         }
       },

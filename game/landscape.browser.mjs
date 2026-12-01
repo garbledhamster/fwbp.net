@@ -11,8 +11,8 @@ async function fightView(page) {
     const mouthX = facing ? .5 + (7 / 245 - .5) * Number(facing)
       : target.hasAttribute('data-facing-right') ? 238 / 245 : 7 / 245;
     const tray = document.querySelector('.fishing-tray').getBoundingClientRect();
-    const path = document.querySelector('.fishing-line-path');
-    const hook = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const rig = document.querySelector('.fishing-line-rig[data-attached]');
+    const hook = new DOMPoint().matrixTransform(rig.getScreenCTM());
     return {
       trayTop: tray.top,
       fishTop: fish.top,
