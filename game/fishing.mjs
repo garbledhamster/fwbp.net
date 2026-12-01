@@ -2,7 +2,7 @@ import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
 import { lureTip } from './species-catalog.mjs';
 import { openYourLake } from './collection.mjs?v=day-recap';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
@@ -2708,7 +2708,7 @@ async function saveLanding(current) {
   try {
     const location = mode === 'campaign' && state.hole
       ? { dayId: campaignDayId, cellId: state.hole.id, fishKey: state.activeFishKey } : {};
-    const result = await applyProfile({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, ...location });
+    const result = await saveLandingWithRecovery({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, ...location });
     if (current !== generation) return;
     if (['stale-day', 'hole-fish-gone'].includes(result.status)) {
       leave();
