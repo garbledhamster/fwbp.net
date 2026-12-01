@@ -3,7 +3,7 @@
 <!-- kal:overview
 Open the game on Bryan’s site and choose Start Game. The outing board should fill the screen. Bryan and the lake introduce the choices at the top, and short painted signs lead into the game below.
 
-This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof. Follow a yellow perch into the catch card and My Lake to see its matching full illustration. At the title screen Bryan should already look like he’s out fishing. The lake and its fishing areas need their own recognizable artwork.
+This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof. Follow a yellow perch into the catch card and My Lake to see its matching full illustration. At the title screen Bryan should already look like he’s out fishing. The lake and its fishing areas need their own recognizable artwork. At Choose an outing, Bryan works a short rod over the ice. Four painted scenes show what opens behind each sign. The brass corner studs should stay round as the signs change size.
 -->
 
 ## Problem Statement
@@ -25,7 +25,7 @@ Make the outing board fill the viewport, with a lake panorama across the top, il
 ## User Stories
 
 <!-- kal:section
-These eight stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake. The fifth describes the place the angler sees through the hole. The sixth follows one fish from the water to the angler’s collection. The seventh is the player’s first impression of Bryan before starting the game. The eighth is what changes visually when the angler chooses a different area.
+These ten stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake. The fifth describes the place the angler sees through the hole. The sixth follows one fish from the water to the angler’s collection. The seventh is the player’s first impression of Bryan before starting the game. The eighth is what changes visually when the angler chooses a different area. The final two cover activity-specific scenes and the corner hardware on resizable cards.
 -->
 
 1. As a desktop or phone player, I want the whole outing board to fit my screen so I can see the hero, the choices and the way back.
@@ -36,11 +36,13 @@ These eight stories name the player and the effect they should notice. The first
 6. As an angler, I want to recognize the fish approaching my lure and see the same markings in its catch illustration and saved record.
 7. As a player opening the game, I want to see Bryan out fishing in the same pose that welcomes me on the homepage.
 8. As a player moving between fishing areas, I want the shoreline and underwater habitat to show which lake and area I chose.
+9. As a player choosing an outing, I want to see Bryan fishing from head to boots and recognize each activity from its own illustration.
+10. As a player on a phone or desktop, I want brass fasteners to stay round when a card gets taller or wider.
 
 ## Implementation Decisions
 
 <!-- kal:section
-These decisions tell the implementer what the player will see. Joe supplied the layout and the bait-shop direction. Brush lettering is the first proposed treatment within that direction. The lake artwork already exists. Which painting appears should follow the hole the player chose. The compact and full fish artwork were designed as pairs, with the hook registered to each species’ mouth. The existing homepage hero is Bryan kneeling with the pike and jigging rod. The map already identifies deep basin and reef edge holes separately. Use those habitats when selecting the painting.
+These decisions tell the implementer what the player will see. Joe supplied the layout and the bait-shop direction. Brush lettering is the first proposed treatment within that direction. The lake artwork already exists. Which painting appears should follow the hole the player chose. The compact and full fish artwork were designed as pairs, with the hook registered to each species’ mouth. The existing homepage hero is Bryan kneeling with the pike and jigging rod. The map already identifies deep basin and reef edge holes separately. Use those habitats when selecting the painting. Reserve the lure-holding sticker for merchandise or site use. Give each outing button a scene that shows its destination, including Marnie in her own shop. Preserve the painted sign font Joe liked.
 -->
 
 - The full-screen layout applies to Choose an outing. Use one hero above the cards. Wide screens get four cards in a row. Portrait phones get two columns. Keep Back to site below the choices and all controls reachable in short landscape or enlarged text.
@@ -52,10 +54,14 @@ These decisions tell the implementer what the player will see. Joe supplied the 
 - Use the homepage hero artwork on the game title. Bryan is kneeling with a northern pike, rod and Five of Diamonds lure. Keep the face, rod and fish visible in the tent with room for the title, Start and Exit.
 - Each playable lake gets location-specific artwork. Within a lake use the actual selected habitat. For Mille Lacs, retain the shallow shore and weed edge, keep rock and gravel at the reef edge, and add a deep-basin painting with an open water column over a gently sloping mud flat. The Minnesota DNR habitat report describes these features at lake scale. The scene is an illustration of the habitat. Future lakes need their own researched art before release.
 
+- On Choose an outing, show a full-body fishing action with Bryan working a short ice rod. Remove the lure-holding close-up throughout the current game. Keep the established homepage pike avatar on the separate title screen.
+- Commission four individual thumbnails. Campaign shows a trip out onto Mille Lacs. Tutorial shows someone learning to jig and can carry into the lesson itself. Skills shows the angler developing a technique. Tackle shop shows Marnie behind her counter in one continuous illustration. Use this shop image inside the shop as well. Keep the approved Carter One lettering, the existing actions and their accessible names.
+- Scale the card and callout edges while keeping their painted brass fasteners proportional in resting, focused and pressed states.
+
 ## Testing Decisions
 
 <!-- kal:section
-Each ticket has one focused check through its normal screen. The menu check exercises size and navigation. Drilling and rewards are checked through their visible state changes. For the lake, follow the jig from the ice into the water and compare the actual scene with the source painting. For fish, check all six assets, then follow a catch through the actual screens. Check the title next to the homepage hero at phone and desktop sizes. Enter a reef and a basin from the map and compare them at depth.
+Each ticket has one focused check through its normal screen. The menu check exercises size and navigation. Drilling and rewards are checked through their visible state changes. For the lake, follow the jig from the ice into the water and compare the actual scene with the source painting. For fish, check all six assets, then follow a catch through the actual screens. Check the title next to the homepage hero at phone and desktop sizes. Enter a reef and a basin from the map and compare them at depth. Open the outing menu on desktop and phone, inspect Bryan from cap to boots and open each painted choice. Look at round studs on a tall card, a wide card and its callout.
 -->
 
 Open the game from the site. Check the board and buttons at desktop, portrait-phone and short landscape sizes and use the way back. Check that the lettering loads, its captions fit and Practice is discoverable. Turn the drill, observe the cut, then enter the hole. Check the reduced-motion state. Open an earned reward, collect it and reopen it. The balance must increase once and the receipt must persist. Enter the three public modes through Play. On desktop and a portrait phone, check the painted opening and the view after lowering the lure. Verify the weed and reef locations load their distinct paintings, the current light remains legible, and fish, line and controls stay usable. Check both images of every catchable species. Hook and land a painted fish, compare the mouth and lure, and open its catch card, My Lake and Day Recap on desktop and phone. Open the title from Play, verify it uses the homepage hero and choose Start. Confirm the name and actions fit beside the illustration. Enter one reef-edge hole and one deep-basin hole on Mille Lacs. Verify distinct art, the reachable jig and the single ice opening.
@@ -75,6 +81,14 @@ This boundary keeps the batch small. It covers the appearance of the drill and r
 -->
 
 New game modes, changes to drilling difficulty or coin payouts, and a redesign of the rest of Bryan’s site belong to separate requests. The lake change uses the existing game, its fish, tackle, camera controls and save rules.
+
+## Outing artwork correction · December 1
+
+<!-- kal:section
+Joe’s first screenshot identifies the lure-holding sticker. The second shows a dark square around Marnie and brass studs pulled into long shapes in the corners. This revision follows each correction from the menu into the lesson and shop that the buttons open.
+-->
+
+The title screenshot shows v53. The v58 title already uses Bryan kneeling with a pike, while the outing header, Tutorial card and lesson still show the close-up. Remove that sticker from every current game placement. The full-body outing pose should show jigging in action. Use individually generated art for Campaign, Tutorial, Skills and Tackle shop. Keep any historical numbered release intact. At desktop, portrait-phone and short-landscape sizes, check the entire hero figure, distinct thumbnails, caption fit and corner fasteners. Confirm each choice opens its existing destination.
 
 ## Further Notes
 
