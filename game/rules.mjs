@@ -266,11 +266,11 @@ export function start(now, random = Math.random, lake = 'mille-lacs', { practice
 
 export function startTutorial(now, audioMode) {
   // Predictable reeling keeps the Campaign lesson repeatable.
-  const run = start(now, () => .95, 'mille-lacs', {
+  const run = start(now, () => audioMode ? .5 : .95, 'mille-lacs', {
     campaign: {
       tutorial: true,
       tutorialAudio: audioMode,
-      anglerRanks: { line: 0, rhythm: 0, hook: 0 },
+      ...(!audioMode && { anglerRanks: { line: 0, rhythm: 0, hook: 0 } }),
       hole: { id: 'tutorial', area: starterArea, depthFt: 10, habitat: 'Weed edge' },
       roster: [{ key: 'tutorial:perch', speciesId: 'perch', lane: 1, sizeRoll: .4, colorRoll: 0 }],
     },
