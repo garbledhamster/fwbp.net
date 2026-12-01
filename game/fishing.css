@@ -1144,7 +1144,14 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing-map-note, .fishing-map small { font-size: .8rem; line-height: 1.5; }
 .fishing-auger-scene { display: flex; align-items: end; justify-content: center; height: 210px; background: url('../assets/fishing/mille-lacs-dawn.webp') center/cover; border-radius: 8px; }
 .fishing-auger-scene img { width: 150px; height: 180px; object-fit: contain; }
-.fishing-auger-scene svg { width: 130px; height: 180px; transform: translateY(var(--auger-depth, 0px)) rotate(var(--auger-turn, 0deg)); transition: transform .12s; }
+.fishing-auger-scene svg { width: 130px; height: 180px; overflow: visible; }
+.fishing-auger-scene .auger-tool { transform-origin: 76px 27px; transform: translateY(var(--auger-depth, 0px)) rotate(var(--auger-turn, 0deg)); transition: transform .12s; }
+.fishing-auger-scene .shaving-one { opacity: clamp(0, calc(var(--drill-progress, 0) * 5), 1); }
+.fishing-auger-scene .shaving-two { opacity: clamp(0, calc((var(--drill-progress, 0) - .3) * 5), 1); }
+.fishing-auger-scene .shaving-three { opacity: clamp(0, calc((var(--drill-progress, 0) - .6) * 5), 1); }
+@media (prefers-reduced-motion: reduce) {
+ .fishing-auger-scene .auger-tool { transition: none; }
+}
 .fishing-drill progress { width: 100%; height: 24px; margin-top: 18px; accent-color: #78dce9; }
 @media (min-width: 601px) and (min-height: 540px) {
  .fishing-map-layout { grid-template-columns: minmax(0, min(490px, 62dvh, 64%)) minmax(0, 1fr); }

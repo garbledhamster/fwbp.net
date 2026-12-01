@@ -76,7 +76,19 @@ drill.className = 'fishing-picker fishing-drill';
 drill.setAttribute('aria-labelledby', 'drill-title');
 drill.innerHTML = `<h2 id="drill-title">Drill the hole</h2><p data-drill-hole></p>
   <div class="fishing-auger-scene"><img src="./assets/branding/bryan-front-facing.webp" alt="Bryan beside the auger">
-  <svg viewBox="0 0 160 180" role="img" aria-label="Hand auger opening the ice"><path d="M35 27H115V43M76 27V153" stroke="#e2bc77" stroke-width="10" fill="none"/><path class="auger-bit" d="M58 62Q105 72 58 88Q105 98 58 114Q105 124 66 145" stroke="#9bdce4" stroke-width="12" fill="none"/><ellipse cx="76" cy="158" rx="55" ry="13" fill="#102d3d" stroke="#dceff0" stroke-width="6"/></svg></div>
+  <svg viewBox="0 0 160 180" role="img" aria-label="Hand auger cutting through the ice">
+    <ellipse cx="76" cy="158" rx="65" ry="16" fill="#d9f3f2"/>
+    <ellipse cx="76" cy="158" rx="40" ry="9" fill="#102d3d" stroke="#a7d9e1" stroke-width="4"/>
+    <g class="auger-tool">
+      <path d="M35 27H115V43M76 27V153" stroke="#e2bc77" stroke-width="10" fill="none"/>
+      <path d="M58 62Q105 72 58 88Q105 98 58 114Q105 124 66 145" stroke="#9bdce4" stroke-width="12" fill="none"/>
+    </g>
+    <g class="auger-shavings" fill="#fff" stroke="#9bdce4" stroke-width="1.5">
+      <path class="shaving-one" d="M27 157l-10-5 12-2 6 4z M118 153l8-6 9 4-9 4z"/>
+      <path class="shaving-two" d="M20 164l-11-2 8-6 12 4z M123 164l8-6 12 3-7 4z"/>
+      <path class="shaving-three" d="M34 169l-10-4 9-4 10 4z M108 169l10-7 11 5-9 4z"/>
+    </g>
+  </svg></div>
   <progress value="0" aria-label="Drilling progress"></progress><p data-drill-progress role="status"></p>
   <p data-map-message role="status"></p>
   <div class="fishing-map-actions"><button type="button" data-drill-turn>Drill · press repeatedly</button><button type="button" data-drill-skip>Skip drilling</button><button type="button" data-drill-back>Back to map</button></div>`;
@@ -333,6 +345,7 @@ function showDrillProgress() {
   drill.querySelector('progress').value = turns;
   drill.querySelector('[data-drill-progress]').textContent = `${turns} of ${requiredTurns} turns`;
   drill.style.setProperty('--auger-turn', `${turns === 0 ? 0 : turns % 2 ? 12 : -12}deg`);
+  drill.style.setProperty('--drill-progress', String(turns / requiredTurns));
   drill.style.setProperty('--auger-depth', `${8 * turns / requiredTurns}px`);
 }
 drill.querySelector('[data-drill-turn]').onclick = () => {
