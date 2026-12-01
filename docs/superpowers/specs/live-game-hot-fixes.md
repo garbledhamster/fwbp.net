@@ -143,6 +143,21 @@ Joe selected independent reviewers and all three rosters. The three separate cha
 
 The numbered releases are [v61 at ea324d1](https://github.com/garbledhamster/fwbp.net/actions/runs/46739518856) and [v62 at 4ade5ce](https://github.com/garbledhamster/fwbp.net/actions/runs/46739801431). [Public Play](https://fwbp.net/play/) served v62 at verification. Root and archived styles matched the released source. The checks used browser viewports, touch emulation and keyboard. They did not establish physical phone safe-area behavior or screen-reader coverage.
 
+## Underwater motion, depth and equipped rig · December 1
+
+<!-- kal:section
+Joe likes following the lure down and wants the bottom view to keep the detail it has now. The fish behind the one you are pursuing should move through the water on their own. When you equip new tackle, look at the end of the line in the next Campaign outing. The visible hook, bait and line should match what you brought.
+-->
+
+Joe’s live-play feedback establishes three independently checkable corrections under Builder E088-D57F.
+
+- **F63-1 · Background fish.** The compact species paintings are placed as fixed decorations in the depth bands. Give them slow, staggered passes, small depth changes and turns. Keep them dimmer than the active fish and out of input and encounter rules. Honor reduced motion and pause.
+- **F63-2 · Depth painting.** In the v62 D2 phone run, the underwater portion changed from 541 to 1,512 CSS px high at a constant painted width of 487.5 px. At the bottom, the original 3:2 painting is drawn about 6.3 times taller than its natural height for that width. Keep the shore and lakebed at their painted aspect ratio and blend them into a water column that has room for the camera to descend. The existing Phaser camera already follows the rig. A bigger copy of the same painting would still stretch under the old rule. A purpose-painted taller habitat can be considered if any composition needs more distinct layers after this correction. Compare surface, midwater and deepest frames on portrait, desktop and short landscape. Keep the rim on the rig, the distinct habitat and light from the original assets, and a visible floor at the end of the descent.
+- **F63-3 · Equipped rig.** The SVG renders an outline lure and a generic bait mark while the Phaser renderer uses one line and hook appearance. Use the active outing’s starter, stronger or pro line, compatible painted hook or lure and carried bait. Reuse the shop’s painted jigs and hooks. Create a small single-waxworm sprite where the current image shows its tin. Standard Minnow and carried Live minnow must be visually distinguishable. Render starter tackle in Practice and preserve the existing rules that queued equipment applies on the next Campaign outing and specialty hooks apply to their matching lure.
+- **Acceptance.** Enter the actual game, watch the background fish while holding the camera still, pause and check reduced motion. Capture a side-by-side depth sequence and confirm the water painting uses natural proportions, the fixed line origin remains registered and the lakebed stays visible. Compare starter and upgraded rigs, including waxworm Jig, live Minnow and Spoon. Verify the current and queued loadouts, the rig’s attachment through a fight, and the SVG fallback. Confirm each verified change through public Play. v62 is the recovery reference.
+
+[MDN background sizing](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/background-size) explains preserving an image’s intrinsic proportions. [Phaser cameras](https://docs.phaser.io/phaser/concepts/cameras) explains moving a camera through separate world objects. [Reduced-motion media query](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion) informs the ambient motion check.
+
 ## Further Notes
 
 <!-- kal:section
