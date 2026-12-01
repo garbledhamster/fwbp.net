@@ -96,7 +96,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
   const content = dialog.querySelector('[data-content]');
   const back = dialog.querySelector('[data-back]');
   const wallet = dialog.querySelector('[data-lake-wallet]');
-  let profile, active = true, cardOpener, request = 0, rewardSaving = false;
+  let profile, active = true, cardOpener, request = 0, rewardSaving = false, savingPanel;
   const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
   const syncWallet = () => { wallet.textContent = coins(profile.coins); };
   const refreshRewards = () => {
@@ -109,8 +109,10 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       const reward = profile.fishRewards?.[fishReward.dataset.fishReward];
       fishReward.querySelector('[data-reward-summary]').textContent = reward?.coins
         ? `${coins(reward.coins)} to collect${reward.discovery ? ' · Includes first catch bonus' : ''}`
-        : fishReward.dataset.claimedCoins ? `${coins(Number(fishReward.dataset.claimedCoins))} collected.` : 'Reward collected';
-      fishReward.querySelector('[data-collect-fish]').disabled = rewardSaving || !reward?.coins;
+        : fishReward.dataset.claimedCoins ? `${coins(Number(fishReward.dataset.claimedCoins))} collected.` : reward ? 'Reward collected.' : 'No Campaign reward yet.';
+      const button = fishReward.querySelector('[data-collect-fish]');
+      button.disabled = rewardSaving || !reward?.coins;
+      button.textContent = savingPanel === fishReward ? 'Collecting…' : reward?.coins ? 'Collect Reward' : reward ? 'Collected' : 'No reward';
     }
     const questReward = content.querySelector('[data-quest-reward]');
     if (questReward) {
@@ -118,7 +120,9 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       questReward.querySelector('[data-reward-summary]').textContent = quest.claimed
         ? `Catch two yellow perch · ${coins(quest.coins)} collected`
         : `Catch two yellow perch in Campaign · ${quest.count}/${quest.target} · ${coins(quest.coins)}`;
-      questReward.querySelector('[data-collect-quest]').disabled = rewardSaving || quest.claimed || quest.count < quest.target;
+      const button = questReward.querySelector('[data-collect-quest]');
+      button.disabled = rewardSaving || quest.claimed || quest.count < quest.target;
+      button.textContent = savingPanel === questReward ? 'Collecting…' : quest.claimed ? 'Collected' : 'Collect Quest Reward';
     }
   };
   const collectReward = async (panel, command) => {
@@ -128,6 +132,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
     const button = panel.querySelector('button');
     const restoreFocus = document.activeElement === button;
     rewardSaving = true;
+    savingPanel = panel;
     refreshRewards();
     notice.textContent = '';
     try {
@@ -143,6 +148,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       notice.textContent = 'Couldn’t collect this reward. Try again.';
     } finally {
       rewardSaving = false;
+      savingPanel = undefined;
       if (active) {
         syncWallet();
         refreshRewards();
@@ -156,7 +162,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
     cardOpener = dialog.querySelector(`[data-species="${id}"]`);
     back.hidden = false;
     fillSpeciesCard(content, id, { profile, onChange: saved => { profile = saved; }, showCatchSpots: true });
-    if (profile.fishRewards?.[id]) {
+    if (profile.caughtSpecies.includes(id)) {
       const reward = document.createElement('section');
       reward.className = 'collection-reward';
       reward.dataset.fishReward = id;

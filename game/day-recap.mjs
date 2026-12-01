@@ -47,6 +47,7 @@ let profile;
 let catches = [];
 let selection;
 let saving = false;
+let collectingReward = false;
 let tallyFrame;
 
 function fishArt(entry) {
@@ -80,7 +81,7 @@ function renderCatch() {
     return row;
   }));
   claim.disabled = saving || entry.claimed || !entry.coins;
-  claim.textContent = entry.claimed ? `${coins(entry.coins)} collected` : `Collect ${coins(entry.coins)}`;
+  claim.textContent = collectingReward ? 'Collecting…' : entry.claimed ? `${coins(entry.coins)} collected` : entry.coins ? `Collect ${coins(entry.coins)}` : 'No reward';
 }
 
 function render(saved, { keepTotal = false } = {}) {
@@ -182,6 +183,7 @@ recap.addEventListener('click', async event => {
   if (control !== claim && !control.hasAttribute('data-recap-next')) return;
   status.textContent = '';
   const collecting = control === claim;
+  collectingReward = collecting;
   setSaving(true);
   try {
     const result = await applyProfile(collecting
@@ -199,6 +201,7 @@ recap.addEventListener('click', async event => {
   } catch {
     status.textContent = collecting ? 'Couldn’t collect this reward. Try again.' : 'Couldn’t start the next day. Try again.';
   } finally {
+    collectingReward = false;
     setSaving(false);
     if (recap.open) (control.disabled ? status : control).focus({ preventScroll: true });
   }
