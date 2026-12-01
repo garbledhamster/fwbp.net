@@ -1,4 +1,4 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=day-recap';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=web-1.0';
 import { collectibleSpecies } from './species-catalog.mjs';
 import { spriteHref } from './lake-sprites.mjs';
 

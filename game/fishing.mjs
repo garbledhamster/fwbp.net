@@ -1,10 +1,10 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mobile-map';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=web-1.0';
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=web-1.0';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=web-1.0';
 import { lureTip } from './species-catalog.mjs';
-import { openYourLake } from './collection.mjs?v=day-recap';
+import { openYourLake } from './collection.mjs?v=web-1.0';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { spriteHref } from './lake-sprites.mjs';
 import { createSaveId } from './save-id.mjs';
@@ -68,7 +68,7 @@ for (const band of water) {
 }
 const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)?.[1]
   ?? document.querySelector('meta[name="fishing-build"]')?.content;
-const versionMark = buildVersion ? `<small class="fishing-version">Build ${buildVersion}</small>` : '';
+const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · Build ${buildVersion}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');
 const anglerMeter = document.createElement('div');

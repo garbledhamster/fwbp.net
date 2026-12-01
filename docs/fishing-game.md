@@ -1,6 +1,6 @@
 # Ice Fishing with Bryan
 
-Choose **Go ice fishing with Bryan** in the site navigation to open the title screen. Hover, focus with the keyboard, or press and hold on a phone to read about the game. It is free to play, and each outing gives you a chance to learn the terms and try a different spot on the Mille Lacs map. Play a round between bites on the ice or after you get home. **Start Game** opens the existing outing picker, where you can choose Tutorial with Bryan, Campaign, Practice or Ranked when available. **Exit Game** or Escape closes the title screen and returns focus to the site control that opened it. The ice hole on the homepage also opens the title screen. The view moves into the hole and carries the same artwork into the menu. With reduced motion enabled, the menu opens directly. The title screen opens before an outing begins.
+Choose **Go ice fishing with Bryan** in the site navigation to open the title screen. Hover, focus with the keyboard, or press and hold on a phone to read about the game. It is free to play, and each outing gives you a chance to learn the terms and try a different spot on the Mille Lacs map. Play a round between bites on the ice or after you get home. **Start Game** opens the outing picker. Choose **Tutorial** to fish with Bryan or open solo **Practice**. Choose **Campaign** for the full Mille Lacs challenge. **Exit Game** or Escape closes the title screen and returns focus to the site control that opened it. The ice hole on the homepage also opens the title screen. The view moves into the hole and carries the same artwork into the menu. With reduced motion enabled, the menu opens directly. The title screen opens before an outing begins.
 
 Once you choose an outing, you fish in the lake beneath the site. The site content gives way to open water. A fixed line hangs from the ice hole, and the lure bounces up and down when you jig. Watch how the fish responds to learn which lure works. The catch log records the pairing after you land it. After a Campaign or Practice catch saves, choose **Next fish** or **My Lake**. Bryan’s matching videos open on YouTube. Closing My Lake returns to the same catch and outing. A failed save offers **Save catch** before these next steps become available.
 
@@ -22,7 +22,7 @@ Start at the ice hole and look for a fish. Pick one of three lures, jig, and wai
 
 The smaller fish fill the background. In Campaign, the larger fish patrol the hole at different depths. In Practice, look for the fish with the small diamond above it.
 
-Each outing has six encounters. Common fish give you 30 seconds, Uncommon fish 25 seconds, and Rare fish 20 seconds. Practice and Ranked start the countdown when the fish arrives. Campaign starts it on the first bite. If time runs out, the fish swims away. It counts as one encounter and earns zero points and XP. You can leave at any time or start another outing when you finish.
+Each outing starts with six encounters. In Campaign, you can change holes freely until your first jig. That jig uses an attempt and starts a 30-second search. Leaving after the jig uses the same attempt. In Practice and Ranked, the countdown starts when the fish arrives. Common fish give you 30 seconds, Uncommon fish 25 seconds, and Rare fish 20 seconds. If time runs out, the fish swims away. It counts as one encounter and earns zero points and XP. You can leave at any time or start another outing when you finish.
 
 ## Architecture
 
@@ -61,7 +61,7 @@ Each fish has a length and grade. Trophy and record lengths score more. A rare g
 
 ### Ranked deployment
 
-The dedicated [Firebase project](https://console.firebase.google.com/project/fwbp-fishing-game/overview) is active. Enable Blaze and provision a Firestore database in the project's US region. Configure Firestore TTL on `expireAt` for `fishingRuns` and `fishingStarts` before opening ranked play. Install the dependencies in `functions` and deploy with `npx -y firebase-tools@latest deploy --project fwbp-fishing-game --only firestore:rules,functions`. The predeploy hook copies the shared rules into the upload. Smoke-test the function and then add a `fishing-api` meta tag to the site pointing to the verified HTTPS endpoint. Site releases without the tag offer practice. Account access can be managed in the project's Users and permissions settings.
+The dedicated [Firebase project](https://console.firebase.google.com/project/fwbp-fishing-game/overview) is active. Enable Blaze and provision a Firestore database in the project's US region. Configure Firestore TTL on `expireAt` for `fishingRuns` and `fishingStarts` before opening ranked play. Install the dependencies in `functions` and deploy with `npx -y firebase-tools@latest deploy --project fwbp-fishing-game --only firestore:rules,functions`. The predeploy hook copies the shared rules into the upload. Smoke-test the function and then add a `fishing-api` meta tag to the site pointing to the verified HTTPS endpoint. The public game offers Tutorial, Campaign and Practice. Account access can be managed in the project's Users and permissions settings.
 
 ### Level-up celebration
 
@@ -83,11 +83,11 @@ In Practice, a wrong lure makes the fish back away. Rare fish leave after two wr
 
 Lower the jig to the perch’s depth by dragging, scrolling, or using the arrow keys. Tap or click the water, or press **J**, to jig. Wait for Bryan’s hook cue, then tap, click, or press **R**. Keep using the same input to reel. The perch takes line when you stop.
 
-The lesson gives you a longer hook window. Jig again after a missed hook, or choose **Retry tutorial** if the perch gets away. After landing it, open the Campaign map or replay the lesson. Tutorial catches and time stay out of your Campaign save.
+The lesson gives you a longer hook window. Jig again after a missed hook, or choose **Retry tutorial** if the perch gets away. After landing it, replay the lesson or start Campaign. Bryan gives you a depth clue and two real holes to choose from. You can also open the full map. Tutorial catches and time stay out of your Campaign save.
 
 ### Campaign
 
-Choose **Campaign** from the title screen. Pick a spot on Mille Lacs and claim the free game permit the first time you fish. Drag the jig up or down to the fish’s depth. On a phone, flick to move farther. The mouse wheel also moves the jig. The camera follows the hook.
+Choose **Start Game**, then **Campaign**. Land a yellow perch, a northern pike and a walleye in that order to finish Bryan’s challenge. You can keep fishing and adding to My Lake afterward. Pick a spot on Mille Lacs and claim the free game permit the first time you fish. Drag the jig up or down to the fish’s depth. On a phone, flick to move farther. The mouse wheel also moves the jig. The camera follows the hook.
 
 Tap the water to make the jig hop. When Bryan says **Tap to hook!**, tap again. The hook accepts a tap up to 220 ms early. Keep tapping to reel in the fish. The blue meter holds steady, red gives line back, and green reels in. When you pause, the fish takes line. Larger and deeper fish can run farther. Stronger line reduces the amount of line a running fish takes. Specialist hooks and carried bait give the matching lure more time to set the hook.
 
