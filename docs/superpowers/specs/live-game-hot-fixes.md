@@ -162,6 +162,31 @@ Joe’s live-play feedback establishes three independently checkable corrections
 
 **Depth review decision.** Keep the current Phaser 4.2.1 camera and game rules. A larger copy with the same aspect ratio has more pixels but the old sizing still distorts it. New art can be composed as separate shore, underwater distance and foreground passes if a future lake needs more scenery between the surface and bed. Keep that decision with the evidence from the specific lake.
 
+## Game layout, dialogue and settings · December 1
+
+<!-- kal:section
+
+This section turns the screenshot and Joe’s playthrough into screen roles. On the lake, look to the top left for the hole, to the top right for Menu and Move hole, beside Bryan for a short tip, and to the bottom for tackle and the numbers you use while fishing. On the map, the selected hole’s card belongs beside the map when there’s room, or directly below it in portrait.
+
+Open Gear from the lake to see what is actually on the rod today. Open Settings from the outing board or Pause for sound and save options. Cheats mark the current save permanently. Starting over is the way to return to a clean game, and it asks for confirmation.
+
+-->
+
+**Feedback and purpose.** Joe’s v63 screenshot and playthrough show small controls against the large lake, utility buttons inside the fishing tray, a hard-to-find Back action, a Campaign map and inspector without a shared alignment, and Bryan’s text mixed into the HUD. The previous visual pass checked line, lure and scenery registration. It did not verify a consistent layout for commands, dialogue and navigation in every orientation.
+
+**Requirements and acceptance**
+
+1. **Layout and Back.** Use a consistent upper-left Back on primary menu destinations. On Campaign’s map, align the chart and hole inspector at the same top edge in landscape. Stack them in portrait with a fixed action dock. Button targets and their artwork scale substantially from normal desktop to large Mac CSS viewports. Verify at 320 × 568, 568 × 320, 1440 × 900 and 2560 × 1440 and after rotation while a screen is open.
+2. **Fishing interface.** Anchor location and outing progress upper left and Menu, Move hole and Gear upper right. Keep the bottom dock for lure, reel and immediate state. Show wallet and icon-labeled skill ranks, with secondary hole observations in the location area. Keep Campaign, Tutorial, and Practice’s mode-specific actions available at the smallest size.
+3. **Bryan.** Separate his portrait and illustrated speech bubble from the action dock. Show at most about 15 words per page and four rendered lines. Use a small continuation chevron with a still reduced-motion state. Allow touch/keyboard paging and keep the next action independent. Keep immediate hook or reel cues timely and audible where enabled.
+4. **Equipment.** Gear opens directly from the lake and shows the current line, compatible hook, selected lure and bait alongside the existing owned inventory and next-Campaign loadout. Use normal Resume and focus restoration. Preserve current-outing equipment snapshots.
+5. **Settings and cheats.** Settings is reachable from outings and Pause. Keep sound and ambience controls and the sound lesson under Settings. Confirm Start over before resetting local game progress and tutorial flags. Keep sound preferences. Once cheats are enabled, persist the mark for that save. Include Instant catch after a bite, Easy reel, Faster reel, Hold to reel, Unlimited coins, and Unlock all gear. Apply the assists to Campaign. Keep Tutorial instruction and solo Practice rules intact. Never expose developer fixtures or publish any score from a cheat-marked save. A fresh save restores normal rules. Leaderboards remain future work.
+6. **Painted components.** Reuse the game’s generated frame art and painted lettering. Fit the frame with preserved corners. Use separately cropped generated material faces and real equipment sprites for tackle, including visible changes for Waxworm and Live Minnow. Give Menu, Move hole and Gear recognizable icons. Verify legibility, focus, selected state and touch. Keep the underlying control labels as real text.
+
+**Implementation decisions.** Joe specified the functional destinations. The proposed default top-left Back and the compact two-area lake HUD apply across modes and keep the lake view open. Cheat assist switches can be adjusted once enabled, while the cheat mark stays on the save. Unlimited coins cover shop purchases, and Unlock all gear grants ownership so the player still gets to choose their loadout. In a Campaign already in progress, equipment changes still carry into the next outing. Shared layout primitives and breakpoint-specific reflow avoid a separate viewport renderer.
+
+**Evidence and methods.** Use the real Play entry and existing modal and save paths. Test chart/inspector alignment, Back and focus, actual large-screen button dimensions, workflow rotation, dialogue pagination, current versus next tackle, the reset confirmation and the permanent cheat flag. CSS proportional sizing and native modal focus already fit the DOM interface. [Chrome layout guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/css/css-layout) · [Native dialog](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog).
+
 ## Further Notes
 
 <!-- kal:section
