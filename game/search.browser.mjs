@@ -84,6 +84,10 @@ async function checkDesktop(browser) {
   assert.ok(await scrollY(page) < below, 'find the third fish by scrolling back up');
   await page.keyboard.press('Escape');
   await press(page.locator('.fishing-pause').getByRole('button', { name: 'Leave outing', exact: true }));
+  const tutorial = page.getByRole('dialog', { name: 'Tutorial', exact: true });
+  await press(tutorial.getByRole('button', { name: 'Back to outings' }), 'Enter');
+  const outings = page.getByRole('dialog', { name: 'Choose an outing' });
+  await press(outings.getByRole('button', { name: 'Back to the site' }), 'Enter');
   await page.waitForTimeout(400); // Let any native PageUp animation finish.
   assert.equal(await scrollY(page), saved, 'exit restores the site scroll position');
   assert.equal(await launch.evaluate(el => el === document.activeElement), true);
