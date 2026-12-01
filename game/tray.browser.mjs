@@ -101,6 +101,20 @@ async function checkTray(browser, mobile) {
   const slots = await Promise.all(['Jig', 'Spoon', 'Minnow'].map(name =>
     tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name, exact: true }).boundingBox()));
   assert.ok(slots.every(slot => slot && slot.width >= 44 && slot.height >= 44 && slot.x + slot.width <= box.x + box.width));
+  const lureContents = await tray.locator('[data-lure]').evaluateAll(buttons => buttons.map(button => {
+    const target = button.getBoundingClientRect();
+    const art = button.querySelector('img').getBoundingClientRect();
+    const label = button.querySelector('span').getBoundingClientRect();
+    return {
+      artWidth: art.width,
+      labelSize: parseFloat(getComputedStyle(button).fontSize),
+      centerGap: Math.abs((art.top + label.bottom) / 2 - (target.top + target.bottom) / 2),
+    };
+  }));
+  for (const { artWidth, labelSize, centerGap } of lureContents) {
+    assert.ok(artWidth >= (mobile ? 32 : 34), 'painted lure art scales with the tray');
+    assert.ok(labelSize >= 15 && centerGap <= 3, 'readable tackle art and label are centered together');
+  }
 
   await press(button('Reel up'));
   await tick(2000);
