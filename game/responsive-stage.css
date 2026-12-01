@@ -1,0 +1,61 @@
+/* Main game destinations occupy the viewport. Their existing internal scroll
+   regions remain responsible for content on small screens. */
+body dialog:is(.fishing-picker, .fishing-frame, .fishing-map):is(
+  .fishing-title, .fishing-outing-picker, .fishing-map, .fishing-shop,
+  .fishing-campaign-skills, .fishing-day-recap,
+  .fishing-pause
+)[open],
+body.fishing dialog.collection-dialog[open] {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+}
+
+/* Before an outing begins, a contextual dialog belongs over the game rather
+   than the creator site. During an outing the live lake remains behind it. */
+body:not(.fishing) dialog:is(.fishing-picker, .fishing-frame:not(.collection-dialog), .fishing-map)::backdrop {
+  background: linear-gradient(#071e20c7, #071e20e8),
+    #0a2424 url('../assets/branding/tent-cutaway.webp') center / cover;
+}
+
+body dialog:is(.fishing-map, .fishing-shop, .fishing-campaign-skills, .fishing-day-recap, .fishing-pause)[open],
+body.fishing dialog.collection-dialog[open] {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+body dialog.fishing-outing-picker [data-picker-page="tutorial"]:not([hidden]) {
+  box-sizing: border-box;
+  width: min(100%, 1200px);
+  min-height: 100%;
+  margin-inline: auto;
+  align-content: center;
+}
+
+@media (min-width: 800px) and (min-height: 600px) {
+  .fishing-map-layout {
+    grid-template-columns: minmax(0, min(600px, calc(100dvh - 240px), 60%)) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 601px) and (min-height: 421px) {
+  body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
+    width: min(42vw, 500px);
+    height: min(78dvh, 700px);
+    inset: auto 7% 9% auto;
+  }
+}
+
+@media (max-width: 600px) and (min-height: 421px) {
+  body dialog.fishing-picker.fishing-title[open] {
+    align-content: end;
+    padding-bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
+  }
+  .fishing-training-practice { padding: 15px; }
+}

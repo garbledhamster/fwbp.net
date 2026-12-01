@@ -130,12 +130,12 @@ picker.innerHTML = `
           <p class="fishing-menu-kicker">Mille Lacs Lake</p>
           <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
         </div>
-        <img src="./assets/fishing/outings/bryan-jigging.webp" alt="Bryan jigs a short ice rod on Mille Lacs." width="616" height="920">
+        <img src="./assets/fishing/outings/campaign.webp" alt="An angler pulls a loaded sled across Mille Lacs toward a red fishing tent." width="768" height="768">
         <p data-outing-message role="status"></p>
       </header>
       <div class="fishing-outing-choices">
         <button type="button" class="fishing-outing-card fishing-outing-campaign" data-mode="campaign" data-area="${starterArea}" aria-labelledby="campaign-label" aria-describedby="campaign-description">
-          <span class="fishing-card-art"><img src="./assets/fishing/outings/campaign.webp" alt="" width="768" height="768"></span>
+          <span class="fishing-card-art"><img src="./assets/fishing/outings/campaign-map.webp" alt="" width="768" height="768"></span>
           <span class="fishing-sign"><strong id="campaign-label">Campaign</strong></span>
           <span id="campaign-description" class="fishing-announcement">Pick a hole and fish with your own tackle.</span>
         </button>

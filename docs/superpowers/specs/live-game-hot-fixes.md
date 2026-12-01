@@ -123,6 +123,8 @@ Joe reported these four changes on December 1, 2026. The opening comparison uses
 | Full-body Bryan and sticker removal | [#50](https://github.com/garbledhamster/fwbp.net/issues/50) | [v59](https://fwbp.net/v59/play/) |
 | Campaign, Tutorial, Tackle shop and Skills paintings | [#51](https://github.com/garbledhamster/fwbp.net/issues/51) | [v59](https://fwbp.net/v59/play/) |
 | Proportional brass studs | [#52](https://github.com/garbledhamster/fwbp.net/issues/52) | [v59](https://fwbp.net/v59/play/) |
+| The sled hero and painted Campaign chart | [#53](https://github.com/garbledhamster/fwbp.net/issues/53) | [v60](https://fwbp.net/v60/play/) |
+| Full-device game stage | [#54](https://github.com/garbledhamster/fwbp.net/issues/54) | [v60](https://fwbp.net/v60/play/) |
 
 The v56 scene restored the original Edition 03 field paintings. Bryan’s lesson and the shallow E4 pocket use the dawn shore, A3 uses the outside weed edge, and that release used the reef painting throughout the Deep Reef permit area. Solo Practice starts on the daylight shore. The existing clock supplies dusk and night. The ice opening stays registered to the line when the angler lowers or reels the jig.
 
@@ -130,4 +132,6 @@ Build v57 restored all six painted fish pairs. Active fish use the high-resoluti
 
 Build v58 gives Mille Lacs Deep basin cells their own soft-bottom cutaway. C2 shows the mud flat and D4 shows the rocky reef. The map habitat selects the scenery.
 
-The outing board shows Bryan working a short ice rod. Campaign follows a loaded sled onto Mille Lacs. Tutorial shows Bryan guiding a beginner over the ice hole. Skills shows hands tying a jig. Marnie stands behind a bait counter in one continuous painting used on the Tackle shop button and in the shop. Portrait phones show the full lesson picture beside the introduction. Card corners and callout edges retain proportional brass hardware.
+In v59 the outing board showed Bryan working a short ice rod. Its Campaign button followed a loaded sled onto Mille Lacs. Tutorial shows Bryan guiding a beginner over the ice hole. Skills shows hands tying a jig. Marnie stands behind a bait counter in one continuous painting used on the Tackle shop button and in the shop. Portrait phones show the full lesson picture beside the introduction. Card corners and callout edges retain proportional brass hardware.
+
+In v60 the selected sled painting spans the outing header. An original painted horizon extends its view on wide displays. The Campaign button uses a new field chart based on the playable Mille Lacs shoreline. The title, outing menus, Campaign map, shop, skills, pause, recap and in-game My Lake use the full viewport. The lake and controls stay visible as the device changes size, and Exit restores the site.
