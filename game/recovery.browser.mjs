@@ -7,6 +7,8 @@ await withBrowser(async browser => {
     const [a, b] = await Promise.all([context.newPage(), context.newPage()]);
     const url = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
     await Promise.all([a.goto(url), b.goto(url)]);
+    // Both open pages have passed their startup recovery boundary before the failed catch.
+    await Promise.all([a, b].map(page => page.evaluate(() => import('./game/fishing.mjs?v=day-recap'))));
     const setup = await a.evaluate(async () => {
       const { applyProfile } = await import('./game/profile.mjs');
       const { loadProfile } = await import('./game/profile.mjs');
@@ -28,10 +30,14 @@ await withBrowser(async browser => {
         return request;
       };
       try { await saveLandingWithRecovery(command); throw Error('expected interruption'); }
-      catch (error) { if (error.message === 'expected interruption') throw error; }
+      catch (error) { if (error.message === 'expected interruption') throw error; window.recoveryError = error.message; }
       finally { IDBObjectStore.prototype.put = put; }
     }, command);
+    const readOnly = await a.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+    assert.equal(readOnly.landedFish?.['interrupted:0'], undefined, 'normal reads never retry a failed save');
+    assert.equal(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 1, await a.evaluate(() => window.recoveryError));
     await a.reload();
+    await a.waitForFunction(async key => Boolean((await (await import('./game/profile.mjs')).loadProfile()).landedFish[key]), command.key);
     const load = page => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
     const [first, second] = await Promise.all([load(a), load(b)]);
     for (const profile of [first, second]) {
