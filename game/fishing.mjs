@@ -2,7 +2,7 @@ import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-tutorial';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=day-recap';
 import { lureTip } from './species-catalog.mjs';
 import { openYourLake } from './collection.mjs?v=day-recap';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
@@ -11,6 +11,9 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs';
 import { addMenuHelp } from './menu-help.mjs';
 
+// Only a fresh page replays interrupted landings. Ordinary profile reads during
+// a live outing must not silently turn a failed save into a successful one.
+const landingRecovery = recoverPendingLandings().then(() => true, () => false);
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
 const anglerOuting = () => mode === 'campaign' && !audioTutorial();
@@ -2391,9 +2394,10 @@ function leave({ next = 'home' } = {}) {
 }
 
 document.querySelectorAll('.game-entry').forEach(entry => entry.addEventListener('click', enter));
-titleScreen.querySelector('[data-start-game]').addEventListener('click', () => {
+titleScreen.querySelector('[data-start-game]').addEventListener('click', async () => {
+  const recovered = await landingRecovery;
   titleScreen.close();
-  showOutingPicker();
+  showOutingPicker(undefined, recovered ? '' : 'A saved catch could not be recovered. Reload to try again.');
 });
 function backToOutings() {
   showPickerPage('outings', '[data-open-tutorial]');

@@ -255,7 +255,7 @@ export async function saveLandingWithRecovery(command) {
   return result;
 }
 
-export async function loadProfile() {
+export async function recoverPendingLandings() {
   const pending = [];
   for (let index = 0; index < localStorage.length; index++) {
     const key = localStorage.key(index);
@@ -269,6 +269,9 @@ export async function loadProfile() {
     if (['awarded', 'duplicate-award'].includes(result.status)) localStorage.removeItem(key);
     else throw new Error('A landed fish could not be recovered: ' + result.status);
   }
+}
+
+export function loadProfile() {
   return readProfile();
 }
 
