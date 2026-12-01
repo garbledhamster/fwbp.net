@@ -5,14 +5,20 @@ const evidence=process.env.FISHING_EVIDENCE;
 if(evidence) await mkdir(evidence,{recursive:true});
 await withBrowser(async browser=>{
   for(const viewport of [{width:1200,height:720},{width:320,height:720},{width:720,height:320}]){
-    const {page,press,closeDialog,enter,tray,errors}=await practicePage(browser,{viewport,mobile:viewport.width<800});
+    const fixture=await practicePage(browser,{viewport,mobile:viewport.width<800});
+    const {page,press,closeDialog,enter,tray,errors}=fixture;
     await page.evaluate(async()=>{
       const {loadProfile}=await import('./game/profile.mjs?v=connected-rpg');
       const p=await loadProfile();
       p.owned.push('stronger-line','waxworm-bait');
       await new Promise((resolve,reject)=>{const r=indexedDB.open('fwbp-campaign',1);r.onsuccess=()=>{const db=r.result,t=db.transaction('profile','readwrite');t.objectStore('profile').put(p,'campaign');t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>reject(t.error);};});
     });
-    await enter('Campaign');
+    if (new URL(page.url()).searchParams.has('play')) {
+      await page.locator('[data-start-game]').click();
+      await page.locator('[data-mode="campaign"]').waitFor();
+      const { chooseMode } = fixture;
+      await chooseMode('Campaign');
+    } else await enter('Campaign');
     // A purchase during an outing belongs to the next carried loadout only.
     await page.evaluate(async()=>{
       const {loadProfile}=await import('./game/profile.mjs?v=connected-rpg'); const p=await loadProfile();p.owned.push('live-minnow');
@@ -23,6 +29,20 @@ await withBrowser(async browser=>{
     await press(gear.locator('[data-action="gear"]'));
     const grid=gear.locator('[data-gear-grid]');
     await grid.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const slots=await gear.locator('.fishing-active-tackle dl > div').evaluateAll(cards => cards.map(card => {
+      const art=card.querySelector('img, svg');
+      const label=card.querySelector('dd');
+      const bounds=card.getBoundingClientRect();
+      const artRect=art.getBoundingClientRect();
+      const name=label.getBoundingClientRect();
+      return { art: artRect.width, name: parseFloat(getComputedStyle(label).fontSize),
+        nameBesideArt: artRect.right < name.left, fits: name.left >= bounds.left && name.right <= bounds.right };
+    }));
+    assert.equal(slots.length,4);
+    for(const slot of slots) assert.ok(slot.art>=38 && slot.name>=17.4 && slot.nameBesideArt && slot.fits, JSON.stringify(slot));
+    const inventorySizes=await gear.locator('[data-gear-select] strong').evaluateAll(labels => labels.map(el => parseFloat(getComputedStyle(el).fontSize)));
+    assert.ok(inventorySizes.every(size => size >= 17.7));
     assert.match(await gear.locator('[data-gear-active-bait]').textContent(),/Waxworm bait/);
     assert.doesNotMatch(await gear.locator('[data-gear-active-bait]').textContent(),/Live minnow/);
     assert.match(await gear.locator('[data-gear-next-bait]').textContent(),/Waxworm bait.*Live minnow/);
@@ -37,11 +57,12 @@ await withBrowser(async browser=>{
     assert.match(await gear.locator('[data-gear-inspector]').textContent(),/Carried next outing/);
     if(viewport.width<600) await press(gear.locator('[data-gear-grid-back]'));
     await tile('starter-license').scrollIntoViewIfNeeded();
-    const offset=await grid.evaluate(el=>el.scrollTop);
+    const scroll=gear.locator('[data-gear-content]');
+    const offset=await scroll.evaluate(el=>el.scrollTop);
     await press(tile('starter-license'));
     if(viewport.width<600){
       await press(gear.locator('[data-gear-grid-back]'));
-      assert.equal(await grid.evaluate(el=>el.scrollTop),offset);
+      assert.equal(await scroll.evaluate(el=>el.scrollTop),offset);
       assert.equal(await tile('starter-license').evaluate(el=>el===document.activeElement),true);
     }
     await press(tile('stronger-line'));
@@ -54,9 +75,33 @@ await withBrowser(async browser=>{
     await press(selected.locator('[data-shop-action="equip"]'));
     await gear.locator('[data-gear-message]').filter({hasText:/equipped for the next Campaign outing/}).waitFor().catch(async error=>{ console.error(viewport, await gear.locator('[data-gear-message]').textContent()); if(evidence)await page.screenshot({path:`${evidence}/failure-${viewport.width}.png`}); throw error; });
     assert.match(await gear.locator('.fishing-loadout').textContent(),/This outing.*Starter line.*Next Campaign outing.*Stronger line/s);
-    assert.equal(await gear.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1),true);
-    for(const control of [gear.locator('[data-action="resume"]'),gear.locator('[data-pause-panel="gear"] [data-action="back"]'),selected.locator('[data-item-details]')]){
-      const b=await control.boundingBox();assert.ok(b.y>=0&&b.y+b.height<=viewport.height,'return and detail actions stay reachable');
+    const dimensions = await gear.evaluate(el => ({
+      sw:el.scrollWidth, cw:el.clientWidth, sh:el.scrollHeight, ch:el.clientHeight,
+      innerHeight:el.querySelector('[data-gear-content]').clientHeight,
+      innerOverflow:getComputedStyle(el.querySelector('[data-gear-content]')).overflowY,
+    }));
+    assert.ok(dimensions.sw<=dimensions.cw+1 && dimensions.sh<=dimensions.ch+1, JSON.stringify({viewport, ...dimensions}));
+    for (const control of [gear.locator('[data-action="back"]'), selected.locator('[data-item-details]')]) {
+      await control.scrollIntoViewIfNeeded();
+      const b=await control.boundingBox();
+      assert.ok(b.y>=0&&b.y+b.height<=viewport.height,'return and detail actions stay reachable');
+    }
+    if (viewport.width===720) {
+      await press(tile('live-minnow'));
+      await page.setViewportSize({width:320,height:568});
+      await selected.locator('[data-gear-title]:focus').waitFor();
+      await page.setViewportSize(viewport);
+      await selected.locator('[data-gear-title]:focus').waitFor();
+    }
+    if (viewport.width===320) {
+      await press(gear.locator('[data-gear-grid-back]'));
+      await page.evaluate(() => { document.documentElement.style.fontSize='200%'; });
+      await scroll.evaluate(el => { el.scrollTop=0; });
+      assert.equal(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth+1),true, 'gear reflows at 200% root text size');
+      const longName=tile('finesse-hook').locator('strong');
+      await longName.scrollIntoViewIfNeeded();
+      assert.equal(await longName.evaluate(el => el.scrollWidth <= el.clientWidth+1),true, 'the long name wraps inside the tile');
+      await page.evaluate(() => { document.documentElement.style.fontSize=''; });
     }
     if(evidence)await page.screenshot({path:`${evidence}/gear-${viewport.width}x${viewport.height}.png`});
     assert.deepEqual(errors,[]);

@@ -8,7 +8,7 @@ import { openYourLake } from './collection.mjs?v=dev-mode';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=menu-layout';
-import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
+import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
@@ -217,11 +217,13 @@ const pause = document.createElement('dialog');
 pause.className = 'fishing-picker fishing-frame fishing-pause';
 pause.setAttribute('aria-labelledby', 'fishing-pause-title');
 pause.innerHTML = `
-  <nav class="fishing-page-nav" aria-label="Game navigation">
-    <button type="button" class="fishing-back" data-action="back" hidden>Back to Pause</button>
-    <button type="button" class="fishing-back" data-action="resume">Resume fishing</button>
-  </nav>
-  <h2 id="fishing-pause-title" tabindex="-1">Paused</h2>
+  <header class="fishing-pause-header">
+    <nav class="fishing-page-nav" aria-label="Game navigation">
+      <button type="button" class="fishing-back" data-action="back" hidden>Back to Pause</button>
+      <button type="button" class="fishing-back" data-action="resume">Resume fishing</button>
+    </nav>
+    <h2 id="fishing-pause-title" tabindex="-1">Paused</h2>
+  </header>
   <section data-pause-panel="menu">
     <p>Your fish and the outing clock will wait here.</p>
     <p data-pause-day hidden>End the day to review catches and collect rewards.</p>
@@ -668,6 +670,7 @@ const shopLabels = { bait: 'Bait', line: 'Fishing line', hook: 'Hooks', training
 const shopBalance = shop.querySelector('[data-shop-balance]');
 const shopMessage = shop.querySelector('[data-shop-message]');
 const shopList = shop.querySelector('[data-shop-items]');
+const compactTackle = matchMedia('(max-width: 599px)');
 
 function showPickerPage(name, focus) {
   for (const page of picker.querySelectorAll('[data-picker-page]')) {
@@ -780,12 +783,12 @@ function renderShop() {
         <div class="fishing-item-grid">${items.map(item => {
           const state = shopItemState(item);
           return `<button type="button" data-shop-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === shopSelection}">
-            ${itemArt(item)}<strong>${item.name}</strong><span>${state.owned ? state.equipped ? 'Equipped' : 'Owned' : coins(item.cost)}</span><small>${state.status}</small></button>`;
+            ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${state.owned ? state.status : `${coins(item.cost)} · ${state.status}`}</small></span></button>`;
         }).join('')}</div></section>`;
     }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected tackle">
       <button type="button" data-shop-grid-back>Back to tackle</button>
-      <div class="fishing-inspector-content">${itemArt(selected)}<h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${selected.effect}</p>
-      <p>Status: ${shopItemState(selected).status}</p><p>Equipment changes apply to your next Campaign outing.</p></div>
+      <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${shopItemState(selected).owned ? 'In your gear' : shopItemState(selected).status}</p></div></div>
+      <p>${selected.effect}</p><p>Equipment changes apply to your next Campaign outing.</p></div>
       <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
 }
@@ -800,7 +803,7 @@ function selectShopItem(id) {
   shopSelection = id;
   shopPane = 'details';
   renderShop();
-  if (matchMedia('(max-width: 599px)').matches) shopList.querySelector('[data-selected-title]').focus({ preventScroll: true });
+  if (compactTackle.matches) shopList.querySelector('[data-selected-title]').focus();
   else shopList.querySelector(`[data-shop-select="${id}"]`)?.focus({ preventScroll: true });
 }
 shop.addEventListener('click', event => {
@@ -818,7 +821,10 @@ let gearSelection = 'starter-line';
 let gearPane = 'grid';
 let gearGridScroll = 0;
 function gearItemStatus(item) {
-  if (item.category !== 'bait') return shopItemState(item).status;
+  if (item.category !== 'bait') {
+    const state = shopItemState(item);
+    return state.equipped ? 'Equipped next outing' : state.status;
+  }
   const carried = mode === 'campaign' && run?.campaign?.baits?.some(bait => bait.id === item.id);
   const owned = profile.owned.includes(item.id);
   return carried ? 'Carried this outing and next' : owned ? 'Carried next outing' : shopItemState(item).status;
@@ -826,9 +832,7 @@ function gearItemStatus(item) {
 function renderGear() {
   const content = pause.querySelector('[data-gear-content]');
   if (!profile) { content.textContent = 'Couldn’t read your gear. Return to Pause and try Gear again.'; return; }
-  const previousGrid = content.querySelector('[data-gear-grid]');
-  if (previousGrid?.offsetHeight) gearGridScroll = previousGrid.scrollTop;
-  const expanded = content.querySelector('[data-gear-loadouts]')?.open ?? !matchMedia('(max-height: 420px)').matches;
+  const expanded = content.querySelector('[data-gear-loadouts]')?.open ?? false;
   const active = outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
   const activeBaits = mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
   const attachedBait = activeBaits.find(item => item.lure === lure);
@@ -848,36 +852,39 @@ function renderGear() {
   content.dataset.pane = gearPane;
   content.innerHTML = `<section class="fishing-active-tackle" aria-labelledby="fishing-active-tackle-title">
     <h3 id="fishing-active-tackle-title">On your line</h3>
-    <dl>${rigEntries.map(([label, art, name]) => `<div>${art ? tackleArt(art) : icon('hook')}<dt>${label}</dt><dd>${name}</dd></div>`).join('')}</dl>
+    <dl>${rigEntries.map(([label, art, name]) => `<div class="fishing-rig-slot">${art ? tackleArt(art) : icon('hook')}<dt>${label}</dt><dd>${name}</dd></div>`).join('')}</dl>
   </section><details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
     <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
     <p>Equipment and newly bought bait apply next Campaign outing. Practice uses starter tackle.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
-    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<strong>${item.name}</strong><small>${gearItemStatus(item)}</small></button>`).join('')}</div></section>`).join('')}
+    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
     <div data-gear-milestone></div><p>Practice: two catches reach Level 2. Choose Line Control for a longer hook window or Lift for an extra first clear pull.</p>
     </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected gear">
       <button type="button" data-gear-grid-back>Back to inventory</button>
-      <div class="fishing-inspector-content">${itemArt(selected)}<h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${selected.effect}</p><p>${gearItemStatus(selected)}</p></div>
+      <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${gearItemStatus(selected)}</p></div></div><p>${selected.effect}</p></div>
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
       ${!profile.owned.includes(selected.id) ? `<button type="button" data-view-shop="${selected.id}">View in shop</button>` : shopItemState(selected).canEquip && !shopItemState(selected).equipped ? `<button type="button" data-shop-action="equip" aria-label="Equip ${selected.name}">Equip</button>` : ''}</div>
     </section></div><p data-gear-message role="status"></p>`;
   const milestone = campaignMilestone(profile);
   content.querySelector('[data-gear-milestone]').textContent = `${milestone.name}: ${milestone.earned ? 'earned' : `${milestone.catches} / ${milestone.goal} Campaign catches saved`}. ${milestone.description}`;
-  content.querySelector('[data-gear-grid]').scrollTop = gearGridScroll;
 }
 function returnToGearGrid() {
   if (shopBusy) return;
   gearPane = 'grid'; renderGear();
+  pause.querySelector('[data-gear-content]').scrollTop = gearGridScroll;
   pause.querySelector(`[data-gear-select="${gearSelection}"]`)?.focus({ preventScroll: true });
 }
 pause.addEventListener('click', event => {
   if (shopBusy) return;
   const tile = event.target.closest('[data-gear-select]');
   if (tile) {
-    gearSelection = tile.dataset.gearSelect; gearPane = 'details'; renderGear();
-    const focus = matchMedia('(max-width: 599px)').matches ? '[data-gear-title]' : `[data-gear-select="${gearSelection}"]`;
-    pause.querySelector(focus)?.focus({ preventScroll: true });
+    gearGridScroll = pause.querySelector('[data-gear-content]').scrollTop;
+    gearSelection = tile.dataset.gearSelect;
+    gearPane = 'details';
+    renderGear();
+    const focus = compactTackle.matches ? '[data-gear-title]' : `[data-gear-select="${gearSelection}"]`;
+    pause.querySelector(focus)?.focus({ preventScroll: !compactTackle.matches });
   }
   if (event.target.closest('[data-gear-grid-back]')) returnToGearGrid();
 });
@@ -898,7 +905,10 @@ function showPausePanel(panel) {
   const title = pause.querySelector('h2');
   title.textContent = { menu: 'Paused', gear: 'Gear', controls: 'Controls' }[panel];
   pause.scrollTop = 0;
-  if (panel === 'gear') renderGear();
+  if (panel === 'gear') {
+    renderGear();
+    pause.querySelector('[data-gear-content]').scrollTop = 0;
+  }
   pause.querySelector('[data-action="back"]').hidden = panel === 'menu' || pauseFromGear;
   pause.querySelector('[data-action="resume"]').hidden = panel !== 'menu' && !pauseFromGear;
   const angler = anglerOuting();
@@ -943,7 +953,7 @@ function returnToPauseMenu() {
 }
 pause.addEventListener('cancel', event => {
   if (shopBusy || leavingOuting) { event.preventDefault(); return; }
-  if (pausePanel === 'gear' && gearPane === 'details' && matchMedia('(max-width: 599px)').matches) { event.preventDefault(); returnToGearGrid(); return; }
+  if (pausePanel === 'gear' && gearPane === 'details' && compactTackle.matches) { event.preventDefault(); returnToGearGrid(); return; }
   if (pausePanel !== 'menu' && !pauseFromGear) { event.preventDefault(); returnToPauseMenu(); }
 });
 pause.addEventListener('click', async event => {
@@ -1059,7 +1069,7 @@ shop.addEventListener('close', () => {
 });
 shop.addEventListener('cancel', event => {
   if (shopBusy) { event.preventDefault(); return; }
-  if (shopPane === 'details' && matchMedia('(max-width: 599px)').matches) {
+  if (shopPane === 'details' && compactTackle.matches) {
     event.preventDefault(); shop.querySelector('[data-shop-grid-back]').click();
   }
 });
@@ -1104,6 +1114,23 @@ async function changeShopItem(event) {
 }
 shop.addEventListener('click', changeShopItem);
 pause.addEventListener('click', changeShopItem);
+// Switching to the single-pane view can hide the tile that had keyboard focus.
+for (const [dialog, grid, title] of [
+  [shop, '[data-shop-grid]', '[data-selected-title]'],
+  [pause, '[data-gear-grid]', '[data-gear-title]'],
+]) {
+  let previousFocus;
+  dialog.addEventListener('focusin', event => { previousFocus = event.target; });
+  compactTackle.addEventListener('change', () => {
+    if (!dialog.open || !compactTackle.matches) return;
+    const focused = dialog.contains(document.activeElement) ? document.activeElement
+      : document.activeElement === document.body ? previousFocus : undefined;
+    const panel = focused?.closest(grid);
+    const nextTitle = dialog.querySelector(title);
+    if (panel && !panel.getClientRects().length && nextTitle?.getClientRects().length) nextTitle.focus();
+  });
+}
+
 
 function openDetails(id, opener) {
   if (shopBusy || itemDetails.open) return;

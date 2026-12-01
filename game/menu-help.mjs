@@ -26,9 +26,11 @@ export function addMenuHelp(dialog, selector, description) {
     tip.toggleAttribute('data-touch', touch);
     tip.hidden = false;
     const box = button.getBoundingClientRect();
-    const max = document.documentElement.clientWidth - tip.offsetWidth - 8;
-    tip.style.left = `${Math.max(8, Math.min(max, box.left + (box.width - tip.offsetWidth) / 2))}px`;
-    tip.style.top = `${box.top > tip.offsetHeight + 12 ? box.top - tip.offsetHeight - 5 : box.bottom + 5}px`;
+    const maxX = document.documentElement.clientWidth - tip.offsetWidth - 8;
+    const maxY = document.documentElement.clientHeight - tip.offsetHeight - 8;
+    const top = box.top > tip.offsetHeight + 12 ? box.top - tip.offsetHeight - 5 : box.bottom + 5;
+    tip.style.left = `${Math.max(8, Math.min(maxX, box.left + (box.width - tip.offsetWidth) / 2))}px`;
+    tip.style.top = `${Math.max(8, Math.min(maxY, top))}px`;
   }
   // Opening a menu can move a card under a stationary pointer. Show help when
   // the player moves onto the card, keeping the opening view to its captions.

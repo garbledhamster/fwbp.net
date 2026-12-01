@@ -523,3 +523,192 @@ dialog:is(.fishing-shop, .fishing-pause) button:is([data-shop-select], [data-gea
 dialog:is(.fishing-shop, .fishing-pause) button:is([data-shop-select], [data-gear-select])[aria-pressed="true"] {
   box-shadow: inset 0 -3px #f0bb61;
 }
+
+/* The art, name and state are one reading group inside each frame. */
+.fishing-pause .fishing-active-tackle h3 {
+  margin: .2em 0 .55em;
+  font: 400 clamp(1.25rem, calc(1rem + .8vmin), 1.9rem)/1.12 "Carter One", Georgia, serif;
+}
+.fishing-active-tackle dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(5px, 1vmin, 13px);
+}
+.fishing-active-tackle dl .fishing-rig-slot {
+  --rig-art-size: clamp(45px, 6.7vmin, 102px);
+  display: grid;
+  grid-template-columns: var(--rig-art-size) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: clamp(6px, 1vmin, 15px);
+  align-content: center;
+  align-items: center;
+  padding: clamp(7px, 1.25vmin, 19px);
+}
+.fishing-active-tackle dl .fishing-rig-slot :is(.tackle-art, .tackle-icon) {
+  grid-row: span 2;
+  width: var(--rig-art-size);
+  height: var(--rig-art-size);
+  place-self: center;
+}
+.fishing-active-tackle .fishing-rig-slot dt {
+  align-self: end;
+  font: 700 clamp(.83rem, calc(.7rem + .48vmin), 1.18rem)/1.08 system-ui, sans-serif;
+}
+.fishing-active-tackle .fishing-rig-slot dd {
+  align-self: start;
+  margin-block-start: 3px;
+  font: 600 clamp(1.09rem, calc(.96rem + .58vmin), 1.65rem)/1.08 "Barlow Condensed", system-ui, sans-serif;
+}
+.fishing-gear-loadouts {
+  max-height: none;
+  overflow: visible;
+  margin-block: clamp(7px, 1vmin, 14px);
+  border-block-color: #a78d5b;
+}
+.fishing-gear-loadouts summary { font-size: clamp(.95rem, calc(.85rem + .42vmin), 1.3rem); }
+.fishing-gear-loadouts .fishing-loadout, .fishing-gear-loadouts > p { font-size: clamp(.92rem, calc(.82rem + .4vmin), 1.22rem); }
+.fishing-gear-grid .fishing-item-grid, .fishing-shop-grid .fishing-item-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fishing-gear-layout {
+  grid-template-columns: minmax(0,1.22fr) minmax(0,1fr);
+  gap: clamp(8px, 1.3vmin, 22px);
+  min-height: 0;
+  overflow: visible;
+}
+.fishing-gear-grid { overflow: visible; padding: 0; }
+.fishing-gear-grid h3, .fishing-shop-grid h3 {
+  font: 400 clamp(1.05rem, 2.35vmin, 1.75rem)/1.15 "Carter One", Georgia, serif;
+  margin: 0 0 8px;
+}
+dialog:is(.fishing-shop, .fishing-pause) button:is([data-shop-select], [data-gear-select]) {
+  --item-art-size: clamp(53px, 7.4vmin, 108px);
+  grid-template-columns: var(--item-art-size) minmax(0, 1fr);
+  gap: clamp(8px, 1.2vmin, 20px);
+  align-items: center;
+  justify-items: stretch;
+  align-content: center;
+  min-width: 0;
+  padding: clamp(7px, 1vmin, 16px);
+}
+dialog:is(.fishing-shop, .fishing-pause) .fishing-item-grid .tackle-art {
+  width: var(--item-art-size);
+  height: var(--item-art-size);
+}
+.fishing-item-grid .fishing-item-copy { display: grid; gap: 4px; min-width: 0; }
+.fishing-item-grid .fishing-item-copy strong {
+  font: 600 clamp(1.11rem, calc(.97rem + .6vmin), 1.75rem)/1.08 "Barlow Condensed", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.fishing-item-grid .fishing-item-copy small {
+  color: #efdbb0;
+  font: 600 clamp(.84rem, calc(.75rem + .45vmin), 1.2rem)/1.25 system-ui, sans-serif;
+}
+.fishing-gear-inspector {
+  align-self: start;
+  border: 1px solid #84794c;
+  border-radius: 4px;
+  background: #122f2c;
+  padding: clamp(8px, 1.4vmin, 20px);
+  grid-template-rows: auto auto;
+}
+.fishing-inspector-content .fishing-item-hero {
+  display: grid;
+  grid-template-columns: clamp(62px, 10vmin, 145px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1.35vmin, 22px);
+  margin-block-end: 10px;
+}
+.fishing-inspector-content .fishing-item-hero .tackle-art {
+  width: 100%;
+  height: clamp(66px, 10vmin, 145px);
+}
+.fishing-inspector-content .fishing-item-hero h3 {
+  margin-block: 0 5px;
+  font: 400 clamp(1.13rem, calc(1rem + .75vmin), 1.95rem)/1.1 "Carter One", Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.fishing-inspector-content .fishing-item-hero p { margin: 0; color: #efc57b; }
+.fishing-inspector-content p { font-size: clamp(.95rem, calc(.86rem + .46vmin), 1.28rem); }
+.fishing-gear-inspector .fishing-gear-actions { justify-content: start; }
+.fishing-gear-layout:not(:has([hidden])) { align-items: start; }
+.fishing-map [data-map-allowance] {
+  font: 600 clamp(.92rem, calc(.82rem + .45vmin), 1.32rem)/1.16 "Barlow Condensed", system-ui, sans-serif;
+}
+.fishing-map [data-map-info], .fishing-map .fishing-map-tools :is([data-map-legend], .fishing-map-overlays) {
+  font-size: clamp(.84rem, calc(.69rem + .55vmin), 1.25rem);
+}
+.fishing-tray[data-line-physics] { --tray-art-size: clamp(44px, 8.3vmin, 120px); }
+.fishing-tray[data-line-physics] .fishing-lures button {
+  gap: clamp(3px, .45vmin, 8px);
+  font-size: clamp(1rem, calc(.83rem + .62vmin), 1.75rem);
+}
+.fishing-utilities .tackle-icon { width: clamp(22px, 3.3vmin, 44px); }
+@media (min-width: 740px) {
+  .fishing-gear-layout .fishing-gear-inspector { position: sticky; top: 0; }
+}
+@media (min-width: 780px) {
+  .fishing-shop-grid .fishing-item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .fishing-gear-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 359px) {
+  .fishing-active-tackle dl .fishing-rig-slot { --rig-art-size: 42px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .fishing-active-tackle dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fishing-active-tackle dl .fishing-rig-slot { --rig-art-size: 38px; padding: 5px; }
+  .fishing-tray[data-line-physics] { --tray-art-size: 37px; }
+  .fishing-tray[data-line-physics] .fishing-lures button { gap: 5px; }
+  .fishing-map .fishing-map-inspector { line-height: 1.15; }
+  .fishing-map-inspector .fishing-map-markers { margin-block: 4px; }
+}
+@media (max-width: 430px) {
+  .fishing-tray[data-line-physics] .fishing-utilities button {
+    font-size: .82rem;
+    padding: 3px 1px;
+  }
+}
+.fishing-active-tackle { container-type: inline-size; }
+@container (max-width: 15.9rem) {
+  .fishing-active-tackle dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599px) {
+  [data-gear-content][data-pane="details"] .fishing-active-tackle { display: none; }
+  .fishing-gear-inspector [data-gear-grid-back] { justify-self: start; }
+  [data-gear-content][data-pane="details"] .fishing-gear-inspector { grid-template-rows: auto auto auto; }
+}
+@media (orientation: landscape) and (max-height: 430px) and (max-width: 599px) {
+  .fishing-pause [data-gear-content][data-pane="grid"] {
+    display: grid;
+    grid-template-columns: minmax(0,.93fr) minmax(0,1fr);
+    align-items: start;
+    align-content: start;
+    column-gap: 9px;
+  }
+  .fishing-active-tackle dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fishing-pause [data-gear-content][data-pane="grid"] .fishing-gear-layout {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .fishing-pause [data-gear-content][data-pane="grid"] > :not(.fishing-gear-layout) { grid-column: 1; }
+}
+/* Help bubbles use viewport coordinates. Keep their dialog from becoming a
+   containing block through a drop-shadow filter. */
+dialog:is(.fishing-pause, .fishing-shop) { filter: none; }
+.fishing-pause [data-gear-content], .fishing-shop [data-shop-items] { position: relative; }
+.fishing-pause-header {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--game-edge);
+  padding-block-end: clamp(5px, .85vmin, 13px);
+  margin-block-end: clamp(5px, .85vmin, 13px);
+  border-block-end: 1px solid #b59a61;
+}
+.fishing-pause-header h2 {
+  margin: 0;
+  font: 400 clamp(1.35rem, 4vmin, 3rem)/1.05 "Carter One", Georgia, serif;
+}
+.fishing-pause[data-quick-gear] .fishing-frame-footer { display: none; }

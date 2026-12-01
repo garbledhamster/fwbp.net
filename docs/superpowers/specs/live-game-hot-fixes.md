@@ -215,6 +215,14 @@ The visual check compares whole screens with the same gear and viewport. A large
 
 **First votes.** Edwards, Schell and Visual Testing each supported a bounded correction. Their conditions were same-scale matched frames, clarity about now versus next, and measured art/type independent of hit targets. Varying the hierarchy across screens is intentional. The existing painted outline and authored artwork stay in use.
 
+**Gap review GR-G1.** Switching from the two-pane to the single-pane view can hide the tile that held focus. Reconcile focus to the selected item title when a resize hides the grid. Test both directions with an item selected. The text-size check enlarges the root text at 320 px to exercise wrapping and internal scroll. Actual browser zoom and a fresh player each cover questions that the simulated conditions leave open. [W3C reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+
+**Gap review GR-G2.** During Equip, Gear rebuilds the list and inspector. Read back which tackle is active and which is saved next, restore the focused item after Back, and keep status and return controls reachable. In short landscape the positioned assistive name for a Details action extended the dialog’s scroll area to 376 px inside its 320 px frame. Contain that text inside the scrolling inventory. Keep help tooltips in the visible viewport on the right-hand Gear sheet.
+
+**Whole-frame check GR-G3.** Compare the same mode and content at each size. Include intact Outings and Settings, map and hotbar, plus the creator site boundary. Home, Videos, Field Notes, About and Merch opened with no horizontal document overflow at 320 and 1440 CSS px. The game work touches Gear, Shop, map and controls. The creator pages retain their existing composition.
+
+**Closing Blue.** Edwards approved the bounded correction once the short-landscape capture and label/scroll checks pass. Schell voted yes subject to real inspect/equip/return and resize-focus checks, with human play evidence still open. The Visual Testing and Builder checker matched both sets of requirements to GR-D1 and GR-D2 and supported release after the focused checks pass, with actual zoom distinguished from a text-scale simulation. No owner approval was inferred from a vote. Links [Gear and Shop #66](https://github.com/garbledhamster/fwbp.net/issues/66) · [Map and fishing controls #67](https://github.com/garbledhamster/fwbp.net/issues/67).
+
 ## Further Notes
 
 <!-- kal:section

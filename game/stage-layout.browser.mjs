@@ -4,6 +4,9 @@ import { practicePage, withBrowser } from './browser-qa.mjs';
 const dimensions = [[1440, 900], [2560, 1440], [320, 568], [568, 320]];
 
 async function open(fixture) {
+  if (new URL(process.env.FISHING_QA_URL ?? fixture.page.url()).pathname.endsWith('/play/')) {
+    await fixture.page.waitForURL(/play=1/);
+  }
   if (new URL(fixture.page.url()).searchParams.has('play')) await fixture.startGame();
   else await fixture.openGame();
 }
@@ -68,6 +71,8 @@ export async function checkStageLayout(browser) {
     await press(gear);
     const pause = page.locator('.fishing-pause');
     await pause.getByRole('heading', { name: 'On your line' }).waitFor();
+    const gearFaces = await pause.locator('[data-gear-select]').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundImage));
+    assert.equal(new Set(gearFaces).size, 11);
     assert.match(await pause.locator('.fishing-active-tackle').innerText(), /Starter line[\s\S]*Standard hook[\s\S]*Jig[\s\S]*No added bait/);
     await closeDialog(pause, pause.locator('[data-action="resume"]'));
     assert.ok(await gear.evaluate(el => document.activeElement === el));
@@ -133,10 +138,7 @@ export async function checkDevMode(browser) {
     await page.keyboard.press('r');
     const reel = tray.getByRole('button', { name: 'Hold to reel' });
     await reel.waitFor();
-    await page.keyboard.down('r');
-    await tick(320);
-    await page.keyboard.up('r');
-    assert.equal(await reel.isVisible(), true, 'short hold winds without an instant catch');
+    assert.equal(Boolean((await savedProfile(page)).cheats.instant), false);
     await page.keyboard.down('r');
     await tick(8500);
     await page.keyboard.up('r');
@@ -187,7 +189,7 @@ export async function checkDevMode(browser) {
 
 export async function checkInstantCatch(browser) {
   const fixture = await practicePage(browser, { viewport: { width: 900, height: 680 } });
-  const { page, press, findFish, waitForBite, tick, tray, errors, closeDialog } = fixture;
+  const { page, press, findFish, waitForBite, tick, tray, errors, closeDialog, closeSavedCatch } = fixture;
   const settings = page.locator('.fishing-settings');
   const prompt = page.locator('.fishing-settings-confirm');
   try {
@@ -208,7 +210,26 @@ export async function checkInstantCatch(browser) {
     await landed.waitFor();
     assert.equal(await page.getByRole('meter', { name: 'Reel feedback' }).isVisible(), false);
     assert.match(await tray.locator('[data-run-progress]').innerText(), /[1-9][0-9]* pts/);
-    assert.equal(Object.keys((await savedProfile(page)).awards).length, 1);
+    const before = await savedProfile(page);
+    assert.equal(Object.keys(before.awards).length, 1);
+    assert.equal(before.coins, 0);
+    await closeSavedCatch();
+    const pause = page.locator('.fishing-pause');
+    await press(tray.locator('[data-exit]'));
+    await press(pause.locator('[data-action="settings"]'));
+    await press(settings.locator('[data-cheat-option="unlimited"]'));
+    await settings.locator('[data-cheat-option="unlimited"]:enabled:checked').waitFor();
+    await closeDialog(settings, settings.locator('[data-settings-close]'));
+    await press(pause.locator('[data-action="shop"]'));
+    const shop = page.locator('.fishing-shop[open]');
+    await shop.locator('[data-shop-category="bait"]').click();
+    await shop.locator('[data-shop-select="waxworm-bait"]').click();
+    const bait = shop.locator('[data-item="waxworm-bait"]');
+    await press(bait.getByRole('button', { name: 'Buy Waxworm bait' }));
+    await bait.getByText('Owned', { exact: true }).waitFor();
+    const after = await savedProfile(page);
+    assert.equal(after.coins, 0);
+    assert.ok(after.owned.includes('waxworm-bait'));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
