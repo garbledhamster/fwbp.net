@@ -1937,3 +1937,12 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
   gap: .5rem;
   flex-wrap: wrap;
 }
+
+/* Keep the temporary Practice level ribbon above the catch controls on phones. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .fishing-celebration[aria-hidden="true"] { inset-block-start: max(4px, env(safe-area-inset-top)); width: 148px; }
+  .fishing-celebration[aria-hidden="true"] img, .fishing-celebration[aria-hidden="true"] .fishing-splash { display: none; }
+  .fishing-celebration[aria-hidden="true"] .fishing-ribbon { padding: 2px 12px 4px; }
+  .fishing-celebration[aria-hidden="true"] .fishing-ribbon strong { font-size: 1rem; }
+  .fishing-celebration[aria-hidden="true"] .fishing-ribbon span { font-size: .72rem; }
+}

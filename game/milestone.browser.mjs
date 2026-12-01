@@ -47,6 +47,13 @@ async function checkMilestone(browser, choice) {
     assert.equal(await celebration.evaluate(el => getComputedStyle(el).animationName), 'none');
     assert.equal(await celebration.locator('img').isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.setViewportSize({ width: 720, height: 320 });
+    const banner = await celebration.boundingBox();
+    const message = await tray.locator('.fishing-dialogue').boundingBox();
+    assert.ok(banner && message && banner.y + banner.height <= message.y,
+      'short landscape keeps the Practice level ribbon above the catch message');
+    assert.equal(await celebration.locator('img').isVisible(), false);
+    await page.setViewportSize({ width: 320, height: 720 });
   }
   await tick(3650);
   assert.equal(await celebration.isHidden(), true);
