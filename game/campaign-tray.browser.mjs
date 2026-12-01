@@ -101,12 +101,16 @@ async function checkOuting(browser) {
 
     for (let attempt = 1; attempt <= 6; attempt++) {
       assert.match(await tray.locator('[data-run-progress]').innerText(), new RegExp(`${attempt}/6$`));
-      const species = await findFish();
+      const swimmer = page.locator('.fishing-swimmer').first();
+      await swimmer.waitFor();
+      const species = await swimmer.getAttribute('data-species');
       const lure = luresBySpecies[species];
       assert.ok(lure, `the current fish has a known bait: ${species}`);
+      if (await lureButton(lure).isDisabled()) await press(button('Reel up'));
       if (attempt === 1) await press(lureButton(lure === 'Spoon' ? 'Jig' : 'Spoon'));
       await press(lureButton(lure));
       assert.equal(await lureButton(lure).getAttribute('aria-pressed'), 'true');
+      await findFish({ species });
       if (attempt === 1) await capture('jig');
       await tapWater();
       await waitForBite();
