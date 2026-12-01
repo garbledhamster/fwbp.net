@@ -189,6 +189,8 @@ Open Gear from the lake to see what is actually on the rod today. Open Settings 
 
 **Implementation tickets.** [Layout and Back #60](https://github.com/garbledhamster/fwbp.net/issues/60) · [HUD #61](https://github.com/garbledhamster/fwbp.net/issues/61) · [Dialogue #62](https://github.com/garbledhamster/fwbp.net/issues/62) · [Gear #63](https://github.com/garbledhamster/fwbp.net/issues/63) · [Settings and Dev mode #64](https://github.com/garbledhamster/fwbp.net/issues/64) · [Control art #65](https://github.com/garbledhamster/fwbp.net/issues/65). Builder outcome E2C4-6288.
 
+**v64 release.** [Deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46746607159) at `cb0a8c6d07bb3b760b99f3c8d5c293fd0f82fb9b`. Confirmed on the normal public route in Chromium with desktop and emulated touch sizes, plus WebKit touch. Instant catch, a held reel, unlocked gear, a zero-coin purchase under Unlimited coins, and the fresh-save confirmation were exercised. As specified, no public leaderboard was added.
+
 ## Gear legibility and visual hierarchy · December 1
 
 <!-- kal:section
@@ -222,6 +224,8 @@ The visual check compares whole screens with the same gear and viewport. A large
 **Whole-frame check GR-G3.** Compare the same mode and content at each size. Include intact Outings and Settings, map and hotbar, plus the creator site boundary. Home, Videos, Field Notes, About and Merch opened with no horizontal document overflow at 320 and 1440 CSS px. The game work touches Gear, Shop, map and controls. The creator pages retain their existing composition.
 
 **Closing Blue.** Edwards approved the bounded correction once the short-landscape capture and label/scroll checks pass. Schell voted yes subject to real inspect/equip/return and resize-focus checks, with human play evidence still open. The Visual Testing and Builder checker matched both sets of requirements to GR-D1 and GR-D2 and supported release after the focused checks pass, with actual zoom distinguished from a text-scale simulation. No owner approval was inferred from a vote. Links [Gear and Shop #66](https://github.com/garbledhamster/fwbp.net/issues/66) · [Map and fishing controls #67](https://github.com/garbledhamster/fwbp.net/issues/67).
+
+**v65 release.** [Deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46748353898) at `aa3ad966f3937e541bcec076b2c05b85d9ece541`. Matched live shots at 2560 × 1440, 1440 × 900, 320 × 568 and 568 × 320 confirmed art and label grouping and Gear inventory visible alongside the rig in short landscape. The same visual guard failed on v64 with a 36 px live desktop icon box, 14.7 px item text and a label below the art. Public Chromium verified Gear scroll, Details, Equip, focus across rotation, 200% root-text reflow and the prior Settings release checks. Public WebKit touched the Settings, map rotation, drill and Gear route. The 78 rule and utility tests passed. Native hardware and an uncoached fresh player were outside this pass.
 
 ## Further Notes
 

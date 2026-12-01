@@ -7,6 +7,7 @@ await withBrowser(async browser=>{
   for(const viewport of [{width:1200,height:720},{width:320,height:720},{width:720,height:320}]){
     const fixture=await practicePage(browser,{viewport,mobile:viewport.width<800});
     const {page,press,closeDialog,enter,tray,errors}=fixture;
+    if (new URL(process.env.FISHING_QA_URL ?? page.url()).pathname.endsWith('/play/')) await page.waitForURL(/play=1/);
     await page.evaluate(async()=>{
       const {loadProfile}=await import('./game/profile.mjs?v=connected-rpg');
       const p=await loadProfile();
