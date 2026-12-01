@@ -35,16 +35,20 @@ function nextBite(r, startAt, fish) {
   assert.fail('the fish never reached the nearby matching jig');
 }
 
-test('moving holes preserves attempts, expiry, equipment and fish after trying a lure', () => {
+test('moving before Jig preserves the outing and Jig commits the encounter', () => {
   const r = setup();
   const initial = structuredClone(publicRun(r).candidates);
   const expires = r.expires;
+  moveToHole(r, reef, 1200, 40000);
+  moveToHole(r, shore, 1300, 40000);
   jig(r, 1500, 'minnow');
   assert.equal(r.stage, 'seek');
-  assert.equal(r.committed, false);
-  assert.equal(r.seekUntil, null);
+  assert.equal(r.committed, true);
+  assert.equal(r.seekUntil, 31500);
+  assert.throws(() => moveToHole(r, reef, 1600), /End/);
+  abandonHoleFish(r, 1700);
   moveToHole(r, reef, 2000, 40000);
-  assert.equal(r.index, 0);
+  assert.equal(r.index, 1);
   assert.equal(r.expires, expires);
   assert.equal(r.campaign.lineStrength, 12);
   assert.notDeepEqual(publicRun(r).candidates, initial);
@@ -68,15 +72,15 @@ test('swimming changes both coordinates and eventually turns to face the directi
   assert.ok(moved && turned);
 });
 
-test('a matching jig can draw fish but only contact commits the attempt and starts gold', () => {
+test('first Jig commits and starts timer while contact starts the bite', () => {
   const r = setup();
   const [, fish] = publicRun(r).candidates;
   const eye = { x: 575, y: bands[fish.depth].top + 4 * fish.y };
   swim(r, 4000, fish.lure, eye);
   jig(r, 4000, fish.lure);
   assert.equal(r.stage, 'seek');
-  assert.equal(r.committed, false);
-  assert.equal(r.seekUntil, null);
+  assert.equal(r.committed, true);
+  assert.equal(r.seekUntil, 34000);
   const first = swim(r, 4016, fish.lure, eye);
   assert.equal(first.contact, false);
   assert.equal(first.fish.find(f => f.slot === fish.slot).mood, 'approach');
@@ -130,7 +134,7 @@ test('the first matching swimmer to reach the jig gets the bite', () => {
   assert.equal(r.committed, true);
 });
 
-test('bait changes and moving out of reach end approaches without spending attempts', () => {
+test('bait changes and moving out of reach end approaches within the committed attempt', () => {
   for (const cancel of ['bait', 'depth']) {
     const r = setup();
     const [, fish] = publicRun(r).candidates;
@@ -145,12 +149,12 @@ test('bait changes and moving out of reach end approaches without spending attem
       assert.equal(swim(r, now, fish.lure, eye).contact, false);
     }
     assert.equal(r.stage, 'seek');
-    assert.equal(r.committed, false);
+    assert.equal(r.committed, true);
     assert.equal(r.index, 0);
   }
 });
 
-test('the wrong lure can make a nearby fish back away without starting the hook timer', () => {
+test('the wrong lure can make a nearby fish back away during the timer', () => {
   const r = setup();
   const [, fish] = publicRun(r).candidates;
   const eye = { x: 525, y: bands[fish.depth].top + 4 * fish.y };
@@ -160,11 +164,11 @@ test('the wrong lure can make a nearby fish back away without starting the hook 
   const first = swim(r, 4016, wrongLure, eye);
   assert.equal(first.fish[1].mood, 'away');
   assert.equal(first.contact, false);
-  assert.equal(r.seekUntil, null);
-  assert.equal(r.committed, false);
+  assert.equal(r.seekUntil, 34000);
+  assert.equal(r.committed, true);
 });
 
-test('repeated wrong lures spook a Campaign fish without spending an attempt', () => {
+test('repeated wrong lures spook a fish during the committed attempt', () => {
   const roster = [{ key: 'one-perch', speciesId: 'perch', lane: 0, sizeRoll: .4, colorRoll: 0 }];
   const r = start(1000, () => .2, undefined, {
     campaign: { hole: shore, roster, anglerRanks: { line: 0, rhythm: 0, hook: 0 } },
@@ -178,7 +182,7 @@ test('repeated wrong lures spook a Campaign fish without spending an attempt', (
     assert.equal(swim(r, now + 16, 'spoon', eye).fish[0].mood, count === 2 ? 'flee' : 'away');
   }
   assert.deepEqual(publicRun(r).candidates, []);
-  assert.equal(r.committed, false);
+  assert.equal(r.committed, true);
   assert.equal(r.index, 0);
   assert.throws(() => jig(r, 5500, 'jig'), /quiet/);
 });

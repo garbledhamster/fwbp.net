@@ -2176,6 +2176,10 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       campaign: mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs } : undefined,
     });
+    if (anglerOuting()) {
+      run.index = Math.min(6, profile.day.attempts?.length ?? 0);
+      if (run.index === 6) { run.stage = 'done'; run.cue = 'Outing complete.'; }
+    }
     state = publicRun(run);
     startOutingClock(elapsedMs);
   }
@@ -2662,9 +2666,29 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
   const appliedAt = outingTime.dateNow();
   let serverNow;
   try {
-    const result = token
-      ? await api(move, { ...input, version: state.version })
-      : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerOuting() ? anglerDepth() : undefined }) };
+    let result;
+    if (!token && anglerOuting() && move === 'jig' && !run.committed) {
+      // Apply to a copy first: rejected input never consumes a receipt.
+      const random = run.campaignReelRandom;
+      delete run.campaignReelRandom;
+      let trial;
+      try { trial = structuredClone(run); } finally { run.campaignReelRandom = random; }
+      trial.campaignReelRandom = random;
+      const nextState = apply(trial, { action: move, ...input }, appliedAt,
+        { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerDepth() });
+      const receipt = await applyProfile({ type: 'commit-attempt', dayId: campaignDayId,
+        key: `${outingId}:${trial.index}`, index: trial.index });
+      if (!['attempt-committed', 'attempt-current'].includes(receipt.status)) {
+        throw new Error('This outing changed in another tab. Return to the map to continue.');
+      }
+      profile = receipt.profile;
+      run = trial;
+      result = { state: nextState };
+    } else {
+      result = token
+        ? await api(move, { ...input, version: state.version })
+        : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerOuting() ? anglerDepth() : undefined }) };
+    }
     if (current !== generation) return;
     ({ state, serverNow } = result);
     if (mode === 'campaign' && !anglerOuting()) {

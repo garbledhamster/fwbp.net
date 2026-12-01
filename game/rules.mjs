@@ -340,6 +340,10 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
     if (run.holes) {
       run.waterJig = { lure: input.lure };
       run.reaction = null;
+      if (!run.committed) {
+        run.committed = true;
+        if (!run.campaign.tutorial) run.seekUntil = now + seekWindows.Common;
+      }
     } else if (input.lure === target.lure) {
       startBite(run, now);
     } else if (run.campaign || run.practice) {
