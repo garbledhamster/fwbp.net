@@ -156,6 +156,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       await press(training.getByRole('button', { name: 'Back to outings' }), 'Enter');
       return;
     }
+    await page.locator('.fishing-title').waitFor({ state: 'attached' });
     await press(launch, 'Enter');
     await page.clock.runFor(700);
     await startGame();
