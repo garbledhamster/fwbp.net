@@ -507,6 +507,19 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
   };
 }
 
+// The fishing day is manually ended, not a calendar-day quota. Serialize
+// first-Jig receipts so another tab cannot spend the same remaining slot.
+function commitAttempt(profile, { dayId, key, index }) {
+  const day = profile.day;
+  if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
+  if (typeof key !== 'string' || !key || !Number.isInteger(index) || index < 0 || index >= 6) return { profile, status: 'invalid' };
+  const receipts = day.attempts ?? [];
+  if (receipts[index] === key) return { profile, status: 'attempt-current' };
+  if (receipts.length !== index) return { profile, status: 'attempt-stale' };
+  return { profile: { ...profile, revision: profile.revision + 1,
+    day: { ...day, attempts: [...receipts, key] } }, status: 'attempt-committed' };
+}
+
 function train(profile, { type, id, revision, betweenOutings }) {
   if (profile.revision !== revision) return { profile, status: 'stale' };
   if (!betweenOutings) return { profile, status: 'outing-active' };
@@ -542,6 +555,7 @@ export function applyProfile(command) {
   return readProfile(profile => {
     if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
+    if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
     if (command?.type === 'clock') return saveClock(profile, command);
     if (['begin-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);

@@ -356,7 +356,7 @@ export function confirmEndAttempt(fighting, onConfirm, onCancel) {
   confirmCallback = { onConfirm, onCancel };
   confirm.querySelector('[data-end-message]').textContent = fighting
     ? 'Release this fish and spend this attempt? The fish earns no catch reward.'
-    : 'Give up this fish and spend this attempt? The fish already bit.';
+    : 'Give up this fish and spend this attempt? You already started fishing.';
   confirm.querySelector('[data-end-confirm]').textContent = fighting ? 'Release fish' : 'End attempt';
   confirm.showModal();
   confirm.querySelector('[data-end-cancel]').focus();
