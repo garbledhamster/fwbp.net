@@ -76,7 +76,7 @@ async function checkTray(browser, mobile) {
   assert.match(await tray.locator('[data-score]').textContent(), /Mille Lacs.*Campaign/);
   assert.equal(await action.isHidden(), true, 'live Campaign input stays on the water');
   assert.equal(await tray.getByRole('timer').isVisible(), false, 'looking for fish does not start the attempt');
-  assert.match(await status.textContent(), /tap to jig|drag or scroll/i);
+  assert.match(await status.textContent(), /tap to jig|drag or scroll|choose a lure.*(?:down arrow|drag down)/i);
 
   const initial = await assertAttached(page);
   await scrollStep(page, 1, mobile);
@@ -96,41 +96,48 @@ async function checkTray(browser, mobile) {
     await assertAttached(page);
   }
 
-  await findFish({ species: 'perch' });
   const box = await tray.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= (mobile ? 320 : 1000));
   const slots = await Promise.all(['Jig', 'Spoon', 'Minnow'].map(name =>
     tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name, exact: true }).boundingBox()));
   assert.ok(slots.every(slot => slot && slot.width >= 44 && slot.height >= 44 && slot.x + slot.width <= box.x + box.width));
 
+  await press(button('Reel up'));
+  await tick(2000);
   await press(button('Spoon'));
+  await findFish({ species: 'perch' });
   const still = await assertAttached(page);
+  const stillCenter = (await tray.boundingBox()).y / 2;
+  const committedAt = await page.evaluate(() => Date.now());
   await tapWater();
   await tick(110);
   const jiggled = await assertAttached(page);
   assert.ok(jiggled.depth < still.depth - 3, 'the lure and line rise together during a jig');
-  assert.ok(Math.abs(jiggled.endY - still.endY) < 1, 'the camera stays centered while jigging');
-  assert.match(await status.textContent(), /try a different lure/i);
-  assert.equal(await tray.getByRole('timer').isVisible(), false, 'a wrong lure leaves the attempt unspent');
+  const jigCenter = (await tray.boundingBox()).y / 2;
+  assert.ok(Math.abs(still.endY - stillCenter) < 1, 'the lure starts centered in the visible water');
+  assert.ok(Math.abs(jiggled.endY - jigCenter) < 1, 'the jig remains centered when the tray height changes');
+  assert.match(await status.textContent(), /backed off.*reel up/i);
+  assert.equal(await tray.getByRole('timer').isVisible(), true, 'a wrong-lure jig starts the committed attempt');
 
+  await press(button('Reel up'));
+  await tick(2000);
   await press(tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name: 'Jig', exact: true }));
   await tick(300);
   await findFish({ species: 'perch' });
   await tapWater();
   await waitForBite();
-  const committedAt = await page.evaluate(() => Date.now());
   await tapWater();
   await tick(3250);
   assert.match(await status.textContent(), /slipped the hook/i, 'a tap before the buffer leaves the bite to expire');
   const elapsed = await page.evaluate(start => Date.now() - start, committedAt);
-  await tick(28000 - elapsed);
+  await tick(Math.max(0, 28000 - elapsed));
   await findFish({ species: 'perch', depthTolerance: 48 });
   assert.match(await tray.getByRole('timer').textContent(), /[1-3]s/);
   await tapWater();
   await waitForBite();
   const secondBite = await page.evaluate(() => Date.now());
   await tick(Math.max(700, committedAt + 30100 - secondBite));
-  assert.match(await status.textContent(), /tap to hook/i, 'a late bite keeps its hook window');
+  assert.match(await status.textContent(), /tap to hook|hook now/i, 'a late bite keeps its hook window');
   await tapWater();
   await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
   await reelToHole();
@@ -147,7 +154,7 @@ async function checkTray(browser, mobile) {
 }
 
 await withBrowser(async browser => {
-  for (const mobile of [false, true]) {
+  for (const mobile of process.env.FISHING_MOBILE_ONLY ? [true] : process.env.FISHING_DESKTOP_ONLY ? [false] : [false, true]) {
     await checkTray(browser, mobile);
     console.log(`PASS: Campaign tray and attached lure (${mobile ? '320 px touch' : 'desktop keyboard and wheel'})`);
   }
