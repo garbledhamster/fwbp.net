@@ -3,70 +3,72 @@
 <!-- kal:overview
 Open the game on Bryan’s site and choose Start Game. The outing board should fill the screen. Bryan and the lake introduce the choices at the top, and short painted signs lead into the game below.
 
-This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid.
+This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof.
 -->
 
 ## Problem Statement
 
 <!-- kal:section
-A problem statement records what the player sees before a fix. Joe’s screenshot shows a tall hero beside four buttons with space left below. The reward control also looks inactive while a reward is available.
+A problem statement records what the player sees before a fix. Joe’s screenshot shows a tall hero beside four buttons with space left below. The reward control also looks inactive while a reward is available. Joe also found that fishing still shows the old water, even though the team had already painted the lake.
 -->
 
-Joe wants the outing menu to use the whole device. The left-hand hero and long button copy compete with the illustrations. The type on the main screen feels disconnected from a painted bait-shop sign. Drilling needs visible contact with the ice. An available Collect Reward looks grey, then becomes read-only after use.
+Joe wants the outing menu to use the whole device. The left-hand hero and long button copy compete with the illustrations. The type on the main screen feels disconnected from a painted bait-shop sign. Drilling needs visible contact with the ice. An available Collect Reward looks grey, then becomes read-only after use. On December 1 Joe reported that the generated underwater scenes were missing from play. The live v55 fishing field still uses the site gradient and vector ice ceiling.
 
 ## Solution
 
 <!-- kal:section
-A solution describes the experience. A player can identify an outing from the art and its caption, watch the auger cut, and tell whether a reward is waiting or already paid.
+A solution describes the experience. A player can identify an outing from the art and its caption, watch the auger cut, and tell whether a reward is waiting or already paid. Under the ice the active fish and jig should read clearly against the original location artwork.
 -->
 
-Make the outing board fill the viewport, with a lake panorama across the top, illustrated choices underneath and a return control below them. Use short painted captions for actions and readable supporting type. Show a stationary ice surface, a moving auger and shavings that build with drilling progress. Give an available reward a bright claim action and a collected reward a readable receipt.
+Make the outing board fill the viewport, with a lake panorama across the top, illustrated choices underneath and a return control below them. Use short painted captions for actions and readable supporting type. Show a stationary ice surface, a moving auger and shavings that build with drilling progress. Give an available reward a bright claim action and a collected reward a readable receipt. Restore the original Mille Lacs cutaways behind the live line and fish in Tutorial, Campaign and solo Practice.
 
 ## User Stories
 
 <!-- kal:section
-These four stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake.
+These five stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake. The fifth describes the place the angler sees through the hole.
 -->
 
 1. As a desktop or phone player, I want the whole outing board to fit my screen so I can see the hero, the choices and the way back.
 2. As a player choosing a mode, I want short painted labels so I can recognize Campaign, Tutorial and solo Practice, the shop and skills at a glance.
 3. As a player drilling a hole, I want each turn to show the bit cutting deeper so I can see my progress even with reduced motion.
 4. As a player with a saved catch, I want to distinguish an available reward from a collected one so I know whether there is an action to take.
+5. As an angler lowering my jig, I want to recognize the shore, weed edge or rocky reef and see the fish against the painted water on my phone or desktop.
 
 ## Implementation Decisions
 
 <!-- kal:section
-These decisions tell the implementer what the player will see. Joe supplied the layout and the bait-shop direction. Brush lettering is the first proposed treatment within that direction.
+These decisions tell the implementer what the player will see. Joe supplied the layout and the bait-shop direction. Brush lettering is the first proposed treatment within that direction. The lake artwork already exists. Which painting appears should follow the hole the player chose.
 -->
 
 - The full-screen layout applies to Choose an outing. Use one hero above the cards. Wide screens get four cards in a row. Portrait phones get two columns. Keep Back to site below the choices and all controls reachable in short landscape or enlarged text.
 - Use the existing Mille Lacs and Bryan illustrations. Compare enamel sign, brush lettering and tackle-box stencil mockups. Use brush lettering for the first live pass. Give the title screen’s actions the same lettering. Present Practice as a short caption under Tutorial. Keep detailed instructions in accessible descriptions and existing menu help.
 - Show drilling progress against fixed ice. Move the auger, expose shavings as the hole deepens, and let reduced-motion players see the current cut immediately. Keep existing turn, skip and completion controls.
 - In My Lake and Day Recap, distinguish available, saving, collected and empty rewards with legible text and styling. A successful claim identifies its receipt. A failed claim can be retried. Use the existing coin and save rules.
+- Use the Edition 03 dawn shore, daylight, dusk, weed-edge and deep-reef originals. Use shore for Bryan’s lesson and the shallow starter pocket, weed edge for the deeper starter spot and reef for reef or basin holes. Practice uses the daylight shore. Carry the existing outing light through the artwork. Align the painted opening with the live line. Keep one continuous water column as the player changes depth.
 
 ## Testing Decisions
 
 <!-- kal:section
-Each ticket has one focused check through its normal screen. The menu check exercises size and navigation. Drilling and rewards are checked through their visible state changes.
+Each ticket has one focused check through its normal screen. The menu check exercises size and navigation. Drilling and rewards are checked through their visible state changes. For the lake, follow the jig from the ice into the water and compare the actual scene with the source painting.
 -->
 
-Open the game from the site. Check the board and buttons at desktop, portrait-phone and short landscape sizes and use the way back. Check that the lettering loads, its captions fit and Practice is discoverable. Turn the drill, observe the cut, then enter the hole. Check the reduced-motion state. Open an earned reward, collect it and reopen it. The balance must increase once and the receipt must persist.
+Open the game from the site. Check the board and buttons at desktop, portrait-phone and short landscape sizes and use the way back. Check that the lettering loads, its captions fit and Practice is discoverable. Turn the drill, observe the cut, then enter the hole. Check the reduced-motion state. Open an earned reward, collect it and reopen it. The balance must increase once and the receipt must persist. Enter the three public modes through Play. On desktop and a portrait phone, check the painted opening and the view after lowering the lure. Verify the weed and reef locations load their distinct paintings, the current light remains legible, and fish, line and controls stay usable.
 
 ## Dependencies and sequencing
 
 <!-- kal:section
-Each of the four changes has a working starting point in the live game. The layout and the lettering share a screen, so their published build can be checked together. The drill and the reward can ship when their own checks pass.
+Each change has a working starting point in the live game. The layout and the lettering share a screen, so their published build can be checked together. The drill and the reward can ship when their own checks pass. The scenery fix uses the original proof assets and the existing v55 fishing routes.
 -->
 
-Public game 1.0, site build v53, is the starting point. The four implementation slices can start independently once ticketed. Use the existing numbered release route. Joe requested that known fixes go live as soon as their focused checks pass. Confirm each change on the public site and link the release evidence from its issue.
+Public game 1.0, site build v53, is the starting point. The four implementation slices can start independently once ticketed. Use the existing numbered release route. Joe requested that known fixes go live as soon as their focused checks pass. Confirm each change on the public site and link the release evidence from its issue. The underwater follow-up starts from v55 and has one repository ticket. The previous numbered release remains available for recovery.
 
 ## Out of Scope
 
 <!-- kal:section
-This boundary keeps the batch small. It covers the appearance of the drill and reward, plus the outing board and the title-screen type.
+This boundary keeps the batch small. It covers the appearance of the drill and reward, plus the outing board, title-screen type and the background behind the live fishing line.
 -->
 
-New game modes, changes to drilling difficulty or coin payouts, and a redesign of the rest of Bryan’s site belong to separate requests.
+New game modes, changes to drilling difficulty or coin payouts, and a redesign of the rest of Bryan’s site belong to separate requests. The lake change uses the existing game, its fish, tackle, camera controls and save rules.
 
 ## Further Notes
 
@@ -74,7 +76,7 @@ New game modes, changes to drilling difficulty or coin payouts, and a redesign o
 This is the maintained record for the next hot fixes. Add later feedback to the affected story, keep mockup alternatives visible, and tie the actual live change to its repository ticket.
 -->
 
-Joe reported these four changes on December 1, 2026. The opening comparison uses the existing Campaign, Tutorial and Tackle Shop art. Exact ticket and release links are recorded below as work lands.
+Joe reported these four changes on December 1, 2026. The opening comparison uses the existing Campaign, Tutorial and Tackle Shop art. Exact ticket and release links are recorded below as work lands. Joe’s follow-up asked where the generated underwater backgrounds went. The original field-art showcase in Builder Edition 03 identifies the dawn cutaway, outside weed edge, deep reef and daylight grades.
 
 | Live change | Implementation ticket | Numbered release |
 | --- | --- | --- |
