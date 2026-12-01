@@ -32,7 +32,7 @@ await withBrowser(async browser => {
   assert.equal(await meter.getAttribute('data-outcome'), 'reel');
   assert.ok(Math.abs(await lineDepth(page) - start) < 3, 'the reel does not jump on input');
   const positions = [await lineDepth(page)];
-  for (let frame = 0; frame < 12; frame++) {
+  for (let frame = 0; frame < 30; frame++) {
     await tick(16);
     positions.push(await lineDepth(page));
   }

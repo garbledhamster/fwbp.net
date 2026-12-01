@@ -20,7 +20,7 @@ async function checkMilestone(browser, choice) {
   };
 
   await openGame();
-  assert.match(await page.locator('#practice-description').textContent(), /Two catches reach Level 2.*longer hook window.*extra first clear pull/);
+  assert.match(await page.locator('#practice-description').textContent(), /Land two fish to unlock a skill for this outing/);
   await chooseMode();
   await findFish();
   await press(action);
