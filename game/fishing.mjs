@@ -13,7 +13,7 @@ import { addMenuHelp } from './menu-help.mjs';
 
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
-const anglerOuting = () => mode === 'campaign';
+const anglerOuting = () => mode === 'campaign' && !audioTutorial();
 // Keep the previous Campaign controls available while trying the bait-only tray.
 const launchParams = new URLSearchParams(location.search);
 const restoreCampaignLiveButtons = launchParams.get('campaign-live-buttons') === '1';
@@ -895,7 +895,7 @@ export function openPause() {
   pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
-  pause.querySelector('[data-action="sound"]').hidden = !audioTutorial();
+  pause.querySelector('[data-action="sound"]').hidden = !tutorial;
   pause.querySelector('[data-pause-error]').textContent = '';
   showPausePanel('menu');
   pause.showModal();
@@ -1831,6 +1831,8 @@ function showPracticeBite(elapsed) {
   if (anglerOuting()) {
     showBryanCue(wait ? 'watch' : passed ? undefined : 'hook');
     if (tutorial) {
+      const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
+      if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
       const hook = coarsePointer.matches ? 'Tap' : 'Click or press R';
       setStatus(wait ? 'That’s a bite. Wait for the hook cue.' : `Now! ${hook} to hook the perch.`);
       return;
@@ -2125,7 +2127,7 @@ function render() {
   lineStatusButton.hidden = !audioTutorial() || !state?.fight;
   spokenLine.hidden = lineStatusButton.hidden;
   if (spokenLine.hidden) spokenLine.textContent = '';
-  reviewButton.hidden = !audioTutorial() || tutorialLanded;
+  reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
     seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : 'Jig'], bite: ['reel', audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
@@ -2219,7 +2221,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   busy = true;
   failed = false;
   tutorial = selectedMode === 'tutorial';
-  tutorialAudioMode = tutorial && audioPreview ? (previewLesson ?? 'untimed') : undefined;
+  tutorialAudioMode = tutorial ? (previewLesson ?? (audioPreview ? 'untimed' : undefined)) : undefined;
   mode = tutorial ? 'campaign' : selectedMode;
   document.body.toggleAttribute('data-campaign-camera', mode === 'campaign');
   document.body.toggleAttribute('data-campaign-angler', anglerOuting());
@@ -2282,7 +2284,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   placeFish();
   render();
   syncCountdown(serverNow);
-  if (audioTutorial() && !openingSoundLesson) resumeTutorialAudio();
+  if (tutorial && !openingSoundLesson) { void tutorialAudio.unlock(); if (audioTutorial()) resumeTutorialAudio(); }
   if (!token && (tutorial || (fromAction && document.activeElement === document.body))) action.focus({ preventScroll: true });
 }
 
@@ -2794,7 +2796,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
       : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerOuting() ? anglerDepth() : undefined }) };
     if (current !== generation) return;
     ({ state, serverNow } = result);
-    if (audioTutorial()) {
+    if (tutorial) {
       if (state.stage === 'landed' && prior.stage !== 'landed') {
         tutorialAudio.stop();
         tutorialAudio.play('landed');
@@ -3078,7 +3080,8 @@ function showSoundLesson(opener) {
   audioMessage.textContent = '';
   audioLesson.querySelector('[data-close-audio]').textContent =
     state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
-  audioLesson.querySelector('[data-untimed-again]').hidden = tutorialAudioMode !== 'timed';
+  audioLesson.querySelector('[data-untimed-again]').hidden = tutorialAudioMode === 'untimed';
+  audioLesson.querySelector('[data-untimed-again]').textContent = 'Start untimed cue practice';
   audioLesson.showModal();
   audioLesson.querySelector('h2').focus();
 }

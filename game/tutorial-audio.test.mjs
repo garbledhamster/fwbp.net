@@ -17,11 +17,10 @@ test('cue practice holds the hook window and advances the fight only on actions'
 });
 
 test('timed audio tutorial adds two seconds and returns to Jig after a miss', () => {
-  const existing = publicRun(startTutorial(0)).window;
   const run = startTutorial(0, 'timed');
   const bite = apply(run, { action: 'jig', lure: 'jig' }, 100);
-  assert.equal(bite.window.from, existing.from);
-  assert.equal(bite.window.until, existing.until + 2000);
+  assert.equal(bite.window.from, 550);
+  assert.equal(bite.window.until, 7100);
   assert.equal(advanceTutorialBite(run, 100 + bite.window.until), false);
   assert.equal(advanceTutorialBite(run, 101 + bite.window.until), true);
   assert.equal(publicRun(run).reaction, 'slipped-hook');

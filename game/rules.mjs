@@ -86,6 +86,7 @@ function hookWindow(run, fish) {
   const window = reelWindow({ ...run.skills, control: lineControlRank, quick: run.campaign.lureWorkRank ?? 0 });
   window.from -= run.campaign.hookEarlyMs ?? 0;
   window.until += run.campaign.hookLateMs ?? 0;
+  if (run.campaign.tutorial) window.until += 3000;
   if (run.campaign.tutorialAudio === 'timed') window.until += 2000;
   if (run.campaign.tutorialAudio === 'untimed') window.until = Infinity;
   if (hook && hook.lure === fish?.lure) window.until += hook.windowMs;
@@ -114,9 +115,11 @@ function startLineFight(run, fish, encounter, now) {
     lineStrength: run.campaign?.lineStrength ?? starterLineStrength, startDepth, pull, hookedAt: now, elapsed: 0,
     distance: startDepth, remaining: startDepth, paidOut: startDepth, tension: restingLoad,
     x: 0, y: 0, slack: 0, tight: false, pullUp: false,
+    ...(run.campaign?.tutorialAudio && { tutorialTug: true }),
   };
   run.stage = 'fight';
   run.last = now;
+  if (run.fight.tutorialTug) sampleFight(run);
 }
 
 function sampleFight(run) {
@@ -124,7 +127,7 @@ function sampleFight(run) {
   const phase = fight.elapsed % surgeCycleMs;
   const surge = Math.max(0, Math.min(phase / 600, 1, (1800 - phase) / 700));
   const roomToRun = Math.min(1, fight.remaining / reelLength);
-  fight.y = fight.pull * surge * roomToRun;
+  fight.y = (fight.tutorialTug ? fight.pull + 1.6 : fight.pull * surge) * roomToRun;
   fight.distance = fight.remaining + fight.y;
   fight.x = Math.sin(phase * 2 * Math.PI / surgeCycleMs) * (fight.pull / 2.8) * roomToRun;
   fight.slack = Math.max(0, fight.paidOut - fight.distance);
@@ -180,6 +183,7 @@ function moveLineFight(run, action, target, reelEffort) {
   if (action === 'loosen') {
     const room = Math.max(0, fight.distance + reelLength - fight.paidOut);
     fight.paidOut += Math.min(room, stroke);
+    if (fight.tutorialTug) { fight.tutorialTug = false; run.reaction = null; }
   } else if (action === 'lift') {
     if (!fight.pullUp) throw Error('Reel the fish to the ice hole first.');
     if (fight.tight) throw Error('Loosen the line before pulling up.');
