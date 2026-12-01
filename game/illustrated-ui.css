@@ -472,3 +472,19 @@ dialog.fishing-title h2,
 dialog:is(.fishing-picker, .fishing-frame) button:is([data-start-game], [data-recap-next]):enabled:not(:active, [data-plate-held]) {
   --plate: var(--plate-hover);
 }
+
+/* A collectible reward is an action; the filled plate image otherwise hides
+   the existing gold background. Collected and empty states keep the neutral plate. */
+dialog.fishing-frame button:is([data-collect-fish], [data-collect-quest], [data-recap-claim]):enabled {
+  border: 2px solid #fff0b2;
+  border-image: none;
+  border-radius: 5px;
+  background: #ffd070;
+  color: #172c24;
+  font-weight: 800;
+}
+dialog.fishing-frame button:is([data-collect-fish], [data-collect-quest], [data-recap-claim]):enabled:is(:hover, :focus-visible) {
+  border-image: none;
+  background: #ffe5a4;
+  color: #172c24;
+}

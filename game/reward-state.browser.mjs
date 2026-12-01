@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { withBrowser } from './browser-qa.mjs';
+
+await withBrowser(async browser => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 }, reducedMotion: 'reduce' });
+  await page.goto(process.env.FISHING_QA_URL ?? 'http://127.0.0.1:19877/', { waitUntil: 'load' });
+  await page.locator('.fishing-title').waitFor({ state: 'attached' });
+  await page.evaluate(async () => {
+    const { applyProfile, loadProfile } = await import('./game/profile.mjs?v=web-1.0');
+    const p = await loadProfile();
+    await applyProfile({ type: 'buy', id: 'starter-license', revision: p.revision });
+    const { profile } = await applyProfile({ type: 'begin-day' });
+    const opened = await applyProfile({ type: 'open-hole', dayId: profile.day.id, cellId: 'A3' });
+    const fish = opened.profile.day.rosters.A3[0];
+    window.rewardSpecies = fish.speciesId;
+    const specimen = { speciesId: fish.speciesId, points: 10, quality: 1.25, length: 9.5, age: 3, offense: 4, grade: 'Standard', hook: { id: 'starter-hook', name: 'Starter hook' }, line: { id: 'starter-line', name: 'Starter line' } };
+    await applyProfile({ type: 'award', key: 'reward-check:0', mode: 'campaign', outcome: 'landed', speciesId: fish.speciesId, catch: specimen, dayId: profile.day.id, cellId: 'A3', fishKey: fish.key });
+    await applyProfile({ type: 'end-day', dayId: profile.day.id });
+    const other = fish.speciesId === 'perch' ? 'pike' : 'perch';
+    window.emptySpecies = other;
+    await applyProfile({ type: 'award', key: 'practice-check:0', mode: 'practice', outcome: 'landed', speciesId: other, catch: { points: 10 } });
+    (await import('./game/day-recap.mjs')).openDayRecap(await loadProfile(), { onExit() {}, onMap() {}, onShop() {}, onSkills() {} });
+  });
+  const recap = page.getByRole('dialog', { name: 'Day Recap' });
+  const recapClaim = recap.locator('[data-recap-claim]');
+  await recapClaim.waitFor();
+  assert.equal(await recapClaim.isEnabled(), true);
+  assert.equal(await recapClaim.evaluate(el => getComputedStyle(el).borderImageSource), 'none');
+  assert.equal(await recapClaim.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 208, 112)');
+  await recap.locator('[data-recap-exit]').click();
+  await page.evaluate(async () => (await import('./game/collection.mjs?v=web-1.0')).openYourLake({ initialSpecies: window.emptySpecies }));
+  const lake = page.getByRole('dialog', { name: 'My Lake' });
+  await lake.getByText('No Campaign reward yet.').waitFor();
+  assert.equal(await lake.locator('[data-collect-fish]').textContent(), 'No reward');
+  assert.equal(await lake.locator('[data-collect-fish]').isDisabled(), true);
+  await lake.locator('[data-close]').click();
+  await page.evaluate(async () => (await import('./game/collection.mjs?v=web-1.0')).openYourLake({ initialSpecies: window.rewardSpecies }));
+  const claim = lake.locator('[data-collect-fish]');
+  await claim.waitFor();
+  assert.equal(await claim.isEnabled(), true);
+  if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/reward-ready.png` });
+  assert.equal(await claim.evaluate(el => getComputedStyle(el).borderImageSource), 'none');
+  assert.equal(await claim.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 208, 112)');
+  const amount = Number((await lake.locator('[data-reward-summary]').textContent()).match(/\d+/)[0]);
+  const before = await page.evaluate(async () => (await (await import('./game/profile.mjs?v=web-1.0')).loadProfile()).coins);
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const transaction = original.apply(this, args);
+      if (args[1] === 'readwrite') { IDBDatabase.prototype.transaction = original; queueMicrotask(() => transaction.abort()); }
+      return transaction;
+    };
+  });
+  await claim.click();
+  await lake.getByText('Couldn’t collect this reward. Try again.').waitFor();
+  assert.equal(await claim.isEnabled(), true);
+  assert.equal(await page.evaluate(async () => (await (await import('./game/profile.mjs?v=web-1.0')).loadProfile()).coins), before);
+  await claim.click();
+  await lake.locator('[data-reward-summary]').getByText(`${amount} coins collected.`, { exact: true }).waitFor();
+  assert.equal(await claim.isDisabled(), true);
+  assert.equal(await claim.textContent(), 'Collected');
+  if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/reward-collected.png` });
+  await lake.locator('[data-close]').click();
+  await page.evaluate(async () => (await import('./game/collection.mjs?v=web-1.0')).openYourLake({ initialSpecies: window.rewardSpecies }));
+  await lake.locator('[data-reward-summary]').getByText('Reward collected.', { exact: true }).waitFor();
+  assert.equal(await lake.locator('[data-collect-fish]').isDisabled(), true);
+  assert.equal(await page.evaluate(async () => (await (await import('./game/profile.mjs?v=web-1.0')).loadProfile()).coins), before + amount);
+  const duplicate = await page.evaluate(async () => (await import('./game/profile.mjs?v=web-1.0')).applyProfile({ type: 'collect-fish', speciesId: window.rewardSpecies }));
+  assert.equal(duplicate.status, 'nothing-to-claim');
+  await lake.locator('[data-close]').click();
+  await page.evaluate(async () => {
+    const { loadProfile } = await import('./game/profile.mjs?v=web-1.0');
+    (await import('./game/day-recap.mjs')).openDayRecap(await loadProfile(), { onExit() {}, onMap() {}, onShop() {}, onSkills() {} });
+  });
+  await recapClaim.waitFor();
+  assert.equal(await recapClaim.isDisabled(), true);
+  assert.match(await recapClaim.textContent(), /collected/i);
+  await page.close();
+  console.log('PASS: earned, collected and reopened fish reward; one wallet credit; recap receipt');
+});
