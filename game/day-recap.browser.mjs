@@ -99,7 +99,7 @@ await withBrowser(async browser => {
     await press(skills.getByRole('button', { name: 'Back to recap' }), 'Enter');
     await recap.locator('[data-recap-points]').filter({ hasText: '1' }).waitFor();
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'load' });
     await openCampaign();
     await recap.waitFor();
     await press(recap.getByRole('button', { name: 'Start next day' }), 'Enter');

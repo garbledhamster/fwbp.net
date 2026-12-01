@@ -76,6 +76,14 @@ async function checkTutorial(browser, input) {
   await enter('Tutorial with Bryan');
   await tick(100);
   assert.match(await tray.innerText(), /Bryan’s practice hole.*Tutorial/s);
+  if (input === 'keyboard') {
+    await press(button('Review sounds'));
+    const guide = page.getByRole('dialog', { name: 'Learn the fishing sounds' });
+    await guide.waitFor();
+    assert.equal(await guide.getByRole('button', { name: 'Start untimed cue practice' }).isVisible(), true);
+    await guide.getByLabel('Game sound').uncheck();
+    await press(guide.getByRole('button', { name: 'Back to fishing' }));
+  }
   assert.equal(await tray.getByRole('timer').isVisible(), false);
   assert.equal(await tray.getByRole('button', { name: 'Loosen' }).isVisible(), false);
   assert.match(await cue(), /down.*perch/i);

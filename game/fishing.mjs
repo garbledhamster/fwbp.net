@@ -2276,7 +2276,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       campaign: mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs } : undefined,
     });
-    if (anglerOuting()) {
+    if (anglerOuting() && !tutorial) {
       run.index = Math.min(6, profile.day.attempts?.length ?? 0);
       if (run.index === 6) { run.stage = 'done'; run.cue = 'Outing complete.'; }
     }
@@ -2796,7 +2796,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
   let serverNow;
   try {
     let result;
-    if (!token && anglerOuting() && move === 'jig' && !run.committed) {
+    if (!token && anglerOuting() && !tutorial && move === 'jig' && !run.committed) {
       // Apply to a copy first: rejected input never consumes a receipt.
       const random = run.campaignReelRandom;
       delete run.campaignReelRandom;

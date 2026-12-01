@@ -52,7 +52,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   await configure?.(page);
   const url = new URL(process.env.FISHING_QA_URL ?? defaultUrl);
   if (campaignLiveButtons) url.searchParams.set('campaign-live-buttons', '1');
-  const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
+  const response = await page.goto(url.href, { waitUntil: 'load', timeout: 15000 });
   assert.ok(response?.ok(), 'the site must load');
   const tray = page.getByRole('region', { name: 'Fishing controls' });
   const button = name => tray.getByRole('button', { name, exact: true });
@@ -157,6 +157,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       return;
     }
     await press(launch, 'Enter');
+    await page.clock.runFor(700);
     await startGame();
   }
 
