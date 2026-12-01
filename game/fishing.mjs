@@ -1951,10 +1951,12 @@ function moveFishAway() {
 
 function setCampaignWater(hole) {
   const lastBand = hole ? campaignDepthBand(hole.depthFt) : water.length - 1;
-  // A3 is the outside weed edge. E4 is the shallow pocket on the starter shore.
-  scenery.dataset.habitat = hole?.area === 'deep-reef' ? 'reef'
-    : hole?.id === 'A3' ? 'weed'
-    : mode === 'practice' ? 'practice' : 'shore';
+  // The Deep Reef permit covers both hard reef edges and soft basin flats.
+  // The 10-foot nearshore weed pocket and the 15-foot outside edge differ too.
+  if (hole?.habitat === 'Deep basin') scenery.dataset.habitat = 'basin';
+  else if (hole?.area === 'deep-reef') scenery.dataset.habitat = 'reef';
+  else if (hole?.habitat === 'Weed edge' && hole.depthFt > 10) scenery.dataset.habitat = 'weed';
+  else scenery.dataset.habitat = mode === 'practice' ? 'practice' : 'shore';
   lake.toggleAttribute('data-campaign-water', Boolean(hole));
   water.forEach((band, index) => band.toggleAttribute('data-below-hole', index > lastBand));
 }

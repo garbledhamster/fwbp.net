@@ -111,7 +111,11 @@ body.fishing:has(.fishing-tray[data-line-physics]) .fishing-background-fish { di
   --scene-art: url('../assets/fishing/lake/deep-reef.webp');
   --rim-fraction: .254;
 }
-.fishing-scenery[data-light="dusk"]:is([data-habitat="reef"], [data-habitat="weed"]) { filter: brightness(.83) saturate(.85); }
+.fishing .fishing-scenery[data-habitat="basin"] {
+  --scene-art: url('../assets/fishing/lake/mille-lacs-deep-basin.webp');
+  --rim-fraction: .265;
+}
+.fishing-scenery[data-light="dusk"]:is([data-habitat="reef"], [data-habitat="basin"], [data-habitat="weed"]) { filter: brightness(.83) saturate(.85); }
 .fishing-scenery[data-light="night"] { filter: brightness(.65) saturate(.8); }
 .fishing .fishing-scenery::before, .fishing .fishing-scenery::after {
   content: "";
