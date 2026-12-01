@@ -139,7 +139,7 @@ picker.innerHTML = `
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-tutorial" data-open-tutorial aria-labelledby="tutorial-label" aria-describedby="tutorial-description">
           <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560"></span>
-          <strong id="tutorial-label">Tutorial</strong>
+          <strong id="tutorial-label">Tutorial</strong><small class="fishing-mode-note">Includes solo Practice</small>
           <span id="tutorial-description" class="fishing-announcement">Fish with Bryan or practice on your own.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-shop" data-open-shop aria-labelledby="shop-entry-label" aria-describedby="shop-entry-description">
@@ -3483,8 +3483,12 @@ let catchRelease;
 function renderSavedCatch() {
   if (mode !== 'campaign' || state?.stage !== 'landed' || busy || catchSaveFailed || !settledCatch || catchPopup.dataset.key === settledCatch.key) return;
   const { fish, key, xp, speciesId } = settledCatch;
+  const goal = campaignGoal(profile);
+  const completed = profile.goalCatches?.includes(key);
+  const finale = completed && !goal && speciesId === 'walleye';
   catchPopup.dataset.key = key;
   catchPopup.dataset.grade = fish.grade.toLowerCase();
+  catchPopup.toggleAttribute('data-campaign-finale', finale);
   const stats = [
     ['Size', `${fish.length} in`], ['Age', `${fish.age} yr`], ['Quality', fish.quality.toFixed(2)],
     ['Grade', fish.grade], ['Hook', fish.hook.name], ['Line', fish.line.name],
@@ -3513,9 +3517,14 @@ function renderSavedCatch() {
       <button type="button" data-reward-skills>Angler Skills</button>
       <button type="button" data-reward-close>Back</button>
     </footer>`;
-  const goal = campaignGoal(profile);
-  const completed = profile.goalCatches?.includes(key);
-  catchPopup.querySelector('[data-reward-goal]').textContent = `${completed ? 'Goal complete. ' : ''}${bryanGoalClue(goal)}`;
+  catchPopup.querySelector('[data-reward-goal]').textContent = finale
+    ? 'Bryan’s goals complete. You landed perch, northern pike and walleye on Mille Lacs. All three are saved in My Lake.'
+    : `${completed ? 'Goal complete. ' : ''}${bryanGoalClue(goal)}`;
+  if (finale) {
+    catchPopup.querySelector('.fishing-starburst').textContent = 'All three!';
+    const next = catchPopup.querySelector('[data-reward-next]');
+    next.textContent = state.index + 1 === state.count ? 'Finish this outing' : lastFishAtHole() ? 'Fish another hole' : 'Keep fishing';
+  }
   renderSpeciesVideo(speciesId, catchPopup.querySelector('[data-reward-video]'));
   catchRelease = acquireSuspension();
   catchPopup.showModal();

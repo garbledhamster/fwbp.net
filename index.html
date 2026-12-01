@@ -44,6 +44,7 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <form id="launch-fishing" action="./" method="get" hidden><input type="hidden" name="play" value="1"></form>
   <header class="mast">
     <div class="mast-inner">
       <button id="fish-guide-toggle" class="brand" type="button" aria-label="Fishing with Bryan, fish guide" aria-pressed="false" disabled>
@@ -56,7 +57,7 @@
         <a href="#merch">Merch</a>
         <a href="https://www.youtube.com/@BryanProkuski">YouTube</a>
         <div class="mast-game-preview">
-          <button class="game-entry mast-game" type="button" aria-haspopup="dialog" aria-describedby="game-preview">
+          <button class="game-entry mast-game" form="launch-fishing" type="submit" aria-haspopup="dialog" aria-describedby="game-preview">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 6h9a4 4 0 0 1 4 3.4l1 5.6a2.5 2.5 0 0 1-4.1 2.3L15 15H9l-2.4 2.3A2.5 2.5 0 0 1 2.5 15l1-5.6A4 4 0 0 1 7.5 6Z"/><path d="M6.5 11h5M9 8.5v5m6.5-2.5h.1m2.4-1.5h.1"/></svg>
             <span>Go ice fishing with Bryan</span>
           </button>
@@ -83,7 +84,7 @@
           </div>
         </div>
         <img class="hero-portrait" src="./assets/branding/bryan-pike.webp" width="850" height="1243" alt="Bryan kneels with a northern pike. A rod rests over his shoulder, with a Five of Diamonds lure beside his head." decoding="async">
-        <button class="game-entry tent-game" type="button" data-enter-through-ice aria-haspopup="dialog" aria-label="Enter Ice Fishing with Bryan through the ice hole"></button>
+        <button class="game-entry tent-game" form="launch-fishing" type="submit" data-enter-through-ice aria-haspopup="dialog" aria-label="Enter Ice Fishing with Bryan through the ice hole"></button>
         <section class="hero-video" aria-labelledby="hero-video-title">
           <div class="hero-video-heading">
             <span>Latest video</span>
