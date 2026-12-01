@@ -3,12 +3,11 @@ import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=web-1.0';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=web-1.0';
-import { lureTip } from './species-catalog.mjs';
-import { openYourLake } from './collection.mjs?v=reward-receipt';
+import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
+import { openYourLake } from './collection.mjs?v=painted-fish';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
-import { spriteHref } from './lake-sprites.mjs';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=reward-receipt';
+import { openDayRecap } from './day-recap.mjs?v=painted-fish';
 import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
@@ -50,10 +49,6 @@ const backgroundFish = {
   bottomfish: [['muskie', 76, 31], ['rock-bass', 22, 71]],
 };
 
-const fishArt = new Map(lakes['mille-lacs'].fish.map(({ id, art }) => [id, art]));
-const fishSvg = ([file, symbol, box]) =>
-  `<svg viewBox="${box}" aria-hidden="true"><use href="${spriteHref(file, symbol)}"/></svg>`;
-
 for (const band of water) {
   for (const [id, x, y] of backgroundFish[band.dataset.dive] ?? []) {
     const fish = document.createElement('div');
@@ -62,7 +57,7 @@ for (const band of water) {
     fish.toggleAttribute('data-facing-right', x < 50);
     fish.style.left = `${x}%`;
     fish.style.top = `${y}%`;
-    fish.innerHTML = fishSvg(fishArt.get(id));
+    fish.innerHTML = illustratedFish(id, 'sprite');
     band.append(fish);
   }
 }
@@ -117,7 +112,7 @@ const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
 titleScreen.innerHTML = `
-  <img class="fishing-title-bryan" src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
+  <img class="fishing-title-bryan" src="./assets/branding/bryan-pike.webp" alt="" width="850" height="1243">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions">
     <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>
@@ -189,7 +184,7 @@ picker.innerHTML = `
         </div>
       </section>
       <section class="fishing-training-practice" aria-labelledby="fishing-practice-title">
-        <div class="fishing-practice-art" aria-hidden="true">${fishSvg(fishArt.get('perch'))}</div>
+        <div class="fishing-practice-art" aria-hidden="true">${illustratedFish('perch', 'sprite')}</div>
         <div class="fishing-practice-copy">
           <h3 id="fishing-practice-title">Fish on your own</h3>
           <p id="practice-description">Use starter tackle. Land two fish to unlock a skill for this outing.</p>
@@ -1974,7 +1969,7 @@ function placeFish() {
   }
   removeCampaignSwimmers();
   if (!state.fish) return;
-  const { art, x, y } = state.fish;
+  const { id, x, y } = state.fish;
   target = document.createElement('div');
   target.className = 'fishing-target';
   target.classList.toggle('gilded', state.fish.gilded);
@@ -1982,7 +1977,7 @@ function placeFish() {
   target.style.setProperty('--x', `${x}%`);
   target.style.setProperty('--y', `${y}%`);
   encounterTip = usesLinePhysics() && profile?.studiedSpecies?.includes(state.fish.id) ? lureTip(state.fish.id) : undefined;
-  target.innerHTML = fishSvg(art);
+  target.innerHTML = illustratedFish(id, 'swim');
   target.addEventListener('animationend', updateSearch);
   target.addEventListener('transitionend', updateSearch);
   scenes[state.fish.depth ?? state.index].append(target);
@@ -3301,7 +3296,7 @@ function startCampaignSwimmers() {
       const [x, y] = fishMouths[fish.id];
       swimmer.style.setProperty('--mouth-x', x);
       swimmer.style.setProperty('--mouth-y', y);
-      swimmer.innerHTML = fishSvg(fish.art);
+      swimmer.innerHTML = illustratedFish(fish.id, 'swim');
       lake.append(swimmer);
       if (!reducedMotion()) swimmer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
     }
@@ -3530,7 +3525,7 @@ function renderSavedCatch() {
     </header>
     <div data-reward-body>
       <div class="fishing-reward-art ${fish.gilded ? 'gilded' : ''}">
-        ${fishSvg(state.fish.art)}
+        ${illustratedFish(state.fish.id, 'full')}
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
       <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>

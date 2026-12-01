@@ -1,6 +1,5 @@
 import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=web-1.0';
-import { collectibleSpecies } from './species-catalog.mjs';
-import { spriteHref } from './lake-sprites.mjs';
+import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=painted-fish';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));
 const coins = amount => `${amount.toLocaleString()} ${amount === 1 ? 'coin' : 'coins'}`;
@@ -50,10 +49,7 @@ let saving = false;
 let collectingReward = false;
 let tallyFrame;
 
-function fishArt(entry) {
-  const [file, symbol, viewBox] = species.get(entry.speciesId).art;
-  return `<svg viewBox="${viewBox}" aria-hidden="true"><use href="${spriteHref(file, symbol)}"/></svg>`;
-}
+const fishArt = (entry, kind) => illustratedFish(entry.speciesId, kind);
 
 function renderCatch() {
   const entry = catches.find(({ key }) => key === selection);
@@ -63,7 +59,7 @@ function renderCatch() {
   for (const button of list.querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(catches[button.dataset.recapCatch].key === selection));
   }
-  get('[data-recap-art]').innerHTML = fishArt(entry);
+  get('[data-recap-art]').innerHTML = fishArt(entry, 'full');
   get('[data-recap-fish-name]').textContent = species.get(entry.speciesId).name;
   const stats = [
     ['Size', fish && `${fish.length} in`], ['Age', fish && `${fish.age} yr`],
@@ -97,7 +93,7 @@ function render(saved, { keepTotal = false } = {}) {
   const scroll = list.scrollLeft;
   list.innerHTML = catches.map((entry, index) =>
     `<button type="button" data-recap-catch="${index}" aria-label="${species.get(entry.speciesId).name}, catch ${index + 1}">
-      ${fishArt(entry)}<span>${species.get(entry.speciesId).name}</span>
+      ${fishArt(entry, 'sprite')}<span>${species.get(entry.speciesId).name}</span>
       <small>${entry.claimed ? 'Collected' : coins(entry.coins)}</small>
     </button>`).join('');
   list.scrollLeft = scroll;

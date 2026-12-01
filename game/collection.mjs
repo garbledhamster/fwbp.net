@@ -1,6 +1,6 @@
 import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=web-1.0';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
-import { collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs';
+import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { spriteHref } from './lake-sprites.mjs';
 
 const stylesheet = document.createElement('link');
@@ -16,11 +16,11 @@ const svg = id => {
 };
 
 // The site card and paused-outing card share the same content and explicit study action.
-export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpots = false } = {}) {
+export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpots = false, gameArt = false } = {}) {
   const fish = fishProfiles[id];
   const tip = lureTip(id);
   container.innerHTML = `<div class="collection-guide">${portrait}<div><p class="collection-eyebrow">Bryan’s fish guide</p><h2></h2><p data-family></p></div></div>
-    ${svg(id)}<dl><dt>How to spot it</dt><dd data-feature></dd><dt>Where it lives</dt><dd data-habitat></dd></dl>
+    ${gameArt ? illustratedFish(id, 'full', 'collection-fish-art') : svg(id)}<dl><dt>How to spot it</dt><dd data-feature></dd><dt>Where it lives</dt><dd data-habitat></dd></dl>
     <p data-note></p><a data-source target="_blank" rel="noopener">Species reference ↗</a>
     ${showCatchSpots ? '<section class="collection-catch-spots" data-catch-spots hidden><h3>Campaign catch spots</h3><ul></ul></section>' : ''}
     <div class="collection-study"><p data-tip role="status"></p><button type="button" data-study>Learn this tip</button></div><div data-video></div>`;
@@ -161,7 +161,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
   const card = id => {
     cardOpener = dialog.querySelector(`[data-species="${id}"]`);
     back.hidden = false;
-    fillSpeciesCard(content, id, { profile, onChange: saved => { profile = saved; }, showCatchSpots: true });
+    fillSpeciesCard(content, id, { profile, onChange: saved => { profile = saved; }, showCatchSpots: true, gameArt: true });
     if (profile.caughtSpecies.includes(id)) {
       const reward = document.createElement('section');
       reward.className = 'collection-reward';
@@ -191,7 +191,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       button.dataset.species = fish.id;
       button.disabled = !caught;
       button.classList.toggle('collection-undiscovered', !caught);
-      button.innerHTML = svg(fish.id);
+      button.innerHTML = illustratedFish(fish.id, 'sprite', 'collection-fish-art');
       const name = document.createElement('span');
       name.textContent = caught ? fishProfiles[fish.id].name : 'Undiscovered species';
       button.append(name);

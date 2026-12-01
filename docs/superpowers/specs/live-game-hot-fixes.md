@@ -91,5 +91,8 @@ Joe reported these four changes on December 1, 2026. The opening comparison uses
 | Auger, fixed ice and shavings | [#44](https://github.com/garbledhamster/fwbp.net/issues/44) | [v54](https://fwbp.net/v54/play/) |
 | Available and collected rewards | [#45](https://github.com/garbledhamster/fwbp.net/issues/45) | [v55](https://fwbp.net/v55/play/) |
 | Painted shore, weed edge and rocky reef in play | [#46](https://github.com/garbledhamster/fwbp.net/issues/46) | [v56](https://fwbp.net/v56/play/) |
+| Six painted fish in play and saved records | [#47](https://github.com/garbledhamster/fwbp.net/issues/47) | [v57](https://fwbp.net/v57/play/) |
+| Homepage fishing avatar on the title | [#48](https://github.com/garbledhamster/fwbp.net/issues/48) | [v57](https://fwbp.net/v57/play/) |
+| Distinct deep-basin artwork | [#49](https://github.com/garbledhamster/fwbp.net/issues/49) | In progress |
 
 The playable scene uses the original Edition 03 field paintings. Bryan’s lesson and the shallow E4 pocket use the dawn shore, A3 uses the outside weed edge, and deep-reef area holes use the rocky reef. Solo Practice starts on the daylight shore. The existing clock supplies dusk and night. The ice opening stays registered to the line when the angler lowers or reels the jig.

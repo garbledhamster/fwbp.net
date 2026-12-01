@@ -27,10 +27,29 @@ async function capture(page, fish, label) {
     return [.36, .46, .57, .67, .79].map(y =>
       [...context.getImageData(Math.round(canvas.width * .52), Math.round(canvas.height * y), 1, 1).data].slice(0, 3));
   }, image.toString('base64'));
-  const artwork = await fish.evaluate(el => {
-    const use = el.querySelector('use');
-    const { width, height } = use.getBBox();
-    return { href: use.getAttribute('href'), width, height, filter: getComputedStyle(el).filter };
+  const artwork = await fish.evaluate(async el => {
+    const part = el.querySelector('use, image');
+    assertPart(part);
+    const { width, height } = part.getBBox();
+    const href = part.getAttribute('href');
+    let asset;
+    if (part.tagName.toLowerCase() === 'image') {
+      const response = await fetch(href);
+      if (!response.ok) throw new Error(`Fish image request failed: ${response.status} ${href}`);
+      const bitmap = await createImageBitmap(await response.blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let painted = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 32) painted++;
+      asset = { width: bitmap.width, height: bitmap.height, painted };
+      bitmap.close();
+    }
+    return { href, width, height, filter: getComputedStyle(el).filter, asset };
+    function assertPart(value) { if (!value) throw new Error('Missing fish artwork'); }
   });
   assert.ok(artwork.width > 0 && artwork.height > 0, label + ' resolves the fish geometry');
   if (evidence) {
@@ -67,6 +86,14 @@ async function check(browser, engine, gilded) {
     records[label] = result;
     return result;
   };
+  const painted = (label, result, path) => {
+    assert.match(result.href, path, label + ' uses the expected painted asset');
+    assert.ok(result.asset?.painted > 100, label + ' asset has drawable pixels');
+    assert.ok(result.samples.some(([r, g, b]) => r > 80 && g > 60 && b < r * .9),
+      label + ' paints warm fish pixels in the rendered view');
+    const reds = result.samples.map(([r]) => r);
+    assert.ok(Math.max(...reds) - Math.min(...reds) > 25, label + ' renders body detail');
+  };
   try {
     await page.waitForLoadState('load');
     if (!gilded) {
@@ -99,11 +126,8 @@ async function check(browser, engine, gilded) {
     for (const phase of phases) {
       await tray.locator(`[data-phase="${phase}"]`).waitFor();
       const result = await artwork('live-' + phase, '.fishing-target svg');
-      assert.match(result.href, /rock-bass$/);
+      painted('live ' + phase, result, /\/rock-bass\.webp$/);
       assert.equal(result.filter.includes('sepia'), gilded, 'only gilded targets use the gilded filter');
-      recordPaint('the ' + phase + ' rock bass', result, 2, gilded
-        ? [[175, 235], [140, 195], [80, 125]]
-        : [[135, 190], [115, 165], [65, 105]]);
       if (phase === 'night') {
         await findFish();
         await press(action);
@@ -114,8 +138,8 @@ async function check(browser, engine, gilded) {
         await press(tray.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');
         const collection = page.getByRole('dialog', { name: 'My Lake', exact: true });
         await collection.getByRole('heading', { name: 'Rock bass', exact: true }).waitFor();
-        recordPaint('the saved rock bass', await artwork('caught-your-lake', '#your-lake .collection-fish-art'),
-          1, [[125, 170], [110, 150], [55, 105]]);
+        painted('saved rock bass', await artwork('caught-your-lake', '#your-lake .collection-fish-art'),
+          /\/rock-bass\.webp$/);
         await press(collection.getByRole('button', { name: 'Return to outing', exact: true }), 'Enter');
         await collection.waitFor({ state: 'detached' });
       }
@@ -160,6 +184,7 @@ async function check(browser, engine, gilded) {
       assert.ok(network.some(([status, url]) => status === 200 && url.endsWith('/' + asset + '.svg')),
         asset + ' SVG loaded successfully');
     }
+    return records;
   } finally {
     console.log(prefix, JSON.stringify({ records, network, errors }));
     if (evidence) await writeFile(join(evidence, prefix + '.json'),
@@ -173,7 +198,10 @@ for (const engine of engines) {
   const browser = await playwright[engine].launch(engine === 'chromium'
     ? { executablePath: process.env.CHROME_PATH } : {});
   try {
-    for (const gilded of [false, true]) await check(browser, engine, gilded);
+    const normal = await check(browser, engine, false);
+    const gilded = await check(browser, engine, true);
+    assert.ok(gilded['live-day'].samples[2][0] > normal['live-day'].samples[2][0] + 15,
+      'gilded fish visibly paints a warmer, brighter body');
   } finally {
     await browser.close();
   }
