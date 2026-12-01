@@ -326,7 +326,7 @@ tray.innerHTML = `
       </div>
     </div>
     <div class="fishing-row fishing-skills" hidden aria-label="Spend one skill point">
-      ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${tackleArt(id)}<span>${name}</span></button>`).join('')}
+      ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
     </div>
     <div class="fishing-practice-choice" role="group" aria-label="Choose a skill" hidden>
       <p>Next fish skips the choice.</p>
