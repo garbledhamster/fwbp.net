@@ -21,13 +21,13 @@ async function inDialogViewport(dialog, target) {
     bounds.y >= frame.y - edgeTolerance && bounds.y + bounds.height <= frame.y + frame.height + edgeTolerance);
 }
 
-async function checkArt(dialog, file) {
+async function checkArt(dialog, file, { alt = '' } = {}) {
   const art = dialog.locator(`img[src$="/${file}"]:visible`);
   assert.equal(await art.count(), 1, `the open dialog must show ${file}`);
-  const decoded = await art.evaluate(async img => {
+  const decoded = await art.evaluate(async (img, expectedAlt) => {
     await img.decode();
-    return img.naturalWidth > 0 && img.alt === '';
-  });
+    return img.naturalWidth > 0 && img.alt === expectedAlt;
+  }, alt);
   assert.ok(decoded, `${file} must decode as decorative art`);
   assert.ok(await inDialogViewport(dialog, art), `${file} must be fully visible when the dialog opens`);
 }
@@ -39,7 +39,14 @@ await withBrowser(async browser => {
       viewport: size === 'landscape' ? { width: 720, height: 320 } : undefined,
     });
 
-    await openGame();
+    const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
+    await page.locator('.fishing-title').waitFor({ state: 'attached' });
+    await press(page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('button', { name: 'Go ice fishing with Bryan', exact: true }), 'Enter');
+    await tick(700);
+    await title.waitFor();
+    await checkArt(title, 'bryan-pike.webp');
+    await capture(page, `${size}-title`);
+    await press(title.getByRole('button', { name: 'Start Game' }), 'Enter');
     const picker = page.getByRole('dialog', { name: 'Choose an outing' });
     const campaign = picker.getByRole('button', { name: 'Campaign', exact: true });
     const tutorial = picker.getByRole('button', { name: 'Tutorial', exact: true });
@@ -47,10 +54,10 @@ await withBrowser(async browser => {
     const openSkills = picker.getByRole('button', { name: 'Angler Skills', exact: true });
     await picker.waitFor();
     const cards = [
-      [campaign, 'mille-lacs-dawn.webp'],
-      [tutorial, 'bryan-jig-portrait.webp'],
+      [campaign, 'campaign.webp'],
+      [tutorial, 'tutorial.webp'],
       [openShop, 'tackle-shop.webp'],
-      [openSkills, 'bryan-walleye-portrait.webp'],
+      [openSkills, 'skills.webp'],
     ];
     for (const [card, file] of cards) {
       await checkArt(card, file);
@@ -60,6 +67,8 @@ await withBrowser(async browser => {
       assert.ok(art.y + art.height <= copy.y, `${size}: ${file} sits above the label`);
       assert.match(await card.evaluate(el => getComputedStyle(el).borderImageSource), /plate-(rest|hover)/);
       assert.match(await picker.evaluate(el => getComputedStyle(el).borderImageSource), /case-frame/);
+      assert.equal(await card.evaluate(el => getComputedStyle(el).borderImageSlice), '75 80 fill');
+      assert.equal(await picker.evaluate(el => getComputedStyle(el).borderImageRepeat), 'round');
     }
     assert.ok(await picker.evaluate(el => el.scrollWidth <= el.clientWidth), 'the outing menu has no horizontal overflow');
     if (size === 'desktop') {
@@ -82,6 +91,18 @@ await withBrowser(async browser => {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       assert.ok(await picker.isVisible(), 'a touch hold previews the card without activating it');
     }
+    await checkArt(picker, 'bryan-jigging.webp', { alt: 'Bryan jigs a short ice rod on Mille Lacs.' });
+    const heroHasTransparency = await picker.locator('img[src$="/bryan-jigging.webp"]').evaluate(img => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      const context = canvas.getContext('2d');
+      context.drawImage(img, 0, 0);
+      return context.getImageData(0, 0, 1, 1).data[3] === 0;
+    });
+    assert.ok(heroHasTransparency, 'the outing hero retains its transparent background');
+    assert.equal(await picker.locator('.fishing-card-art img').count(), 4, 'each outing has one scene');
+    assert.match(await campaign.locator('strong').evaluate(el => getComputedStyle(el).fontFamily), /Carter One/);
+    assert.equal(await page.locator('dialog.fishing-picker img[src*="bryan-jig-portrait"]').count(), 0, 'old lure portrait is absent from the game');
     await capture(page, `${size}-outings`);
 
     await press(openSkills);
@@ -93,7 +114,7 @@ await withBrowser(async browser => {
     await press(tutorial);
     const training = page.getByRole('dialog', { name: 'Tutorial', exact: true });
     await capture(page, `${size}-tutorial`);
-    await checkArt(training, 'bryan-jig-portrait.webp');
+    await checkArt(training, 'tutorial.webp');
     const lesson = training.getByRole('button', { name: 'Tutorial with Bryan', exact: true });
     const practice = training.getByRole('button', { name: 'Practice', exact: true });
     for (const target of [lesson, practice, training.getByRole('button', { name: 'Back to outings' })]) {
@@ -101,6 +122,14 @@ await withBrowser(async browser => {
       assert.ok((await target.boundingBox()).height >= 44);
     }
     assert.ok(await training.evaluate(el => el.scrollWidth <= el.clientWidth), 'training has no horizontal overflow');
+    await press(lesson);
+    await page.locator('.fishing-tray [data-exit]:enabled').waitFor();
+    assert.match(await page.locator('.fishing-tray').innerText(), /Bryan’s practice hole.*Tutorial/s);
+    await capture(page, `${size}-tutorial-lesson`);
+    await press(page.locator('[data-exit]'));
+    const tutorialPause = page.getByRole('dialog', { name: 'Paused', exact: true });
+    await closeDialog(tutorialPause, tutorialPause.getByRole('button', { name: 'Leave outing' }));
+    await training.waitFor();
     await press(practice);
     await page.locator('.fishing-tray[data-mode="practice"] [data-exit]:enabled').waitFor();
     await press(page.locator('[data-exit]'));
@@ -116,10 +145,10 @@ await withBrowser(async browser => {
     await lineTile.waitFor();
     if (size === 'landscape') {
       assert.ok(await shop.locator('img[src$="/tackle-shop.webp"]').isHidden(), 'short landscape gives the shop controls more room');
-      assert.ok(await shop.locator('img[src$="/marnie.webp"]').isHidden(), 'short landscape uses a compact shop header');
+      assert.equal(await shop.locator('img[src$="/marnie.webp"]').count(), 0, 'no separate Marnie portrait');
     } else {
       await checkArt(shop, 'tackle-shop.webp');
-      await checkArt(shop, 'marnie.webp');
+      assert.equal(await shop.locator('img[src$="/marnie.webp"]').count(), 0, 'Marnie belongs in the scene, without a portrait sticker');
       assert.ok(await shop.getByText('Marnie', { exact: true }).isVisible(), 'the shop names its keeper');
       assert.ok(await inDialogViewport(shop, lineTile), 'the first upgrade stays visible when the shop opens');
     }
@@ -148,6 +177,10 @@ await withBrowser(async browser => {
     await closeDialog(shop, shop.getByRole('button', { name: 'Back to outings' }));
     await picker.waitFor();
     assert.ok(await openShop.evaluate(el => document.activeElement === el), 'return focus to the shop entry');
+    await press(campaign);
+    const map = page.locator('.fishing-map[open]');
+    await map.waitFor();
+    await capture(page, `${size}-campaign-map`);
     assert.deepEqual(errors, []);
     await page.close();
   }

@@ -130,27 +130,27 @@ picker.innerHTML = `
           <p class="fishing-menu-kicker">Mille Lacs Lake</p>
           <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
         </div>
-        <img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
+        <img src="./assets/fishing/outings/bryan-jigging.webp" alt="Bryan jigs a short ice rod on Mille Lacs." width="616" height="920">
         <p data-outing-message role="status"></p>
       </header>
       <div class="fishing-outing-choices">
         <button type="button" class="fishing-outing-card fishing-outing-campaign" data-mode="campaign" data-area="${starterArea}" aria-labelledby="campaign-label" aria-describedby="campaign-description">
-          <span class="fishing-card-art"><img src="./assets/fishing/mille-lacs-dawn.webp" alt="" width="1104" height="460"></span>
+          <span class="fishing-card-art"><img src="./assets/fishing/outings/campaign.webp" alt="" width="768" height="768"></span>
           <span class="fishing-sign"><strong id="campaign-label">Campaign</strong></span>
           <span id="campaign-description" class="fishing-announcement">Pick a hole and fish with your own tackle.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-tutorial" data-open-tutorial aria-labelledby="tutorial-label" aria-describedby="tutorial-description">
-          <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560"></span>
+          <span class="fishing-card-art"><img src="./assets/fishing/outings/tutorial.webp" alt="" width="768" height="768"></span>
           <span class="fishing-sign"><strong id="tutorial-label">Tutorial</strong><small class="fishing-mode-note">Solo Practice</small></span>
           <span id="tutorial-description" class="fishing-announcement">Fish with Bryan or practice on your own.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-shop" data-open-shop aria-labelledby="shop-entry-label" aria-describedby="shop-entry-description">
-          <span class="fishing-card-art fishing-card-shop"><img src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460"><img src="./assets/fishing/marnie.webp" alt="" width="256" height="256"></span>
+          <span class="fishing-card-art"><img src="./assets/fishing/outings/tackle-shop.webp" alt="" width="768" height="768"></span>
           <span class="fishing-sign"><strong id="shop-entry-label">Tackle shop</strong></span>
           <span id="shop-entry-description" class="fishing-announcement">Buy bait and gear from Marnie.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-skills" data-open-skills aria-labelledby="skills-entry-label" aria-describedby="skills-entry-description">
-          <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="560" height="634"></span>
+          <span class="fishing-card-art"><img src="./assets/fishing/outings/skills.webp" alt="" width="768" height="768"></span>
           <span class="fishing-sign"><strong id="skills-entry-label"><span class="fishing-announcement">Angler </span>Skills</strong></span>
           <span id="skills-entry-description" class="fishing-announcement">Spend points earned from Campaign catches.</span>
         </button>
@@ -169,7 +169,7 @@ picker.innerHTML = `
     <div class="fishing-training-choices">
       <section class="fishing-lesson" aria-labelledby="fishing-lesson-title">
         <div class="fishing-lesson-art" aria-hidden="true">
-          <img src="./assets/branding/bryan-jig-portrait.webp" alt="">
+          <img src="./assets/fishing/outings/tutorial.webp" alt="" width="768" height="768">
         </div>
         <div class="fishing-lesson-copy">
           <h3 id="fishing-lesson-title">Your first perch</h3>
@@ -201,15 +201,12 @@ shop.innerHTML = `
   <div class="fishing-dialog-intro">
     <div class="fishing-shop-heading">
       <div class="fishing-shopkeeper">
-        <img src="./assets/fishing/marnie.webp" alt="" width="256" height="256" loading="lazy">
-        <div>
-          <h2 id="fishing-shop-title" tabindex="-1" autofocus>Tackle shop</h2>
-          <p><strong>Marnie</strong> · Shopkeeper</p>
-        </div>
+        <h2 id="fishing-shop-title" tabindex="-1" autofocus>Tackle shop</h2>
+        <p><strong>Marnie</strong> · Shopkeeper</p>
       </div>
       <div class="fishing-shop-ledger"><strong data-shop-balance></strong></div>
     </div>
-    <img class="fishing-dialog-art" src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460" loading="lazy">
+    <img class="fishing-dialog-art" src="./assets/fishing/outings/tackle-shop.webp" alt="" width="768" height="768" loading="lazy">
   </div>
   <p data-shop-message role="status"></p>
   <nav class="fishing-shop-categories" aria-label="Shop categories" data-shop-categories></nav>

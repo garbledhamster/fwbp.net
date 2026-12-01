@@ -321,18 +321,7 @@ body.fishing .dive-ceiling { transform: none !important; }
 .fishing-picker form { margin-block-start: 18px; }
 .fishing-shop { width: min(510px, calc(100% - 24px)); }
 .fishing-shop-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
-.fishing-shopkeeper { display: flex; align-items: center; gap: 10px; }
-.fishing-shopkeeper img {
-  display: block;
-  width: clamp(44px, 11vw, 60px);
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: 1px solid #81936f;
-  border-radius: 4px;
-  background: #23453b;
-  flex: none;
-}
+
 .fishing-shopkeeper p { margin-block-start: 4px; }
 .fishing-shopkeeper p strong { color: var(--lamp); }
 .fishing-shop [data-shop-balance],
@@ -368,7 +357,6 @@ body.fishing .dive-ceiling { transform: none !important; }
 
 @media (max-width: 360px) {
   .fishing-shop-heading { column-gap: 8px; }
-  .fishing-shopkeeper { gap: 8px; }
   .fishing-shopkeeper h2 { font-size: 1.625rem; }
   .fishing-shopkeeper p { font-size: .8rem; }
 }
@@ -380,7 +368,6 @@ body.fishing .dive-ceiling { transform: none !important; }
     grid-template-columns: minmax(0, 1fr) 32%;
     align-items: center;
   }
-  .fishing-shopkeeper img { width: 44px; }
 }
 
 .fishing-line {
@@ -1314,10 +1301,26 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
   width: min(940px, calc(100% - 20px)); height: min(690px, calc(100dvh - 20px)); max-height: calc(100dvh - 20px);
   overflow: hidden; gap: 8px;
 }
-.fishing-shop .fishing-dialog-intro { position: relative; min-height: 106px; padding: 10px; overflow: hidden; border: 1px solid #b59a61; border-radius: 4px; }
-.fishing-shop .fishing-dialog-art { position: absolute; inset: 0; height: 100%; object-position: center 45%; opacity: .28; z-index: 0; }
-.fishing-shop-heading { position: relative; z-index: 1; flex-wrap: nowrap; }
-.fishing-shopkeeper img { width: 76px; border: 2px solid #bea271; }
+.fishing-shop .fishing-dialog-intro {
+  display: grid;
+  grid-template-columns: clamp(96px, 24%, 190px) minmax(0, 1fr);
+  gap: 0;
+  min-height: 106px;
+  overflow: hidden;
+  border: 1px solid #b59a61;
+  background: #142e29;
+}
+.fishing-shop .fishing-dialog-art {
+  grid-area: 1 / 1;
+  height: 100%;
+  min-height: 0;
+  max-height: 115px;
+  border: 0;
+  border-radius: 0;
+  object-position: top center;
+}
+.fishing-shop-heading { grid-area: 1 / 2; flex-wrap: nowrap; padding: 6px clamp(6px, 2vw, 18px); }
+
 .fishing-shopkeeper h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
 .fishing-shop-ledger { display: grid; justify-items: end; gap: 10px; }
 .fishing-power { padding: 4px 12px; border: 1px solid #bd955a; background: #4b3423; font: bold 1rem Georgia,serif; text-align: center; }
@@ -1359,8 +1362,9 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 .collection-undiscovered .collection-fish-art { opacity: .2; filter: brightness(0); }
 @media (max-width: 599px) {
   .fishing-shop[open] { padding: 10px; gap: 6px; }
-  .fishing-shop .fishing-dialog-intro { min-height: 80px; padding: 6px; }
-  .fishing-shopkeeper img { width: 48px; }
+  .fishing-shop .fishing-dialog-intro { min-height: 80px; grid-template-columns: 26% minmax(0, 1fr); }
+  .fishing-shop .fishing-dialog-art { max-height: 86px; }
+
   .fishing-shopkeeper h2 { font-size: 1.25rem; }
   .fishing-shopkeeper p { font-size: .75rem; }
   .fishing-shop-ledger { gap: 5px; font-size: .8rem; }
@@ -1375,8 +1379,9 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 }
 @media (max-height: 420px) and (min-width: 600px) {
   .fishing-shop[open] { padding: 8px 12px; gap: 4px; grid-template-rows: auto auto minmax(0,1fr) auto; }
-  .fishing-shop .fishing-dialog-intro { min-height: 0; padding: 0; border: 0; }
-  .fishing-shop .fishing-dialog-art, .fishing-shopkeeper img, .fishing-shopkeeper p, .fishing-power { display: none; }
+  .fishing-shop .fishing-dialog-intro { display: block; min-height: 0; border: 0; }
+  .fishing-shop-heading { padding: 0; }
+  .fishing-shop .fishing-dialog-art, .fishing-shopkeeper p, .fishing-power { display: none; }
   .fishing-shopkeeper h2 { font-size: 1.25rem; }
   .fishing-shop [data-shop-message] { position: absolute; right: 110px; top: 9px; max-width: 280px; font-size: .7rem; }
   .fishing-shop-categories button { flex-direction: row; padding: 2px 8px; }
@@ -1393,9 +1398,8 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 .fishing-frame.collection-dialog { color: #fff0ce; background: linear-gradient(135deg,#254956,#102b3a 62%); border: 5px ridge #8bb4c1; border-radius: 12px; }
 .fishing-frame.collection-dialog button { color: #fff0ce; border-color: #8bb4c1; background: #183d4d; }
 @media (max-width: 599px) {
-  .fishing-shopkeeper { gap: 6px; }
   .fishing-shopkeeper h2 { font-size: 1.15rem; }
-  .fishing-shopkeeper img { width: 36px; }
+
   .fishing-power { max-width: 66px; }
 }
 @media (max-height: 420px) and (min-width: 600px) {

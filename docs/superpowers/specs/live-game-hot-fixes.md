@@ -108,9 +108,14 @@ Joe reported these four changes on December 1, 2026. The opening comparison uses
 | Six painted fish in play and saved records | [#47](https://github.com/garbledhamster/fwbp.net/issues/47) | [v57](https://fwbp.net/v57/play/) |
 | Homepage fishing avatar on the title | [#48](https://github.com/garbledhamster/fwbp.net/issues/48) | [v57](https://fwbp.net/v57/play/) |
 | Distinct deep-basin artwork | [#49](https://github.com/garbledhamster/fwbp.net/issues/49) | [v58](https://fwbp.net/v58/play/) |
+| Full-body Bryan and sticker removal | [#50](https://github.com/garbledhamster/fwbp.net/issues/50) | [v59](https://fwbp.net/v59/play/) |
+| Campaign, Tutorial, Tackle shop and Skills paintings | [#51](https://github.com/garbledhamster/fwbp.net/issues/51) | [v59](https://fwbp.net/v59/play/) |
+| Proportional brass studs | [#52](https://github.com/garbledhamster/fwbp.net/issues/52) | [v59](https://fwbp.net/v59/play/) |
 
 The v56 scene restored the original Edition 03 field paintings. Bryan’s lesson and the shallow E4 pocket use the dawn shore, A3 uses the outside weed edge, and that release used the reef painting throughout the Deep Reef permit area. Solo Practice starts on the daylight shore. The existing clock supplies dusk and night. The ice opening stays registered to the line when the angler lowers or reels the jig.
 
 Build v57 restored all six painted fish pairs. Active fish use the high-resolution species paintings at their registered gameplay size. Ambient fish and selectors use the compact frames. The title uses the same kneeling Bryan, rod and pike artwork as the homepage.
 
 Build v58 gives Mille Lacs Deep basin cells their own soft-bottom cutaway. C2 shows the mud flat and D4 shows the rocky reef. The map habitat selects the scenery.
+
+The outing board shows Bryan working a short ice rod. Campaign follows a loaded sled onto Mille Lacs. Tutorial shows Bryan guiding a beginner over the ice hole. Skills shows hands tying a jig. Marnie stands behind a bait counter in one continuous painting used on the Tackle shop button and in the shop. Portrait phones show the full lesson picture beside the introduction. Card corners and callout edges retain proportional brass hardware.
