@@ -231,7 +231,32 @@ async function readProfile(update) {
   });
 }
 
-export function loadProfile() {
+// Keep the exact landed specimen outside the pending IndexedDB transaction. A
+// reload can retry the same award key; the transaction makes the payout once-only.
+const landingJournalPrefix = 'fwbp:pending-landing:';
+
+export async function saveLandingWithRecovery(command) {
+  const journalKey = landingJournalPrefix + command.key;
+  localStorage.setItem(journalKey, JSON.stringify(command));
+  const result = await applyProfile(command);
+  if (['awarded', 'duplicate-award'].includes(result.status)) localStorage.removeItem(journalKey);
+  return result;
+}
+
+export async function loadProfile() {
+  const pending = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(landingJournalPrefix)) pending.push(key);
+  }
+  for (const key of pending) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    const command = JSON.parse(raw);
+    const result = await applyProfile(command);
+    if (['awarded', 'duplicate-award'].includes(result.status)) localStorage.removeItem(key);
+    else throw new Error('A landed fish could not be recovered: ' + result.status);
+  }
   return readProfile();
 }
 
