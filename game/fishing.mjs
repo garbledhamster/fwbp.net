@@ -71,6 +71,10 @@ const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)
 const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · Build ${buildVersion}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');
+const scenery = document.createElement('div');
+scenery.className = 'fishing-scenery';
+scenery.setAttribute('aria-hidden', 'true');
+lake.before(scenery);
 const anglerMeter = document.createElement('div');
 anglerMeter.className = 'fishing-angler-meter';
 anglerMeter.hidden = true;
@@ -581,6 +585,7 @@ function showPhase(phase) {
   phaseLabel.dataset.phase = phase;
   phaseLabel.textContent = phaseNames[phase];
   lake.dataset.fishingLight = phase;
+  scenery.dataset.light = phase;
 }
 
 function saveCampaignClock(elapsedMs, dayId = campaignDayId) {
@@ -1377,6 +1382,9 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
     lake.style.setProperty('--camera-y', `${center.y + lead - campaignViewport.offsetTop - y}px`);
     water = lake.getBoundingClientRect();
   }
+  // Register the painted opening with the rig after the camera has moved.
+  scenery.style.setProperty('--rim-x', `${water.left + x0}px`);
+  scenery.style.setProperty('--rim-y', `${water.top + y0}px`);
   linePath.setAttribute('d', lineShape(x0, y0, x, y, slack, fight));
   if (campaignScene) {
     const viewport = campaignViewport.getBoundingClientRect();
@@ -1948,6 +1956,10 @@ function moveFishAway() {
 
 function setCampaignWater(hole) {
   const lastBand = hole ? campaignDepthBand(hole.depthFt) : water.length - 1;
+  // A3 is the outside weed edge. E4 is the shallow pocket on the starter shore.
+  scenery.dataset.habitat = hole?.area === 'deep-reef' ? 'reef'
+    : hole?.id === 'A3' ? 'weed'
+    : mode === 'practice' ? 'practice' : 'shore';
   lake.toggleAttribute('data-campaign-water', Boolean(hole));
   water.forEach((band, index) => band.toggleAttribute('data-below-hole', index > lastBand));
 }

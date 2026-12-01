@@ -33,14 +33,6 @@ html:has(body[data-campaign-camera]), body[data-campaign-camera] {
   overflow: visible;
   background: none;
 }
-/* Paint past the sides so the water still fills the frame when a fish pulls sideways. */
-.fishing[data-campaign-camera] .lake::before {
-  display: block;
-  z-index: -2;
-  inset: 0 -25%;
-  width: auto;
-  background: var(--lake-water-background);
-}
 .fishing[data-campaign-camera] .dive-ceiling { left: -31%; width: 150%; }
 .fishing[data-campaign-camera] .footer { display: none; }
 .fishing[data-campaign-camera] dialog, .fishing[data-campaign-camera] dialog * { scrollbar-width: none; }
@@ -76,7 +68,72 @@ body.fishing:has(.fishing-tray[data-line-physics]) .fishing-background-fish { di
 .fishing-timing { position: relative; height: 6px; background: #31524d; border-radius: 3px; }
 .fishing-timing::before { content: ""; position: absolute; inset: 0 0 0 26.2%; background: var(--lamp); border-radius: 3px; }
 .fishing-timing i { position: absolute; inset: -3px auto -3px var(--position, 0%); width: 3px; background: white; }
-.fishing .lake::before { display: none; }
+/* The desktop and phone game share the original Mille Lacs paintings. Join the
+   sky and water at the rig's actual opening as the camera changes depth. */
+.fishing .fishing-route { isolation: isolate; }
+.fishing .lake { background: transparent; }
+.fishing .lake::before, .fishing .lake::after,
+.fishing .dive-actors, .fishing .lakebed-art { display: none; }
+.fishing .dive-ceiling { visibility: hidden; }
+.fishing .footer.lakebed { background: transparent; }
+.fishing-scenery { display: none; }
+.fishing .fishing-scenery {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  background: #244740;
+  --scene-art: url('../assets/fishing/lake/under-the-ice.webp');
+  --rim-fraction: .23;
+  --rim-x: 50vw;
+  --rim-y: 24svh;
+  --scene-width: max(100vw, min(125vw, 90svh), calc(2 * var(--rim-x)), calc(200vw - 2 * var(--rim-x)));
+  --paint-x: calc(var(--rim-x) - var(--scene-width) / 2);
+  --shore-height: max(calc(var(--scene-width) * .666667 * var(--rim-fraction)), calc(var(--rim-y) * .66));
+  /* Extend the original sky above the horizon when the camera follows the rim
+     into the middle of a portrait screen. Keep the painted shore in proportion. */
+  background-image: var(--scene-art);
+  background-repeat: no-repeat;
+  background-size: max(var(--scene-width), calc((var(--rim-y) - var(--shore-height) + 24px) * 14)) auto;
+  background-position: center top;
+}
+.fishing-scenery[data-habitat="practice"] { --scene-art: url('../assets/fishing/lake/cutaway-midday.webp'); }
+.fishing-scenery:is([data-habitat="shore"], [data-habitat="practice"]):is([data-light="dusk"], [data-light="night"]) {
+  --scene-art: url('../assets/fishing/lake/cutaway-dusk.webp');
+}
+.fishing .fishing-scenery[data-habitat="weed"] {
+  --scene-art: url('../assets/fishing/lake/weed-edge.webp');
+  --rim-fraction: .253;
+}
+.fishing .fishing-scenery[data-habitat="reef"] {
+  --scene-art: url('../assets/fishing/lake/deep-reef.webp');
+  --rim-fraction: .254;
+}
+.fishing-scenery[data-light="dusk"]:is([data-habitat="reef"], [data-habitat="weed"]) { filter: brightness(.83) saturate(.85); }
+.fishing-scenery[data-light="night"] { filter: brightness(.65) saturate(.8); }
+.fishing .fishing-scenery::before, .fishing .fishing-scenery::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  background-image: var(--scene-art);
+  background-repeat: no-repeat;
+}
+.fishing .fishing-scenery::before {
+  top: calc(var(--rim-y) - var(--shore-height));
+  height: var(--shore-height);
+  mask-image: linear-gradient(transparent, #000 28%);
+  background-size: var(--scene-width) calc(100% / var(--rim-fraction));
+  background-position: var(--paint-x) top;
+}
+.fishing .fishing-scenery::after {
+  /* Below the surface, pan through the painting as the player lowers the jig. */
+  top: clamp(-130svh, var(--rim-y), 100%);
+  bottom: 0;
+  background-size: var(--scene-width) calc(100% / (1 - var(--rim-fraction)));
+  background-position: var(--paint-x) bottom;
+}
 body.fishing .dive-ceiling { transform: none !important; }
 .fishing-target {
   position: absolute; z-index: 1; left: var(--x); top: var(--y);
