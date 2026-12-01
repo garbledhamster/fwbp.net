@@ -1465,7 +1465,7 @@ function reframeHookedFish() {
 }
 
 function fightCue(fight) {
-  if (tutorial) return coarsePointer.matches
+  if (tutorial && !audioTutorial()) return coarsePointer.matches
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
   if (anglerOuting()) return 'Tap to reel. Pause and the fish dives.';
@@ -3040,7 +3040,7 @@ reviewButton.hidden = true;
 tutorialReplay.after(reviewButton);
 
 const audioLesson = document.createElement('dialog');
-audioLesson.className = 'fishing-pause fishing-frame fishing-audio-lesson';
+audioLesson.className = 'fishing-frame fishing-audio-lesson';
 audioLesson.setAttribute('aria-labelledby', 'audio-lesson-title');
 const examples = [
   ['bite', 'Bite. Wait'], ['hook', 'Two clicks. Set the hook'],
@@ -3081,7 +3081,7 @@ function showSoundLesson(opener) {
   audioLesson.querySelector('[data-close-audio]').textContent =
     state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
   audioLesson.querySelector('[data-untimed-again]').hidden = tutorialAudioMode === 'untimed';
-  audioLesson.querySelector('[data-untimed-again]').textContent = 'Start untimed cue practice';
+  audioLesson.querySelector('[data-untimed-again]').textContent = tutorialAudioMode === 'timed' ? 'Return to untimed practice' : 'Start untimed cue practice';
   audioLesson.showModal();
   audioLesson.querySelector('h2').focus();
 }

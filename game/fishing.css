@@ -1898,7 +1898,7 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 }
 
 .fishing-audio-examples button,
-.fishing-pause [data-close-audio],
+.fishing-audio-lesson [data-close-audio],
 .fishing-actions [data-audio-line] {
   min-height: 44px;
 }
@@ -1914,6 +1914,10 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 }
 
 .fishing-audio-lesson[open] {
+  width: min(760px, calc(100% - 20px));
+  height: min(660px, calc(100dvh - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
