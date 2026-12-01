@@ -4,11 +4,11 @@ import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=web-1.0';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=web-1.0';
 import { lureTip } from './species-catalog.mjs';
-import { openYourLake } from './collection.mjs?v=web-1.0';
+import { openYourLake } from './collection.mjs?v=reward-receipt';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { spriteHref } from './lake-sprites.mjs';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs';
+import { openDayRecap } from './day-recap.mjs?v=reward-receipt';
 import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
