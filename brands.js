@@ -1,8 +1,8 @@
 import { fishProfiles } from "./assets/fish-profiles.js";
 
 import { speciesArt as species } from "./game/species-catalog.mjs";
-import { loadProfile } from "./game/profile.mjs?v=angler-1";
-import { fillSpeciesCard } from "./game/collection.mjs?v=angler-1";
+import { loadProfile } from "./game/profile.mjs?v=web-1.0";
+import { fillSpeciesCard } from "./game/collection.mjs?v=web-1.0";
 import { spriteHref } from "./game/lake-sprites.mjs";
 
 const debris = {
