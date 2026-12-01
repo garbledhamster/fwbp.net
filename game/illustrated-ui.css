@@ -137,6 +137,17 @@ dialog.fishing-outing-picker button.fishing-outing-card:not([data-map-cell], [da
   font: 500 clamp(1.22rem, 2.5vw, 2rem)/1.05 Georgia, serif;
   letter-spacing: -.035em;
 }
+.fishing-outing-card .fishing-mode-note {
+  font-size: .76rem;
+  line-height: 1.15;
+  color: #f6dfaf;
+}
+.fishing-catch-popup[data-campaign-finale] [data-reward-goal] {
+  border-block: 1px solid #a68e58;
+  padding-block: .65rem;
+  color: #f7e3b6;
+  line-height: 1.4;
+}
 .fishing-outing-picker .fishing-menu-footer { border: 0; padding: 0; }
 .fishing-outing-picker .fishing-menu-footer button { padding-inline: 14px; }
 .fishing-art-help {
@@ -342,7 +353,7 @@ dialog.fishing-outing-picker button.fishing-outing-card:not([data-map-cell], [da
 @media (max-width: 600px) {
   dialog.fishing-outing-picker[open]:has([data-picker-page="tutorial"]:not([hidden])) { padding: 14px; }
   .fishing-lesson-art { height: clamp(88px, 27vw, 122px); }
-  .fishing-lesson-copy { padding: 9px; }
+  .fishing-lesson-copy { padding: 12px 16px 16px; }
   .fishing-lesson-steps { margin-block: 8px; }
 }
 @media (max-height: 460px) and (min-width: 601px) {
