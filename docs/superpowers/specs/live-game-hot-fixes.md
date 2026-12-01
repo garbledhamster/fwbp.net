@@ -3,7 +3,7 @@
 <!-- kal:overview
 Open the game on Bryan’s site and choose Start Game. The outing board should fill the screen. Bryan and the lake introduce the choices at the top, and short painted signs lead into the game below.
 
-This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof. Follow a yellow perch into the catch card and My Lake to see its matching full illustration. At the title screen Bryan should already look like he’s out fishing. The lake and its fishing areas need their own recognizable artwork. At Choose an outing, Bryan works a short rod over the ice. Four painted scenes show what opens behind each sign. The brass corner studs should stay round as the signs change size.
+This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof. Follow a yellow perch into the catch card and My Lake to see its matching full illustration. At the title screen Bryan should already look like he’s out fishing. The lake and its fishing areas need their own recognizable artwork. At Choose an outing, the angler pulls his sled toward the tent on Mille Lacs. Campaign opens from a painted lake map. The active game fills the available device screen from the title through fishing. Four painted scenes show what opens behind each sign. The brass corner studs should stay round as the signs change size.
 -->
 
 ## Problem Statement
@@ -25,7 +25,7 @@ Make the outing board fill the viewport, with a lake panorama across the top, il
 ## User Stories
 
 <!-- kal:section
-These ten stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake. The fifth describes the place the angler sees through the hole. The sixth follows one fish from the water to the angler’s collection. The seventh is the player’s first impression of Bryan before starting the game. The eighth is what changes visually when the angler chooses a different area. The final two cover activity-specific scenes and the corner hardware on resizable cards.
+These eleven stories name the player and the effect they should notice. The first two concern choosing an outing. The third and fourth follow the player onto the ice and into My Lake. The fifth describes the place the angler sees through the hole. The sixth follows one fish from the water to the angler’s collection. The seventh is the player’s first impression of Bryan before starting the game. The eighth is what changes visually when the angler chooses a different area. The ninth and tenth cover activity-specific scenes and the corner hardware on resizable cards. The eleventh covers the continuous game screen and returning to the site.
 -->
 
 1. As a desktop or phone player, I want the whole outing board to fit my screen so I can see the hero, the choices and the way back.
@@ -36,8 +36,9 @@ These ten stories name the player and the effect they should notice. The first t
 6. As an angler, I want to recognize the fish approaching my lure and see the same markings in its catch illustration and saved record.
 7. As a player opening the game, I want to see Bryan out fishing in the same pose that welcomes me on the homepage.
 8. As a player moving between fishing areas, I want the shoreline and underwater habitat to show which lake and area I chose.
-9. As a player choosing an outing, I want to see Bryan fishing from head to boots and recognize each activity from its own illustration.
+9. As a player choosing an outing, I want the sled and tent to introduce the outing, with a lake map for Campaign and a clear picture of each activity.
 10. As a player on a phone or desktop, I want brass fasteners to stay round when a card gets taller or wider.
+11. As a player, I want the game to use my device’s available screen from the title through an outing, keep its controls reachable when I rotate or resize, and return me to the site when I exit.
 
 ## Implementation Decisions
 
@@ -57,6 +58,9 @@ These decisions tell the implementer what the player will see. Joe supplied the 
 - On Choose an outing, show a full-body fishing action with Bryan working a short ice rod. Remove the lure-holding close-up throughout the current game. Keep the established homepage pike avatar on the separate title screen.
 - Commission four individual thumbnails. Campaign shows a trip out onto Mille Lacs. Tutorial shows someone learning to jig and can carry into the lesson itself. Skills shows the angler developing a technique. Tackle shop shows Marnie behind her counter in one continuous illustration. Use this shop image inside the shop as well. Keep the approved Carter One lettering, the existing actions and their accessible names.
 - Scale the card and callout edges while keeping their painted brass fasteners proportional in resting, focused and pressed states.
+
+- Joe selected the v59 Campaign sled painting for the outing hero. This supersedes the v59 jigging pose and the sled’s placement on Campaign. Keep the angler, sled and tent legible across portrait, landscape and desktop. Give Campaign a painted map based on the playable Mille Lacs shoreline.
+- Fill the available browser viewport throughout the active game. Compose primary screens and the fishing field to the device, keep actions inside safe insets, and give contextual prompts enough space above the game. Restore the ordinary site on exit.
 
 ## Testing Decisions
 
@@ -89,6 +93,14 @@ Joe’s first screenshot identifies the lure-holding sticker. The second shows a
 -->
 
 The title screenshot shows v53. The v58 title already uses Bryan kneeling with a pike, while the outing header, Tutorial card and lesson still show the close-up. Remove that sticker from every current game placement. The full-body outing pose should show jigging in action. Use individually generated art for Campaign, Tutorial, Skills and Tackle shop. Keep any historical numbered release intact. At desktop, portrait-phone and short-landscape sizes, check the entire hero figure, distinct thumbnails, caption fit and corner fasteners. Confirm each choice opens its existing destination.
+
+## Sled hero, Campaign map and device fit · December 1
+
+<!-- kal:section
+Joe recognized the trip he wanted in the v59 Campaign painting. Move that trip to the top of the board. A painted depth map on Campaign gives a preview of picking the next fishing hole. The player should feel inside the game on every subsequent screen, with room to reach the controls when the device turns sideways.
+-->
+
+Use the selected sled-to-tent painting in the hero, with enough of the composition to see the angler, loaded sled and destination. Campaign gets a separate illustrated chart carrying the silhouette from the existing playable Mille Lacs map. Keep the newly painted Tutorial, Tackle shop and Skills scenes and the chosen lettering. Size the title, outing selection, fishing field and main navigation to the current viewport. Secondary prompts may sit over the game. Check the normal route, resize an open game, and verify Exit restores the site.
 
 ## Further Notes
 
