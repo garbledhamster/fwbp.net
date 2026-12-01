@@ -98,4 +98,38 @@ await withBrowser(async browser => {
     await page.close();
   }
 });
-console.log('Navigation and ice hole entry, reduced motion, focus return and tutorial passed.');
+await withBrowser(async browser => {
+  for (const entry of ['.mast-game', '.tent-game']) {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    let resumeFirstRequest;
+    let sawFirstRequest;
+    const firstRequest = new Promise(resolve => { sawFirstRequest = resolve; });
+    const delay = new Promise(resolve => { resumeFirstRequest = resolve; });
+    let first = true;
+    await page.route('**/game/fishing.mjs*', async route => {
+      if (first) {
+        first = false;
+        sawFirstRequest();
+        await delay;
+      }
+      await route.continue().catch(() => {});
+    });
+    const url = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
+    try {
+      await page.goto(url, { waitUntil: 'commit' });
+      await firstRequest;
+      assert.equal(await page.locator('.fishing-title').count(), 0);
+      await page.locator(entry).click();
+      const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan', exact: true });
+      await title.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('play'), '1');
+      assert.equal(await page.locator('dialog[open]').count(), 1);
+      await title.getByRole('button', { name: 'Start Game' }).click();
+      await page.getByRole('dialog', { name: 'Choose an outing' }).waitFor();
+    } finally {
+      resumeFirstRequest();
+      await page.close();
+    }
+  }
+});
+console.log('Navigation and ice hole entry, slow loading, reduced motion, focus return and tutorial passed.');

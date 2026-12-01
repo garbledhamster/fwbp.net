@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 async function checkBite(browser) {
-  const { enter, page, launch, action, status, timing, press, tick, errors, findFish, reelToHole } = await practicePage(browser);
+  const { enter, page, action, status, timing, press, tick, errors, findFish, reelToHole } = await practicePage(browser);
   const keyboard = page.keyboard;
   const cue = () => status.textContent();
   await enter();
@@ -67,7 +67,10 @@ async function checkBite(browser) {
   assert.equal(await action.evaluate(el => el === document.activeElement), true);
   await keyboard.press('Escape');
   await press(page.locator('.fishing-pause').getByRole('button', { name: 'Leave outing', exact: true }));
-  assert.equal(await launch.evaluate(el => el === document.activeElement), true);
+  const lessonMenu = page.getByRole('dialog', { name: 'Tutorial', exact: true });
+  await lessonMenu.waitFor();
+  assert.equal(await lessonMenu.getByRole('heading', { name: 'Tutorial', exact: true })
+    .evaluate(el => el === document.activeElement), true);
   await enter();
   await findFish();
   await keyboard.press('Tab');
