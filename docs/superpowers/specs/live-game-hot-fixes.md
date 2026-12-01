@@ -102,6 +102,20 @@ Joe recognized the trip he wanted in the v59 Campaign painting. Move that trip t
 
 Use the selected sled-to-tent painting in the hero, with enough of the composition to see the angler, loaded sled and destination. Campaign gets a separate illustrated chart carrying the silhouette from the existing playable Mille Lacs map. Keep the newly painted Tutorial, Tackle shop and Skills scenes and the chosen lettering. Size the title, outing selection, fishing field and main navigation to the current viewport. Secondary prompts may sit over the game. Check the normal route, resize an open game, and verify Exit restores the site.
 
+## Fishing controls at the hole · December 1
+
+<!-- kal:section
+Once the line is in the water, you can see up to four controls along the bottom. In the reported build the tackle buttons got wider and taller on the iMac, but each lure picture stayed the same size. This fix makes the label and tackle art scale together, keeps Reel up and the selected lure recognizable, and puts information about the hole against a steady background.
+-->
+
+Joe's iMac photo shows the Campaign tray at depth in D2, with tiny painted lures and short labels placed toward the top of large buttons. Public v60 reproduces the same layout at a 2560 × 1440 browser viewport. A submerged lure button measures 329 × 119 CSS pixels while the image measures 30 × 25. Lure art uses image markup that bypasses the icon alignment rule applied to Reel up. On a 320-pixel portrait viewport the label shrinks to 11.2 px. The Campaign, Practice and Tutorial trays share these styles. At short landscape sizes the rack needs to keep enough water in view for the current input.
+
+- **F61-1 · Tackle tray.** Center and scale the painted lure, action icon and readable label as a unit. Keep a compact tray on wide screens, use the available width on small screens and account for safe insets. Keep the selected, unavailable and keyboard focus states recognizable. Give the goal, wallet, phase and hole readout a steady underlay where underwater scenery shows behind them. Keep gear selection and the existing fishing inputs.
+- **T61-1 · Focused live check.** Open a Campaign hole through Play and lower the lure until Reel up appears. Inspect wide desktop, normal desktop, 320-pixel portrait and 720 × 320 landscape, including a viewport resize while playing. Use the actual buttons via click, touch and keyboard. Check all visible tray labels, at least 44 × 44 CSS-pixel primary targets on touch, no cut-off controls and enough open water above the tray. Run the same checks in solo Practice and spot-check the Tutorial action, pause and return to play.
+- **Owner and release.** Kal owns the correction and the live check under Builder 8230-5058. Joe authorized publishing the focused fix after verification. Public v60 is the rollback reference. The three selected Roundtable rosters review the frozen v60 build for further gaps while the reported fix proceeds.
+
+[Apple’s game interface guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-games) supports adapting controls to each input method and providing a stable contrast surface. [W3C target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) describes the minimum and spacing conditions. This game retains its existing 44-pixel touch target convention.
+
 ## Further Notes
 
 <!-- kal:section
