@@ -189,6 +189,32 @@ Open Gear from the lake to see what is actually on the rod today. Open Settings 
 
 **Implementation tickets.** [Layout and Back #60](https://github.com/garbledhamster/fwbp.net/issues/60) · [HUD #61](https://github.com/garbledhamster/fwbp.net/issues/61) · [Dialogue #62](https://github.com/garbledhamster/fwbp.net/issues/62) · [Gear #63](https://github.com/garbledhamster/fwbp.net/issues/63) · [Settings and Dev mode #64](https://github.com/garbledhamster/fwbp.net/issues/64) · [Control art #65](https://github.com/garbledhamster/fwbp.net/issues/65). Builder outcome E2C4-6288.
 
+## Gear legibility and visual hierarchy · December 1
+
+<!-- kal:section
+
+The active Gear panel should answer a player's first question at a glance. The art, role and readable item name belong together. The inventory and details use the same reading order. The separate loadout comparison tells you what will change next time.
+
+The visual check compares whole screens with the same gear and viewport. A large hit target can still contain small lettering, so the check also measures the rendered artwork and type and looks at both together.
+
+-->
+
+**Owner correction GR-U1.** Joe marked five areas in the screenshots. Current-equipment icons and labels read too small, including the text under each icon. Panels look disconnected and disproportionate when seen together. He asked for a visual Roundtable using Visual Testing, Ask Edwards and Ask Schell, then for the site and game to be checked as a whole.
+
+**Roundtable GR-R1.** Independent review mode from Joe’s preceding responsive Roundtable choice, with the three lenses named in his correction. The current chat facilitated shared hats using Ask de Bono with no vote. Three independently dispatched GPT-6.1 Terra High seats used Ask Edwards, Ask Schell, and Builder Debt & Fact-Checking with Visual Testing. This follow-up uses one panel. The owner’s marked crop, same-content live v64 captures and the deployed CSS are the evidence.
+
+| ID | Lens | Opening, evidence, reaction, options, benefits and risks |
+| --- | --- | --- |
+| GR-F1 | Ask Edwards | The frames dominate. The markups show wide dark interiors with the thumbnail and two small text lines in a corner. The crop also jumps between the miniatures and a much larger selected spool. Put full-size art and a text group in one shared row, then align their framing. Portrait needs two columns or one where text requires it. Preserve the painted world, gold/green treatment, and high-confidence Outings layout. Check if enlarged art crowds labels and tap targets. |
+| GR-F2 | Ask Schell | A player needs to identify today’s rig, inspect an alternative, understand when it applies and resume. Show which item is on the rig separately from which item is selected for inspection. Preserve the established next-outing behavior. Compare those actions across short landscape and portrait. A screenshot suggests confusion and cannot establish what a fresh player will actually do. |
+| GR-F3 | Builder Debt & Fact-Checking · Visual Testing | v64 sets active art to a 26 px minimum and inventory labels/status to about 14/12 px. Previous checks measured outer button targets and confirmed actions. That let them pass without measuring actual readable contents. Audit the related shop tiles, application hotbar and map overlay. Use deterministic whole-screen captures at native viewport sizes and objective inside-the-frame checks, with reviewed side-by-sides in the project record. |
+
+**Implementation and acceptance.** GR-D1 groups portrait and worn tackle artwork with a short role and prominent name, uses a two-by-two active rig layout when labels fit, and keeps the existing next-outing comparison closed by default. Gear and Shop share the new reading order and equipment details have a deliberate artwork/title group. GR-T1 checks actual art, role/item font sizes, alignment, long equipment names, current versus next states, focus and reachability. GR-D2 rebalances art inside the fishing hotbar, the utility icons, and supporting map hierarchy where the matched captures pinpoint the same problem. GR-T2 compares 320 × 568, 568 × 320, 1440 × 900 and 2560 × 1440, plus checks map actions and adjacent Outings/Settings in full frame. The main creator site is a boundary check. Avoid changes to mechanics or a general redesign. [Edwards’s source exercise](https://www.drawright.com/theory) · [Text resize guidance](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html).
+
+**Player check GR-T3.** Identify what is on the line, inspect a different item, explain when it would apply, and return to fishing. The panel recommends this future uncoached test. The browser path can establish the labels and mechanics now.
+
+**First votes.** Edwards, Schell and Visual Testing each supported a bounded correction. Their conditions were same-scale matched frames, clarity about now versus next, and measured art/type independent of hit targets. Varying the hierarchy across screens is intentional. The existing painted outline and authored artwork stay in use.
+
 ## Further Notes
 
 <!-- kal:section
