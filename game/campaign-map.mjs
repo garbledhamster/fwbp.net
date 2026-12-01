@@ -5,6 +5,7 @@ export const firstShoreHole = mapCells.find((cell) => cell.area === 'starter-sho
 const map = document.createElement('dialog');
 map.className = 'fishing-picker fishing-map';
 map.setAttribute('aria-labelledby', 'lake-map-title');
+const starterSpots = mapCells.filter(cell => cell.area === 'starter-shore');
 const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>';
 map.innerHTML = `<div class="fishing-map-scroll">
   <header class="fishing-map-heading">
@@ -85,6 +86,29 @@ confirm.setAttribute('aria-labelledby', 'end-attempt-title');
 confirm.innerHTML =
   '<h2 id="end-attempt-title">End this attempt?</h2><p data-end-message></p><button type="button" data-end-confirm>End attempt</button> <button type="button" data-end-cancel>Keep fishing</button>';
 document.body.append(map, help, drill, confirm);
+const firstChoice = document.createElement('section');
+firstChoice.className = 'fishing-first-choice';
+firstChoice.hidden = true;
+firstChoice.innerHTML = `<h3 tabindex="-1">Where would you open your first hole?</h3>
+  <p>Bryan says, “I’d start around fifteen feet down. Look what else the shore gives you.”</p>
+  <div class="fishing-starter-spots">${starterSpots.map(cell =>
+    `<button type="button" data-starter-spot="${cell.id}"><strong>${cell.id} · ${cell.depthFt} ft</strong>
+      <span>${cell.id === 'E4' ? 'Shallow weeds near shore' : 'Outside edge of the weeds'}</span></button>`
+  ).join('')}</div>
+  <button type="button" data-explore-map>Explore the full map</button>`;
+map.querySelector('.fishing-map-heading').after(firstChoice);
+firstChoice.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.starterSpot) {
+    selected = button.dataset.starterSpot;
+    context.onSelect?.(selected);
+  }
+  firstChoice.hidden = true;
+  map.removeAttribute('data-first-choice');
+  drawMap();
+  focusSelectedCell();
+});
 let context,
   selected = firstShoreHole,
   turns = 0,
@@ -184,12 +208,15 @@ function focusSelectedCell() {
 export function openCampaignMap(options) {
   context = options;
   selected = options.selected ?? selected;
+  firstChoice.hidden = !options.firstChoice;
+  map.toggleAttribute('data-first-choice', Boolean(options.firstChoice));
   showMap();
 }
 function showMap() {
   drawMap();
   map.showModal();
-  focusSelectedCell();
+  if (firstChoice.hidden) focusSelectedCell();
+  else firstChoice.querySelector('h3').focus();
 }
 map.addEventListener('click', (e) => {
   const b = e.target.closest('[data-map-cell]');
