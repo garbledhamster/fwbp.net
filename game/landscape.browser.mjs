@@ -72,7 +72,7 @@ async function checkLandscape(browser, mode) {
   if (campaign) {
     assert.equal(await action.isVisible(), false);
     assert.equal(await loosen.isVisible(), false);
-    for (const overlay of [anglerMeter, page.locator('.fishing-bryan-callout')]) {
+    for (const overlay of [anglerMeter, page.locator('.fishing-dialogue')]) {
       const bounds = await overlay.boundingBox();
       assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 720 && bounds.y >= 0 &&
         bounds.y + bounds.height <= landscape.trayTop, 'the meter and Bryan cue stay inside the water');

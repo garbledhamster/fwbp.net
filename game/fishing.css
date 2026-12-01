@@ -1720,16 +1720,6 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
   font: 850 .91rem/1.08 system-ui, sans-serif;
   text-align: center;
 }
-.fishing-bryan-callout {
-  position: absolute;
-  z-index: 4;
-  inset: auto auto calc(var(--tray-inset, 125px) + 6px) 50%;
-  display: grid;
-  width: min(156px, calc(100% - 24px));
-  translate: -50%;
-  pointer-events: none;
-}
-.fishing-bryan-callout[hidden] { display: none; }
 .fishing-bryan-portrait {
   position: relative;
   display: block;
@@ -1751,13 +1741,7 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
   object-position: center top;
   filter: drop-shadow(0 3px 3px #081b2499);
 }
-.fishing-bryan-callout[data-cue="hook"] { --bryan-width: 156px; }
-.fishing-bryan-callout[data-cue="reel"] { --bryan-width: 217px; --bryan-offset: -4px; }
-.fishing-bryan-callout[data-cue="reel"] .fishing-starburst {
-  min-height: 2.35rem;
-  padding-inline: 27px;
-  font-size: .75rem;
-}
+
 .fishing-starburst small { margin-top: 2px; font-size: .67rem; font-weight: 750; }
 
 .fishing-catch-popup[open] {
@@ -1874,9 +1858,6 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
   .fishing-catch-popup footer { display: grid; grid-template-columns: 1fr 1fr; }
 }
 @media (max-height: 450px) and (orientation: landscape) {
-  .fishing-bryan-callout { bottom: calc(var(--tray-inset, 125px) + 2px); }
-  body:has(.fishing-tray[data-tutorial]) .fishing-bryan-callout { left: 19%; }
-  .fishing-bryan-callout .fishing-bryan-portrait { height: 22px; --bryan-height: 99px; --bryan-width: 156px; }
   .fishing-catch-popup[open] { gap: 4px; padding-block: 6px; }
   .fishing-catch-header { grid-template-columns: auto 1fr; align-items: end; }
   .fishing-catch-header h2 { justify-self: start; align-self: center; }
@@ -1890,36 +1871,6 @@ body[data-reduced] .fishing-auger-scene svg { transition: none; transform: none;
 }
 body[data-reduced] .fishing-catch-popup .fishing-reward-art svg,
 body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: none; }
-
-[data-angler-active] .fishing-tray-inner > .fishing-dialogue {
-  grid-column: 1 / -1;
-  display: block;
-  width: auto;
-}
-[data-angler-active] .fishing-speech {
-  width: fit-content;
-  min-width: 0;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 3px;
-  background: #142c28e6;
-  color: #fff0ce;
-  box-shadow: none;
-}
-[data-angler-active] .fishing-speech::before { display: none; }
-[data-angler-active] .fishing-words { font-size: .8rem; }
-
-
-@media (max-height: 420px) and (orientation: landscape) {
-  [data-angler-fight] .fishing-tray-inner > .fishing-dialogue {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
 
 /* The outing board and Bryan’s field guide share the site’s ice, lantern and paper colors. */
 .fishing-picker.fishing-outing-picker {

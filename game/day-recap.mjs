@@ -1,4 +1,4 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=web-1.0';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=dev-mode';
 import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=painted-fish';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));
@@ -8,7 +8,7 @@ recap.className = 'fishing-picker fishing-frame fishing-day-recap';
 recap.setAttribute('aria-labelledby', 'fishing-recap-title');
 recap.innerHTML = `
   <header class="recap-header">
-    <div><p>Mille Lacs Lake</p><h2 id="fishing-recap-title" tabindex="-1">Day Recap</h2></div>
+    <div><button type="button" class="fishing-back" data-recap-exit aria-label="Outings">Outings</button><p>Mille Lacs Lake</p><h2 id="fishing-recap-title" tabindex="-1">Day Recap</h2></div>
     <dl class="recap-totals">
       <div><dt>Day’s earnings</dt><dd data-recap-total></dd></div>
       <div><dt>Best day</dt><dd data-recap-best></dd></div>
@@ -29,7 +29,6 @@ recap.innerHTML = `
   </div>
   <p class="recap-status" data-recap-status role="status" tabindex="-1"></p>
   <footer class="recap-actions">
-    <button type="button" data-recap-exit>Outings</button>
     <button type="button" data-recap-shop>Tackle Shop</button>
     <button type="button" data-recap-skills>Angler Skills</button>
     <button type="button" data-recap-next>Start next day</button>
@@ -146,7 +145,7 @@ async function refreshAfterVisit(control) {
 function setSaving(value) {
   saving = value;
   recap.toggleAttribute('aria-busy', value);
-  for (const button of recap.querySelectorAll('footer button')) button.disabled = value;
+  for (const button of recap.querySelectorAll('footer button, [data-recap-exit]')) button.disabled = value;
   renderCatch();
 }
 

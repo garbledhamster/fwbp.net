@@ -1,7 +1,7 @@
-import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=web-1.0';
+import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=dev-mode';
 import lakeMap from './lake-map-data.mjs';
 import { createSaveId } from './save-id.mjs';
-export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=web-1.0';
+export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=dev-mode';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
 export function randomId() {
@@ -105,7 +105,7 @@ export function shopAvailability(profile, item) {
   const owned = profile?.owned?.includes(item.id);
   const equipped = profile?.equipped?.[item.category] === item.id;
   const locked = !owned && campaignProgress(profile).level < level;
-  const shortfall = Math.max(0, item.cost - (profile?.coins ?? 0));
+  const shortfall = profile?.cheats?.unlimited ? 0 : Math.max(0, item.cost - (profile?.coins ?? 0));
   return { level, owned, equipped, locked, shortfall, status: owned ? equipped ? 'equipped' : 'owned' : locked ? 'locked' : shortfall ? 'unaffordable' : 'available' };
 }
 
@@ -130,6 +130,8 @@ export function campaignMilestone(profile) {
     description: 'Land and save two Campaign catches. A badge with no tackle or coin bonus.',
   };
 }
+
+export const cheatOptions = Object.freeze(['instant', 'easy', 'fast', 'hold', 'unlimited']);
 
 const storeName = 'profile';
 const profileKey = 'campaign';
@@ -251,7 +253,7 @@ export async function saveLandingWithRecovery(command) {
   const journalKey = landingJournalPrefix + command.key;
   localStorage.setItem(journalKey, JSON.stringify(command));
   const result = await applyProfile(command);
-  if (['awarded', 'duplicate-award'].includes(result.status)) localStorage.removeItem(journalKey);
+  if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(journalKey);
   return result;
 }
 
@@ -266,7 +268,7 @@ export async function recoverPendingLandings() {
     if (!raw) continue;
     const command = JSON.parse(raw);
     const result = await applyProfile(command);
-    if (['awarded', 'duplicate-award'].includes(result.status)) localStorage.removeItem(key);
+    if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(key);
     else throw new Error('A landed fish could not be recovered: ' + result.status);
   }
 }
@@ -437,9 +439,9 @@ function shop(profile, { type, id, revision }) {
   if (type === 'buy') {
     if (owned) return { profile, status: 'already-owned' };
     if (shopAvailability(profile, item).locked) return { profile, status: 'locked' };
-    if (profile.coins < item.cost) return { profile, status: 'unaffordable' };
+    if (!profile.cheats?.unlimited && profile.coins < item.cost) return { profile, status: 'unaffordable' };
     return {
-      profile: { ...profile, revision: profile.revision + 1, coins: profile.coins - item.cost, owned: [...profile.owned, id] },
+      profile: { ...profile, revision: profile.revision + 1, coins: profile.coins - (profile.cheats?.unlimited ? 0 : item.cost), owned: [...profile.owned, id] },
       status: 'bought',
     };
   }
@@ -562,7 +564,29 @@ export function applyProfile(command) {
     if (command?.type === 'clock') return saveClock(profile, command);
     if (['begin-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);
-    if (command?.type === 'award') return award(profile, command);
+    if (command?.type === 'award') {
+      if ((profile.saveEpoch ?? null) !== (command.saveEpoch ?? null)) return { profile, status: 'stale-save' };
+      return award(profile, command);
+    }
+    if (command?.type === 'start-over') {
+      if (profile.revision !== command.revision) return { profile, status: 'stale' };
+      return { profile: { ...collectionProfile(), revision: profile.revision + 1, saveEpoch: createSaveId() }, status: 'restarted' };
+    }
+    if (command?.type === 'enable-cheats') {
+      if (profile.cheats?.enabled) return { profile, status: 'cheats-enabled' };
+      if (profile.revision !== command.revision) return { profile, status: 'stale' };
+      return { profile: { ...profile, revision: profile.revision + 1, cheats: { enabled: true } }, status: 'cheats-enabled' };
+    }
+    if (['cheat-option', 'unlock-gear'].includes(command?.type)) {
+      if (!profile.cheats?.enabled || profile.saveEpoch !== command.saveEpoch) return { profile, status: 'stale' };
+      if (command.type === 'unlock-gear') {
+        const owned = [...new Set([...profile.owned, ...shopItems.map(item => item.id)])];
+        return { profile: { ...profile, revision: profile.revision + 1, owned }, status: 'gear-unlocked' };
+      }
+      if (!cheatOptions.includes(command.id) || typeof command.enabled !== 'boolean') return { profile, status: 'invalid' };
+      return { profile: { ...profile, revision: profile.revision + 1,
+        cheats: { ...profile.cheats, [command.id]: command.enabled } }, status: 'cheats-updated' };
+    }
     if (['collect-fish', 'collect-catch', 'collect-quest'].includes(command?.type)) return claimLakeReward(profile, command);
     if (command?.type === 'buy' || command?.type === 'equip') return shop(profile, command);
     return { profile, status: 'invalid' };

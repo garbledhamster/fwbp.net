@@ -1,4 +1,4 @@
-import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=web-1.0';
+import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=dev-mode';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { spriteHref } from './lake-sprites.mjs';
@@ -92,13 +92,13 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
   dialog.id = 'your-lake';
   dialog.className = 'collection-dialog fishing-frame';
   dialog.setAttribute('aria-label', 'My Lake');
-  dialog.innerHTML = '<div class="collection-top"><button type="button" data-back hidden>Back to My Lake</button><output class="collection-wallet" data-lake-wallet aria-label="Coin balance"></output><button type="button" data-close>Return to outing</button></div><div data-content></div>';
+  dialog.innerHTML = '<div class="collection-top"><button type="button" class="fishing-back" data-back hidden>Back to My Lake</button><button type="button" class="fishing-back" data-close>Return to outing</button><output class="collection-wallet" data-lake-wallet aria-label="Coin balance"></output></div><div data-content></div>';
   const content = dialog.querySelector('[data-content]');
   const back = dialog.querySelector('[data-back]');
   const wallet = dialog.querySelector('[data-lake-wallet]');
   let profile, active = true, cardOpener, request = 0, rewardSaving = false, savingPanel;
   const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
-  const syncWallet = () => { wallet.textContent = coins(profile.coins); };
+  const syncWallet = () => { wallet.textContent = profile.cheats?.unlimited ? '∞ coins' : coins(profile.coins); };
   const refreshRewards = () => {
     for (const tag of content.querySelectorAll('[data-reward-ready]')) {
       const { species } = tag.closest('[data-species]').dataset;

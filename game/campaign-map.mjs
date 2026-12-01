@@ -7,14 +7,27 @@ map.className = 'fishing-picker fishing-map';
 map.setAttribute('aria-labelledby', 'lake-map-title');
 const starterSpots = mapCells.filter(cell => cell.area === 'starter-shore');
 const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>';
-map.innerHTML = `<div class="fishing-map-scroll">
-  <header class="fishing-map-heading">
+map.innerHTML = `<header class="fishing-map-heading">
+    <button type="button" data-map-back class="fishing-back">Back</button>
     <h2 id="lake-map-title">Campaign · Mille Lacs</h2>
     <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
       <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
     </button>
   </header>
-  <div class="fishing-map-tools">
+  <div class="fishing-map-scroll">
+  <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
+    <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
+    <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
+    <div class="fishing-map-side"><section class="fishing-map-inspector" aria-labelledby="map-hole-title"><div class="fishing-map-hole-heading"><h3 id="map-hole-title"></h3><strong data-selected-depth></strong></div>
+      <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p><p data-map-fish></p>
+      <p data-map-history hidden>Past catch here. See Your Lake for your catch history.</p><p data-map-budget></p>
+      <ul class="fishing-map-markers" aria-label="Map markers">
+        <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
+        <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
+      </ul>
+      <p data-map-goal></p>
+    </section>
+  <details class="fishing-map-key" open><summary>Map layers and markers</summary><div class="fishing-map-tools">
     <fieldset class="fishing-map-overlays"><legend>Map layer</legend>
       <label><input type="radio" name="map-layer" data-map-depth checked> Depth</label>
       <label><input type="radio" name="map-layer" data-map-temperature> Temperature</label>
@@ -37,19 +50,8 @@ map.innerHTML = `<div class="fishing-map-scroll">
       <li>${lockMark}Locked · permit needed</li>
     </ul>
     <p data-map-info></p>
-  </div>
-  <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
-    <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
-    <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
-    <section class="fishing-map-inspector" aria-labelledby="map-hole-title"><h3 id="map-hole-title"></h3>
-      <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p><p data-map-fish></p>
-      <p data-map-history hidden>Past catch here. See Your Lake for your catch history.</p><p data-map-budget></p>
-      <ul class="fishing-map-markers" aria-label="Map markers">
-        <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
-        <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
-      </ul>
-      <p data-map-goal></p>
-    </section>
+  </div></details>
+    </div>
   </div>
   <p class="fishing-map-note">Depths are rounded from Minnesota DNR contours. Near-bottom temperatures are game estimates.</p>
   <small>Bathymetry © Minnesota Department of Natural Resources. Simplified for gameplay only.
@@ -60,7 +62,6 @@ map.innerHTML = `<div class="fishing-map-scroll">
       <p data-map-message role="status"></p>
       <p data-map-allowance role="status"></p>
     </div>
-    <button type="button" data-map-back>Back</button>
     <button type="button" data-map-end>End day</button>
     <button type="button" data-map-drill>Drill hole</button>
   </div>`;
@@ -68,13 +69,13 @@ const help = document.createElement('dialog');
 help.id = 'map-help';
 help.className = 'fishing-picker fishing-frame fishing-map-help';
 help.setAttribute('aria-labelledby', 'map-help-title');
-help.innerHTML = `<h2 id="map-help-title">Bryan’s map tips</h2>
-  <p data-map-layer-tip></p><p data-map-habitat-tip></p>
-  <button type="button" data-map-help-close>Back to the map</button>`;
+help.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-map-help-close>Back to the map</button></nav>
+  <h2 id="map-help-title">Bryan’s map tips</h2>
+  <p data-map-layer-tip></p><p data-map-habitat-tip></p>`;
 const drill = document.createElement('dialog');
 drill.className = 'fishing-picker fishing-drill';
 drill.setAttribute('aria-labelledby', 'drill-title');
-drill.innerHTML = `<h2 id="drill-title">Drill the hole</h2><p data-drill-hole></p>
+drill.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" data-drill-back class="fishing-back">Back to map</button></nav><h2 id="drill-title">Drill the hole</h2><p data-drill-hole></p>
   <div class="fishing-auger-scene"><img src="./assets/branding/bryan-front-facing.webp" alt="Bryan beside the auger">
   <svg viewBox="0 0 160 180" role="img" aria-label="Hand auger cutting through the ice">
     <ellipse cx="76" cy="158" rx="65" ry="16" fill="#d9f3f2"/>
@@ -91,7 +92,7 @@ drill.innerHTML = `<h2 id="drill-title">Drill the hole</h2><p data-drill-hole></
   </svg></div>
   <progress value="0" aria-label="Drilling progress"></progress><p data-drill-progress role="status"></p>
   <p data-map-message role="status"></p>
-  <div class="fishing-map-actions"><button type="button" data-drill-turn>Drill · press repeatedly</button><button type="button" data-drill-skip>Skip drilling</button><button type="button" data-drill-back>Back to map</button></div>`;
+  <div class="fishing-map-actions"><button type="button" data-drill-turn>Drill · press repeatedly</button><button type="button" data-drill-skip>Skip drilling</button></div>`;
 const confirm = document.createElement('dialog');
 confirm.className = 'fishing-picker fishing-end-attempt';
 confirm.setAttribute('aria-labelledby', 'end-attempt-title');
@@ -108,7 +109,7 @@ firstChoice.innerHTML = `<h3 tabindex="-1">Where would you open your first hole?
       <span>${cell.id === 'E4' ? 'Shallow weeds near shore' : 'Outside edge of the weeds'}</span></button>`
   ).join('')}</div>
   <button type="button" data-explore-map>Explore the full map</button>`;
-map.querySelector('.fishing-map-heading').after(firstChoice);
+map.querySelector('.fishing-map-scroll').prepend(firstChoice);
 firstChoice.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -165,6 +166,7 @@ function drawMap() {
   }
   map.querySelector('[data-depth-legend]').hidden = temperature;
   map.querySelector('[data-temperature-legend]').hidden = !temperature;
+  map.querySelector('[data-selected-depth]').textContent = `${cell.depthFt} ft`;
   map.querySelector('#map-hole-title').textContent = `${cell.id} · ${cell.habitat}`;
   map.querySelector('[data-map-info]').textContent = temperature
     ? `${cell.id} · ${access} · ${cell.temperatureF} °F near-bottom estimate · ${cell.depthFt} ft deep`

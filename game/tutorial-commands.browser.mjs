@@ -15,7 +15,7 @@ await withBrowser(async browser => {
       await page.setViewportSize(viewport);
       await tick(300);
       await page.evaluate(() => document.fonts.ready);
-      const heading = tray.locator('.fishing-heading');
+      const heading = tray.locator('.fishing-utilities');
       const commands = await heading.getByRole('button').evaluateAll(buttons => buttons.map(control => {
         const { left, right, top, bottom, width, height } = control.getBoundingClientRect();
         const label = control.lastChild;

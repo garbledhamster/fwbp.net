@@ -150,7 +150,7 @@ export function advanceLineFight(run, now) {
   while (run.fight === fight && fight.elapsed < elapsed) {
     fight.elapsed += fightStepMs;
     if (run.campaign?.anglerRanks) {
-      if (stepCampaignFight(fight, fightStepMs)) {
+      if (stepCampaignFight(fight, fightStepMs, run.campaign.assists?.fast)) {
         const encounter = run.encounters[run.index];
         land(run, lakes[run.lake].fish[encounter.species]);
       } else if (campaignFishEscapes(fight, run.campaignReelRandom)) {
@@ -375,7 +375,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
   } else if (input.action === 'reel' && tapCampaign && run.stage === 'bite') {
     const elapsed = now - run.biteAt;
     const { from, until, buffer } = hookWindow(run, target);
-    if (elapsed >= from && elapsed <= until) hookCampaignFish(run, target, encounter, now, depthPx);
+    if (elapsed >= from && elapsed <= until) hookCampaignFish(run, target, encounter, now, depthPx, run.campaign.assists?.instant);
     else if (elapsed >= from - buffer && elapsed < from) run.hookPending = true;
     else if (elapsed > until) missCampaignHook(run, now);
   } else if (input.action === 'reel' && run.stage === 'bite') {
@@ -409,7 +409,9 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
       run.cue = 'It slipped the hook. Jig again to bring it back.';
     }
   } else if (lineFight && tapCampaign && input.action === 'reel') {
-    tapCampaignReel(run.fight, now, run.campaignReelRandom());
+    const assists = run.campaign.assists;
+    if (assists?.instant) land(run, target);
+    else tapCampaignReel(run.fight, now, assists?.easy ? 1 : run.campaignReelRandom(), assists?.fast);
   } else if (lineFight && tapCampaign) {
     throw Error('That action is unavailable.');
   } else if (lineFight && ['reel', 'lift', 'loosen'].includes(input.action)) {
@@ -470,7 +472,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
   return publicRun(run);
 }
 
-function hookCampaignFish(run, target, encounter, now, depthPx) {
+function hookCampaignFish(run, target, encounter, now, depthPx, instant = false) {
   const specimen = encounter.specimen ?? campaignSpecimen(target, encounter);
   const gilded = encounter.colorRoll >= .97;
   const points = target.points + (specimen.grade === 'Record' ? 60 : specimen.grade === 'Trophy' ? 20 : 0) + (gilded ? 30 : 0);
@@ -482,6 +484,11 @@ function hookCampaignFish(run, target, encounter, now, depthPx) {
     ...(encounter.key && { fishKey: encounter.key }),
   };
   const depth = Math.max(12, Number.isFinite(depthPx) ? depthPx : 132 * (encounter.depth + 1 + encounter.y / 100));
+  if (instant) {
+    run.hookPending = false;
+    land(run, target);
+    return;
+  }
   run.fight = startCampaignFight(specimen, run.biteRanks, depth, now, lineStrength, encounter.facing);
   run.hookPending = false;
   run.stage = 'fight';
@@ -814,7 +821,7 @@ function startCampaignFight(specimen, ranks, depth, now, lineStrength, facing) {
   };
 }
 
-function tapCampaignReel(fight, now, roll) {
+function tapCampaignReel(fight, now, roll, faster) {
   const { hold, slip } = fight.odds;
   const percent = roll * 100;
   const outcome = percent < hold ? 'hold' : percent < hold + slip ? 'slip' : 'reel';
@@ -823,7 +830,7 @@ function tapCampaignReel(fight, now, roll) {
   fight.pace = Math.min(1, fight.pace + tapBoost);
   if (outcome === 'slip') fight.lineToReel = 0;
   if (outcome === 'reel') {
-    const distance = (fight.trophy ? 30 : 72) / Math.min(1.5, fight.pull);
+    const distance = (fight.trophy ? 30 : 72) * (faster ? 2 : 1) / Math.min(1.5, fight.pull);
     const rhythm = Math.min(1, fight.pace / .60);
     fight.lineToReel = Math.min(distance * 2, fight.lineToReel + distance * (.35 + .65 * rhythm));
   }
@@ -836,7 +843,7 @@ function updateMeter(fight) {
 }
 
 // Returns true once both the line and the fish reach the ice hole.
-function stepCampaignFight(fight, ms) {
+function stepCampaignFight(fight, ms, faster) {
   const dt = ms / 1000;
   const { elapsed, pull: power, trophy } = fight;
   const cycle = elapsed % 3300;
@@ -849,7 +856,7 @@ function stepCampaignFight(fight, ms) {
   const holding = fight.outcome === 'hold' ? winding : 0;
   const reeling = fight.outcome === 'reel' && fight.lineToReel > 0 ? winding : 0;
   if (!winding) fight.lineToReel = 0;
-  const reelSpeed = (trophy ? 80 : 144) * reeling * (1 - .34 * surge);
+  const reelSpeed = (trophy ? 80 : 144) * (faster ? 2 : 1) * reeling * (1 - .34 * surge);
   const pulledIn = Math.min(fight.lineToReel, fight.remaining, reelSpeed * dt);
   fight.lineToReel -= pulledIn;
   fight.feedback = sinceTap < 380 ? fight.outcome : 'reel';

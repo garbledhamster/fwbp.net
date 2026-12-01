@@ -1,13 +1,13 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=cut-ice';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=map-layout';
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=web-1.0';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=web-1.0';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=dev-mode';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=dev-mode';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=painted-fish';
+import { openYourLake } from './collection.mjs?v=dev-mode';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=painted-fish';
+import { openDayRecap } from './day-recap.mjs?v=menu-layout';
 import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
 import { createRigAppearance } from './rig-appearance.mjs';
 
@@ -82,32 +82,8 @@ anglerMeter.setAttribute('aria-label', 'Reel feedback');
 anglerMeter.setAttribute('aria-valuemin', '0');
 anglerMeter.setAttribute('aria-valuemax', '100');
 anglerMeter.innerHTML = '<i></i>';
-const bryanCallout = document.createElement('div');
-bryanCallout.className = 'fishing-bryan-callout';
-bryanCallout.hidden = true;
-bryanCallout.setAttribute('aria-hidden', 'true');
-bryanCallout.innerHTML = `<span class="fishing-bryan-portrait"><img src="./assets/branding/bryan-front-facing.webp" alt="" width="240" height="168" loading="lazy"></span>
-  <b class="fishing-starburst"><span></span><small hidden></small></b>`;
-campaignViewport.append(anglerMeter, bryanCallout);
+campaignViewport.append(anglerMeter);
 
-const bryanCues = {
-  watch: ['Watch the lure.', '', 'leaning-in'],
-  hook: ['Tap to hook!', '', 'jig-portrait'],
-  reel: ['Keep jigging!', 'Tap fast to reel.', 'front-facing'],
-  missed: ['Jig to try again.', '', 'leaning-in'],
-};
-
-function showBryanCue(cue) {
-  bryanCallout.hidden = !cue;
-  if (!cue || bryanCallout.dataset.cue === cue) return;
-  bryanCallout.dataset.cue = cue;
-  const [text, detail, expression] = bryanCues[cue];
-  bryanCallout.querySelector('img').src = `./assets/branding/bryan-${expression}.webp`;
-  bryanCallout.querySelector('b span').textContent = text;
-  const caption = bryanCallout.querySelector('small');
-  caption.hidden = !detail;
-  caption.textContent = detail;
-}
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
 const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
@@ -118,16 +94,20 @@ titleScreen.setAttribute('aria-labelledby', 'fishing-title');
 titleScreen.innerHTML = `
   <img class="fishing-title-bryan" src="./assets/branding/bryan-pike.webp" alt="" width="850" height="1243">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
-  <form method="dialog" class="fishing-title-actions">
+  <form method="dialog" class="fishing-title-actions" id="fishing-title-actions">
     <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>
-    <button aria-label="Exit Game">Exit</button>
-  </form>${versionMark}`;
+  </form>
+  <button form="fishing-title-actions" class="fishing-title-exit fishing-back" aria-label="Exit Game">Exit</button>${versionMark}`;
 
 const picker = document.createElement('dialog');
 picker.className = 'fishing-picker fishing-outing-picker fishing-frame';
 picker.setAttribute('aria-labelledby', 'fishing-picker-title');
 picker.innerHTML = `
   <section class="fishing-menu-page" data-picker-page="outings" aria-labelledby="fishing-picker-title">
+    <nav class="fishing-page-nav" aria-label="Game navigation">
+        <button type="submit" form="fishing-outing-exit" class="fishing-back">Back to the site</button>
+        <button type="button" data-open-settings>${icon('settings')} Settings</button>
+    </nav>
     <div class="fishing-outing-deck">
       <header class="fishing-menu-masthead fishing-outing-cover">
         <div>
@@ -160,12 +140,12 @@ picker.innerHTML = `
         </button>
       </div>
     </div>
-    <form method="dialog" class="fishing-menu-footer fishing-outing-footer">
-      <button>Back to the site</button>
+    <form id="fishing-outing-exit" method="dialog" class="fishing-menu-footer fishing-outing-footer">
       ${endpoint ? `<button type="button" data-mode="ranked" aria-description="Fish for a score on the public board.">Ranked</button>` : ''}
     </form>
   </section>
   <section class="fishing-menu-page" data-picker-page="tutorial" aria-labelledby="fishing-tutorial-title" hidden>
+    <nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" data-back-outings class="fishing-back">Back to outings</button></nav>
     <header class="fishing-menu-masthead">
       <p class="fishing-menu-kicker">Bryan’s practice hole</p>
       <h2 id="fishing-tutorial-title" tabindex="-1">Tutorial</h2>
@@ -196,12 +176,12 @@ picker.innerHTML = `
         <button type="button" data-mode="practice" aria-describedby="practice-description">Practice <span aria-hidden="true">→</span></button>
       </section>
     </div>
-    <footer class="fishing-menu-footer"><button type="button" data-back-outings><span aria-hidden="true">←</span> Back to outings</button></footer>
   </section>`;
 const shop = document.createElement('dialog');
 shop.className = 'fishing-picker fishing-frame fishing-shop';
 shop.setAttribute('aria-labelledby', 'fishing-shop-title');
 shop.innerHTML = `
+  <form method="dialog" class="fishing-page-nav"><button data-shop-back class="fishing-back">Back to outings</button><button type="button" data-shop-resume hidden>Resume fishing</button></form>
   <div class="fishing-dialog-intro">
     <div class="fishing-shop-heading">
       <div class="fishing-shopkeeper">
@@ -214,12 +194,12 @@ shop.innerHTML = `
   </div>
   <p data-shop-message role="status"></p>
   <nav class="fishing-shop-categories" aria-label="Shop categories" data-shop-categories></nav>
-  <div data-shop-items></div>
-  <form method="dialog"><button type="button" data-shop-resume hidden>Resume fishing</button><button data-shop-back>Back to outings</button></form>`;
+  <div data-shop-items></div>`;
 const permitDialog = document.createElement('dialog');
 permitDialog.className = 'fishing-picker fishing-permit';
 permitDialog.setAttribute('aria-labelledby', 'fishing-permit-title');
 permitDialog.innerHTML = `
+  <button type="button" data-permit-back class="fishing-back">Back to map</button>
   <div class="fishing-permit-guide">
     <img src="./assets/fishing/conservation-officer.webp" alt="" width="160" height="160" loading="lazy">
     <div><h2 id="fishing-permit-title" tabindex="-1">Check your permit</h2>
@@ -228,7 +208,6 @@ permitDialog.innerHTML = `
   <p data-permit-message role="status"></p>
   <div class="fishing-permit-actions">
     <button type="button" data-permit-shop>Get this permit</button>
-    <button type="button" data-permit-back>Back to map</button>
   </div>
   <p class="fishing-permit-note">This free game permit opens Mille Lacs. For real fishing, check
     <a href="https://www.dnr.state.mn.us/regulations/fishing/index.html" target="_blank" rel="noopener">Minnesota DNR requirements</a>
@@ -238,6 +217,10 @@ const pause = document.createElement('dialog');
 pause.className = 'fishing-picker fishing-frame fishing-pause';
 pause.setAttribute('aria-labelledby', 'fishing-pause-title');
 pause.innerHTML = `
+  <nav class="fishing-page-nav" aria-label="Game navigation">
+    <button type="button" class="fishing-back" data-action="back" hidden>Back to Pause</button>
+    <button type="button" class="fishing-back" data-action="resume">Resume fishing</button>
+  </nav>
   <h2 id="fishing-pause-title" tabindex="-1">Paused</h2>
   <section data-pause-panel="menu">
     <p>Your fish and the outing clock will wait here.</p>
@@ -248,7 +231,7 @@ pause.innerHTML = `
       <button type="button" data-action="gear" data-tutorial-hide>${icon('gear')} Gear</button>
       <button type="button" data-action="shop" data-tutorial-hide>${icon('shop')} Tackle shop</button>
       <button type="button" data-action="your-lake" data-open-your-lake data-tutorial-hide>${icon('your-lake')} My Lake</button>
-      <button type="button" data-action="sound" hidden>Sound and cue practice</button>
+      <button type="button" data-action="settings">${icon('settings')} Settings</button>
       <button type="button" data-action="controls">${icon('controls')} Controls</button>
       <button type="button" data-action="end-day" data-pause-end hidden>End day</button>
       <button type="button" data-action="leave">Leave outing</button>
@@ -261,7 +244,6 @@ pause.innerHTML = `
   </section>
   <section data-pause-panel="gear" hidden>
     <div data-gear-content></div>
-    <button type="button" data-action="back">Back to Pause</button>
   </section>
   <section data-pause-panel="controls" hidden>
     <p data-legacy-gestures>Scroll the lake to find fish. Choose a lure, then jig. Wait for gold to set the hook. Loosen a tight line, then reel when it clears.</p>
@@ -275,38 +257,44 @@ pause.innerHTML = `
     </dl>
     <p data-campaign-gestures hidden>Drag or scroll to the fish’s depth. Flick on a phone to move the jig farther. Tap the water to jig, tap again when Bryan says to hook, then keep tapping to reel. If you pause, the fish takes line.</p>
     <p>In Practice and Ranked, use the labeled fishing buttons. Details shows each item’s effect. Campaign tackle changes apply to the next outing. Practice uses starter tackle and its own Level 2 skill choice. Ranked uses server timing and an Exit button.</p>
-    <button type="button" data-action="back">Back to Pause</button>
-  </section><div class="fishing-frame-footer"><button type="button" data-action="resume">Resume fishing</button>${versionMark}</div>`;
+  </section><div class="fishing-frame-footer">${versionMark}</div>`;
 const itemDetails = document.createElement('dialog');
 itemDetails.className = 'fishing-picker fishing-frame fishing-item-details';
 itemDetails.setAttribute('aria-labelledby', 'fishing-item-title');
-itemDetails.innerHTML = '<h2 id="fishing-item-title"></h2><div data-item-description></div><form method="dialog"><button>Back to item</button></form>';
+itemDetails.innerHTML = '<form class="fishing-page-nav" method="dialog"><button class="fishing-back">Back to item</button></form><h2 id="fishing-item-title"></h2><div data-item-description></div>';
 const tray = document.createElement('section');
 tray.className = 'fishing-tray';
 tray.hidden = true;
 tray.setAttribute('aria-label', 'Fishing controls');
 tray.innerHTML = `
-  <div class="fishing-tray-inner">
-    <div class="fishing-row fishing-heading">
-      <img class="fishing-brand" src="./assets/fwbp-logo.jpg" alt="" width="27" height="27">
-      <strong data-score><span data-water></span><span class="fishing-score-progress"><span class="fishing-score-divider" aria-hidden="true"> · </span><span data-run-progress></span></span></strong>
+  <header class="fishing-hud">
+    <div class="fishing-location">
+      <div data-score><strong data-water></strong><span class="fishing-score-progress"><span data-run-progress></span></span></div>
+      <div class="fishing-location-details"><p data-fishing-goal hidden></p><p data-phase aria-live="polite" hidden></p></div>
+      <p data-hole-report aria-live="polite" hidden></p>
+    </div>
+    <nav class="fishing-utilities" aria-label="Outing controls">
+      <button type="button" data-open-gear hidden>${icon('gear')}<span>Gear</span></button>
       <button type="button" data-exit>Exit fishing</button>
+    </nav>
+  </header>
+  <div class="fishing-dialogue">
+    <span class="fishing-portrait" hidden><img src="./assets/branding/bryan-front-facing.webp" data-portrait="front-facing" alt="" width="56" height="56" loading="lazy"></span>
+    <div class="fishing-speech">
+      <span class="fishing-speaker" aria-hidden="true" hidden>Bryan</span>
+      <div class="fishing-status" role="status" aria-atomic="true"><p class="fishing-words"></p></div>
+      <button type="button" class="fishing-speech-more" aria-label="More from Bryan" hidden>${icon('next')}</button>
     </div>
-    <div class="fishing-dialogue">
-      <span class="fishing-portrait" hidden><img src="./assets/branding/bryan-front-facing.webp" data-portrait="front-facing" alt="" width="56" height="56" loading="lazy"></span>
-      <div class="fishing-speech">
-        <span class="fishing-speaker" aria-hidden="true" hidden>Bryan</span>
-        <div class="fishing-status" role="status" aria-atomic="true"><p class="fishing-words"></p><p class="fishing-result" hidden></p></div>
-      </div>
-    </div>
+  </div>
+  <div class="fishing-tray-inner">
     <div class="fishing-row fishing-encounter">
-      <p class="fishing-wallet" data-wallet hidden></p>
-      <p data-fishing-goal hidden></p>
-      <p data-phase aria-live="polite" hidden></p>
+      <p class="fishing-wallet" data-wallet hidden>${icon('coin')}<span></span></p>
+      <span class="fishing-dev-badge" data-dev-badge hidden>Dev mode</span>
+      <ul class="fishing-skill-stats" data-skill-stats hidden>${Object.entries(anglerSkills).map(([id, label]) =>
+        `<li title="${label}"><span class="fishing-announcement">${label}</span>${icon(id === 'rhythm' ? 'reel' : id)}<b data-rank="${id}">0</b></li>`).join('')}</ul>
       <p class="fishing-practice-progress" hidden></p>
       <p class="fishing-countdown" role="timer" hidden></p>
     </div>
-    <p data-hole-report aria-live="polite" hidden></p>
     <div class="fishing-timing" aria-hidden="true" hidden><i></i></div>
     <div class="fishing-rack">
       <div class="fishing-pressure" hidden>
@@ -325,6 +313,7 @@ tray.innerHTML = `
         </div>
       </div>
     </div>
+    <div class="fishing-outcome-actions"></div>
     <div class="fishing-row fishing-skills" hidden aria-label="Spend one skill point">
       ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
     </div>
@@ -448,8 +437,11 @@ lineStatusButton.addEventListener('click', () => {
   spokenLine.replaceChildren(document.createTextNode(advice));
 });
 const words = status.querySelector('.fishing-words');
-const result = status.querySelector('.fishing-result');
-const speech = tray.querySelector('.fishing-speech');
+const speechMore = tray.querySelector('.fishing-speech-more');
+const outcomeActions = tray.querySelector('.fishing-outcome-actions');
+const gearButton = tray.querySelector('[data-open-gear]');
+const skillStats = tray.querySelector('[data-skill-stats]');
+const skillRanks = [...skillStats.querySelectorAll('[data-rank]')];
 const portrait = tray.querySelector('.fishing-portrait');
 const speaker = tray.querySelector('.fishing-speaker');
 const actionRack = tray.querySelector('.fishing-actions');
@@ -462,6 +454,8 @@ const skillRow = tray.querySelector('.fishing-skills');
 const practiceChoice = tray.querySelector('.fishing-practice-choice');
 const practiceProgress = tray.querySelector('.fishing-practice-progress');
 const wallet = tray.querySelector('[data-wallet]');
+const walletAmount = wallet.querySelector('span');
+const devBadge = tray.querySelector('[data-dev-badge]');
 const waterName = tray.querySelector('[data-water]');
 const scoreProgress = tray.querySelector('.fishing-score-progress');
 const runProgress = tray.querySelector('[data-run-progress]');
@@ -480,7 +474,7 @@ let lastTouchY, lineTouch, wheelBurst, lurePress;
 let depthFrame, depthGoal, depthPosition, depthAt;
 let cameraLag = 0, cameraPanAt;
 let reelMotion, lineKick;
-let profile, outingId, catchReward, catchSaveFailed, settledCatch;
+let profile, outingSaveEpoch, outingId, catchReward, catchSaveFailed, settledCatch;
 const catchActions = tray.querySelector('.fishing-catch-actions');
 const catchLake = tray.querySelector('[data-catch-lake]');
 const catchVideo = tray.querySelector('[data-catch-video]');
@@ -494,7 +488,7 @@ status.after(studiedCue);
 document.addEventListener('fishing:profile-changed', event => {
   if (usesLinePhysics() && !tutorial) {
     profile = event.detail.profile;
-    if (anglerOuting() && !tray.hidden) wallet.textContent = coins(profile.coins);
+    if (anglerOuting() && !tray.hidden) walletAmount.textContent = coinBalance(profile);
   }
 });
 let permitReturn;
@@ -669,6 +663,7 @@ function finishCampaignDay() {
 }
 
 const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
+const coinBalance = saved => saved.cheats?.unlimited ? '∞ coins' : coins(saved.coins);
 const shopLabels = { bait: 'Bait', line: 'Fishing line', hook: 'Hooks', training: 'Training', license: 'Licenses' };
 const shopBalance = shop.querySelector('[data-shop-balance]');
 const shopMessage = shop.querySelector('[data-shop-message]');
@@ -773,7 +768,7 @@ function renderShop() {
   shopSelection = selected.id;
   const previousGrid = shopList.querySelector('[data-shop-grid]');
   if (previousGrid?.offsetHeight) shopGridScroll = previousGrid.scrollTop;
-  shopBalance.textContent = coins(profile.coins);
+  shopBalance.textContent = coinBalance(profile);
   shop.dataset.pane = shopPane;
   shop.querySelector('[data-shop-categories]').innerHTML = Object.entries(shopLabels).map(([id, label]) =>
     `<button type="button" data-shop-category="${id}">${tackleArt(categoryArt[id])} ${label}</button>`).join('');
@@ -784,10 +779,10 @@ function renderShop() {
       return `<section aria-labelledby="shop-${category}" data-category="${category}"><h3 id="shop-${category}" tabindex="-1">${label}</h3>
         <div class="fishing-item-grid">${items.map(item => {
           const state = shopItemState(item);
-          return `<button type="button" data-shop-select="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === shopSelection}">
+          return `<button type="button" data-shop-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === shopSelection}">
             ${itemArt(item)}<strong>${item.name}</strong><span>${state.owned ? state.equipped ? 'Equipped' : 'Owned' : coins(item.cost)}</span><small>${state.status}</small></button>`;
         }).join('')}</div></section>`;
-    }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" tabindex="-1" aria-label="Selected tackle">
+    }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected tackle">
       <button type="button" data-shop-grid-back>Back to tackle</button>
       <div class="fishing-inspector-content">${itemArt(selected)}<h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${selected.effect}</p>
       <p>Status: ${shopItemState(selected).status}</p><p>Equipment changes apply to your next Campaign outing.</p></div>
@@ -836,19 +831,32 @@ function renderGear() {
   const expanded = content.querySelector('[data-gear-loadouts]')?.open ?? !matchMedia('(max-height: 420px)').matches;
   const active = outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
   const activeBaits = mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
+  const attachedBait = activeBaits.find(item => item.lure === lure);
+  const hook = shopItems.find(item => item.id === active.hook);
+  const activeHook = lure === 'spoon' ? ['spoon', 'Stock treble']
+    : hook?.lure === lure ? [hook.id, hook.name] : ['starter-hook', 'Standard hook'];
+  const rigEntries = [
+    ['Line', active.line, equipmentName(active.line)],
+    ['Hook', ...activeHook],
+    ['Lure', lure, lures[lure]],
+    ['Bait', attachedBait?.id === 'live-minnow' ? 'minnow' : attachedBait?.id, attachedBait?.name ?? 'No added bait'],
+  ];
   const nextBaits = shopItems.filter(item => item.category === 'bait' && profile.owned.includes(item.id));
   const baitNames = items => items.length ? items.map(item => item.name).join(', ') : 'Basic lures · no added bait';
   const selected = shopItems.find(item => item.id === gearSelection) ?? shopItems[0];
   gearSelection = selected.id;
   content.dataset.pane = gearPane;
-  content.innerHTML = `<details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
+  content.innerHTML = `<section class="fishing-active-tackle" aria-labelledby="fishing-active-tackle-title">
+    <h3 id="fishing-active-tackle-title">On your line</h3>
+    <dl>${rigEntries.map(([label, art, name]) => `<div>${art ? tackleArt(art) : icon('hook')}<dt>${label}</dt><dd>${name}</dd></div>`).join('')}</dl>
+  </section><details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
     <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
     <p>Equipment and newly bought bait apply next Campaign outing. Practice uses starter tackle.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
-    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<strong>${item.name}</strong><small>${gearItemStatus(item)}</small></button>`).join('')}</div></section>`).join('')}
+    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<strong>${item.name}</strong><small>${gearItemStatus(item)}</small></button>`).join('')}</div></section>`).join('')}
     <div data-gear-milestone></div><p>Practice: two catches reach Level 2. Choose Line Control for a longer hook window or Lift for an extra first clear pull.</p>
-    </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" tabindex="-1" aria-label="Selected gear">
+    </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected gear">
       <button type="button" data-gear-grid-back>Back to inventory</button>
       <div class="fishing-inspector-content">${itemArt(selected)}<h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${selected.effect}</p><p>${gearItemStatus(selected)}</p></div>
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
@@ -891,6 +899,8 @@ function showPausePanel(panel) {
   title.textContent = { menu: 'Paused', gear: 'Gear', controls: 'Controls' }[panel];
   pause.scrollTop = 0;
   if (panel === 'gear') renderGear();
+  pause.querySelector('[data-action="back"]').hidden = panel === 'menu' || pauseFromGear;
+  pause.querySelector('[data-action="resume"]').hidden = panel !== 'menu' && !pauseFromGear;
   const angler = anglerOuting();
   pause.querySelector('[data-campaign-gestures]').hidden = !angler;
   for (const instruction of pause.querySelectorAll('[data-legacy-gestures]')) instruction.hidden = angler;
@@ -899,18 +909,22 @@ function showPausePanel(panel) {
   title.focus({ preventScroll: true });
 }
 
-export function openPause() {
+let pauseFromGear = false;
+export function openPause(panel = 'menu') {
   if (tray.hidden || !usesLinePhysics() || busy || catchSaveFailed || !state) return;
   if (pause.open) return;
-  pauseOpener = document.activeElement;
+  endReelHold();
+  pauseOpener = panel === 'gear' ? gearButton : document.activeElement;
   pauseRelease = acquireSuspension();
   pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
-  pause.querySelector('[data-action="sound"]').hidden = mode !== 'campaign';
+  pauseFromGear = panel === 'gear';
+  pause.toggleAttribute('data-quick-gear', pauseFromGear);
   pause.querySelector('[data-pause-error]').textContent = '';
-  showPausePanel('menu');
+  showPausePanel(panel);
   pause.showModal();
+  pause.querySelector('h2').focus({ preventScroll: true });
 }
 
 pause.addEventListener('close', () => {
@@ -922,19 +936,24 @@ pause.addEventListener('close', () => {
     (pauseOpener?.isConnected ? pauseOpener : exit).focus({ preventScroll: true });
   }
 });
+function returnToPauseMenu() {
+  const parent = pausePanel;
+  showPausePanel('menu');
+  pause.querySelector(`[data-action="${parent}"]`)?.focus();
+}
 pause.addEventListener('cancel', event => {
   if (shopBusy || leavingOuting) { event.preventDefault(); return; }
   if (pausePanel === 'gear' && gearPane === 'details' && matchMedia('(max-width: 599px)').matches) { event.preventDefault(); returnToGearGrid(); return; }
-  if (pausePanel !== 'menu') { event.preventDefault(); showPausePanel('menu'); }
+  if (pausePanel !== 'menu' && !pauseFromGear) { event.preventDefault(); returnToPauseMenu(); }
 });
 pause.addEventListener('click', async event => {
   const control = event.target.closest('[data-action]');
   if (!control || shopBusy || leavingOuting) return;
   const current = ++pauseGeneration;
   const destination = control.dataset.action;
-  if (destination === 'sound') showSoundLesson(control);
+  if (destination === 'settings') void showSettings(control);
   if (destination === 'resume') pause.close();
-  if (destination === 'back') { const parent = pausePanel; showPausePanel('menu'); pause.querySelector(`[data-action="${parent}"]`)?.focus(); }
+  if (destination === 'back') returnToPauseMenu();
   if (destination === 'end-day' || destination === 'leave') {
     leavingOuting = true;
     const ended = mode !== 'campaign' || await finishCampaignDay();
@@ -1478,7 +1497,10 @@ function fightCue(fight) {
   if (tutorial && !audioTutorial()) return coarsePointer.matches
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
-  if (anglerOuting()) return coarsePointer.matches ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
+  if (anglerOuting()) {
+    if (canHoldReel()) return coarsePointer.matches ? 'Hold to reel.' : 'Hold the mouse or R to reel.';
+    return coarsePointer.matches ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
+  }
   if (audioTutorial()) {
     const advice = tensionText[tensionState(fight)];
     return state.reaction === 'snapped' ? `Line snapped. Try again. ${advice}` : advice;
@@ -1593,14 +1615,64 @@ function updateTutorialAnnouncements() {
   if (status.getAttribute('aria-live') !== announcement) status.setAttribute('aria-live', announcement);
 }
 
+let dialoguePages = [];
+let dialoguePage = 0;
+let dialogueMessage = '';
+let dialogueWidth = 0;
+const dialogueMeasure = document.createElement('canvas').getContext('2d');
+
+function paginateDialogue() {
+  const width = words.clientWidth;
+  if (!width) return;
+  dialogueWidth = width;
+  const style = getComputedStyle(words);
+  dialogueMeasure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  dialoguePages = [];
+  let page = [], line = '', lines = 1;
+  for (const word of dialogueMessage.trim().split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    const wraps = dialogueMeasure.measureText(candidate).width > width - 2;
+    if (page.length === 15 || (wraps && lines === 4)) {
+      dialoguePages.push(page.join(' '));
+      page = [];
+      lines = 1;
+      line = word;
+    } else if (wraps) {
+      lines++;
+      line = word;
+    } else line = candidate;
+    page.push(word);
+  }
+  if (page.length) dialoguePages.push(page.join(' '));
+  dialoguePage = Math.min(dialoguePage, Math.max(0, dialoguePages.length - 1));
+  showDialoguePage();
+}
+
+function showDialoguePage() {
+  words.textContent = dialoguePages[dialoguePage] ?? '';
+  speechMore.hidden = dialoguePage >= dialoguePages.length - 1;
+  if (speechMore.hidden && document.activeElement === speechMore) {
+    status.tabIndex = -1;
+    status.focus({ preventScroll: true });
+  }
+}
+
+speechMore.addEventListener('click', () => { dialoguePage++; showDialoguePage(); });
+new ResizeObserver(() => {
+  if (words.clientWidth && words.clientWidth !== dialogueWidth) paginateDialogue();
+}).observe(words);
+document.fonts.ready.then(paginateDialogue);
+
 function setStatus(message, detail = '') {
-  if (words.textContent !== message) words.textContent = message;
-  if (result.textContent !== detail) result.textContent = detail;
-  result.hidden = !detail;
+  const text = detail ? `${message} ${detail}` : message;
+  if (dialogueMessage === text) return;
+  dialogueMessage = text;
+  dialoguePage = 0;
+  paginateDialogue();
 }
 
 function renderDialogue(linePhysics, baitOnly) {
-  portrait.hidden = speaker.hidden = !linePhysics || (anglerOuting() && ['seek', 'bite', 'fight'].includes(state?.stage));
+  portrait.hidden = speaker.hidden = !linePhysics;
   if (linePhysics) status.setAttribute('aria-label', 'Bryan');
   else status.removeAttribute('aria-label');
   if (linePhysics) {
@@ -1616,28 +1688,30 @@ function renderDialogue(linePhysics, baitOnly) {
   }
   const outcome = linePhysics && ['landed', 'missed', 'done'].includes(state?.stage);
   const dialogueAction = outcome || (linePhysics && !baitOnly && state?.reaction === 'slipped-hook');
-  const host = dialogueAction ? speech : actionRack;
+  const hold = anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold;
+  const host = dialogueAction ? outcomeActions : actionRack;
   const moving = action.parentElement !== host;
   const restoreFocus = moving && document.activeElement === action;
   if (moving) {
-    if (dialogueAction) host.append(action);
+    if (dialogueAction) host.prepend(action);
     else host.prepend(action);
   }
-  let shopTip = speech.querySelector('[data-snap-shop]');
+  let shopTip = outcomeActions.querySelector('[data-snap-shop]');
   const recommendation = mode === 'campaign' && state?.snap && shopItems.filter(item => item.category === 'line' && item.strength >= state.snap.tension && item.strength > state.snap.lineStrength).sort((a, b) => a.strength - b.strength)[0];
   if (recommendation && !shopTip) {
     shopTip = document.createElement('button');
     shopTip.type = 'button';
     shopTip.dataset.snapShop = '';
     shopTip.addEventListener('click', () => void openShop({ itemId: shopTip.dataset.itemId }));
-    speech.append(shopTip);
+    outcomeActions.append(shopTip);
   }
   if (shopTip) {
     shopTip.hidden = !recommendation;
     if (recommendation) { shopTip.dataset.itemId = recommendation.id; shopTip.textContent = `See ${recommendation.name.toLowerCase()}`; }
   }
   tackleRack.hidden = outcome;
-  action.hidden = baitOnly && !outcome;
+  actionRack.hidden = baitOnly && !hold;
+  action.hidden = baitOnly && !outcome && !hold;
   if (restoreFocus) focusPrimaryControl();
 }
 
@@ -1839,7 +1913,6 @@ function showPracticeBite(elapsed) {
   const passed = elapsed > state.window.until;
   const campaign = mode === 'campaign';
   if (anglerOuting()) {
-    showBryanCue(wait ? 'watch' : passed ? undefined : 'hook');
     if (tutorial) {
       const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
       if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
@@ -1895,7 +1968,10 @@ function animateBite() {
       state = next;
       clearBite();
       if (state.stage === 'seek') releaseCampaignSwimmer();
-      if (state.stage === 'fight') fightFrame = outingTime.frame(animateLineFight);
+      if (state.stage === 'fight') {
+        if (run.campaign?.assists?.instant) void perform('reel');
+        else fightFrame = outingTime.frame(animateLineFight);
+      }
       render();
       syncCountdown();
       return;
@@ -2055,10 +2131,6 @@ function renderHoleReport() {
 }
 
 function render() {
-  if (anglerOuting()) {
-    if (state?.stage === 'fight') showBryanCue('reel');
-    else if (state?.stage !== 'bite' && state?.stage !== 'seek') showBryanCue();
-  } else showBryanCue();
   renderStudiedCue();
   renderCatchActions();
   renderSavedCatch();
@@ -2072,17 +2144,21 @@ function render() {
   const tutorialRetry = tutorial && ['missed', 'done'].includes(state?.stage);
   tutorialReplay.hidden = !tutorialLanded;
   mapButton.hidden = !campaign || tutorialLanded;
-  mapButton.textContent = tutorial ? 'Skip tutorial' : 'Move hole';
+  mapButton.querySelector('span').textContent = tutorial ? 'Skip tutorial' : 'Move hole';
   mapButton.disabled = busy || !state || !['seek', 'bite', 'fight'].includes(state.stage);
   tray.dataset.mode = mode;
   tray.toggleAttribute('data-tutorial', tutorial);
   tray.toggleAttribute('data-line-physics', linePhysics);
   tray.toggleAttribute('data-tutorial-audio', audioTutorial());
   tray.toggleAttribute('data-campaign-bait-only', baitOnly);
-  tray.toggleAttribute('data-angler-active', anglerOuting() && ['seek', 'bite', 'fight'].includes(state?.stage));
-  tray.toggleAttribute('data-angler-fight', anglerOuting() && state?.stage === 'fight');
   actionRack.hidden = baitOnly;
   waterName.textContent = tutorial ? 'Bryan’s practice hole' : state ? `${state.lake}${areaName}` : 'Fishing beneath the ice';
+  gearButton.hidden = !linePhysics || tutorial;
+  gearButton.disabled = busy || !state || catchSaveFailed || !profile;
+  skillStats.hidden = !anglerOuting() || !profile;
+  devBadge.hidden = !anglerOuting() || !profile?.cheats?.enabled;
+  const ranks = run?.campaign?.anglerRanks;
+  if (ranks) for (const rank of skillRanks) rank.textContent = ranks[rank.dataset.rank];
   scoreProgress.hidden = !state;
   runProgress.textContent = tutorial ? 'Tutorial' : state
     ? `${modeName}${campaign && profile ? ` · Level ${campaignProgress(profile).level}` : ''} · ${state.score} pts · ${Math.min(state.index + 1, state.count)}/${state.count}` : '';
@@ -2135,7 +2211,7 @@ function render() {
     if (campaign && !tutorial) void finishCampaignDay();
     if (state.hole) removeCampaignSwimmers();
   }
-  if (campaign && profile) wallet.textContent = coins(profile.coins);
+  if (campaign && profile) walletAmount.textContent = coinBalance(profile);
   practiceProgress.hidden = !state?.practice || failed;
   if (state?.practice) {
     const { xp, level } = state.practice;
@@ -2151,7 +2227,7 @@ function render() {
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
-  setAction(actionIcon, label);
+  setAction(actionIcon, anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold ? 'Hold to reel' : label);
   // The focused action stays available for switch control and screen readers through the cue.
   updateTutorialAnnouncements();
   renderDialogue(linePhysics, baitOnly);
@@ -2181,7 +2257,9 @@ function render() {
     const bait = mode === 'campaign' && run?.campaign?.baits?.find(item => item.lure === slot.dataset.lure);
     slot.title = bait ? `${lures[slot.dataset.lure]} with ${bait.name}` : lures[slot.dataset.lure];
     slot.setAttribute('aria-label', slot.title);
-    slot.querySelector('span').textContent = bait ? `${lures[slot.dataset.lure]} + bait` : lures[slot.dataset.lure];
+    slot.dataset.face = bait?.id ?? slot.dataset.lure;
+    slot.querySelector('img').src = `./assets/fishing/tackle/${bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure}.webp`;
+    slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? 'Live minnow' : 'Waxworm jig') : lures[slot.dataset.lure];
     slot.hidden = tutorial ? slot.dataset.lure !== 'jig' : !linePhysics && !pressure.hidden;
     slot.setAttribute('aria-pressed', String(slot.dataset.lure === lure));
   });
@@ -2203,7 +2281,7 @@ function render() {
   if (state) timing.style.setProperty('--window-start', `${state.window.from / state.window.until * 100}%`);
   timing.hidden = state?.stage !== 'bite' || failed || (audioTutorial() && tutorialAudioMode === 'untimed');
   form.hidden = !token || state?.stage !== 'done' || state.score <= 0 || state.submitted || failed;
-  log.hidden = tutorial || !state?.discoveries.length;
+  log.hidden = !token || !state?.discoveries.length;
   log.querySelector('ul').replaceChildren(...(state?.discoveries ?? []).map(entry => {
     const li = document.createElement('li');
     li.textContent = `${entry.fish} · ${lures[entry.lure]}`;
@@ -2217,6 +2295,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   tutorialAudio.stop();
   lastTension = lastSnap = undefined;
   stopOutingClock();
+  endReelHold();
   const fromAction = document.activeElement === action;
   dismissCelebration();
   clearBite();
@@ -2264,6 +2343,8 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   let serverNow;
   if (endpoint && mode === 'ranked') {
     try {
+      if ((await loadProfile()).cheats?.enabled) throw new Error('Dev mode saves cannot post scores.');
+      if (current !== generation) return;
       const opened = await api('start', {}, null);
       if (current !== generation) return;
       ({ token, state, serverNow } = opened);
@@ -2278,6 +2359,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       try { profile = await loadProfile(); } catch { profile = undefined; }
       if (current !== generation) return;
     }
+    outingSaveEpoch = profile?.saveEpoch;
     outingId ??= tutorial ? undefined : createSaveId();
     const equipment = mode === 'campaign' && !tutorial ? profile : undefined;
     outingEquipment = equipment ? { ...equipment.equipped } : { line: 'starter-line', hook: 'starter-hook' };
@@ -2292,7 +2374,8 @@ async function begin(selectedMode = mode, hole, savedProfile) {
     run = tutorial ? startTutorial(now, tutorialAudioMode) : start(now, () => Math.random(), undefined, {
       practice: mode === 'practice',
       campaign: mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
-        paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs } : undefined,
+        paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs,
+        assists: equipment.cheats?.enabled ? { ...equipment.cheats } : undefined } : undefined,
     });
     if (anglerOuting() && !tutorial) {
       run.index = Math.min(6, profile.day.attempts?.length ?? 0);
@@ -2371,6 +2454,7 @@ function leave({ next = 'home' } = {}) {
   previewHiddenRelease?.();
   previewHiddenRelease = undefined;
   stopOutingClock();
+  endReelHold();
   tutorial = false;
   campaignDayId = undefined;
   delete lake.dataset.fishingLight;
@@ -2400,7 +2484,6 @@ function leave({ next = 'home' } = {}) {
   campaignScene?.destroy();
   campaignScene = campaignPointer = undefined;
   anglerMeter.hidden = true;
-  showBryanCue();
   document.body.classList.remove('fishing');
   window.scrollTo({ top: previousScroll, behavior: 'instant' });
   launch.focus({ preventScroll: true });
@@ -2427,6 +2510,8 @@ picker.addEventListener('click', event => {
   if (event.target.closest('[data-open-tutorial]')) return showPickerPage('tutorial');
   if (event.target.closest('[data-back-outings]')) return backToOutings();
   if (event.target.closest('[data-open-shop]')) return openShop();
+  const settingsOpener = event.target.closest('[data-open-settings]');
+  if (settingsOpener) return showSettings(settingsOpener);
   const choice = event.target.closest('button[data-mode]');
   if (choice?.dataset.mode === 'campaign') {
     picker.close();
@@ -2434,6 +2519,7 @@ picker.addEventListener('click', event => {
   } else if (choice) void startSelected(choice.dataset.mode);
 });
 exit.addEventListener('click', () => usesLinePhysics() ? openPause() : leave());
+gearButton.addEventListener('click', () => openPause('gear'));
 document.addEventListener('visibilitychange', () => {
   if (!audioTutorial()) return;
   if (document.hidden) previewHiddenRelease ??= acquireSuspension();
@@ -2459,6 +2545,7 @@ document.addEventListener('keydown', event => {
   const editable = event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
   if (editable || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.key === 'Escape') {
+    endReelHold();
     event.preventDefault();
     if (!event.repeat) { if (usesLinePhysics()) openPause(); else leave(); }
     return;
@@ -2467,6 +2554,7 @@ document.addEventListener('keydown', event => {
   if (['j', 'r', 'l', '1', '2', '3'].includes(key)) {
     if (!usesLinePhysics()) return;
     event.preventDefault();
+    if (key === 'r' && canHoldReel()) { if (!event.repeat) startReelHold('keyboard'); return; }
     if (event.repeat || busy) return;
     if (key === 'j' && state?.stage === 'seek' && !action.disabled) action.click();
     if (key === 'r' && ['bite', 'fight'].includes(state?.stage) && !action.disabled) action.click();
@@ -2637,6 +2725,7 @@ campaignViewport.addEventListener('pointerdown', event => {
     lastY: event.clientY, at: event.timeStamp, speed: 0, moved: false,
   };
   campaignViewport.setPointerCapture(event.pointerId);
+  if (canHoldReel()) startReelHold(event.pointerId);
 });
 campaignViewport.addEventListener('pointermove', event => {
   const pointer = campaignPointer;
@@ -2652,7 +2741,10 @@ campaignViewport.addEventListener('pointermove', event => {
 campaignViewport.addEventListener('pointerup', event => {
   const pointer = campaignPointer;
   if (pointer?.id !== event.pointerId) return;
+  const heldReel = reelHold?.source === event.pointerId;
+  endReelHold(event.pointerId);
   campaignPointer = undefined;
+  if (heldReel) return;
   if (gameBlocked()) return;
   if (!pointer.moved && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 6) {
     if (state?.stage === 'seek') {
@@ -2667,6 +2759,7 @@ campaignViewport.addEventListener('pointerup', event => {
 });
 for (const eventName of ['pointercancel', 'lostpointercapture']) {
   campaignViewport.addEventListener(eventName, event => {
+    endReelHold(event.pointerId);
     if (campaignPointer?.id === event.pointerId) campaignPointer = undefined;
   });
 }
@@ -2731,13 +2824,14 @@ async function saveLanding(current) {
   try {
     const location = mode === 'campaign' && state.hole
       ? { dayId: campaignDayId, cellId: state.hole.id, fishKey: state.activeFishKey } : {};
-    const result = await saveLandingWithRecovery({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, ...location });
+    const result = await saveLandingWithRecovery({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, saveEpoch: outingSaveEpoch, ...location });
     if (current !== generation) return;
-    if (['stale-day', 'hole-fish-gone'].includes(result.status)) {
+    if (['stale-day', 'hole-fish-gone', 'stale-save'].includes(result.status)) {
       leave();
       showOutingPicker(undefined, result.status === 'stale-day'
         ? 'This fishing day ended in another tab. Open the Campaign map to start again.'
-        : 'That fish was saved in another tab. Open the Campaign map to see the remaining fish.');
+        : result.status === 'stale-save' ? 'This save was restarted. Choose an outing to fish again.'
+          : 'That fish was saved in another tab. Open the Campaign map to see the remaining fish.');
       return;
     }
     if (!['awarded', 'duplicate-award'].includes(result.status)) throw new Error('Catch save rejected.');
@@ -2982,7 +3076,38 @@ async function activatePrimary(reelEffort) {
   const move = { seek: 'jig', bite: 'reel', fight: fightMove, landed: 'next', missed: 'next' }[state.stage];
   return perform(move, move === 'jig' ? { lure } : {}, { reelEffort });
 }
+let reelHold, heldActionClick;
+const canHoldReel = () => !tray.hidden && !dialogOpen() && !outingTime.suspended &&
+  anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold;
+
+function endReelHold(source) {
+  if (!reelHold || (source !== undefined && reelHold.source !== source)) return;
+  clearInterval(reelHold.timer);
+  reelHold = undefined;
+}
+function startReelHold(source) {
+  if (reelHold || !canHoldReel()) return;
+  const reel = () => {
+    if (!canHoldReel()) { endReelHold(source); return; }
+    if (!busy) void perform('reel');
+  };
+  reelHold = { source, timer: setInterval(reel, 155) };
+  reel();
+}
+action.addEventListener('pointerdown', event => {
+  heldActionClick = event.isPrimary && event.button === 0 && canHoldReel();
+  if (heldActionClick) {
+    action.setPointerCapture(event.pointerId);
+    startReelHold(event.pointerId);
+  }
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  action.addEventListener(name, event => endReelHold(event.pointerId));
+}
+window.addEventListener('keyup', event => { if (event.key.toLowerCase() === 'r') endReelHold('keyboard'); });
+window.addEventListener('blur', () => endReelHold());
 action.addEventListener('click', event => {
+  if (event.detail && heldActionClick) { heldActionClick = false; return; }
   if (!audioTutorial() && event.detail && !anglerOuting() && mode === 'campaign' && state?.stage === 'bite') return lureAction.focus({ preventScroll: true });
   void activatePrimary();
 });
@@ -3041,6 +3166,8 @@ form.addEventListener('submit', async event => {
   const submit = form.querySelector('button');
   submit.disabled = true;
   try {
+    if ((await loadProfile()).cheats?.enabled) { setStatus('Dev mode saves cannot post scores.'); return; }
+    if (current !== generation) return;
     const result = await api('submit', { nickname: new FormData(form).get('nickname'), version: state.version });
     if (current !== generation) return;
     state = result.state;
@@ -3051,9 +3178,9 @@ form.addEventListener('submit', async event => {
     }));
     board.hidden = false;
     render();
-    status.textContent = 'Score posted.';
+    setStatus('Score posted.');
   } catch {
-    if (current === generation) status.textContent = 'Score could not be confirmed. Try posting again.';
+    if (current === generation) setStatus('Score could not be confirmed. Try posting again.');
   } finally {
     submit.disabled = false;
   }
@@ -3063,11 +3190,12 @@ form.addEventListener('submit', async event => {
 const mapButton = document.createElement('button');
 mapButton.type = 'button';
 mapButton.dataset.openMap = '';
-mapButton.textContent = 'Move hole';
+mapButton.innerHTML = `${icon('move-hole')}<span>Move hole</span>`;
 mapButton.hidden = true;
 exit.after(mapButton);
 const tutorialReplay = document.createElement('button');
 tutorialReplay.type = 'button';
+tutorialReplay.dataset.tutorialReplay = '';
 tutorialReplay.textContent = 'Replay tutorial';
 tutorialReplay.hidden = true;
 mapButton.after(tutorialReplay);
@@ -3078,6 +3206,7 @@ tutorialReplay.addEventListener('click', () => {
 
 const reviewButton = document.createElement('button');
 reviewButton.type = 'button';
+reviewButton.dataset.reviewSounds = '';
 reviewButton.textContent = 'Review sounds';
 reviewButton.hidden = true;
 tutorialReplay.after(reviewButton);
@@ -3091,7 +3220,7 @@ const examples = [
   ['tight', 'Tight. Loosen'], ['lift', 'At the hole. Pull up'],
   ['miss', 'Missed hook. Try again'], ['landed', 'Splash. Fish landed'],
 ];
-audioLesson.innerHTML = `<h2 id="audio-lesson-title" tabindex="-1">Learn the fishing sounds</h2>
+audioLesson.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-close-audio>Back to fishing</button></nav><h2 id="audio-lesson-title" tabindex="-1">Learn the fishing sounds</h2>
   <div class="fishing-audio-content"><p>Play each sound as often as you like. During practice, take your time and use the named fishing buttons. Use J to jig, R to hook or reel, and L to loosen on a keyboard.</p>
   <div class="fishing-audio-examples">${examples.map(([key, label]) =>
     `<button type="button" data-audio-example="${key}">${label}</button>`).join('')}</div>
@@ -3099,8 +3228,7 @@ audioLesson.innerHTML = `<h2 id="audio-lesson-title" tabindex="-1">Learn the fis
   <p><label>Lake ambience <select data-fishing-ambience><option value="standard">Standard</option>
     <option value="quiet">Quiet</option><option value="off">Off</option></select></label></p>
   <p role="status" data-audio-message></p></div>
-  <footer class="fishing-frame-footer"><button type="button" data-untimed-again hidden>Return to untimed practice</button>
-  <button type="button" data-close-audio>Back to fishing</button></footer>`;
+  <footer class="fishing-frame-footer" hidden><button type="button" data-untimed-again hidden>Return to untimed practice</button></footer>`;
 tray.after(audioLesson);
 const soundCheck = audioLesson.querySelector('[data-fishing-sound]');
 const ambienceSelect = audioLesson.querySelector('[data-fishing-ambience]');
@@ -3121,9 +3249,10 @@ function showSoundLesson(opener) {
   soundCheck.checked = audioSettings.sound;
   ambienceSelect.value = audioSettings.ambience;
   audioMessage.textContent = '';
-  audioLesson.querySelector('[data-close-audio]').textContent =
+  audioLesson.querySelector('[data-close-audio]').textContent = settings.contains(opener) ? 'Back to Settings' :
     state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
-  audioLesson.querySelector('[data-untimed-again]').hidden = !tutorial || tutorialAudioMode === 'untimed';
+  audioLesson.querySelector('[data-untimed-again]').hidden = settings.contains(opener) || !tutorial || tutorialAudioMode === 'untimed';
+  audioLesson.querySelector('footer').hidden = audioLesson.querySelector('[data-untimed-again]').hidden;
   audioLesson.querySelector('[data-untimed-again]').textContent = tutorialAudioMode === 'timed' ? 'Return to untimed practice' : 'Start untimed cue practice';
   audioLesson.showModal();
   audioLesson.querySelector('h2').focus();
@@ -3136,6 +3265,7 @@ function closeSoundLesson() {
   reviewRelease?.();
   reviewRelease = undefined;
   audioLesson.close();
+  if (settings.open) renderSettings();
   if (!tray.hidden) render();
   if (reviewOpener !== action && !reviewOpener?.hidden) reviewOpener?.focus({ preventScroll: true });
   else if (!tray.hidden) focusPrimaryControl();
@@ -3169,13 +3299,170 @@ audioLesson.addEventListener('click', async event => {
     audioMessage.textContent = audioSettings.sound ? 'Sound is unavailable. You can still practise with the text cues.' : 'Game sound is off.';
   }
 });
-audioLesson.addEventListener('change', () => {
+function applyAudioPreferences(sound, ambience) {
   audioRequest++;
-  audioSettings.sound = soundCheck.checked;
-  audioSettings.ambience = ambienceSelect.value;
+  audioSettings.sound = sound;
+  audioSettings.ambience = ambience;
   tutorialAudio.configure();
-  try { localStorage.setItem(audioSettingsKey, JSON.stringify(audioSettings)); } catch { /* Settings are optional. */ }
+  try { localStorage.setItem(audioSettingsKey, JSON.stringify(audioSettings)); } catch { /* Optional preferences. */ }
+}
+audioLesson.addEventListener('change', () => applyAudioPreferences(soundCheck.checked, ambienceSelect.value));
+
+const settings = document.createElement('dialog');
+settings.className = 'fishing-picker fishing-frame fishing-settings';
+settings.setAttribute('aria-labelledby', 'fishing-settings-title');
+const cheatLabels = {
+  instant: ['Instant catch', 'A successful hook lands the fish.'],
+  easy: ['Easy reel', 'Every reel tap winds in line.'],
+  fast: ['Faster reel', 'Wind in line faster.'],
+  hold: ['Hold to reel', 'Hold the water, Reel, or R to keep winding.'],
+  unlimited: ['Unlimited coins', 'Shop purchases cost you no coins.'],
+};
+settings.innerHTML = `
+  <nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-settings-close>Back</button></nav>
+  <h2 id="fishing-settings-title" tabindex="-1">Settings</h2>
+  <div class="fishing-settings-grid">
+    <section class="fishing-settings-card">
+      <h3>Sound</h3>
+      <label><input type="checkbox" data-settings-sound> Game sound</label>
+      <label>Lake ambience <select data-settings-ambience><option value="standard">Standard</option><option value="quiet">Quiet</option><option value="off">Off</option></select></label>
+      <button type="button" data-settings-lesson>Sound and cue practice</button>
+    </section>
+    <section class="fishing-settings-card">
+      <h3>Dev mode</h3>
+      <p data-cheat-note>Enabling Dev mode permanently marks this save. Assists apply in Campaign.</p>
+      <button type="button" data-enable-cheats>Enable Dev mode</button>
+      <fieldset data-cheat-options hidden><legend>Campaign assists</legend>
+        ${cheatOptions.map(id => `<label><input type="checkbox" data-cheat-option="${id}"><span><strong>${cheatLabels[id][0]}</strong><small>${cheatLabels[id][1]}</small></span></label>`).join('')}
+        <button type="button" data-unlock-gear>Unlock all gear</button>
+      </fieldset>
+    </section>
+    <section class="fishing-settings-card">
+      <h3>Save</h3>
+      <p>Start a fresh game on this browser. Sound preferences carry over.</p>
+      <button type="button" data-start-over>Start over</button>
+    </section>
+  </div>
+  <p data-settings-message role="status"></p>`;
+const confirmSettings = document.createElement('dialog');
+confirmSettings.className = 'fishing-picker fishing-frame fishing-settings-confirm';
+confirmSettings.setAttribute('aria-labelledby', 'fishing-settings-confirm-title');
+confirmSettings.innerHTML = `<h2 id="fishing-settings-confirm-title"></h2><p></p>
+  <div><button type="button" autofocus data-settings-keep>Cancel</button>
+  <button type="button" data-settings-confirm></button></div>`;
+tray.after(settings, confirmSettings);
+let settingsProfile, settingsOpener, settingsBusy, settingsCommand;
+const settingsSound = settings.querySelector('[data-settings-sound]');
+const settingsAmbience = settings.querySelector('[data-settings-ambience]');
+const settingsMessage = settings.querySelector('[data-settings-message]');
+const confirmControl = confirmSettings.querySelector('[data-settings-confirm]');
+
+function renderSettings() {
+  const cheats = settingsProfile?.cheats;
+  settingsSound.checked = audioSettings.sound;
+  settingsAmbience.value = audioSettings.ambience;
+  const enable = settings.querySelector('[data-enable-cheats]');
+  enable.hidden = Boolean(cheats?.enabled);
+  enable.disabled = settingsBusy || !settingsProfile;
+  settings.querySelector('[data-cheat-note]').textContent = cheats?.enabled
+    ? 'Dev mode is on. Start over to return to regular play.'
+    : 'Enabling Dev mode permanently marks this save. Assists apply in Campaign.';
+  const options = settings.querySelector('[data-cheat-options]');
+  options.hidden = !cheats?.enabled;
+  options.disabled = settingsBusy;
+  for (const input of options.querySelectorAll('input')) input.checked = Boolean(cheats?.[input.dataset.cheatOption]);
+  const unlock = settings.querySelector('[data-unlock-gear]');
+  unlock.disabled = shopItems.every(item => settingsProfile?.owned.includes(item.id));
+  unlock.textContent = unlock.disabled ? 'All gear owned' : 'Unlock all gear';
+  settings.querySelector('[data-start-over]').disabled = settingsBusy || !settingsProfile;
+}
+async function showSettings(opener) {
+  if (settings.open) return;
+  settingsOpener = opener;
+  settingsProfile = undefined;
+  settingsMessage.textContent = '';
+  settings.querySelector('[data-settings-close]').textContent = pause.contains(opener) ? 'Back to Pause' : 'Back to outings';
+  renderSettings();
+  settings.showModal();
+  settings.querySelector('h2').focus();
+  try {
+    const saved = await loadProfile();
+    if (!settings.open || settingsOpener !== opener) return;
+    settingsProfile = saved;
+    renderSettings();
+  } catch { settingsMessage.textContent = 'Couldn’t read the save. Reopen Settings to try again.'; }
+}
+settings.addEventListener('close', () => { settingsOpener?.focus({ preventScroll: true }); });
+settings.addEventListener('cancel', event => { if (settingsBusy) event.preventDefault(); });
+confirmSettings.addEventListener('cancel', event => { if (settingsBusy) event.preventDefault(); });
+
+function askSettings(command, title, message) {
+  settingsCommand = command;
+  confirmSettings.querySelector('h2').textContent = title;
+  confirmSettings.querySelector('p').textContent = message;
+  confirmControl.textContent = title.slice(0, -1);
+  confirmSettings.showModal();
+}
+async function saveSettings(command) {
+  if (settingsBusy || !settingsProfile) return;
+  settingsBusy = true;
+  renderSettings();
+  if (command.type === 'cheat-option') settings.querySelector(`[data-cheat-option="${command.id}"]`).checked = command.enabled;
+  try {
+    if (command.type === 'start-over') {
+      await landingRecovery;
+      await clockWrite;
+    }
+    const saved = await applyProfile({ ...command, revision: settingsProfile.revision, saveEpoch: settingsProfile.saveEpoch });
+    settingsProfile = saved.profile;
+    if (confirmSettings.open) confirmSettings.close();
+    if (saved.status === 'restarted') {
+      if (pause.open) pause.close();
+      settings.close();
+      if (!tray.hidden) leave({ next: 'reset' });
+      profile = undefined;
+      if (!titleScreen.open) titleScreen.showModal();
+      return;
+    }
+    if (saved.status === 'stale') {
+      settingsMessage.textContent = 'The save changed. Review the current settings and try again.';
+      return;
+    }
+    if (pause.open) {
+      profile = saved.profile;
+      if (anglerOuting() && run?.campaign) run.campaign.assists = { ...profile.cheats };
+    }
+    settingsMessage.textContent = saved.status === 'gear-unlocked' ? 'All gear is in your inventory.'
+      : saved.status === 'cheats-enabled' ? 'Dev mode is on for this save.' : '';
+  } catch {
+    if (confirmSettings.open) confirmSettings.close();
+    settingsMessage.textContent = 'Couldn’t update the save. Try again.';
+  } finally {
+    settingsBusy = false;
+    renderSettings();
+    if (settings.open && document.activeElement === document.body) settings.querySelector('h2').focus();
+  }
+}
+settings.addEventListener('click', event => {
+  if (settingsBusy) return;
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.hasAttribute('data-settings-close')) settings.close();
+  if (button.hasAttribute('data-settings-lesson')) showSoundLesson(button);
+  if (button.hasAttribute('data-enable-cheats')) askSettings({ type: 'enable-cheats' }, 'Enable Dev mode?', 'Dev mode changes the Campaign experience. It stays on until you start over with a fresh save.');
+  if (button.hasAttribute('data-start-over')) askSettings({ type: 'start-over' }, 'Start over?', 'This erases fishing progress, catches, skills, coins, gear and Dev mode in this browser.');
+  if (button.hasAttribute('data-unlock-gear')) void saveSettings({ type: 'unlock-gear' });
 });
+settings.addEventListener('change', event => {
+  if (event.target === settingsSound || event.target === settingsAmbience) {
+    applyAudioPreferences(settingsSound.checked, settingsAmbience.value);
+  }
+  if (event.target.matches('[data-cheat-option]')) void saveSettings({
+    type: 'cheat-option', id: event.target.dataset.cheatOption, enabled: event.target.checked,
+  });
+});
+confirmControl.addEventListener('click', () => void saveSettings(settingsCommand));
+confirmSettings.querySelector('[data-settings-keep]').addEventListener('click', () => { if (!settingsBusy) confirmSettings.close(); });
 
 function startTimedCatch() {
   previewLesson = 'timed';
@@ -3322,7 +3609,6 @@ function renderCampaignSearch(eye) {
     const approaching = fish.some(swimmer => swimmer.mood === 'approach');
     const nearby = fish.some(swimmer => swimmer.near);
     const backedOff = fish.some(swimmer => swimmer.mood === 'away');
-    showBryanCue(approaching ? 'watch' : rigSubmerged() && state.reaction === 'slipped-hook' ? 'missed' : undefined);
     if (tutorial) {
       if (practiceError) return setStatus(practiceError);
       if (approaching) return setStatus('The perch is coming to the jig.');
@@ -3447,7 +3733,7 @@ function renderCampaignSkills(message = '') {
   const progress = anglerProgress(profile);
   const ranks = anglerSkillRanks(profile);
   const canSpend = canSpendSkills();
-  skillsDialog.innerHTML = `<h2>Angler Skills</h2>
+  skillsDialog.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-skills-close>${skillsReturn ? 'Back to recap' : 'Back'}</button></nav><h2>Angler Skills</h2>
     <p data-skill-bank><strong>${progress.points} practice ${progress.points === 1 ? 'point' : 'points'} available</strong> · ${progress.spent} spent</p>
     <p>Earn one practice point for each fish you land in Campaign. Each rank costs one point.</p>
     <section class="fishing-skill-level" aria-label="Angler skills">${Object.entries(anglerSkills).map(([id, name]) => {
@@ -3460,7 +3746,7 @@ function renderCampaignSkills(message = '') {
         <button type="button" data-technique="${id}" aria-label="Add one rank to ${name}" ${!canSpend || capped || !progress.points ? 'disabled' : ''}>${capped ? 'Maximum rank' : '+1 rank'}</button></article>`;
     }).join('')}</section>
     <p>${canSpend ? 'New ranks take effect on your next fish.' : 'Spend points after a saved catch or between outings.'}</p>
-    <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button><button type="button" data-skills-close>${skillsReturn ? 'Back to recap' : 'Back'}</button></footer>`;
+    <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button></footer>`;
 }
 async function openCampaignSkills({ onClose } = {}) {
   if (skillsDialog.open) return;

@@ -105,14 +105,14 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
   await tap();
   await waitForBite();
   const meter = page.getByRole('meter', { name: 'Reel feedback' });
-  const callout = page.locator('.fishing-bryan-callout');
+  const callout = page.locator('.fishing-speech');
   await tick(350);
   assert.equal(await meter.isVisible(), false, 'an early tap begins inside the buffer');
   await tap();
   await tick(225);
   await meter.waitFor();
   assert.equal(await timing.isVisible(), false);
-  await callout.getByText('Keep jigging!', { exact: true }).waitFor();
+  await callout.getByText(/tap to reel|press R repeatedly to reel/i).waitFor();
   if (escape) {
     await page.evaluate(() => { Math.random = () => .1; });
     await tick(4000);
@@ -164,7 +164,7 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
   for (const label of ['Size', 'Age', 'Quality', 'Grade', 'Hook', 'Line']) {
     await catchDialog.getByText(label, { exact: true }).waitFor();
   }
-  assert.equal(await callout.isVisible(), false);
+  await callout.getByText(/saving your catch|nice! you got one/i).waitFor();
   await capture(trophy ? 'trophy-catch' : viewport.width > viewport.height ? 'landscape-catch' : 'phone-catch');
   const wallet = page.locator('.fishing-tray [data-wallet]');
   assert.equal(await wallet.textContent(), '0 coins', 'Campaign coins wait for the My Lake claim');
