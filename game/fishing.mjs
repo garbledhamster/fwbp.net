@@ -9,7 +9,7 @@ import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { spriteHref } from './lake-sprites.mjs';
 import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs';
-import { addMenuHelp } from './menu-help.mjs';
+import { addMenuHelp } from './menu-help.mjs?v=painted-outings';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.

@@ -30,8 +30,12 @@ export function addMenuHelp(dialog, selector, description) {
     tip.style.left = `${Math.max(8, Math.min(max, box.left + (box.width - tip.offsetWidth) / 2))}px`;
     tip.style.top = `${box.top > tip.offsetHeight + 12 ? box.top - tip.offsetHeight - 5 : box.bottom + 5}px`;
   }
-  dialog.addEventListener('pointerover', event => {
-    if (event.pointerType === 'mouse') show(event.target.closest(selector));
+  // Opening a menu can move a card under a stationary pointer. Show help when
+  // the player moves onto the card, keeping the opening view to its captions.
+  dialog.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    const button = event.target.closest(selector);
+    if (button && button !== source) show(button);
   });
   dialog.addEventListener('pointerout', event => {
     if (event.pointerType !== 'mouse' || !source?.contains(event.target) ||
