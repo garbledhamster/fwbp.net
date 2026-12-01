@@ -158,6 +158,10 @@ Joe’s live-play feedback establishes three independently checkable corrections
 
 [MDN background sizing](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/background-size) explains preserving an image’s intrinsic proportions. [Phaser cameras](https://docs.phaser.io/phaser/concepts/cameras) explains moving a camera through separate world objects. [Reduced-motion media query](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion) informs the ambient motion check.
 
+**Public verification.** [v63](https://fwbp.net/v63/play/) shipped at `35bb73e66b95919c06159b62988585a9799e2254` through the [Pages deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46742632588). The public Play path passed in Chromium at desktop and emulated portrait sizes. Background fish move with the camera held still, turn for the return pass and stop during Pause and reduced motion. D2 maintains the same painted scale settings at the surface, in midwater and at the deepest step. The basin, shallow shore, weed edge and deep reef retain their respective art at desktop, portrait and short landscape test sizes. The opening stayed within 1 CSS px of the rig on D2. Starter, stronger and Pro line colors and widths match the active snapshot. The compatible finesse, octopus and Pro hook paintings, single waxworm, colored Live minnow and stock Spoon read from the attached gear. Candidate checks covered Practice starter tackle, the shop, retreat of a hooked fish, attachment through rotation and a failed canvas load. The Builder underwater scene showcase keeps the visual record. Use the same three capture points when changing another habitat.
+
+**Depth review decision.** Keep the current Phaser 4.2.1 camera and game rules. A larger copy with the same aspect ratio has more pixels but the old sizing still distorts it. New art can be composed as separate shore, underwater distance and foreground passes if a future lake needs more scenery between the surface and bed. Keep that decision with the evidence from the specific lake.
+
 ## Further Notes
 
 <!-- kal:section
@@ -183,6 +187,9 @@ Joe reported these four changes on December 1, 2026. The opening comparison uses
 | Full-device game stage | [#54](https://github.com/garbledhamster/fwbp.net/issues/54) | [v60](https://fwbp.net/v60/play/) |
 | Scaled tackle and readable game status | [#55](https://github.com/garbledhamster/fwbp.net/issues/55) | [v61](https://fwbp.net/v61/play/) |
 | Tutorial controls and focus at narrow sizes | [#56](https://github.com/garbledhamster/fwbp.net/issues/56) | [v62](https://fwbp.net/v62/play/) |
+| Ambient fish motion | [#57](https://github.com/garbledhamster/fwbp.net/issues/57) | [v63](https://fwbp.net/v63/play/) |
+| Proportional shore and lakebed artwork | [#58](https://github.com/garbledhamster/fwbp.net/issues/58) | [v63](https://fwbp.net/v63/play/) |
+| Visible equipped line, hook and bait | [#59](https://github.com/garbledhamster/fwbp.net/issues/59) | [v63](https://fwbp.net/v63/play/) |
 
 The v56 scene restored the original Edition 03 field paintings. Bryan’s lesson and the shallow E4 pocket use the dawn shore, A3 uses the outside weed edge, and that release used the reef painting throughout the Deep Reef permit area. Solo Practice starts on the daylight shore. The existing clock supplies dusk and night. The ice opening stays registered to the line when the angler lowers or reels the jig.
 

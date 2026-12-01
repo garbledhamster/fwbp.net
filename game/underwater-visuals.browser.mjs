@@ -22,6 +22,12 @@ async function checkScenery(browser, mobile) {
   try {
     await begin(q, 'Campaign', 'D2');
     const scene = page.locator('.fishing-scenery[data-habitat="basin"]');
+    await scene.evaluate(async el => {
+      const art = getComputedStyle(el, '::before').backgroundImage;
+      const image = new Image();
+      image.src = art.match(/^url\("?(.*?)"?\)$/)[1];
+      await image.decode();
+    });
     const inspect = () => scene.evaluate(el => {
       const before = getComputedStyle(el, '::before');
       const after = getComputedStyle(el, '::after');
