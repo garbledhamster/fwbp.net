@@ -779,6 +779,25 @@ body.fishing:has(.fishing-tray[data-mode="campaign"]) .fishing-target[data-candi
   }
 }
 
+@media (max-width: 480px), (max-width: 900px) and (max-height: 420px) and (orientation: landscape) {
+  [data-line-physics][data-tutorial] .fishing-heading {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  [data-line-physics][data-tutorial] .fishing-heading [data-score] {
+    flex: 1 0 calc(100% - 42px);
+    margin: 0;
+  }
+  .fishing-tray[data-line-physics][data-tutorial] .fishing-heading button {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 6px;
+    font: 700 .94rem/1.08 "Barlow Condensed", "Arial Narrow", sans-serif;
+    white-space: normal;
+  }
+}
+
 [data-campaign-bait-only] .fishing-rack {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "lures";
