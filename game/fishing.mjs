@@ -898,7 +898,7 @@ export function openPause() {
   pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
-  pause.querySelector('[data-action="sound"]').hidden = !tutorial;
+  pause.querySelector('[data-action="sound"]').hidden = mode !== 'campaign';
   pause.querySelector('[data-pause-error]').textContent = '';
   showPausePanel('menu');
   pause.showModal();
@@ -1471,7 +1471,7 @@ function fightCue(fight) {
   if (tutorial && !audioTutorial()) return coarsePointer.matches
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
-  if (anglerOuting()) return 'Tap to reel. Pause and the fish dives.';
+  if (anglerOuting()) return coarsePointer.matches ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
   if (audioTutorial()) {
     const advice = tensionText[tensionState(fight)];
     return state.reaction === 'snapped' ? `Line snapped. Try again. ${advice}` : advice;
@@ -1840,7 +1840,9 @@ function showPracticeBite(elapsed) {
       setStatus(wait ? 'That’s a bite. Wait for the hook cue.' : `Now! ${hook} to hook the perch.`);
       return;
     }
-    setStatus(wait ? 'That’s a bite.' : passed ? 'It slipped the hook. Tap to jig again.' : 'Tap to hook!');
+    const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
+    if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
+    setStatus(wait ? 'That’s a bite. Wait for the hook cue.' : passed ? 'It slipped the hook. Jig again.' : coarsePointer.matches ? 'Tap to hook!' : 'Hook now! Press R or click the water.');
     return;
   }
   action.classList.toggle('fishing-action-quiet', wait);
@@ -2291,7 +2293,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   placeFish();
   render();
   syncCountdown(serverNow);
-  if (tutorial && !openingSoundLesson) { void tutorialAudio.unlock(); if (audioTutorial()) resumeTutorialAudio(); }
+  if (mode === 'campaign' && !openingSoundLesson) { void tutorialAudio.unlock(); if (audioTutorial()) resumeTutorialAudio(); }
   if (!token && (tutorial || (fromAction && document.activeElement === document.body))) action.focus({ preventScroll: true });
 }
 
@@ -2824,7 +2826,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
     }
     if (current !== generation) return;
     ({ state, serverNow } = result);
-    if (tutorial) {
+    if (mode === 'campaign') {
       if (state.stage === 'landed' && prior.stage !== 'landed') {
         tutorialAudio.stop();
         tutorialAudio.play('landed');
@@ -3108,7 +3110,7 @@ function showSoundLesson(opener) {
   audioMessage.textContent = '';
   audioLesson.querySelector('[data-close-audio]').textContent =
     state?.stage === 'seek' && tutorialAudioMode === 'untimed' ? 'Start untimed practice' : 'Back to fishing';
-  audioLesson.querySelector('[data-untimed-again]').hidden = tutorialAudioMode === 'untimed';
+  audioLesson.querySelector('[data-untimed-again]').hidden = !tutorial || tutorialAudioMode === 'untimed';
   audioLesson.querySelector('[data-untimed-again]').textContent = tutorialAudioMode === 'timed' ? 'Return to untimed practice' : 'Start untimed cue practice';
   audioLesson.showModal();
   audioLesson.querySelector('h2').focus();
@@ -3300,6 +3302,7 @@ function startCampaignSwimmers() {
 }
 
 function renderCampaignSearch(eye) {
+  eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());
   if (quietHole()) return setStatus('This hole is quiet. Try another spot.');
   const fish = swimPositions?.fish ?? [];
   if (anglerOuting()) {
@@ -3318,12 +3321,20 @@ function renderCampaignSearch(eye) {
       const depth = coarsePointer.matches ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
       return setStatus(`${prefix}${depth} to the perch’s depth.`);
     }
-    setStatus(practiceError ?? (!rigSubmerged() ? 'Choose a lure, then drag or scroll down.'
+    const closest = fish.filter(swimmer => Number.isFinite(swimmer.y))
+      .sort((a, b) => Math.abs(a.y - eye.y) - Math.abs(b.y - eye.y))[0];
+    const direction = closest && closest.y < eye.y ? 'up' : 'down';
+    const keyboard = !coarsePointer.matches;
+    const jig = keyboard ? 'Press J or click to jig.' : 'Tap to jig.';
+    const ready = run?.committed ? jig : `${jig} This starts your attempt.`;
+    const search = keyboard ? `Press the ${direction} arrow to move ${direction} toward a fish.`
+      : `Drag or scroll ${direction} toward a fish.`;
+    setStatus(practiceError ?? (!rigSubmerged() ? (keyboard ? 'Choose a lure, then press the down arrow to lower it.' : 'Choose a lure, then drag down.')
       : approaching ? 'It’s coming to the jig.'
         : state.reaction === 'spooked' ? 'That fish spooked and swam off. Reel up to change lures.'
-          : backedOff ? 'It backed off. Reel up to change lures.'
-        : state.reaction === 'slipped-hook' ? 'It slipped the hook. Tap to jig again.'
-        : nearby ? 'Tap to jig.' : 'Drag or scroll to a fish’s depth.'));
+          : backedOff ? (keyboard ? 'It backed off. Press R to reel up and choose another lure.' : 'It backed off. Reel up to change lures.')
+        : state.reaction === 'slipped-hook' ? `It slipped the hook. ${jig}`
+          : nearby ? ready : search));
     return;
   }
   const jigInput = coarsePointer.matches ? 'Swipe up' : 'Scroll up';
