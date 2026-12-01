@@ -2868,7 +2868,7 @@ tutorialReplay.addEventListener('click', () => { if (tutorial && !gameBlocked())
 
 function finishTutorial() {
   leave({ next: 'map' });
-  void showLakeMap(false, undefined, starterArea);
+  void showLakeMap(false, undefined, starterArea, { firstChoice: true });
 }
 
 mapButton.addEventListener('click', () => {
@@ -2877,7 +2877,7 @@ mapButton.addEventListener('click', () => {
   endAttemptIfNeeded(() => void showLakeMap(true));
 });
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
-async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea) {
+async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false } = {}) {
   if (mapOpening) return;
   mapOpening = true;
   mapRelease ??= acquireSuspension();
@@ -2905,6 +2905,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     if (!day.opened.includes(selectedHole)) selectedHole = day.opened[0] ?? firstShoreHole;
   }
   openCampaignMap({ selected: selectedHole, hasAccess: () => hasAreaAccess(profile),
+    firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     get recognizedSpecies() { return profile.caughtSpecies; },
     get pastCatchSpots() { return Object.values(profile.catchLocations ?? {}).map(record => record.cellId); },
     day, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : undefined,
