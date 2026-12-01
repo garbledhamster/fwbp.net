@@ -42,7 +42,7 @@ async function capture(page, fish, label) {
 
 async function check(browser, engine, gilded) {
   const network = [];
-  const { page, tray, action, press, enter, leave, findFish, reelToHole, tick, errors } =
+  const { page, tray, action, press, launch, startGame, chooseMode, leave, findFish, reelToHole, tick, errors } =
     await practicePage(browser, { viewport, configure: async page => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       page.on('response', response => {
@@ -91,7 +91,11 @@ async function check(browser, engine, gilded) {
       let draw = 0;
       Math.random = () => rolls[draw++ % rolls.length];
     }, gilded);
-    await enter('Practice');
+    // Reduced motion opens the title immediately; avoid advancing WebKit's
+    // paused clock while the long illustrated page is offscreen.
+    await press(launch, 'Enter');
+    await startGame();
+    await chooseMode('Practice');
     for (const phase of phases) {
       await tray.locator(`[data-phase="${phase}"]`).waitFor();
       const result = await artwork('live-' + phase, '.fishing-target svg');
@@ -116,12 +120,16 @@ async function check(browser, engine, gilded) {
         await collection.waitFor({ state: 'detached' });
       }
       if (phase !== 'night') {
-        await tick(31000);
+        await page.clock.fastForward(31000);
         await action.filter({ hasText: 'Next fish' }).waitFor();
         await press(action);
       }
     }
     await leave();
+    const tutorialMenu = page.getByRole('dialog', { name: 'Tutorial', exact: true });
+    if (await tutorialMenu.isVisible()) await press(tutorialMenu.getByRole('button', { name: 'Back to outings' }), 'Enter');
+    const outings = page.getByRole('dialog', { name: 'Choose an outing' });
+    if (await outings.isVisible()) await press(outings.getByRole('button', { name: 'Back to the site' }), 'Enter');
     if (!gilded) {
       await press(page.locator('#fish-guide-toggle'), 'Enter');
       await page.locator('.fish-mode-hint').filter({ hasText: /1 \/ 6/ }).waitFor();

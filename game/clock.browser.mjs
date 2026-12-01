@@ -32,7 +32,7 @@ await withBrowser(async browser => {
   await expectPhase('Day');
   const daylight = await color();
   const dayStarted = await page.evaluate(() => Date.now());
-  await tick(27800);
+  await page.clock.fastForward(27800);
   await findFish({ species: 'perch', depthTolerance: 54 });
   await page.keyboard.press('j');
   await waitForBite();
@@ -53,14 +53,14 @@ await withBrowser(async browser => {
   await openGame();
   await press(page.getByRole('button', { name: 'Tackle shop', exact: true }));
   const beforeShop = await savedProfile();
-  await tick(90000);
+  await page.clock.fastForward(90000);
   await page.reload();
   await enter('Campaign');
   await expectPhase('Dusk');
   assert.equal(await color(), dusk);
   assert.equal((await savedProfile()).elapsedMs, beforeShop.elapsedMs, 'the shop does not advance the saved clock');
 
-  await tick(30000);
+  await page.clock.fastForward(30000);
   await expectPhase('Night');
   const night = await color();
   assert.notEqual(night, dusk);
@@ -69,7 +69,7 @@ await withBrowser(async browser => {
   await page.reload();
   await enter('Campaign');
   await expectPhase('Night');
-  await tick(45000);
+  await page.clock.fastForward(45000);
   await expectPhase('Day');
   assert.equal(await color(), daylight);
 
@@ -77,10 +77,10 @@ await withBrowser(async browser => {
   const beforePractice = await savedProfile();
   await enter('Practice');
   await expectPhase('Day');
-  await tick(31000);
+  await page.clock.fastForward(31000);
   await expectPhase('Dusk');
   assert.equal(await color(), dusk);
-  await tick(30000);
+  await page.clock.fastForward(30000);
   await expectPhase('Night');
   await leave();
   assert.deepEqual(await savedProfile(), beforePractice, 'Practice does not write to the Campaign profile');
@@ -91,7 +91,7 @@ await withBrowser(async browser => {
   }, beforePractice.elapsedMs);
   assert.equal(afterStaleWrite.elapsedMs, beforePractice.elapsedMs, 'older clock writes do not roll back the phase');
   await enter('Campaign');
-  await tick(31000);
+  await page.clock.fastForward(31000);
   assert.equal(await tray.getByRole('timer').isVisible(), false, 'an uncommitted hole has no fish deadline');
   await findFish({ species: 'perch' });
   await page.keyboard.press('j');
@@ -99,13 +99,13 @@ await withBrowser(async browser => {
   await tick(3500);
   await status.filter({ hasText: /slipped the hook/i }).waitFor();
   assert.equal(await tray.getByRole('timer').isVisible(), true, 'an expired hook window starts the committed search countdown');
-  await tick(27500);
+  await page.clock.fastForward(27500);
   await action.getByText('Next fish', { exact: true }).waitFor();
   await page.clock.fastForward(20 * 60 * 1000);
   assert.match(await action.textContent(), /Day Recap/i, 'an idle campaign outing ends at expiry');
   const atExpiry = (await savedProfile()).elapsedMs;
   assert.ok(atExpiry <= beforePractice.elapsedMs + 20 * 60 * 1000);
-  await tick(10000);
+  await page.clock.fastForward(10000);
   assert.equal((await savedProfile()).elapsedMs, atExpiry, 'an expired outing no longer advances the clock');
   assert.deepEqual(errors, []);
   await page.close();
