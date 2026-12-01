@@ -1,3 +1,15 @@
+@font-face {
+  font-family: "Carter One";
+  src: url("../assets/fishing/fonts/carter-one.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("../assets/fishing/fonts/barlow-condensed-semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
 /* The frame and plates are raster art. Nine-slice placement keeps the corners
    intact as dialogs and controls change size. */
 :root {
@@ -171,6 +183,78 @@ dialog.fishing-outing-picker button.fishing-outing-card:not([data-map-cell], [da
 @media (max-height: 460px) {
   .fishing-outing-deck { grid-template-rows: minmax(65px, .78fr) minmax(82px, 1.22fr); }
   .fishing-outing-cover { padding: 5px 3.5vw; }
+}
+/* Painted captions from the shop, backed by the original brass-edged plates. */
+.fishing-outing-picker, .fishing-title {
+  --sign-lettering: "Carter One", Georgia, serif;
+  --sign-caption: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+dialog.fishing-title h2,
+.fishing-outing-picker .fishing-outing-cover h2 {
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  text-shadow: 2px 3px #12362f, 3px 5px #512f1db3;
+}
+.fishing-outing-picker .fishing-outing-cover h2 {
+  max-width: 65%;
+  font-size: clamp(2rem, min(6.2vw, 9.4dvh), 6.25rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.fishing-outing-cover > div { width: 100%; }
+.fishing-outing-picker .fishing-outing-cover .fishing-menu-kicker,
+.fishing-outing-cover [data-outing-message], .fishing-title .fishing-version,
+.fishing-outing-picker .fishing-art-help {
+  font: 600 clamp(.82rem, 1.5vw, 1.25rem)/1.15 var(--sign-caption);
+}
+.fishing-outing-picker .fishing-outing-cover .fishing-menu-kicker {
+  margin: 0 0 .45em;
+  letter-spacing: .18em;
+  color: #ffda8c;
+}
+.fishing-outing-card { --paint: #28503e; }
+.fishing-outing-tutorial { --paint: #88432b; }
+.fishing-outing-shop { --paint: #74542f; }
+.fishing-outing-skills { --paint: #2c5259; }
+.fishing-outing-card .fishing-sign {
+  position: relative;
+  min-height: clamp(43px, 7.7dvh, 84px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 .45em;
+  padding: .35em .25em;
+  background: var(--paint);
+  border-block: 1px solid #dfba72;
+  color: #fff1cf;
+}
+.fishing-outing-card strong, dialog.fishing-title .fishing-title-actions button,
+.fishing-outing-picker .fishing-outing-footer button {
+  font: 400 clamp(1.05rem, min(2.5vw, 5.2dvh), 2.55rem)/1.12 var(--sign-lettering);
+  text-shadow: 1px 2px #15342a;
+}
+.fishing-outing-card strong { transform: rotate(-2deg); }
+.fishing-outing-card .fishing-mode-note {
+  font: 600 clamp(.7rem, 1.05vw, .98rem)/1.1 var(--sign-caption);
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  color: #ffe6ad;
+}
+.fishing-outing-picker .fishing-outing-footer button {
+  padding: 6px clamp(18px, 2vw, 34px);
+  text-decoration: none;
+  font-size: clamp(.98rem, 1.45vw, 1.4rem);
+}
+@media (max-width: 680px) and (min-height: 461px) {
+  .fishing-outing-picker .fishing-outing-cover h2 { font-size: clamp(2rem, 8.3vw, 3.2rem); }
+  .fishing-outing-card .fishing-sign { min-height: 43px; flex-direction: column; gap: 2px; }
+  .fishing-outing-card strong { font-size: clamp(1.05rem, 4.5vw, 1.65rem); }
+}
+@media (max-height: 460px) {
+  .fishing-outing-card .fishing-sign { min-height: 31px; padding-block: 3px; }
+  .fishing-outing-cover .fishing-menu-kicker { font-size: .72rem; }
 }
 .fishing-catch-popup[data-campaign-finale] [data-reward-goal] {
   border-block: 1px solid #a68e58;

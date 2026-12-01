@@ -116,8 +116,8 @@ titleScreen.innerHTML = `
   <img class="fishing-title-bryan" src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions">
-    <button type="button" data-start-game autofocus>Start Game</button>
-    <button>Exit Game</button>
+    <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>
+    <button aria-label="Exit Game">Exit</button>
   </form>${versionMark}`;
 
 const picker = document.createElement('dialog');
@@ -128,8 +128,8 @@ picker.innerHTML = `
     <div class="fishing-outing-deck">
       <header class="fishing-menu-masthead fishing-outing-cover">
         <div>
-          <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
           <p class="fishing-menu-kicker">Mille Lacs Lake</p>
+          <h2 id="fishing-picker-title" tabindex="-1" autofocus>Choose an outing</h2>
         </div>
         <img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560">
         <p data-outing-message role="status"></p>
@@ -137,22 +137,22 @@ picker.innerHTML = `
       <div class="fishing-outing-choices">
         <button type="button" class="fishing-outing-card fishing-outing-campaign" data-mode="campaign" data-area="${starterArea}" aria-labelledby="campaign-label" aria-describedby="campaign-description">
           <span class="fishing-card-art"><img src="./assets/fishing/mille-lacs-dawn.webp" alt="" width="1104" height="460"></span>
-          <strong id="campaign-label">Campaign</strong>
+          <span class="fishing-sign"><strong id="campaign-label">Campaign</strong></span>
           <span id="campaign-description" class="fishing-announcement">Pick a hole and fish with your own tackle.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-tutorial" data-open-tutorial aria-labelledby="tutorial-label" aria-describedby="tutorial-description">
           <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-jig-portrait.webp" alt="" width="560" height="560"></span>
-          <strong id="tutorial-label">Tutorial</strong><small class="fishing-mode-note">Includes solo Practice</small>
+          <span class="fishing-sign"><strong id="tutorial-label">Tutorial</strong><small class="fishing-mode-note">Solo Practice</small></span>
           <span id="tutorial-description" class="fishing-announcement">Fish with Bryan or practice on your own.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-shop" data-open-shop aria-labelledby="shop-entry-label" aria-describedby="shop-entry-description">
           <span class="fishing-card-art fishing-card-shop"><img src="./assets/fishing/tackle-shop.webp" alt="" width="1104" height="460"><img src="./assets/fishing/marnie.webp" alt="" width="256" height="256"></span>
-          <strong id="shop-entry-label">Tackle shop</strong>
+          <span class="fishing-sign"><strong id="shop-entry-label">Tackle shop</strong></span>
           <span id="shop-entry-description" class="fishing-announcement">Buy bait and gear from Marnie.</span>
         </button>
         <button type="button" class="fishing-outing-card fishing-outing-skills" data-open-skills aria-labelledby="skills-entry-label" aria-describedby="skills-entry-description">
           <span class="fishing-card-art fishing-card-portrait"><img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="560" height="634"></span>
-          <strong id="skills-entry-label">Angler Skills</strong>
+          <span class="fishing-sign"><strong id="skills-entry-label"><span class="fishing-announcement">Angler </span>Skills</strong></span>
           <span id="skills-entry-description" class="fishing-announcement">Spend points earned from Campaign catches.</span>
         </button>
       </div>
