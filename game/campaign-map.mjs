@@ -1,4 +1,4 @@
-import { createDrillingDialog } from './drilling-dialog.mjs?v=no-drill-skip';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=bite';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
 export const mapCells = lakeMap.cells;
@@ -268,7 +268,7 @@ map.querySelector('[data-map-drill]').onclick = () => {
   }
   if (context.day.opened.includes(cell.id)) return void openHole(map, cell);
   map.close();
-  drilling.open(cell, context.auger);
+  drilling.open(cell, context.auger, context.drillAudio);
 };
 
 async function save(surface, command, next) {

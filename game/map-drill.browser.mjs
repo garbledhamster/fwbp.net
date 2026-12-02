@@ -77,7 +77,7 @@ await withBrowser(async (browser) => {
         if (index < 2) assert.ok(Number(await drillProgress.getAttribute('value')) >= (index + 1) * 33);
       }
       assert.ok(elapsed < 9000);
-      await page.clock.runFor(250);
+      await page.clock.runFor(450);
     }
     await tray.locator('[data-exit]:enabled').waitFor();
     const drilled = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).drilledHoles ?? 0);

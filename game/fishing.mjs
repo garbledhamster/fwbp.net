@@ -1,5 +1,5 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=no-drill-skip';
-import { createTutorialAudio } from './tutorial-audio.mjs';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=bite';
+import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=dev-mode';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice } from './profile.mjs?v=auger';
@@ -3553,7 +3553,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     get recognizedSpecies() { return profile.caughtSpecies; },
     get pastCatchSpots() { return Object.values(profile.catchLocations ?? {}).map(record => record.cellId); },
-    day, auger: equippedAuger(profile), goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : undefined,
+    day, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : undefined,
     onSelect: id => { selectedHole = id; },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
     onBack: () => { releaseMap(); if (!active) showOutingPicker(preferredArea); else mapButton.focus(); },

@@ -1,5 +1,8 @@
 import { advanceDrill, drillPasses, drillPhase, drillPressure, newDrillRound, pressDrill, releaseDrill } from './drilling.mjs';
 
+const CHIP_FLIGHT_MS = 260;
+const MANUAL_HANDOFF_MS = 420;
+
 export function createDrillingDialog({ onFinish, onBack }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'fishing-picker fishing-drill';
@@ -10,8 +13,11 @@ export function createDrillingDialog({ onFinish, onBack }) {
     <p data-drill-hole></p>
   </header>
   <div class="drill-stage" aria-hidden="true">
-    <div class="drill-ice"></div><div class="drill-auger"></div><div class="drill-ice drill-ice-front"></div>
+    <div class="drill-ice"></div>
+    <div class="drill-auger"></div><div class="drill-ice drill-ice-front"></div>
+    <div class="drill-contact"></div><div class="drill-water"></div>
     <div class="drill-spray"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="drill-splash"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   </div>
   <div class="drill-console">
     <div class="drill-readout">
@@ -33,7 +39,8 @@ export function createDrillingDialog({ onFinish, onBack }) {
   const strokes = dialog.querySelector('.drill-strokes');
   const cutDepth = dialog.querySelector('[data-drill-depth]');
   const gauge = dialog.querySelector('[data-drill-pressure]');
-  let round, passes, auger, source, frame, finishTimer, completionSent, shownPass, shownTaps;
+  let round, passes, auger, source, frame, finishTimer, completionSent, shownPass, shownTaps, audio;
+  let chipAt = -Infinity, strainPlayed = false;
   const busy = () => dialog.hasAttribute('aria-busy');
 
   function draw(now, announcement) {
@@ -65,13 +72,20 @@ export function createDrillingDialog({ onFinish, onBack }) {
     gauge.value = Math.round(100 * pressure);
     stage.dataset.pressed = String(pressed);
     turn.toggleAttribute('data-plate-held', pressed);
-    stage.dataset.complete = String(done);
+    stage.dataset.cut = round.result ?? (pressed ? round.phaseAtPress ?? 'contact' : 'ready');
+    stage.style.setProperty('--drill-pressure', String(pressure));
+    const flight = Math.min(1, (now - chipAt) / CHIP_FLIGHT_MS);
+    stage.style.setProperty('--chip-flight', String(flight));
+    stage.style.setProperty('--chip-rise', String(4 * flight * (1 - flight)));
+    stage.style.setProperty('--chip-fade', String(1 - flight));
     stage.style.setProperty('--frost-seal', String(depth === 100 ? 0 : 1 - depth / 100));
-    stage.style.setProperty('--auger-sink', `${29 * depth / 100 + (pressed ? 8 : 0)}%`);
+    const sink = round.result === 'manual' ? 46 : 29 * depth / 100 + (pressed ? 10 + pressure * 4 : 0);
+    stage.style.setProperty('--auger-sink', `${sink}%`);
     const animationFrame = pressed
       ? Math.floor((now - round.pressedAt) / (auger.id === 'hand-auger' ? 74 : 52)) + round.taps + 1
       : round.taps + round.pass;
     stage.style.setProperty('--auger-frame', `${(animationFrame % 4) * 100 / 3}%`);
+    stage.style.setProperty('--auger-torque', `${pressed ? (animationFrame % 2 ? 1 : -1) * pressure * 1.3 : 0}deg`);
   }
 
   function stop() {
@@ -92,17 +106,24 @@ export function createDrillingDialog({ onFinish, onBack }) {
     }
     if (round.result === 'idle') {
       stop();
+      chipAt = -Infinity;
       round = newDrillRound(passes);
       draw(now, 'Tap to start a new cut.');
       return;
     }
+    if (!round.result && !strainPlayed && drillPressure(round, now) >= .55) {
+      strainPlayed = true;
+      audio?.play('drill-strain');
+    }
     draw(now);
     if (round.result) {
       stop();
+      if (round.result === 'manual') audio?.play('drill-splash');
+      else audio?.stopCue();
       finishTimer = setTimeout(() => {
         completionSent = true;
         onFinish(round.result === 'manual');
-      }, 220);
+      }, round.result === 'manual' ? MANUAL_HANDOFF_MS : 220);
     } else if (round.started !== null) {
       frame = requestAnimationFrame(tick);
     }
@@ -113,6 +134,8 @@ export function createDrillingDialog({ onFinish, onBack }) {
     source = input;
     const now = performance.now();
     pressDrill(round, now);
+    strainPlayed = false;
+    if (round.phaseAtPress === 'hold') audio?.play('drill-cut');
     draw(now);
     if (frame === undefined) frame = requestAnimationFrame(tick);
     return true;
@@ -122,7 +145,14 @@ export function createDrillingDialog({ onFinish, onBack }) {
     if (source !== input) return;
     source = undefined;
     const now = performance.now();
+    const { taps, pass, phaseAtPress } = round;
     releaseDrill(round, now, canceled);
+    if (round.taps > taps) {
+      chipAt = now;
+      audio?.play('drill-chip');
+    } else if (canceled || (phaseAtPress === 'hold' && pass === round.pass && !round.result)) {
+      audio?.stopCue();
+    }
     draw(now);
   }
 
@@ -161,21 +191,31 @@ export function createDrillingDialog({ onFinish, onBack }) {
 
   // A lost window or browser gesture releases pressure without opening a hole.
   function interrupt() {
-    if (!dialog.open || busy() || round.result) return;
+    if (!dialog.open) return;
+    audio?.stopCue();
+    if (busy() || round.result) return;
     stop();
+    chipAt = -Infinity;
     round = newDrillRound(passes);
     draw(performance.now());
   }
   window.addEventListener('blur', interrupt);
   document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
-  dialog.addEventListener('close', () => { if (!dialog.open) stop(); });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    stop();
+    audio?.stopCue();
+  });
   dialog.querySelector('[data-drill-back]').onclick = onBack;
   dialog.addEventListener('cancel', event => { event.preventDefault(); onBack(); });
 
   return {
     dialog,
-    open(cell, equipped) {
+    open(cell, equipped, drillAudio) {
       stop();
+      audio = drillAudio;
+      void audio?.unlock();
+      chipAt = -Infinity;
       auger = equipped;
       dialog.dataset.face = auger.id;
       passes = drillPasses(auger, cell.depthFt);

@@ -12,6 +12,10 @@ const sounds = {
   miss: [[0, 356, .11, .22], [.15, 258, .18, .22]],
   snap: [[0, 1850, .082, .34]],
   landed: [[0, 245, .65, .48], [.1, 330, .45, .23]],
+  'drill-chip': [[0, 510, .065, .28], [.018, 260, .055, .12]],
+  'drill-cut': [[0, 119, .21, .27]],
+  'drill-strain': [[0, 168, .24, .32], [.043, 242, .12, .12]],
+  'drill-splash': [[0, 218, .33, .31], [.03, 100, .22, .23]],
 };
 
 const rate = 16000;
@@ -29,6 +33,8 @@ function makeCue(context, key) {
   const samples = clip.getChannelData(0);
   const random = noise(41);
   let water = 0;
+  const splash = key === 'landed' || key === 'drill-splash';
+  const cutting = !splash && key.startsWith('drill-');
   for (const [at, pitch, duration, volume] of pulses) {
     const start = Math.round(at * rate);
     for (let i = start; i < length && i - start < duration * rate; i++) {
@@ -37,7 +43,9 @@ function makeCue(context, key) {
       const envelope = Math.min(1, t / .004) * (1 - t / duration) ** 2;
       const grain = random();
       water += (grain - water) * .14;
-      const tone = key === 'landed' ? (water * 2 + grain * .22) : a * .85 + grain * .15;
+      const tone = splash ? water * 2 + grain * .22
+        : cutting ? a * .34 + water * .55 + grain * .55
+        : a * .85 + grain * .15;
       samples[i] += tone * envelope * volume;
     }
   }
@@ -120,7 +128,7 @@ export function createTutorialAudio(preferences) {
   function play(key, { preview = false } = {}) {
     if (!preferences.sound || context?.state !== 'running' || document.hidden) return;
     // Timing, tension, and outcomes can interrupt mechanical cues, and have room to finish.
-    const mechanical = ['jig', 'reel', 'hooked'].includes(key);
+    const mechanical = key.startsWith('drill-') || ['jig', 'reel', 'hooked'].includes(key);
     if (mechanical && !preview && context.currentTime < priorityUntil) return;
     stopCue();
     if (!buffers.has(key)) buffers.set(key, makeCue(context, key));
@@ -133,5 +141,5 @@ export function createTutorialAudio(preferences) {
     source.start();
   }
 
-  return { configure, play, ready: () => context?.state === 'running', startLake, stop, unlock };
+  return { configure, play, ready: () => context?.state === 'running', startLake, stop, stopCue, unlock };
 }

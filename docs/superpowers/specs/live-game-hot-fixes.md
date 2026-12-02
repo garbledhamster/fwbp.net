@@ -309,6 +309,22 @@ The v67 hot fix covers the requested control removal and the resulting layout. P
 
 **Closing Blue.** The challenge about short brushless holds (238–356 ms) and the 220 ms exit shaped T1/P2. The challenge about “pressure-linked resistance” clarified D2 as presentation and kept the rules intact. The release and all three proposal dispositions were voted on. The unresolved question after the prototype is whether players want a timing decision or whether clearer feedback is enough. The current evidence is Joe’s report and the source. No first-player result was inferred.
 
+## Make the auger bite · Approved build
+
+<!-- kal:section
+On each tap the bit bites into the ice and sends a quick arc of chips out of the hole. Hold through rising pressure and the auger strains against the ice. On the final pass the bit plunges into open water and the splash has time to register before fishing begins.
+-->
+
+Joe replied “I like it” and asked to build the Roundtable’s feedback-first recommendation with Deep Thinking and the existing Roundtable. This approval covers immediate contact, a fresh burst for each clearing tap, pressure-driven strain, and a distinct final breakthrough. Pressure timing, auger speed, assistance, daily allowance and practice awards use the current rules.
+
+- **B1 · Tap and hold.** The auger begins a short 36 ms contact movement as soon as the press registers. The clearing stroke sends chips out from the cutter on valid release. Pressure changes the hold pose and visible stress around the hole. Taps and holds use short effects through the existing Game sound control.
+- **B2 · Breakthrough.** A manual cut punches through into exposed water with a single larger splash and a brief cue. Give the result 420 ms before the normal save and transition so it also reads on the fastest auger. At the nine-second active deadline, assistance still shows the light wet opening and “Ice cleared with help” on the existing 220 ms handoff. First input to the automatic save callback stays under ten seconds in a normal foreground run. Save latency is checked separately.
+- **B3 · Accessible cues.** With sound off, the contact, pressure state and open hole remain visible. Under reduced motion the auger has distinct immediate poses and a visible open hole, without shake or moving particles. Canceled or interrupted input stops active feedback without opening a new hole or awarding practice.
+
+**Build checks · [#71](https://github.com/garbledhamster/fwbp.net/issues/71).** Run the same hole and auger through the live tap, half-hold, full hold and breakthrough. Check a canceled press, repeat input, release after a completed hold, assistance, Back, touch, keyboard and assistive activation. Check compact portrait and landscape, mute and audio unavailable, OS and in-game reduced motion, and saved credit without duplicates. Verify the splash is visible before automatic entry and the sound can stop on short release and close. Compare the prior build and the new one with an actual player as a separate follow-up.
+
+**Roundtable.** Reused independent Ask Schell, Input and Audiovisual Feedback, and Builder Debt & Fact-Checking seats with the non-voting Ask de Bono facilitator. Deep Thinking considered state-driven one-shots and bounded pose changes, a continuous motor and particle loop, and prerecorded sounds or a new pressure mechanic. The approved state-driven approach reuses the native dialog, portrait/landscape layouts and existing Game sound. The other approaches would add audio lifecycle, asset or timing complexity. Schell flagged the previous short payoff and the need for persistent contact on hold. Feedback flagged stale unlock and one-shot interruptions. Debt flagged counting a canceled press, midpoint audio duplication and foreground timing. Their independent notes and closing votes inform B1–B3.
+
 ## Further Notes
 
 <!-- kal:section

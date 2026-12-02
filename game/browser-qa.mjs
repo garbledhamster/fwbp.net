@@ -23,7 +23,7 @@ export async function finishDrilling(page) {
     await page.clock.runFor(700);
     await page.keyboard.up('Space');
   }
-  await page.clock.runFor(250);
+  await page.clock.runFor(450);
   await drill.waitFor({ state: 'hidden' });
 }
 
