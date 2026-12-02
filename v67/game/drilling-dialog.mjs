@@ -1,0 +1,195 @@
+import { advanceDrill, drillPasses, drillPhase, drillPressure, newDrillRound, pressDrill, releaseDrill } from './drilling.mjs';
+
+export function createDrillingDialog({ onFinish, onBack }) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fishing-picker fishing-drill';
+  dialog.setAttribute('aria-labelledby', 'drill-title');
+  dialog.innerHTML = `<header class="drill-heading">
+    <button type="button" data-drill-back class="fishing-back">Back to map</button>
+    <h2 id="drill-title">Drill the hole</h2>
+    <p data-drill-hole></p>
+  </header>
+  <div class="drill-stage" aria-hidden="true">
+    <div class="drill-ice"></div><div class="drill-auger"></div><div class="drill-ice drill-ice-front"></div>
+    <div class="drill-spray"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="drill-console">
+    <div class="drill-readout">
+      <span data-drill-auger></span><span data-drill-pass></span>
+      <p id="drill-cue" data-drill-progress role="status"></p>
+      <div class="drill-strokes" aria-hidden="true"></div>
+    </div>
+    <div class="drill-gauges">
+      <label>Cut depth <progress data-drill-depth max="100" value="0"></progress></label>
+      <label>Pressure <meter data-drill-pressure min="0" max="100" value="0"></meter></label>
+    </div>
+    <button type="button" data-drill-turn aria-describedby="drill-cue">Tap to clear</button>
+    <p data-map-message role="status"></p>
+  </div>`;
+  const turn = dialog.querySelector('[data-drill-turn]');
+  const stage = dialog.querySelector('.drill-stage');
+  const cue = dialog.querySelector('[data-drill-progress]');
+  const passCounter = dialog.querySelector('[data-drill-pass]');
+  const strokes = dialog.querySelector('.drill-strokes');
+  const cutDepth = dialog.querySelector('[data-drill-depth]');
+  const gauge = dialog.querySelector('[data-drill-pressure]');
+  let round, passes, auger, source, frame, finishTimer, completionSent, shownPass, shownTaps;
+  const busy = () => dialog.hasAttribute('aria-busy');
+
+  function draw(now, announcement) {
+    const phase = drillPhase(round);
+    const pressed = round.pressedAt !== null && !round.result;
+    const pass = round.passes[round.pass];
+    const pressure = drillPressure(round, now);
+    const done = Boolean(round.result);
+    const depth = done ? 100 : Math.round(100 * (round.pass + .24 * round.taps / pass.taps + .7 * pressure) / passes.length);
+    const breakthrough = round.result === 'manual' ? 'Ice cleared.' : 'Ice cleared with help.';
+    const message = announcement ?? (done ? breakthrough
+      : pressed && round.phaseAtPress === null ? 'Release the auger.'
+      : phase === 'tap' ? `Clear the chips · ${round.taps} of ${pass.taps} taps` : 'Lean in until the pressure gauge fills.');
+    const action = done ? 'Enter hole' : phase === 'tap' ? 'Tap to clear' : 'Press and hold';
+    const shownStage = done ? -1 : round.pass;
+    if (shownPass !== shownStage) {
+      shownPass = shownStage;
+      shownTaps = undefined;
+      passCounter.textContent = done ? 'Breakthrough' : `Pass ${round.pass + 1} / ${passes.length}`;
+      strokes.replaceChildren(...Array.from({ length: done ? 0 : pass.taps }, () => document.createElement('span')));
+    }
+    if (shownTaps !== round.taps) {
+      shownTaps = round.taps;
+      Array.from(strokes.children).forEach((stroke, index) => stroke.toggleAttribute('data-cleared', index < shownTaps));
+    }
+    if (turn.textContent !== action) turn.textContent = action;
+    if (cue.textContent !== message) cue.textContent = message;
+    cutDepth.value = depth;
+    gauge.value = Math.round(100 * pressure);
+    stage.dataset.pressed = String(pressed);
+    turn.toggleAttribute('data-plate-held', pressed);
+    stage.dataset.complete = String(done);
+    stage.style.setProperty('--frost-seal', String(depth === 100 ? 0 : 1 - depth / 100));
+    stage.style.setProperty('--auger-sink', `${29 * depth / 100 + (pressed ? 8 : 0)}%`);
+    const animationFrame = pressed
+      ? Math.floor((now - round.pressedAt) / (auger.id === 'hand-auger' ? 74 : 52)) + round.taps + 1
+      : round.taps + round.pass;
+    stage.style.setProperty('--auger-frame', `${(animationFrame % 4) * 100 / 3}%`);
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(finishTimer);
+    frame = undefined;
+    finishTimer = undefined;
+    source = undefined;
+  }
+
+  function tick(now) {
+    frame = undefined;
+    if (!dialog.open || busy()) return;
+    advanceDrill(round, now);
+    if (source === 'assistive' && round.phaseAtPress === null) {
+      releaseDrill(round, now);
+      source = undefined;
+    }
+    if (round.result === 'idle') {
+      stop();
+      round = newDrillRound(passes);
+      draw(now, 'Tap to start a new cut.');
+      return;
+    }
+    draw(now);
+    if (round.result) {
+      stop();
+      finishTimer = setTimeout(() => {
+        completionSent = true;
+        onFinish(round.result === 'manual');
+      }, 220);
+    } else if (round.started !== null) {
+      frame = requestAnimationFrame(tick);
+    }
+  }
+
+  function begin(input) {
+    if (busy() || source !== undefined || round.result) return false;
+    source = input;
+    const now = performance.now();
+    pressDrill(round, now);
+    draw(now);
+    if (frame === undefined) frame = requestAnimationFrame(tick);
+    return true;
+  }
+
+  function end(input, canceled) {
+    if (source !== input) return;
+    source = undefined;
+    const now = performance.now();
+    releaseDrill(round, now, canceled);
+    draw(now);
+  }
+
+  turn.addEventListener('pointerdown', event => {
+    if (event.button === 0 && begin(event.pointerId)) turn.setPointerCapture(event.pointerId);
+  });
+  turn.addEventListener('pointerup', event => end(event.pointerId, false));
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    turn.addEventListener(type, event => end(event.pointerId, true));
+  }
+  turn.addEventListener('contextmenu', event => event.preventDefault());
+  turn.addEventListener('keydown', event => {
+    if (!['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (round.result) {
+      if (completionSent && !busy()) onFinish(round.result === 'manual');
+    } else begin(event.code);
+  });
+  turn.addEventListener('keyup', event => {
+    if (!['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    end(event.code, false);
+  });
+  turn.addEventListener('blur', () => {
+    if (typeof source === 'string' && source !== 'assistive') end(source, true);
+  });
+  turn.addEventListener('click', event => {
+    if (busy()) return;
+    if (round.result) {
+      if (completionSent) onFinish(round.result === 'manual');
+    } else if (event.detail === 0 && begin('assistive') && drillPhase(round) === 'tap') {
+      end('assistive', false);
+    }
+  });
+
+  // A lost window or browser gesture releases pressure without opening a hole.
+  function interrupt() {
+    if (!dialog.open || busy() || round.result) return;
+    stop();
+    round = newDrillRound(passes);
+    draw(performance.now());
+  }
+  window.addEventListener('blur', interrupt);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
+  dialog.addEventListener('close', () => { if (!dialog.open) stop(); });
+  dialog.querySelector('[data-drill-back]').onclick = onBack;
+  dialog.addEventListener('cancel', event => { event.preventDefault(); onBack(); });
+
+  return {
+    dialog,
+    open(cell, equipped) {
+      stop();
+      auger = equipped;
+      dialog.dataset.face = auger.id;
+      passes = drillPasses(auger, cell.depthFt);
+      round = newDrillRound(passes);
+      completionSent = false;
+      shownPass = undefined;
+      const url = new URL(`../assets/fishing/augers/${auger.id}.webp`, import.meta.url);
+      stage.style.setProperty('--auger-sheet', `url("${url}")`);
+      dialog.querySelector('[data-drill-hole]').textContent = `${cell.id} · ${cell.habitat} · ${cell.depthFt} ft`;
+      dialog.querySelector('[data-drill-auger]').textContent = auger.name;
+      dialog.querySelector('[data-map-message]').textContent = '';
+      draw(performance.now());
+      dialog.showModal();
+      turn.focus({ preventScroll: true });
+    },
+  };
+}
