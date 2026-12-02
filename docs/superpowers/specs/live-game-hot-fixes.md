@@ -247,6 +247,8 @@ Implementation tickets [#68 · drilling and animation](https://github.com/garble
 
 - Test Campaign through the regular game entry. Verify tap and release, pressure and depth, timing, phone and keyboard input, reduced motion, Skip, Back, reload, looking up an old hole, and using the purchased auger. Compare the whole drilling scene at portrait, landscape and desktop.
 
+**v66 release.** The [numbered build](https://fwbp.net/v66/play/) was published at `75e598a6ee2fff15189ae1914271f9e7313df47f`. The normal public Play route in Chromium verified touch holds, cancellation, both shop upgrades, three full drills earning the next day’s extra slot, saved reload, and one credit for two concurrent claims. WebKit at an iPhone viewport completed the hand-auger path in 3.1 seconds. Root and archived runtime and sprite bytes matched the release. The 81 unit tests passed. [Pages deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46780633895).
+
 ## Further Notes
 
 <!-- kal:section
