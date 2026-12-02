@@ -757,7 +757,7 @@ export const anglerSkills = Object.freeze({ line: 'Line control', rhythm: 'Reel 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const tapBoost = .24;
 
-function campaignMaxPayout(fight) {
+export function campaignMaxPayout(fight) {
   return fight.startDepth + (fight.trophy ? 135 : 90);
 }
 
@@ -817,7 +817,7 @@ function startCampaignFight(specimen, ranks, depth, now, lineStrength, facing) {
     rhythmRank: ranks.rhythm, odds: campaignReelOdds(specimen.offense, ranks.line), trophy,
     pace: .54, tapRate: clamp(1.2 + .9 * specimen.quality, 1.6, 3.2),
     payoutScale: Math.sqrt(starterLineStrength / Math.max(starterLineStrength, lineStrength)),
-    lastTap: null, outcome: 'reel', lineToReel: 0,
+    lastTap: null, outcome: 'reel', lineToReel: 0, lineMotion: 'steady',
   };
 }
 
@@ -867,7 +867,10 @@ function stepCampaignFight(fight, ms, faster) {
   const runPayout = (idlePull * power + divePull * Math.min(power, 1.5)) * fight.payoutScale;
   const lineTaken = (runPayout + slipPull * Math.min(power, 1.5)) * dt;
   const maxDepth = campaignMaxPayout(fight);
-  fight.remaining = clamp(fight.remaining + lineTaken - pulledIn, 0, maxDepth);
+  const previousRemaining = fight.remaining;
+  fight.remaining = clamp(previousRemaining + lineTaken - pulledIn, 0, maxDepth);
+  fight.lineMotion = fight.remaining > previousRemaining ? 'out'
+    : fight.remaining < previousRemaining ? 'in' : 'steady';
 
   const room = 1 - Math.max(reeling, holding) * .56;
   const lateral = (right ? 1 : -1) * Math.min(70, 62 * power) * surge * room;

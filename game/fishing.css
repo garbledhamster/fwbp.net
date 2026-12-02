@@ -1651,23 +1651,32 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing[data-campaign-angler] .fishing-target.is-hooked svg { scale: var(--fight-facing, 1) 1; }
 .fishing-angler-meter {
   --fight-color: #76dfa3;
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: max(12px, env(safe-area-inset-top));
-  width: min(178px, 44vw);
-  padding: 3px;
-  translate: -50%;
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  width: min(178px, 100%);
+  padding: 5px 7px;
   border: 1px solid #f5e7bd;
   border-radius: 6px;
   background: #132e30;
+  color: #fff1ce;
+  font: 600 .86rem/1.1 "Barlow Condensed", system-ui, sans-serif;
   pointer-events: none;
 }
+.fishing-angler-meter[hidden] { display: none; }
 .fishing-angler-meter[data-outcome="hold"] { --fight-color: #78cfff; }
 .fishing-angler-meter[data-outcome="slip"] { --fight-color: #ff8580; }
+.fishing-angler-meter b { font: inherit; color: #bdd6ce; }
+.fishing-angler-meter > div {
+  grid-column: 1 / -1;
+  border-radius: 3px;
+  background: #285052;
+}
 .fishing-angler-meter i {
   display: block;
-  height: 8px;
+  height: 5px;
   border-radius: 3px;
   width: calc(var(--reel-meter, 0) * 100%);
   background: var(--fight-color);

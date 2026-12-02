@@ -1,7 +1,7 @@
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=bite';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=dev-mode';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=catch-flow';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice } from './profile.mjs?v=auger';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
@@ -82,8 +82,8 @@ anglerMeter.setAttribute('role', 'meter');
 anglerMeter.setAttribute('aria-label', 'Reel feedback');
 anglerMeter.setAttribute('aria-valuemin', '0');
 anglerMeter.setAttribute('aria-valuemax', '100');
-anglerMeter.innerHTML = '<i></i>';
-campaignViewport.append(anglerMeter);
+anglerMeter.innerHTML = '<span></span><b>Line out</b><div><i></i></div>';
+const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
@@ -332,6 +332,7 @@ tray.innerHTML = `
     <form hidden><label>Nickname <input name="nickname" maxlength="20" required></label> <button>Post score</button></form>
     <ol data-board hidden></ol>
   </div>`;
+tray.querySelector('.fishing-hud').append(anglerMeter);
 const bobber = document.createElement('div');
 bobber.className = 'fishing-bobber';
 bobber.hidden = true;
@@ -1547,12 +1548,19 @@ function renderLineLoad() {
   const anglerFight = anglerOuting() && state?.fight;
   anglerMeter.hidden = !anglerFight;
   if (anglerFight) {
-    const { feedback = 'reel', meterLevel = .62 } = anglerFight;
-    const percent = Math.round(meterLevel * 100);
+    const { feedback, lineMotion, lastTap, remaining } = anglerFight;
+    const lineOut = remaining / campaignMaxPayout(anglerFight);
+    const percent = Math.round(lineOut * 100);
+    const caption = feedback === 'slip' ? 'Slipped'
+      : feedback === 'hold' ? 'Held'
+      : lineMotion === 'out' ? 'Fish taking line'
+      : lineMotion === 'in' ? 'Line coming in'
+      : lastTap === null ? 'Fish hooked' : 'Line steady';
     anglerMeter.dataset.outcome = feedback;
-    anglerMeter.style.setProperty('--reel-meter', meterLevel);
+    if (anglerMeterCaption.textContent !== caption) anglerMeterCaption.textContent = caption;
+    anglerMeter.style.setProperty('--reel-meter', lineOut);
     anglerMeter.setAttribute('aria-valuenow', percent);
-    anglerMeter.setAttribute('aria-valuetext', { hold: 'Hold steady', slip: 'Slip', reel: 'Reel' }[feedback]);
+    anglerMeter.setAttribute('aria-valuetext', `${caption}. ${percent}% line out`);
   }
   const load = state?.fight?.tension ?? state?.snap?.tension ?? 0;
   meter.max = state?.lineStrength ?? 8;

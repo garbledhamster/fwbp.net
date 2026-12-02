@@ -24,6 +24,21 @@ async function fightView(page) {
   });
 }
 
+async function assertFightHud(page, meter) {
+  const feedback = await meter.boundingBox();
+  const viewport = page.viewportSize();
+  const tray = await page.locator('.fishing-tray').boundingBox();
+  const label = `${viewport.width}×${viewport.height}`;
+  assert.ok(feedback && feedback.x >= 0 && feedback.x + feedback.width <= viewport.width &&
+    feedback.y >= 0 && feedback.y + feedback.height <= tray.y, `reel feedback stays in view at ${label}`);
+  for (const locator of [page.locator('.fishing-location'), ...await page.locator('.fishing-utilities button:visible').all()]) {
+    const control = await locator.boundingBox();
+    assert.ok(feedback.x + feedback.width <= control.x || control.x + control.width <= feedback.x ||
+      feedback.y + feedback.height <= control.y || control.y + control.height <= feedback.y,
+    `reel feedback must clear the location and top controls at ${label}`);
+  }
+}
+
 async function checkLandscape(browser, mode) {
   const { leave, page, tray, action, button, status, openGame, press, enter, tick, findFish, waitForBite, selectTackle, errors } =
     await practicePage(browser, { mobile: true });
@@ -51,8 +66,14 @@ async function checkLandscape(browser, mode) {
   if (campaign) await tapWater();
   else await press(action);
   await tick(800);
-  if (campaign) await anglerMeter.waitFor();
-  else assert.match(await status.textContent(), /line’s tight/i);
+  if (campaign) {
+    await anglerMeter.waitFor();
+    await assertFightHud(page, anglerMeter);
+    if (process.env.FISHING_EVIDENCE_DIR) {
+      await mkdir(process.env.FISHING_EVIDENCE_DIR, { recursive: true });
+      await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'portrait-fight.png') });
+    }
+  } else assert.match(await status.textContent(), /line’s tight/i);
   const portrait = await fightView(page);
   assert.ok(portrait.fishTop >= 0 && portrait.fishBottom < portrait.trayTop);
   const load = tray.locator('meter');
@@ -70,6 +91,7 @@ async function checkLandscape(browser, mode) {
   assert.ok(landscape.trayTop >= 160, `leave at least half of the short screen for water: ${JSON.stringify(landscape)}`);
   assert.ok(landscape.gap < 1, 'the line stays attached across rotation');
   if (campaign) {
+    await assertFightHud(page, anglerMeter);
     assert.equal(await action.isVisible(), false);
     assert.equal(await loosen.isVisible(), false);
     for (const overlay of [anglerMeter, page.locator('.fishing-dialogue')]) {
