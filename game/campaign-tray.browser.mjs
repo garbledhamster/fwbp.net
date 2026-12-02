@@ -16,7 +16,6 @@ async function checkOuting(browser) {
     const box = await tray.boundingBox();
     await page.mouse.click(30, box.y * .42);
   };
-  const liveActions = tray.locator('.fishing-action, [data-loosen]');
   const lures = tray.getByRole('group', { name: 'Lures' });
   const lureButton = name => lures.getByRole('button', { name, exact: true });
   const pause = page.locator('.fishing-pause');
@@ -37,15 +36,10 @@ async function checkOuting(browser) {
     await page.screenshot({ path: join(evidence, `campaign-tray-desktop-${label}.png`) });
   }
 
-  async function assertLiveControlsHidden() {
-    assert.equal(await liveActions.count(), 2, 'both existing live controls still have definitions');
-    for (const control of await liveActions.all()) {
-      assert.equal(await control.boundingBox(), null, 'live actions have no visible or clickable box');
-      assert.equal(await control.evaluate(el => {
-        el.focus();
-        return el === document.activeElement;
-      }), false, 'a hidden live action cannot take focus');
-    }
+  async function assertLiveControlsVisible() {
+    const primary = tray.locator('.fishing-action');
+    assert.ok(await primary.isVisible(), 'the primary action remains available');
+    assert.equal(await tray.locator('[data-loosen]').isVisible(), false, 'Campaign does not offer the tension-only action');
   }
 
   async function assertBaitTargets() {
@@ -69,7 +63,7 @@ async function checkOuting(browser) {
     await enter('Campaign');
     const openedDay = await savedDay();
     assert.equal(openedDay?.opened.length, 1, 'the outing starts with one saved hole');
-    await assertLiveControlsHidden();
+    await assertLiveControlsVisible();
     await assertBaitTargets();
     await page.evaluate(() => {
       window.campaignTraySaves = [];
@@ -80,15 +74,17 @@ async function checkOuting(browser) {
     {
       await button('Menu').focus();
       const visited = new Set();
-      for (let step = 0; step < 12; step++) {
+      let foundAction = false;
+      for (let step = 0; step < 16; step++) {
         await page.keyboard.press('Tab');
         const focus = await page.evaluate(() => ({
           live: document.activeElement.matches('.fishing-action, [data-loosen]'),
           lure: document.activeElement.dataset.lure,
         }));
-        assert.equal(focus.live, false, 'Tab skips live action controls');
+        if (focus.live) foundAction = true;
         if (focus.lure) visited.add(focus.lure);
       }
+      assert.equal(foundAction, true, 'Tab reaches the primary action');
       assert.deepEqual([...visited], ['jig', 'spoon', 'minnow'], 'Tab reaches all three bait slots');
     }
 
@@ -114,11 +110,15 @@ async function checkOuting(browser) {
       if (attempt === 1) await capture('jig');
       await tapWater();
       await waitForBite();
+      assert.equal(await tray.locator('.fishing-action').innerText(), 'Wait');
+      await tray.locator('.fishing-action').focus();
       await tick(700);
+      assert.equal(await tray.locator('.fishing-action').innerText(), 'Set hook');
+      assert.equal(await tray.locator('.fishing-action').evaluate(el => document.activeElement === el), true);
       await tapWater();
       await meter.waitFor();
       assert.equal(await lureButton(lure).isDisabled(), true, 'bait locks once hooked');
-      await assertLiveControlsHidden();
+      await assertLiveControlsVisible();
       if (attempt === 1) {
         await capture('fight');
         await page.evaluate(() => {

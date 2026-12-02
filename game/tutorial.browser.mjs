@@ -65,7 +65,21 @@ async function checkTutorial(browser, input) {
     await tap('j');
     await waitForBite();
     assert.match(await cue(), /bite.*wait/i);
+    assert.equal(await action.innerText(), 'Wait');
+    await action.focus();
+    if (input === 'keyboard') {
+      await page.keyboard.press('Space');
+      assert.match(await cue(), /too early.*wait/i);
+      await tick(320);
+      await page.keyboard.press('Space');
+      assert.match(await cue(), /got it.*wait/i);
+      await tick(220);
+      await meter.waitFor();
+      return;
+    }
     await tick(650);
+    assert.equal(await action.innerText(), 'Set hook');
+    assert.equal(await action.evaluate(el => document.activeElement === el), true);
     assert.match(await cue(), /now.*hook/i);
     await capture('hook');
     await tap('r');
@@ -92,7 +106,7 @@ async function checkTutorial(browser, input) {
     await tap('j');
     await waitForBite();
     await tick(7500);
-    assert.match(await cue(), /slipped the hook/i);
+    assert.match(await cue(), /hook window passed/i);
     await findPerch();
   }
   await hookPerch();

@@ -32,6 +32,7 @@ try {
 const tutorialAudio = createTutorialAudio(audioSettings);
 let tutorialAudioMode, previewLesson, previewHiddenRelease, openingSoundLesson;
 let bitePhase, lastTension, lastSnap, reviewOpener, reviewRelease;
+let earlyHookFeedback, hookWindowMissed = false;
 let audioRequest = 0;
 const audioTutorial = () => tutorial && Boolean(tutorialAudioMode);
 
@@ -1699,7 +1700,7 @@ function setStatus(message, detail = '') {
   paginateDialogue();
 }
 
-function renderDialogue(linePhysics, baitOnly) {
+function renderDialogue(linePhysics) {
   portrait.hidden = speaker.hidden = !linePhysics;
   if (linePhysics) status.setAttribute('aria-label', 'Bryan');
   else status.removeAttribute('aria-label');
@@ -1715,8 +1716,7 @@ function renderDialogue(linePhysics, baitOnly) {
     }
   }
   const outcome = linePhysics && ['landed', 'missed', 'done'].includes(state?.stage);
-  const dialogueAction = outcome || (linePhysics && !baitOnly && state?.reaction === 'slipped-hook');
-  const hold = anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold;
+  const dialogueAction = outcome;
   const host = dialogueAction ? outcomeActions : actionRack;
   const moving = action.parentElement !== host;
   const restoreFocus = moving && document.activeElement === action;
@@ -1738,8 +1738,8 @@ function renderDialogue(linePhysics, baitOnly) {
     if (recommendation) { shopTip.dataset.itemId = recommendation.id; shopTip.textContent = `See ${recommendation.name.toLowerCase()}`; }
   }
   tackleRack.hidden = outcome;
-  actionRack.hidden = baitOnly && !hold;
-  action.hidden = baitOnly && !outcome && !hold;
+  actionRack.hidden = false;
+  action.hidden = false;
   if (restoreFocus) focusPrimaryControl();
 }
 
@@ -1941,16 +1941,16 @@ function showPracticeBite(elapsed) {
   const passed = elapsed > state.window.until;
   const campaign = mode === 'campaign';
   if (anglerOuting()) {
+    setAction('reel', wait ? 'Wait' : 'Set hook');
     if (tutorial) {
       const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
       if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
-      const hook = coarsePointer.matches ? 'Tap' : 'Click or press R';
-      setStatus(wait ? 'That’s a bite. Wait for the hook cue.' : `Now! ${hook} to hook the perch.`);
+      setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'Missed the hook. Jig again.' : 'Now! Set hook to hook the perch.');
       return;
     }
     const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
     if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
-    setStatus(wait ? 'That’s a bite. Wait for the hook cue.' : passed ? 'It slipped the hook. Jig again.' : coarsePointer.matches ? 'Tap to hook!' : 'Hook now! Press R or click the water.');
+    setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'It slipped the hook. Jig again.' : 'Hook now! Choose Set hook.');
     return;
   }
   action.classList.toggle('fishing-action-quiet', wait);
@@ -1975,6 +1975,7 @@ function showPracticeBite(elapsed) {
 function clearBite() {
   outingTime.cancel(frame);
   bitePhase = undefined;
+  earlyHookFeedback = undefined;
   timing.style.removeProperty('--position');
   missedJigAt = -Infinity;
 }
@@ -1992,6 +1993,7 @@ function animateBite() {
   }
   if (anglerOuting() && advanceCampaignBite(run, outingTime.dateNow(), { depthPx: anglerDepth() })) {
     const next = publicRun(run);
+    if (next.stage === 'seek' && elapsed > state.window.until) hookWindowMissed = true;
     if (next.stage !== 'bite') {
       state = next;
       clearBite();
@@ -2251,14 +2253,14 @@ function render() {
   if (spokenLine.hidden) spokenLine.textContent = '';
   reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
-    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : 'Jig'], bite: ['reel', audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
+    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? 'Jig lure' : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
   setAction(actionIcon, anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold ? 'Hold to reel' : label);
   // The focused action stays available for switch control and screen readers through the cue.
   updateTutorialAnnouncements();
-  renderDialogue(linePhysics, baitOnly);
+  renderDialogue(linePhysics);
   action.disabled = busy || !state;
   exit.disabled = usesLinePhysics() && (busy || !state || catchSaveFailed);
   exit.innerHTML = usesLinePhysics() ? `${icon('pause')}<span>${busy ? state ? 'Saving…' : 'Opening…' : 'Menu'}</span>` : 'Exit fishing';
@@ -2913,9 +2915,16 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
     }
   }
   const prior = state;
+  if (anglerOuting() && move === 'reel' && state.stage === 'bite') {
+    const elapsed = outingTime.dateNow() - biteAt;
+    if (elapsed > state.window.until) hookWindowMissed = true;
+    if (elapsed < state.window.from) earlyHookFeedback = elapsed >= state.window.from - state.window.buffer
+      ? 'Got it. Wait for the hook cue.' : 'Too early. Wait for the hook cue.';
+  }
   const focused = document.activeElement;
   const current = generation;
   if (move === 'jig') {
+    hookWindowMissed = false;
     if (mode === 'campaign' && depthFrame && !keepDepth) {
       depthGoal = depthPosition;
       cameraPanAt = outingTime.now();
@@ -3069,21 +3078,26 @@ function loosenLine(effort) {
 }
 loosen.addEventListener('click', () => loosenLine());
 
+let actionActivationStage;
 function rememberAction() {
+  actionActivationStage = state?.stage;
   jigActivation = state?.stage === 'seek';
   fightActivation = usesLinePhysics() && state?.stage === 'fight';
 }
 action.addEventListener('pointerdown', event => {
   if (event.isPrimary && event.button === 0) rememberAction();
 });
-action.addEventListener('pointercancel', () => { jigActivation = fightActivation = false; });
+action.addEventListener('pointercancel', () => { jigActivation = fightActivation = false; actionActivationStage = undefined; });
 action.addEventListener('keydown', event => {
   if (!event.repeat && ['Enter', ' '].includes(event.key)) rememberAction();
 });
 async function activatePrimary(reelEffort) {
   if (gameBlocked() || action.disabled || !state) return;
   const startedBeforeMiss = jigActivation || fightActivation;
+  const changedStage = actionActivationStage !== undefined && actionActivationStage !== state.stage;
+  actionActivationStage = undefined;
   jigActivation = fightActivation = false;
+  if (changedStage) return;
   if (startedBeforeMiss && (['missed', 'done'].includes(state.stage) || (state.hole && state.stage === 'bite'))) return;
   if (audioTutorial() && state.stage === 'landed' && tutorialAudioMode === 'untimed') return startTimedCatch();
   if (tutorial && state.stage === 'landed') return finishTutorial();
@@ -3642,7 +3656,7 @@ function renderCampaignSearch(eye) {
       if (approaching) return setStatus('The perch is coming to the jig.');
       const jig = coarsePointer.matches ? 'Tap the water' : 'Click the water or press J';
       const missed = state.reaction === 'slipped-hook';
-      const prefix = missed ? 'It slipped the hook. ' : '';
+      const prefix = missed ? (hookWindowMissed ? 'The hook window passed. ' : 'It slipped the hook. ') : '';
       if (rigSubmerged() && nearby) return setStatus(`${prefix}${jig} to jig${missed ? ' again.' : '.'}`);
       const direction = rigSubmerged() && fish[0]?.y < eye?.y ? 'up' : 'down';
       const depth = coarsePointer.matches ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
@@ -3660,7 +3674,7 @@ function renderCampaignSearch(eye) {
       : approaching ? 'It’s coming to the jig.'
         : state.reaction === 'spooked' ? 'That fish spooked and swam off. Reel up to change lures.'
           : backedOff ? (keyboard ? 'It backed off. Press R to reel up and choose another lure.' : 'It backed off. Reel up to change lures.')
-        : state.reaction === 'slipped-hook' ? `It slipped the hook. ${jig}`
+        : state.reaction === 'slipped-hook' ? `${hookWindowMissed ? 'The hook window passed.' : 'It slipped the hook.'} ${jig}`
           : nearby ? ready : search));
     return;
   }
