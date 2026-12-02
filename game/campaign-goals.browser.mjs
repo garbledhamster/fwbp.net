@@ -150,7 +150,7 @@ async function assertCatchCredit(reward, saved, species, xp, discovery) {
   assert.equal(saved.awards[key], xp);
   assert.deepEqual(saved.fishRewards[species], { coins: pending, discovery });
   assert.equal(await reward.locator('.fishing-catch-credit').textContent(),
-    `+${xp} XP · +1 practice point · ${pending} coins to collect`);
+    `${fish.points} outing points · +${xp} Campaign XP · +1 practice point · ${pending} coins to collect`);
   return pending;
 }
 

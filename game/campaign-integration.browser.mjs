@@ -164,7 +164,7 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
   for (const label of ['Size', 'Age', 'Quality', 'Grade', 'Hook', 'Line']) {
     await catchDialog.getByText(label, { exact: true }).waitFor();
   }
-  await callout.getByText(/saving your catch|nice! you got one/i).waitFor();
+  await callout.getByText(/saving your catch|saved! you got one/i).waitFor();
   await capture(trophy ? 'trophy-catch' : viewport.width > viewport.height ? 'landscape-catch' : 'phone-catch');
   const wallet = page.locator('.fishing-tray [data-wallet]');
   assert.equal(await wallet.textContent(), '0 coins', 'Campaign coins wait for the My Lake claim');
