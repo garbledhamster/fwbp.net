@@ -31,11 +31,14 @@ async function assertFightHud(page, meter) {
   const label = `${viewport.width}×${viewport.height}`;
   assert.ok(feedback && feedback.x >= 0 && feedback.x + feedback.width <= viewport.width &&
     feedback.y >= 0 && feedback.y + feedback.height <= tray.y, `reel feedback stays in view at ${label}`);
-  for (const locator of [page.locator('.fishing-location'), ...await page.locator('.fishing-utilities button:visible').all()]) {
+  for (const locator of [
+    page.locator('.fishing-target'), page.locator('.fishing-location'),
+    ...await page.locator('.fishing-utilities button:visible').all(),
+  ]) {
     const control = await locator.boundingBox();
     assert.ok(feedback.x + feedback.width <= control.x || control.x + control.width <= feedback.x ||
       feedback.y + feedback.height <= control.y || control.y + control.height <= feedback.y,
-    `reel feedback must clear the location and top controls at ${label}`);
+    `reel feedback must clear the fish, location and top controls at ${label}`);
   }
 }
 
