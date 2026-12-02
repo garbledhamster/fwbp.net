@@ -15,7 +15,7 @@ await withBrowser(async browser => {
     await meter.waitFor();
     const hookedArt = await page.locator('.fishing-target').innerHTML();
     await page.evaluate(() => { Math.random = () => .95; });
-    const landing = page.locator('[data-landing-beat]');
+    const landing = page.getByRole('dialog', { name: 'Fish landed' });
     for (let i = 0; i < 180 && !await landing.isVisible(); i++) {
       await tick(260);
       if (!await meter.isVisible()) {
@@ -25,6 +25,11 @@ await withBrowser(async browser => {
       await page.keyboard.press('r');
     }
     await landing.waitFor({ state: 'visible' });
+    assert.equal(await landing.locator('[data-landing-continue]').evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await landing.locator('[data-landing-continue]').evaluate(el => el === document.activeElement), true,
+      'Tab stays in the landing view');
     assert.equal(await landing.getAttribute('data-still'), '');
     assert.equal(await landing.locator('.fishing-landing-fish').innerHTML(), hookedArt, 'the landing reuses the hooked fish art');
     assert.equal(await landing.locator('.fishing-landing-fish').evaluate(el => getComputedStyle(el).animationName), 'none');

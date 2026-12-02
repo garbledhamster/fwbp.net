@@ -401,7 +401,7 @@ celebration.innerHTML = `
   </div>
   <img src="./assets/bryan-level-up.webp" alt="" width="320" height="320">
   <div class="fishing-ribbon"><strong data-level></strong><span>+1 skill point</span></div>`;
-const landingBeat = document.createElement('section');
+const landingBeat = document.createElement('dialog');
 landingBeat.className = 'fishing-landing-beat';
 landingBeat.dataset.landingBeat = '';
 landingBeat.hidden = true;
@@ -409,7 +409,7 @@ landingBeat.setAttribute('aria-label', 'Fish landed');
 landingBeat.innerHTML = `<div class="fishing-landing-scene" aria-hidden="true">
   <span class="fishing-landing-line"></span><span class="fishing-landing-water"></span>
   <span class="fishing-landing-fish"></span><span class="fishing-landing-rim"></span>
-  </div><p role="status" data-landing-label></p><button type="button" data-landing-continue>Continue</button>`;
+  </div><p role="status" data-landing-label></p><form method="dialog"><button data-landing-continue>Continue</button></form>`;
 const announcement = document.createElement('span');
 announcement.className = 'fishing-announcement';
 announcement.setAttribute('role', 'status');
@@ -2929,7 +2929,7 @@ function presentLanding() {
   picture.classList.toggle('gilded', Boolean(fish.gilded));
   landingBeat.querySelector('[data-landing-label]').textContent = `${fish.name} · ${fish.length} in · ${fish.grade} · Saved`;
   landingBeat.hidden = false;
-  landingBeat.querySelector('button').focus({ preventScroll: true });
+  landingBeat.showModal();
   return new Promise(resolve => {
     let timer, releaseHidden;
     const onVisibility = () => {
@@ -2939,15 +2939,14 @@ function presentLanding() {
     const finish = () => {
       outingTime.cancel(timer);
       document.removeEventListener('visibilitychange', onVisibility);
-      landingBeat.querySelector('button').removeEventListener('click', finish);
       releaseHidden?.();
       landingBeat.hidden = true;
       resolve();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    landingBeat.querySelector('button').addEventListener('click', finish);
+    landingBeat.addEventListener('close', finish, { once: true });
     onVisibility();
-    timer = outingTime.timeout(finish, 1400);
+    timer = outingTime.timeout(() => landingBeat.close(), 1400);
   });
 }
 
