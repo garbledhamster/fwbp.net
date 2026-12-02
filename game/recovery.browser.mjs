@@ -36,6 +36,17 @@ await withBrowser(async browser => {
     const readOnly = await a.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
     assert.equal(readOnly.landedFish?.['interrupted:0'], undefined, 'normal reads never retry a failed save');
     assert.equal(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 1, await a.evaluate(() => window.recoveryError));
+    const blocked = await b.evaluate(async dayId => (await import('./game/profile.mjs')).applyProfile({ type: 'end-day', dayId }), setup.id);
+    assert.equal(blocked.status, 'recovery-pending', 'another tab cannot end the day while its durable catch is unsettled');
+    assert.equal(blocked.profile.day.id, setup.id);
+    await a.evaluate(command => {
+      const validKey = 'fwbp:pending-landing:' + command.key;
+      const valid = localStorage.getItem(validKey);
+      localStorage.removeItem(validKey);
+      localStorage.setItem('fwbp:pending-landing:malformed', '{');
+      localStorage.setItem('fwbp:pending-landing:stale:0', JSON.stringify({ ...command, key: 'stale:0', dayId: 'closed-day' }));
+      localStorage.setItem(validKey, valid);
+    }, command);
     await a.reload();
     await a.waitForFunction(async key => Boolean((await (await import('./game/profile.mjs')).loadProfile()).landedFish[key]), command.key);
     const load = page => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
@@ -48,9 +59,26 @@ await withBrowser(async browser => {
       assert.ok(!profile.day.rosters.A3.some(fish => fish.key === entry.key));
       assert.deepEqual(profile.catchLocations['interrupted:0'], { cellId: 'A3', speciesId: entry.speciesId });
     }
-    assert.equal(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 0);
-    const last = await load(a);
-    assert.deepEqual(last.fishRewards, first.fishRewards);
+    assert.equal(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 2, 'unresolved stale and malformed journals remain');
+    const ended = await b.evaluate(async dayId => (await import('./game/profile.mjs')).applyProfile({ type: 'end-day', dayId }), setup.id);
+    assert.equal(ended.status, 'day-ended', 'unrelated stale and malformed entries do not block this day');
+    assert.deepEqual(ended.profile.dayRecap.catchKeys, [command.key]);
+    assert.deepEqual((await load(a)).fishRewards, first.fishRewards);
+    const late = { ...command, key: 'late:0' };
+    const lateStatus = await a.evaluate(async command => (await import('./game/profile.mjs')).saveLandingWithRecovery(command), late);
+    assert.equal(lateStatus.status, 'stale-day', 'an already closed day is not silently reassigned');
+    assert.ok(await a.evaluate(() => localStorage.getItem('fwbp:pending-landing:late:0')), 'the late specimen remains pending');
+    const reset = await a.evaluate(async () => {
+      const { applyProfile, loadProfile, recoverPendingLandings } = await import('./game/profile.mjs');
+      const profile = await loadProfile();
+      const restarted = await applyProfile({ type: 'start-over', revision: profile.revision });
+      try { await recoverPendingLandings(); } catch { /* malformed evidence remains */ }
+      return restarted;
+    });
+    assert.equal(reset.status, 'restarted');
+    assert.equal(await a.evaluate(() => localStorage.getItem('fwbp:pending-landing:late:0')), null, 'explicit Start over invalidates older journals');
+    assert.equal(await a.evaluate(() => localStorage.getItem('fwbp:pending-landing:malformed')), null, 'explicit Start over removes unreadable journals too');
+    assert.deepEqual(reset.profile.awards, {});
     console.log('PASS: interrupted exact specimen recovers once across tabs and reload');
   } finally { await context.close(); }
 });

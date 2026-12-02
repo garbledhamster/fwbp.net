@@ -256,17 +256,24 @@ async function readProfile(update) {
 // Keep the exact landed specimen outside the pending IndexedDB transaction. A
 // reload can retry the same award key; the transaction makes the payout once-only.
 const landingJournalPrefix = 'fwbp:pending-landing:';
+const withLandingLock = operation => navigator.locks
+  ? navigator.locks.request('fwbp:landing-day', operation)
+  : operation();
 
-export async function saveLandingWithRecovery(command) {
-  const journalKey = landingJournalPrefix + command.key;
-  localStorage.setItem(journalKey, JSON.stringify(command));
-  const result = await applyProfile(command);
-  if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(journalKey);
-  return result;
+export async function saveLandingWithRecovery(command, onJournaled = () => {}) {
+  return withLandingLock(async () => {
+    const journalKey = landingJournalPrefix + command.key;
+    localStorage.setItem(journalKey, JSON.stringify(command));
+    onJournaled();
+    const result = await applyProfile(command);
+    if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(journalKey);
+    return result;
+  });
 }
 
 export async function recoverPendingLandings() {
   const pending = [];
+  let unresolved = false;
   for (let index = 0; index < localStorage.length; index++) {
     const key = localStorage.key(index);
     if (key?.startsWith(landingJournalPrefix)) pending.push(key);
@@ -274,11 +281,30 @@ export async function recoverPendingLandings() {
   for (const key of pending) {
     const raw = localStorage.getItem(key);
     if (!raw) continue;
-    const command = JSON.parse(raw);
-    const result = await applyProfile(command);
-    if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(key);
-    else throw new Error('A landed fish could not be recovered: ' + result.status);
+    try {
+      const command = JSON.parse(raw);
+      if (command?.type !== 'award' || key !== landingJournalPrefix + command.key) { unresolved = true; continue; }
+      const result = await applyProfile(command);
+      if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(key);
+      else unresolved = true;
+    } catch { unresolved = true; }
   }
+  if (unresolved) throw new Error('A landed fish is still pending recovery.');
+}
+
+// The profile transaction serializes this check against award and end-day writes.
+// An older runtime can still close the day, so stale journals must remain intact.
+function hasPendingDayLanding(profile, dayId) {
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (!key?.startsWith(landingJournalPrefix)) continue;
+    let command;
+    try { command = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+    if (command?.type !== 'award' || command.mode !== 'campaign' || command.dayId !== dayId
+      || key !== landingJournalPrefix + command.key || (command.saveEpoch ?? null) !== (profile.saveEpoch ?? null)) continue;
+    if (award(profile, command).status === 'awarded') return true;
+  }
+  return false;
 }
 
 export function loadProfile() {
@@ -494,6 +520,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
     return { profile, status: type === 'end-day' && profile.dayRecap?.id === dayId ? 'day-ended' : 'stale-day' };
   }
   if (type === 'end-day') {
+    if (hasPendingDayLanding(profile, dayId)) return { profile, status: 'recovery-pending' };
     const catchKeys = day.catchKeys ?? [];
     const earned = catchKeys.reduce((sum, key) => sum + (campaignDayCatch(profile, key)?.coins ?? 0), 0);
     const next = {
@@ -574,7 +601,7 @@ function trainAngler(profile, { type, id, revision, betweenOutings }) {
 }
 
 export function applyProfile(command) {
-  return readProfile(profile => {
+  const update = () => readProfile(profile => {
     if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
     if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
@@ -608,4 +635,19 @@ export function applyProfile(command) {
     if (command?.type === 'buy' || command?.type === 'equip') return shop(profile, command);
     return { profile, status: 'invalid' };
   });
+  if (command?.type === 'end-day') return withLandingLock(update);
+  if (command?.type === 'start-over') return withLandingLock(async () => {
+    const result = await update();
+    if (result.status === 'restarted') {
+      // The confirmed reset discards old journals, including unreadable ones.
+      try {
+        for (let index = localStorage.length - 1; index >= 0; index--) {
+          const key = localStorage.key(index);
+          if (key?.startsWith(landingJournalPrefix)) localStorage.removeItem(key);
+        }
+      } catch { /* The new save epoch still prevents old valid journals from paying out. */ }
+    }
+    return result;
+  });
+  return update();
 }

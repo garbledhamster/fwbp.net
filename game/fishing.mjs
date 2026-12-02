@@ -479,7 +479,7 @@ let lastTouchY, lineTouch, wheelBurst, lurePress;
 let depthFrame, depthGoal, depthPosition, depthAt;
 let cameraLag = 0, cameraPanAt;
 let reelMotion, lineKick;
-let profile, outingSaveEpoch, outingId, catchReward, catchSaveFailed, settledCatch;
+let profile, outingSaveEpoch, outingId, catchReward, catchSaveFailed, settledCatch, catchSaveState;
 const catchActions = tray.querySelector('.fishing-catch-actions');
 const catchLake = tray.querySelector('[data-catch-lake]');
 const catchVideo = tray.querySelector('[data-catch-video]');
@@ -658,6 +658,7 @@ function finishCampaignDay() {
   if (!campaignDayId) return Promise.resolve(true);
   const dayId = campaignDayId;
   dayEnd ??= endSavedDay(dayId).then(result => {
+    if (!['day-ended', 'stale-day'].includes(result.status)) return false;
     if (campaignDayId === dayId) {
       profile = result.profile;
       campaignDayId = undefined;
@@ -982,7 +983,7 @@ pause.addEventListener('click', async event => {
         leave({ next: tutorial || mode === 'practice' ? 'tutorial' : 'home' });
       }
     }
-    else pause.querySelector('[data-pause-error]').textContent = 'Couldn’t end the day. Try again.';
+    else pause.querySelector('[data-pause-error]').textContent = 'A catch may be pending recovery. Reload to retry it before ending the day.';
   }
   if (destination === 'skills') void openCampaignSkills();
   if (destination === 'controls') showPausePanel('controls');
@@ -2234,7 +2235,12 @@ function render() {
     }
     if (linePhysics) {
       detail = cue;
-      cue = catchSaveFailed ? 'Couldn’t save this catch. Let’s try again.' : busy ? 'Saving your catch…' : 'Nice! You got one.';
+      cue = catchSaveFailed
+        ? catchSaveState === 'unsaved' ? 'Unsaved in this session. Closing could lose this fish. Save catch to retry.'
+          : catchSaveState === 'closed-day' ? 'Recovery pending. This day ended in another tab. The fish is kept, but its day and reward still need a recovery decision.'
+            : catchSaveState === 'conflict' ? 'Recovery pending. This fish is no longer in the hole roster. Its saved record needs review.'
+            : 'Recovery pending. This fish is kept for retry. Save catch to try again.'
+        : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.' : 'Saved! You got one.';
     } else {
       cue = `All right! ${cue}`;
     }
@@ -2355,6 +2361,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   campaignMilestoneNotice = false;
   settledCatch = undefined;
   catchSaveFailed = false;
+  catchSaveState = undefined;
   lure = 'jig';
   const current = ++generation;
   lineTouch = wheelBurst = lurePress = campaignPointer = undefined;
@@ -2538,7 +2545,7 @@ document.querySelectorAll('.game-entry').forEach(entry => entry.addEventListener
 titleScreen.querySelector('[data-start-game]').addEventListener('click', async () => {
   const recovered = await landingRecovery;
   titleScreen.close();
-  showOutingPicker(undefined, recovered ? '' : 'A saved catch could not be recovered. Reload to try again.');
+  showOutingPicker(undefined, recovered ? '' : 'Recovery pending. A recovery record needs review or retry; a closed day needs a recovery decision.');
 });
 function backToOutings() {
   showPickerPage('outings', '[data-open-tutorial]');
@@ -2864,17 +2871,20 @@ async function saveLanding(current) {
   const key = `${outingId}:${state.index}`;
   const speciesId = state.fish?.id;
   catchReward = undefined;
+  if (!['pending', 'closed-day', 'conflict'].includes(catchSaveState)) catchSaveState = 'unsaved';
   try {
     const location = mode === 'campaign' && state.hole
       ? { dayId: campaignDayId, cellId: state.hole.id, fishKey: state.activeFishKey } : {};
-    const result = await saveLandingWithRecovery({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, saveEpoch: outingSaveEpoch, ...location });
+    const result = await saveLandingWithRecovery({ type: 'award', key, outcome: state.stage, catch: state.catch, speciesId, mode, saveEpoch: outingSaveEpoch, ...location }, () => { catchSaveState = 'pending'; });
     if (current !== generation) return;
-    if (['stale-day', 'hole-fish-gone', 'stale-save'].includes(result.status)) {
+    if (['stale-day', 'hole-fish-gone'].includes(result.status)) {
+      catchSaveState = result.status === 'stale-day' ? 'closed-day' : 'conflict';
+      catchSaveFailed = true;
+      return;
+    }
+    if (result.status === 'stale-save') {
       leave();
-      showOutingPicker(undefined, result.status === 'stale-day'
-        ? 'This fishing day ended in another tab. Open the Campaign map to start again.'
-        : result.status === 'stale-save' ? 'This save was restarted. Choose an outing to fish again.'
-          : 'That fish was saved in another tab. Open the Campaign map to see the remaining fish.');
+      showOutingPicker(undefined, 'This save was restarted. Choose an outing to fish again.');
       return;
     }
     if (!['awarded', 'duplicate-award'].includes(result.status)) throw new Error('Catch save rejected.');
@@ -2882,6 +2892,7 @@ async function saveLanding(current) {
     if (result.milestoneReached) campaignMilestoneNotice = true;
     catchReward = mode === 'campaign' ? result.pendingCoins : undefined;
     catchSaveFailed = false;
+    catchSaveState = 'saved';
     settledCatch = {
       key, speciesId, xp: mode === 'campaign' ? profile.awards[key] : 0,
       level: campaignProgress(profile).level,

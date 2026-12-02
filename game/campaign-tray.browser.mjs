@@ -96,6 +96,7 @@ async function checkOuting(browser) {
     await closeDialog(pause, pause.getByRole('button', { name: 'Resume fishing', exact: true }));
 
     for (let attempt = 1; attempt <= 6; attempt++) {
+      let journal;
       assert.match(await tray.locator('[data-run-progress]').innerText(), new RegExp(`${attempt}/6$`));
       const swimmer = page.locator('.fishing-swimmer').first();
       await swimmer.waitFor();
@@ -122,6 +123,14 @@ async function checkOuting(browser) {
       if (attempt === 1) {
         await capture('fight');
         await page.evaluate(() => {
+          const set = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (key.startsWith('fwbp:pending-landing:')) {
+              Storage.prototype.setItem = set;
+              throw new DOMException('Storage unavailable', 'QuotaExceededError');
+            }
+            return set.call(this, key, value);
+          };
           const put = IDBObjectStore.prototype.put;
           IDBObjectStore.prototype.put = function (value, ...args) {
             const request = put.call(this, value, ...args);
@@ -139,7 +148,16 @@ async function checkOuting(browser) {
         await save.waitFor();
         assert.deepEqual(await saves(), [], 'a failed write has no saved catch');
         assert.equal(await reward.isVisible(), false, 'the reward opens only after a successful save');
+        assert.match(await tray.locator('.fishing-status').innerText(), /unsaved in this session.*closing could lose/i);
+        assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 0);
         await capture('retry');
+        await press(save, 'Enter');
+        await tray.locator('.fishing-status').filter({ hasText: /recovery pending/i }).waitFor();
+        assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 1);
+        journal = await page.evaluate(() => {
+          const key = Object.keys(localStorage).find(k => k.startsWith('fwbp:pending-landing:'));
+          return JSON.parse(localStorage.getItem(key));
+        });
         await press(save, 'Enter');
       }
       await nextFish.waitFor();
@@ -148,6 +166,8 @@ async function checkOuting(browser) {
       assert.equal(savedKeys.length, attempt, 'each landed fish saves once');
       assert.equal(new Set(savedKeys).size, attempt, 'each landed fish has its own catch key');
       if (attempt === 1) {
+        const savedFish = await page.evaluate(async key => (await (await import('./game/profile.mjs')).loadProfile()).landedFish[key], journal.key);
+        assert.deepEqual(savedFish, journal.catch, 'retry saved the exact journaled specimen');
         await capture('saved');
         const species = await reward.getByRole('heading').innerText();
         await press(viewCatch, 'Enter');
