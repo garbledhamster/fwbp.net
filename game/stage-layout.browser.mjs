@@ -72,7 +72,7 @@ export async function checkStageLayout(browser) {
     const pause = page.locator('.fishing-pause');
     await pause.getByRole('heading', { name: 'On your line' }).waitFor();
     const gearFaces = await pause.locator('[data-gear-select]').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundImage));
-    assert.equal(new Set(gearFaces).size, 11);
+    assert.equal(new Set(gearFaces).size, 14);
     assert.match(await pause.locator('.fishing-active-tackle').innerText(), /Starter line[\s\S]*Standard hook[\s\S]*Jig[\s\S]*No added bait/);
     await closeDialog(pause, pause.locator('[data-action="resume"]'));
     assert.ok(await gear.evaluate(el => document.activeElement === el));
@@ -174,7 +174,7 @@ export async function checkDevMode(browser) {
     await confirm();
     await page.locator('.fishing-title[open]').waitFor();
     const fresh = await savedProfile(page);
-    assert.deepEqual(fresh.owned, ['starter-line', 'starter-hook']);
+    assert.deepEqual(fresh.owned, ['starter-line', 'starter-hook', 'hand-auger']);
     assert.deepEqual(fresh.caughtSpecies, []);
     assert.equal(fresh.coins, 0);
     assert.equal(fresh.cheats, undefined);

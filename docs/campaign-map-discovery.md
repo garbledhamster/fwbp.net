@@ -11,7 +11,7 @@ The grid helps the player decide where to drill. Drilling reveals which familiar
 
 Once the last fish is caught, the hole stays quiet for that day. The catch screen lets the player move to another spot. A fish that gets away can still be at the hole.
 
-The starting allowance is two new holes per day. The Drilling skill raises it to three. Revisiting an open hole uses no drilling slot.
+The starting allowance is two new holes per day. Angler Skills tracks completed manual drills. At three, eight and sixteen completed holes, the daily allowance grows by one starting the next day. The equipped auger governs tap and hold effort. Revisiting an open hole uses no drilling slot.
 
 ## How Bryan teaches the map
 

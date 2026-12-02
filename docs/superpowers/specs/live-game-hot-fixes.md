@@ -227,6 +227,26 @@ The visual check compares whole screens with the same gear and viewport. A large
 
 **v65 release.** [Deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46748353898) at `aa3ad966f3937e541bcec076b2c05b85d9ece541`. Matched live shots at 2560 × 1440, 1440 × 900, 320 × 568 and 568 × 320 confirmed art and label grouping and Gear inventory visible alongside the rig in short landscape. The same visual guard failed on v64 with a 36 px live desktop icon box, 14.7 px item text and a label below the art. Public Chromium verified Gear scroll, Details, Equip, focus across rotation, 200% root-text reflow and the prior Settings release checks. Public WebKit touched the Settings, map rotation, drill and Gear route. The 78 rule and utility tests passed. Native hardware and an uncoached fresh player were outside this pass.
 
+## Working augers and drilling practice · December 1
+
+<!-- kal:section
+Joe pictured the auger dipping on each tap, rising when he lets go, and bearing down when he holds. Think of one hole as three short passes. Clear loose ice with taps, then lean in until the pressure gauge fills. The painted auger keeps cutting farther into the same foreground ice.
+
+A player gets more holes per day by drilling. To cut a new hole faster, equip a faster auger. The shop and the ice show the same tool. Open holes still take you straight to fishing.
+-->
+
+Joe requested a generated ice auger with a normalized rotation sprite sheet, visible cutting depth, and a short tap–hold rhythm. He wants drilling practice to increase the number of holes an angler can drill. Buying a faster auger reduces the work per hole. The interaction should stay under ten seconds.
+
+- Show three passes, with a small run of clearing taps and a pressure hold per pass. Press lowers the equipped auger and release raises it. A pressure gauge fills during a hold, and each pass advances permanent depth. The generated foreground covers the bit as it cuts. Wet ice at breakthrough signals a usable hole.
+- Start the active round with the first press and bound it at nine seconds. A player who is still working at the limit gets help opening the hole. An unfinished round with no recent input returns to ready. Keep Skip drilling available and allow leaving for the map without opening a hole. Three finished pressure passes earn practice. Skip and assisted completion open the same kind of hole and spend a slot without awarding practice.
+- Give existing and new saves a hand auger. Tackle Shop offers a Cordless auger and a Brushless auger as progressively faster tools. An equipped auger applies to the next new hole, even in a day that has already started. Keep the active rod and line contracts for fishing.
+- Record one practice credit for each newly opened hole manually drilled through all three passes, in the same save transaction as the hole. Show milestones for 3, 8 and 16 holes, with up to five holes per day from the following day. Respect already-open holes and saved daily limits. Preserve legacy drilling credit that already conferred extra slots.
+The generated auger source uses four rotation columns and three equipment rows. The [sprite packer](../../../tools/pack-auger-sprites.py) aligns each frame around the cutter and exports the strips, shop thumbnails, foreground ice and equipment textures.
+
+Implementation tickets [#68 · drilling and animation](https://github.com/garbledhamster/fwbp.net/issues/68) and [#69 · auger upgrades and capacity](https://github.com/garbledhamster/fwbp.net/issues/69).
+
+- Test Campaign through the regular game entry. Verify tap and release, pressure and depth, timing, phone and keyboard input, reduced motion, Skip, Back, reload, looking up an old hole, and using the purchased auger. Compare the whole drilling scene at portrait, landscape and desktop.
+
 ## Further Notes
 
 <!-- kal:section

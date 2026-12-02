@@ -1,3 +1,4 @@
+import { createDrillingDialog } from './drilling-dialog.mjs';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
 export const mapCells = lakeMap.cells;
@@ -72,27 +73,11 @@ help.setAttribute('aria-labelledby', 'map-help-title');
 help.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-map-help-close>Back to the map</button></nav>
   <h2 id="map-help-title">Bryan’s map tips</h2>
   <p data-map-layer-tip></p><p data-map-habitat-tip></p>`;
-const drill = document.createElement('dialog');
-drill.className = 'fishing-picker fishing-drill';
-drill.setAttribute('aria-labelledby', 'drill-title');
-drill.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" data-drill-back class="fishing-back">Back to map</button></nav><h2 id="drill-title">Drill the hole</h2><p data-drill-hole></p>
-  <div class="fishing-auger-scene"><img src="./assets/branding/bryan-front-facing.webp" alt="Bryan beside the auger">
-  <svg viewBox="0 0 160 180" role="img" aria-label="Hand auger cutting through the ice">
-    <ellipse cx="76" cy="158" rx="65" ry="16" fill="#d9f3f2"/>
-    <ellipse cx="76" cy="158" rx="40" ry="9" fill="#102d3d" stroke="#a7d9e1" stroke-width="4"/>
-    <g class="auger-tool">
-      <path d="M35 27H115V43M76 27V153" stroke="#e2bc77" stroke-width="10" fill="none"/>
-      <path d="M58 62Q105 72 58 88Q105 98 58 114Q105 124 66 145" stroke="#9bdce4" stroke-width="12" fill="none"/>
-    </g>
-    <g class="auger-shavings" fill="#fff" stroke="#9bdce4" stroke-width="1.5">
-      <path class="shaving-one" d="M27 157l-10-5 12-2 6 4z M118 153l8-6 9 4-9 4z"/>
-      <path class="shaving-two" d="M20 164l-11-2 8-6 12 4z M123 164l8-6 12 3-7 4z"/>
-      <path class="shaving-three" d="M34 169l-10-4 9-4 10 4z M108 169l10-7 11 5-9 4z"/>
-    </g>
-  </svg></div>
-  <progress value="0" aria-label="Drilling progress"></progress><p data-drill-progress role="status"></p>
-  <p data-map-message role="status"></p>
-  <div class="fishing-map-actions"><button type="button" data-drill-turn>Drill · press repeatedly</button><button type="button" data-drill-skip>Skip drilling</button></div>`;
+const drilling = createDrillingDialog({
+  onFinish: manual => void openHole(drill, mapCells.find(cell => cell.id === selected), manual),
+  onBack: backToMap,
+});
+const drill = drilling.dialog;
 const confirm = document.createElement('dialog');
 confirm.className = 'fishing-picker fishing-end-attempt';
 confirm.setAttribute('aria-labelledby', 'end-attempt-title');
@@ -124,8 +109,6 @@ firstChoice.addEventListener('click', event => {
 });
 let context,
   selected = firstShoreHole,
-  turns = 0,
-  requiredTurns,
   saving = false,
   confirmCallback;
 const habitatTips = {
@@ -285,15 +268,7 @@ map.querySelector('[data-map-drill]').onclick = () => {
   }
   if (context.day.opened.includes(cell.id)) return void openHole(map, cell);
   map.close();
-  // Give each cell a consistent gameplay resistance.
-  requiredTurns = Math.max(3, 4 + cell.depthFt / 5 - (context.day.drillReduction ?? 0));
-  turns = 0;
-  drill.querySelector('progress').max = requiredTurns;
-  drill.querySelector('[data-map-message]').textContent = '';
-  showDrillProgress();
-  drill.querySelector('[data-drill-hole]').textContent = `${cell.id} · ${cell.habitat} · ${cell.depthFt} ft`;
-  drill.showModal();
-  drill.querySelector('[data-drill-turn]').focus();
+  drilling.open(cell, context.auger);
 };
 
 async function save(surface, command, next) {
@@ -336,37 +311,15 @@ async function save(surface, command, next) {
   }
 }
 
-function openHole(surface, cell) {
-  return save(surface, { type: 'open-hole', cellId: cell.id }, () => context.onFish(cell));
+function openHole(surface, cell, drilled = false) {
+  return save(surface, { type: 'open-hole', cellId: cell.id, drilled }, () => context.onFish(cell));
 }
 
-function finish() {
-  void openHole(drill, mapCells.find((c) => c.id === selected));
-}
-function showDrillProgress() {
-  drill.querySelector('progress').value = turns;
-  drill.querySelector('[data-drill-progress]').textContent = `${turns} of ${requiredTurns} turns`;
-  drill.style.setProperty('--auger-turn', `${turns === 0 ? 0 : turns % 2 ? 12 : -12}deg`);
-  drill.style.setProperty('--drill-progress', String(turns / requiredTurns));
-  drill.style.setProperty('--auger-depth', `${8 * turns / requiredTurns}px`);
-}
-drill.querySelector('[data-drill-turn]').onclick = () => {
-  if (saving) return;
-  turns = Math.min(requiredTurns, turns + 1);
-  showDrillProgress();
-  if (turns === requiredTurns) finish();
-};
-drill.querySelector('[data-drill-skip]').onclick = finish;
 function backToMap() {
   if (saving) return;
   drill.close();
   showMap();
 }
-drill.querySelector('[data-drill-back]').onclick = backToMap;
-drill.addEventListener('cancel', (e) => {
-  e.preventDefault();
-  backToMap();
-});
 export function confirmEndAttempt(fighting, onConfirm, onCancel) {
   confirmCallback = { onConfirm, onCancel };
   confirm.querySelector('[data-end-message]').textContent = fighting

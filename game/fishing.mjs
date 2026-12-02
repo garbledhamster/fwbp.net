@@ -1,13 +1,14 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=map-layout';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=auger';
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=dev-mode';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems } from './profile.mjs?v=dev-mode';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice } from './profile.mjs?v=auger';
+import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=dev-mode';
+import { openYourLake } from './collection.mjs?v=auger';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=menu-layout';
+import { openDayRecap } from './day-recap.mjs?v=auger';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
 
@@ -87,7 +88,7 @@ campaignViewport.append(anglerMeter);
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
 const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
-const categoryArt = { bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', training: 'line-control', license: 'starter-license' };
+const categoryArt = { bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
@@ -666,7 +667,7 @@ function finishCampaignDay() {
 
 const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
 const coinBalance = saved => saved.cheats?.unlimited ? '∞ coins' : coins(saved.coins);
-const shopLabels = { bait: 'Bait', line: 'Fishing line', hook: 'Hooks', training: 'Training', license: 'Licenses' };
+const shopLabels = { bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses' };
 const shopBalance = shop.querySelector('[data-shop-balance]');
 const shopMessage = shop.querySelector('[data-shop-message]');
 const shopList = shop.querySelector('[data-shop-items]');
@@ -755,7 +756,7 @@ function shopItemState(item) {
   const canEquip = Object.hasOwn(profile.equipped, item.category);
   const active = mode === 'campaign' && !tray.hidden && outingEquipment?.[item.category] === item.id;
   const statuses = {
-    equipped: active ? 'Equipped this outing and next' : 'Equipped for next outing',
+    equipped: item.category === 'auger' ? 'Equipped for your next hole' : active ? 'Equipped this outing and next' : 'Equipped for next outing',
     owned: active ? 'Equipped this outing' : 'Owned',
     locked: `Level ${level} required`,
     unaffordable: `Need ${coins(shortfall)}`,
@@ -788,13 +789,13 @@ function renderShop() {
     }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected tackle">
       <button type="button" data-shop-grid-back>Back to tackle</button>
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${shopItemState(selected).owned ? 'In your gear' : shopItemState(selected).status}</p></div></div>
-      <p>${selected.effect}</p><p>Equipment changes apply to your next Campaign outing.</p></div>
+      <p>${selected.effect}</p><p>${selected.category === 'auger' ? 'Auger changes apply when you drill your next new hole.' : 'Equipment changes apply to your next Campaign outing.'}</p></div>
       <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
 }
 function shopPurchase(item) {
   const { owned, equipped, canEquip, shortfall, locked } = shopItemState(item);
-  if (owned) return equipped ? '<strong>Equipped for next outing</strong>' : canEquip
+  if (owned) return equipped ? `<strong>${item.category === 'auger' ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
     ? `<span>Owned</span><button type="button" data-shop-action="equip" aria-label="Equip ${item.name}">Equip</button>` : '<strong>Owned</strong>';
   return `<button type="button" data-shop-action="buy" aria-label="Buy ${item.name}" ${shortfall || locked ? 'disabled' : ''}>Buy · ${coins(item.cost)}</button>`;
 }
@@ -823,7 +824,7 @@ let gearGridScroll = 0;
 function gearItemStatus(item) {
   if (item.category !== 'bait') {
     const state = shopItemState(item);
-    return state.equipped ? 'Equipped next outing' : state.status;
+    return state.equipped && item.category !== 'auger' ? 'Equipped next outing' : state.status;
   }
   const carried = mode === 'campaign' && run?.campaign?.baits?.some(bait => bait.id === item.id);
   const owned = profile.owned.includes(item.id);
@@ -1095,7 +1096,7 @@ async function changeShopItem(event) {
     if (source === shop) renderShop(); else renderGear();
     const item = shopItems.find(item => item.id === id);
     const notices = {
-      bought: `${item.name} purchased.`, equipped: `${item.name} equipped for the next Campaign outing.`,
+      bought: `${item.name} purchased.`, equipped: `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
       stale: 'Your tackle changed in another tab. Check your updated gear and balance.',
       unaffordable: 'You need more coins for that purchase.', 'already-owned': 'You already own that item.',
       'already-equipped': 'That item is already equipped.',
@@ -1138,7 +1139,7 @@ function openDetails(id, opener) {
   if (!item) return;
   detailsOpener = opener;
   itemDetails.querySelector('h2').textContent = item.name;
-  itemDetails.querySelector('[data-item-description]').innerHTML = `${itemArt(item)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? profile.equipped[item.category] === id ? 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
+  itemDetails.querySelector('[data-item-description]').innerHTML = `${itemArt(item)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? profile.equipped[item.category] === id ? item.category === 'auger' ? 'Equipped for your next new hole.' : 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
   itemDetails.showModal();
 }
 itemDetails.addEventListener('close', () => detailsOpener?.focus({ preventScroll: true }));
@@ -3552,7 +3553,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     get recognizedSpecies() { return profile.caughtSpecies; },
     get pastCatchSpots() { return Object.values(profile.catchLocations ?? {}).map(record => record.cellId); },
-    day, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : undefined,
+    day, auger: equippedAuger(profile), goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : undefined,
     onSelect: id => { selectedHole = id; },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
     onBack: () => { releaseMap(); if (!active) showOutingPicker(preferredArea); else mapButton.focus(); },
@@ -3760,6 +3761,7 @@ function renderCampaignSkills(message = '') {
   const progress = anglerProgress(profile);
   const ranks = anglerSkillRanks(profile);
   const canSpend = canSpendSkills();
+  const drilling = drillingPractice(profile);
   skillsDialog.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-skills-close>${skillsReturn ? 'Back to recap' : 'Back'}</button></nav><h2>Angler Skills</h2>
     <p data-skill-bank><strong>${progress.points} practice ${progress.points === 1 ? 'point' : 'points'} available</strong> · ${progress.spent} spent</p>
     <p>Earn one practice point for each fish you land in Campaign. Each rank costs one point.</p>
@@ -3771,7 +3773,11 @@ function renderCampaignSkills(message = '') {
         <div class="fishing-rank-track"><meter min="0" max="${cap}" value="${rank}" aria-label="${name} rank"></meter></div>
         <p>${rankBenefit[id]}</p><p>${skillPractice[id]}</p>
         <button type="button" data-technique="${id}" aria-label="Add one rank to ${name}" ${!canSpend || capped || !progress.points ? 'disabled' : ''}>${capped ? 'Maximum rank' : '+1 rank'}</button></article>`;
-    }).join('')}</section>
+    }).join('')}<article data-drilling-skill><h3>Drilling</h3><p>${drilling.holes} ${drilling.holes === 1 ? 'hole' : 'holes'} drilled without skipping</p>
+    ${drilling.next ? `<div class="fishing-rank-track"><meter min="0" max="${drilling.next}" value="${drilling.holes}" aria-label="Drilling practice"></meter></div>
+      <p>${drilling.next - drilling.holes} to the next milestone.</p>` : '<p>All drilling milestones reached.</p>'}
+    <p>${drilling.allowance} new holes per day, starting with your next fishing day.</p>
+    <p>Finish all three passes to earn practice. Equip a better auger to drill faster.</p></article></section>
     <p>${canSpend ? 'New ranks take effect on your next fish.' : 'Spend points after a saved catch or between outings.'}</p>
     <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button></footer>`;
 }

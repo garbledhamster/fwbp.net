@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
-  const { applyProfile, loadProfile } = await import('./game/profile.mjs');
+  const { applyProfile, loadProfile } = await import('./game/profile.mjs?v=auger');
   return input ? applyProfile(input) : loadProfile();
 }, command);
 
@@ -60,7 +60,7 @@ await withBrowser(async browser => {
   await press(map.locator('[data-map-back]'), 'Enter');
   await showSkills();
   assert.match(await skills.locator('[data-skill-bank]').textContent(), /1 practice point available/);
-  assert.equal(await skills.getByRole('heading', { name: 'Drilling', exact: true }).count(), 0);
+  assert.match(await skills.locator('[data-drilling-skill]').textContent(), /0 holes.*3 to the next milestone/s);
   await press(line.getByRole('button', { name: 'Add one rank to Line control' }), 'Enter');
   await line.getByText('Rank 1 / 5').waitFor();
   assert.match(await skills.textContent(), /0 practice points available/);
@@ -147,9 +147,9 @@ await withBrowser(async browser => {
   await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
   assert.equal(await marks.count(), 0);
-  assert.match(await allowance.textContent(), /2 of 2 new holes/);
+  assert.match(await allowance.textContent(), /3 of 3 new holes/);
   assert.equal((await profileCommand(page)).day.drillReduction, 0);
   assert.deepEqual(qa.errors, []);
 });
 
-console.log('PASS: Angler ranks leave the drill budget alone, preserve a legacy open day, and use the standard next-day budget');
+console.log('PASS: Angler ranks leave the drill budget alone, preserve a legacy open day, and retain earned legacy capacity on the next day');

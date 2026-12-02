@@ -1,5 +1,6 @@
 import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=dev-mode';
 import lakeMap from './lake-map-data.mjs';
+import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=dev-mode';
 
@@ -25,6 +26,7 @@ export const shopItems = [
   { id: 'pro-line', category: 'line', name: 'Pro line', cost: 100, level: 10, effect: '18 lb line. Fish take even less line when they run.', strength: 18 },
   { id: 'pro-hook', category: 'hook', name: 'Pro jig setup', cost: 80, level: 10, effect: 'Adds 400 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 400, targetDiameter: 68 },
   { id: 'waxworm-bait', category: 'bait', name: 'Waxworm bait', cost: 15, level: 2, effect: 'Carry with Jig for 150 ms more to set the hook.', lure: 'jig', windowMs: 150 },
+  ...augers.map(auger => ({ ...auger, category: 'auger' })),
   { id: 'live-minnow', category: 'bait', name: 'Live minnow', cost: 75, level: 10, effect: 'Carry with Minnow for 250 ms more to set the hook.', lure: 'minnow', windowMs: 250 },
 ];
 
@@ -142,8 +144,8 @@ function starterProfile() {
     version: 1,
     revision: 0,
     coins: 0,
-    owned: ['starter-line', 'starter-hook'],
-    equipped: { line: 'starter-line', hook: 'starter-hook' },
+    owned: ['starter-line', 'starter-hook', starterAuger.id],
+    equipped: { line: 'starter-line', hook: 'starter-hook', auger: starterAuger.id },
     awards: {},
     catchLocations: {},
     elapsedMs: 0,
@@ -184,6 +186,8 @@ function collectionProfile(stored) {
   const collectionAwards = profile.collectionAwards && typeof profile.collectionAwards === 'object'
     && !Array.isArray(profile.collectionAwards) ? profile.collectionAwards : {};
   const { day: savedDay } = profile;
+  const knownAugers = augers.filter(auger => profile.owned.includes(auger.id));
+  const migrateAuger = !profile.owned.includes(starterAuger.id) || !knownAugers.some(auger => auger.id === profile.equipped.auger);
   const refund = profile.owned.includes('deep-reef-license') && !profile.reefPermitRefunded;
   const migrateSkills = Array.isArray(profile.techniques) && !profile.skillRanks;
   const angler = profile.angler ?? { ...legacyAngler(profile), ranks: anglerSkillRanks(profile) };
@@ -197,7 +201,7 @@ function collectionProfile(stored) {
     && saved.length === normalized.length && saved.every((id, index) => id === normalized[index]);
   if (profile.version >= 3 && sameIds(profile.caughtSpecies, caughtSpecies)
     && sameIds(profile.studiedSpecies, studiedSpecies) && collectionAwards === profile.collectionAwards
-    && day === profile.day && angler === profile.angler && !refund && !migrateSkills) return profile;
+    && day === profile.day && angler === profile.angler && !refund && !migrateSkills && !migrateAuger) return profile;
   return {
     ...profile,
     version: Math.max(3, profile.version ?? 1),
@@ -207,6 +211,10 @@ function collectionProfile(stored) {
     collectionAwards,
     angler,
     ...(day && { day }),
+    ...(migrateAuger && {
+      owned: [...new Set([...profile.owned, starterAuger.id])],
+      equipped: { ...profile.equipped, auger: knownAugers.some(auger => auger.id === profile.equipped.auger) ? profile.equipped.auger : starterAuger.id },
+    }),
     ...(refund && { coins: profile.coins + 25, reefPermitRefunded: true }),
     ...(migrateSkills && { skillRanks: campaignSkillRanks(profile) }),
   };
@@ -461,7 +469,15 @@ function saveClock(profile, { elapsedMs, dayId }) {
   return { profile: { ...profile, elapsedMs }, status: 'clock-saved' };
 }
 
-function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
+export function drillingPractice(profile) {
+  const raw = profile?.drilledHoles;
+  const holes = Number.isSafeInteger(raw) && raw > 0 ? raw : 0;
+  const rank = drillPracticeMilestones.filter(target => holes >= target).length;
+  const legacy = Math.min(drillPracticeMilestones.length, Math.floor(campaignSkillRanks(profile).drilling / 20));
+  return { holes, rank, allowance: 2 + Math.max(legacy, rank), next: drillPracticeMilestones[rank] };
+}
+
+function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
   const { day } = profile;
   if (type === 'begin-day' || type === 'next-day') {
     if (type === 'next-day' && (!profile.dayRecap || profile.dayRecap.id !== dayId)) {
@@ -470,7 +486,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
     if (day) return { profile, status: 'day-current' };
     if (type === 'begin-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
     const next = { ...profile, revision: profile.revision + 1,
-      day: { id: createSaveId(), allowance: 2, drillReduction: 0, opened: [], rosters: {} } };
+      day: { id: createSaveId(), allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {} } };
     delete next.dayRecap;
     return { profile: next, status: 'day-started' };
   }
@@ -502,6 +518,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs }) {
     profile: {
       ...profile,
       revision: profile.revision + 1,
+      ...(!alreadyOpen && drilled === true && { drilledHoles: drillingPractice(profile).holes + 1 }),
       day: {
         ...day,
         opened: alreadyOpen ? day.opened : [...day.opened, cellId],
