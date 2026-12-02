@@ -302,6 +302,8 @@ async function save(surface, command, next) {
       if (status === 'hole-quiet') {
         mapMessage.textContent = quietMessage;
         focusSelectedCell();
+      } else if (status === 'recovery-pending') {
+        mapMessage.textContent = 'A catch is pending recovery. Reload to retry it before ending the day.';
       } else if (status !== 'daily-limit') {
         mapMessage.textContent = status === 'permit-required'
           ? 'Check the permit for this spot before fishing here.'
