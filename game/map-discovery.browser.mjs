@@ -39,13 +39,20 @@ await withBrowser(async browser => {
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
-    }), { ...practice.profile, day: legacyDay });
+    }), { ...practice.profile, elapsedMs: 35000, day: legacyDay });
 
     await openMap();
     assert.deepEqual((await save()).day, { ...legacyDay, allowance: 2, rosters: {} });
     assert.match(await map.locator('[data-map-allowance]').textContent(), /1 of 2 new holes/);
     assert.equal(await fishInfo.isHidden(), true);
     assert.equal(await fishInfo.textContent(), '');
+    assert.match(await map.locator('[data-map-budget]').textContent(), /6.*fishing attempts.*first jig/i);
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /new hole.*fresh.*current.*dusk/i);
+    await press(map.locator('[data-map-cell="B1"]'), 'Enter');
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /25 ft.*basin.*same fish odds.*goal.*habitat/i);
+    await press(map.locator('[data-map-cell="C1"]'), 'Enter');
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /30 ft.*reef.*same fish odds.*goal.*habitat/i);
+    await press(spot, 'Enter');
     assert.doesNotMatch(await spot.getAttribute('aria-label'), /perch|pike|recognized/i);
     assert.equal(await spot.getAttribute('data-past-catch'), null, 'Practice does not leave a map marker');
     await map.locator('[data-depth-legend]').waitFor();
@@ -70,6 +77,8 @@ await withBrowser(async browser => {
 
     await press(tray.locator('[data-open-map]'), 'Enter');
     await map.waitFor();
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /open hole.*remaining fish.*not.*fresh/i);
+    assert.match(await map.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);
     assert.match(await fishInfo.textContent(), /Recognized at this hole.*Yellow perch/);
     assert.doesNotMatch(await fishInfo.textContent(), /pike/i);
     await press(drillButton, 'Enter');
@@ -101,6 +110,7 @@ await withBrowser(async browser => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await openMap();
     assert.deepEqual((await save()).day, caught.day, 'reload keeps the exact remaining fish and drilling allowance');
+    assert.match(await map.locator('[data-map-budget]').textContent(), /5 of 6 fishing attempts remain/i);
     assert.equal(await spot.getAttribute('data-hole-open'), '');
     assert.equal(await spot.getAttribute('data-past-catch'), '');
 

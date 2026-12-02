@@ -21,7 +21,7 @@ map.innerHTML = `<header class="fishing-map-heading">
     <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
     <div class="fishing-map-side"><section class="fishing-map-inspector" aria-labelledby="map-hole-title"><div class="fishing-map-hole-heading"><h3 id="map-hole-title"></h3><strong data-selected-depth></strong></div>
       <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p><p data-map-fish></p>
-      <p data-map-history hidden>Past catch here. See Your Lake for your catch history.</p><p data-map-budget></p>
+      <p data-map-history hidden>Past catch here. See My Lake for your catch history.</p><p data-map-water-choice></p><p data-map-budget></p>
       <ul class="fishing-map-markers" aria-label="Map markers">
         <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
@@ -88,10 +88,10 @@ const firstChoice = document.createElement('section');
 firstChoice.className = 'fishing-first-choice';
 firstChoice.hidden = true;
 firstChoice.innerHTML = `<h3 tabindex="-1">Where would you open your first hole?</h3>
-  <p>Bryan says, “I’d start around fifteen feet down. Look what else the shore gives you.”</p>
+  <p>Bryan says, “Both weed edges can hold your goal fish. Pick the depth you want to try.”</p>
   <div class="fishing-starter-spots">${starterSpots.map(cell =>
     `<button type="button" data-starter-spot="${cell.id}"><strong>${cell.id} · ${cell.depthFt} ft</strong>
-      <span>${cell.id === 'E4' ? 'Shallow weeds near shore' : 'Outside edge of the weeds'}</span></button>`
+      <span>${cell.id === 'E4' ? '10 ft · the shallower weed edge' : '15 ft · a deeper weed edge'}. Same shore fish odds.</span></button>`
   ).join('')}</div>
   <button type="button" data-explore-map>Explore the full map</button>`;
 map.querySelector('.fishing-map-scroll').prepend(firstChoice);
@@ -167,12 +167,19 @@ function drawMap() {
     ? `Recognized at this hole · ${familiar.join(', ')}`
     : alreadyOpen ? 'No familiar fish spotted here yet.' : '';
   map.querySelector('[data-map-history]').hidden = !pastCatches.has(cell.id);
+  const depthChoice = cell.habitat === 'Reef edge'
+    ? `${cell.depthFt} ft reef edge. Reef and basin start with the same fish odds; the basin is deeper. Your goal can favor its matching habitat.`
+    : cell.habitat === 'Deep basin'
+      ? `${cell.depthFt} ft basin. Basin and reef start with the same fish odds; this is deeper water. Your goal can favor its matching habitat.`
+      : `${cell.depthFt} ft weed edge. Shore spots share the same species odds.`;
+  const phase = context.phase ?? 'day';
+  map.querySelector('[data-map-water-choice]').textContent = alreadyOpen
+    ? `${depthChoice} Open hole: its remaining fish stay here; returning does not draw fresh fish as light changes.`
+    : `${depthChoice} New hole: a fresh draw uses the current ${phase} light when opened. Light can change the odds.`;
   map.querySelector('[data-map-budget]').textContent =
-    context.budget === undefined
-      ? 'Six encounters in this outing.'
-      : `${context.budget} of 6 encounters remain. Your rig and clock carry across holes.`;
+    `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
-  map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today.`;
+  map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today. Drilling uses one; returning to an open hole uses none.`;
   const open = map.querySelector('[data-map-drill]');
   const outOfHoles = accessible && !alreadyOpen && !remaining;
   open.disabled = accessible && (quiet || outOfHoles);
