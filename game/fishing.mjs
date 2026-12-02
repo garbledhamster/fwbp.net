@@ -32,7 +32,7 @@ try {
 const tutorialAudio = createTutorialAudio(audioSettings);
 let tutorialAudioMode, previewLesson, previewHiddenRelease, openingSoundLesson;
 let bitePhase, lastTension, lastSnap, reviewOpener, reviewRelease;
-let earlyHookFeedback, hookWindowMissed = false;
+let earlyHookFeedback, hookWindowMissed = false, attemptNoticeUntil = -Infinity;
 let audioRequest = 0;
 const audioTutorial = () => tutorial && Boolean(tutorialAudioMode);
 
@@ -1884,7 +1884,7 @@ function updateCountdown() {
   }
   const remaining = deadline - (token ? outingTime.now() : outingTime.dateNow());
   countdown.hidden = false;
-  countdown.textContent = `Fish leaves in ${Math.max(0, Math.ceil(remaining / 1000))}s`;
+  countdown.textContent = `${outingTime.now() < attemptNoticeUntil ? '1 attempt used · ' : ''}Search ends in ${Math.max(0, Math.ceil(remaining / 1000))}s`;
   if (remaining <= 0) {
     if (!busy) void perform('expire');
   } else {
@@ -1960,7 +1960,7 @@ function showPracticeBite(elapsed) {
     }
     const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
     if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
-    setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'It slipped the hook. Jig again.' : 'Hook now! Choose Set hook.');
+    setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'It slipped the hook. Jig again.' : coarsePointer.matches ? 'Hook now! Choose Set hook.' : 'Hook now! Set hook or press R.');
     return;
   }
   action.classList.toggle('fishing-action-quiet', wait);
@@ -2266,7 +2266,7 @@ function render() {
   if (spokenLine.hidden) spokenLine.textContent = '';
   reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
-    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? 'Jig lure' : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
+    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? (!tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure') : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
@@ -2975,6 +2975,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
       }
       profile = receipt.profile;
       run = trial;
+      attemptNoticeUntil = outingTime.now() + 1600;
       result = { state: nextState };
     } else {
       result = token
@@ -3663,9 +3664,11 @@ function renderCampaignSearch(eye) {
   if (quietHole()) return setStatus('This hole is quiet. Try another spot.');
   const fish = swimPositions?.fish ?? [];
   if (anglerOuting()) {
-    const approaching = fish.some(swimmer => swimmer.mood === 'approach');
-    const nearby = fish.some(swimmer => swimmer.near);
-    const backedOff = fish.some(swimmer => swimmer.mood === 'away');
+    const visible = fish.filter(swimmer => fishInView(campaignSwimmers.get(swimmer.slot)));
+    const approaching = visible.some(swimmer => swimmer.mood === 'approach');
+    const nearby = visible.some(swimmer => swimmer.near);
+    const backedOff = visible.some(swimmer => swimmer.mood === 'away');
+    const spooked = visible.some(swimmer => swimmer.mood === 'flee');
     if (tutorial) {
       if (practiceError) return setStatus(practiceError);
       if (approaching) return setStatus('The perch is coming to the jig.');
@@ -3677,19 +3680,20 @@ function renderCampaignSearch(eye) {
       const depth = coarsePointer.matches ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
       return setStatus(`${prefix}${depth} to the perch’s depth.`);
     }
-    const closest = fish.filter(swimmer => Number.isFinite(swimmer.y))
+    const closest = visible.filter(swimmer => Number.isFinite(swimmer.y))
       .sort((a, b) => Math.abs(a.y - eye.y) - Math.abs(b.y - eye.y))[0];
     const direction = closest && closest.y < eye.y ? 'up' : 'down';
     const keyboard = !coarsePointer.matches;
     const jig = keyboard ? 'Press J or click to jig.' : 'Tap to jig.';
-    const ready = run?.committed ? jig : `${jig} This starts your attempt.`;
+    const ready = jig;
     const search = keyboard ? `Press the ${direction} arrow to move ${direction} toward a fish.`
       : `Drag or scroll ${direction} toward a fish.`;
     setStatus(practiceError ?? (!rigSubmerged() ? (keyboard ? 'Choose a lure, then press the down arrow to lower it.' : 'Choose a lure, then drag down.')
       : approaching ? 'It’s coming to the jig.'
-        : state.reaction === 'spooked' ? 'That fish spooked and swam off. Reel up to change lures.'
+        : spooked ? 'That fish spooked and swam off. Reel up to change lures.'
           : backedOff ? (keyboard ? 'It backed off. Press R to reel up and choose another lure.' : 'It backed off. Reel up to change lures.')
         : state.reaction === 'slipped-hook' ? `${hookWindowMissed ? 'The hook window passed.' : 'It slipped the hook.'} ${jig}`
+          : run.waterJig && outingTime.now() - jigAt >= 1600 ? 'No response in view. Try another depth.'
           : nearby ? ready : search));
     return;
   }

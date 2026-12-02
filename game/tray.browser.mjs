@@ -74,7 +74,7 @@ async function checkTray(browser, mobile) {
   await chooseMode('Campaign');
   await tray.locator('[data-wallet]').waitFor();
   assert.match(await tray.locator('[data-score]').textContent(), /Mille Lacs.*Campaign/);
-  assert.equal(await action.isHidden(), true, 'live Campaign input stays on the water');
+  assert.match(await action.innerText(), /1 attempt/i, 'first Jig states its cost');
   assert.equal(await tray.getByRole('timer').isVisible(), false, 'looking for fish does not start the attempt');
   assert.match(await status.textContent(), /tap to jig|drag or scroll|choose a lure.*(?:down arrow|drag down)/i);
 
@@ -142,7 +142,7 @@ async function checkTray(browser, mobile) {
   await waitForBite();
   await tapWater();
   await tick(3250);
-  assert.match(await status.textContent(), /slipped the hook/i, 'a tap before the buffer leaves the bite to expire');
+  assert.match(await status.textContent(), /hook window passed/i, 'a tap before the buffer leaves the bite to expire');
   const elapsed = await page.evaluate(start => Date.now() - start, committedAt);
   await tick(Math.max(0, 28000 - elapsed));
   await findFish({ species: 'perch', depthTolerance: 48 });
