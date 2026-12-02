@@ -401,10 +401,19 @@ celebration.innerHTML = `
   </div>
   <img src="./assets/bryan-level-up.webp" alt="" width="320" height="320">
   <div class="fishing-ribbon"><strong data-level></strong><span>+1 skill point</span></div>`;
+const landingBeat = document.createElement('section');
+landingBeat.className = 'fishing-landing-beat';
+landingBeat.dataset.landingBeat = '';
+landingBeat.hidden = true;
+landingBeat.setAttribute('aria-label', 'Fish landed');
+landingBeat.innerHTML = `<div class="fishing-landing-scene" aria-hidden="true">
+  <span class="fishing-landing-line"></span><span class="fishing-landing-water"></span>
+  <span class="fishing-landing-fish"></span><span class="fishing-landing-rim"></span>
+  </div><p role="status" data-landing-label></p><button type="button" data-landing-continue>Continue</button>`;
 const announcement = document.createElement('span');
 announcement.className = 'fishing-announcement';
 announcement.setAttribute('role', 'status');
-document.body.append(titleScreen, picker, pause, shop, itemDetails, permitDialog, tray, celebration, announcement);
+document.body.append(titleScreen, picker, pause, shop, itemDetails, permitDialog, tray, celebration, landingBeat, announcement);
 
 let celebrationTimer;
 
@@ -2909,11 +2918,46 @@ function finishTutorialLanding() {
   outingTime.cancel(swimFrame);
 }
 
+function presentLanding() {
+  if (mode !== 'campaign' || tutorial || catchSaveFailed || !settledCatch) return Promise.resolve();
+  const fish = settledCatch.fish;
+  landingBeat.dataset.species = settledCatch.speciesId;
+  landingBeat.dataset.fishKey = state.activeFishKey ?? '';
+  landingBeat.toggleAttribute('data-still', reducedMotion());
+  const picture = landingBeat.querySelector('.fishing-landing-fish');
+  picture.innerHTML = target?.innerHTML || illustratedFish(settledCatch.speciesId, 'swim');
+  picture.classList.toggle('gilded', Boolean(fish.gilded));
+  landingBeat.querySelector('[data-landing-label]').textContent = `${fish.name} · ${fish.length} in · ${fish.grade} · Saved`;
+  landingBeat.hidden = false;
+  landingBeat.querySelector('button').focus({ preventScroll: true });
+  return new Promise(resolve => {
+    let timer, releaseHidden;
+    const onVisibility = () => {
+      if (document.hidden) releaseHidden ??= acquireSuspension();
+      else { releaseHidden?.(); releaseHidden = undefined; }
+    };
+    const finish = () => {
+      outingTime.cancel(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      landingBeat.querySelector('button').removeEventListener('click', finish);
+      releaseHidden?.();
+      landingBeat.hidden = true;
+      resolve();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    landingBeat.querySelector('button').addEventListener('click', finish);
+    onVisibility();
+    timer = outingTime.timeout(finish, 1400);
+  });
+}
+
 async function persistLanding() {
   const current = generation;
   busy = true;
   render();
   await saveLanding(current);
+  if (current !== generation) return;
+  await presentLanding();
   if (current !== generation) return;
   busy = false;
   render();
@@ -3020,6 +3064,8 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
       if (tutorial) finishTutorialLanding();
       else {
         await saveLanding(current);
+        if (current !== generation) return;
+        await presentLanding();
         if (current !== generation) return;
       }
     }

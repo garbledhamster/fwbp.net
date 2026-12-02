@@ -159,6 +159,30 @@ async function checkOuting(browser) {
           return JSON.parse(localStorage.getItem(key));
         });
         await press(save, 'Enter');
+        const landing = page.locator('[data-landing-beat]');
+        await landing.waitFor({ state: 'visible' });
+        assert.equal(await reward.isVisible(), false, 'the fish clears the ice before the catch card');
+        assert.equal(await landing.getAttribute('data-species'), journal.speciesId);
+        assert.equal(await landing.locator('.fishing-landing-fish').evaluate(el => getComputedStyle(el).animationName), 'landing-rise');
+        const animationPositions = await landing.locator('.fishing-landing-fish').evaluate(el => {
+          const animation = el.getAnimations()[0];
+          animation.pause();
+          animation.currentTime = 0;
+          const atHole = el.getBoundingClientRect().top;
+          animation.currentTime = 650;
+          const aboveHole = el.getBoundingClientRect().top;
+          return { atHole, aboveHole };
+        });
+        assert.ok(animationPositions.aboveHole < animationPositions.atHole, 'the same fish rises from the hole');
+        assert.deepEqual(await page.evaluate(async key => (await (await import('./game/profile.mjs')).loadProfile()).landedFish[key], journal.key), journal.catch,
+          'the exact fish is saved before the landing presentation');
+        await page.clock.runFor(800);
+        await capture('landing');
+        await page.clock.runFor(700);
+      }
+      if (attempt > 1 && !await reward.isVisible()) {
+        await page.locator('[data-landing-beat]').waitFor({ state: 'visible' });
+        await page.clock.runFor(1500);
       }
       await nextFish.waitFor();
       assert.equal(await nextFish.textContent(), attempt === 6 ? 'Finish outing' : attempt === 3 ? 'Move hole' : 'Next fish');

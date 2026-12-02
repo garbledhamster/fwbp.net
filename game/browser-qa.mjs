@@ -269,6 +269,11 @@ export async function practicePage(browser, { mobile = false, viewport, configur
           taps++;
         }
         assert.equal(await meter.isVisible(), false, 'the Campaign fish reached the hole');
+        if (await tray.getAttribute('data-tutorial') === null) {
+          const landing = page.locator('[data-landing-beat]:not([hidden])');
+          await landing.or(page.locator('.fishing-catch-popup[open]')).or(action.filter({ hasText: 'Save catch' })).first().waitFor();
+          if (await landing.isVisible()) await page.clock.runFor(1500);
+        }
         return taps;
       } finally {
         await page.evaluate(value => { Math.random = value; }, random);
