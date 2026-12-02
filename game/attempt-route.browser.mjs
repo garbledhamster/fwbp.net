@@ -12,9 +12,20 @@ await withBrowser(async browser => {
   await q.openGame();
   await q.chooseMode('Campaign');
   await findFish();
+  const primary = tray.locator('.fishing-action');
+  assert.match(await primary.innerText(), /1 attempt/i, 'cost is visible before committing');
+  assert.equal(await primary.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.width >= 44 && box.height >= 44 && el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  }), true, 'the cost and action remain reachable');
+  if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/first-jig-phone.png` });
+  assert.equal((await saved()).day.attempts?.length ?? 0, 0, 'scouting costs no attempt');
   await page.keyboard.press('j');
   await page.waitForFunction(async () => (await (await import('./game/profile.mjs')).loadProfile()).day.attempts?.length === 1);
-  assert.equal(await tray.getByRole('timer').isVisible(), true);
+  assert.match(await tray.getByRole('timer').innerText(), /1 attempt used.*search ends in/i);
+  if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/first-jig-receipt-phone.png` });
+  await page.keyboard.press('j');
+  assert.equal((await saved()).day.attempts.length, 1, 'repeated jig keeps one receipt');
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal((await saved()).day.attempts.length, 1);
   await q.openGame();

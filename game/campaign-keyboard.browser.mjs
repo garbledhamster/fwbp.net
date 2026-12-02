@@ -20,7 +20,7 @@ await withBrowser(async browser => {
     message = await cue();
   }
   assert.match(message, /press J or click to jig/i, 'the text guides a keyboard player to a fish');
-  assert.match(message, /starts your attempt/i);
+  assert.match(await tray.locator('.fishing-action').innerText(), /1 attempt/i);
   let hooked = false;
   let lure = 1;
   for (let i = 0; i < 300 && !hooked; i++) {
@@ -38,7 +38,7 @@ await withBrowser(async browser => {
       await page.keyboard.press(String(lure));
     } else if (/up arrow/i.test(message)) await page.keyboard.press('ArrowUp');
     else if (/down arrow/i.test(message)) await page.keyboard.press('ArrowDown');
-    else if (/press J or click to jig/i.test(message) && i % 5 === 0) await page.keyboard.press('j');
+    else if (/press J or click to jig|no response in view/i.test(message) && i % 5 === 0) await page.keyboard.press('j');
     await tick(100);
   }
   assert.equal(hooked, true, `keyboard hook should enter the fight: ${message}`);
