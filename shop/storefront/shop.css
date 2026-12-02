@@ -189,3 +189,48 @@ dialog::backdrop { background: #051719d9; }
   .merch-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .design-caption { padding: .6rem; }
 }
+
+/* The storefront's counter display is separate from the customizer. */
+.storefront .shop-intro { width: 100%; margin: 0; }
+.storefront .shop-hero {
+  grid-template-columns: 1fr 1fr; gap: 1rem; min-height: 340px;
+  padding: 24px max(var(--space), calc((100% - 1100px) / 2));
+  border: 0; border-radius: 0; background: #19473e;
+}
+.storefront .shop-hero-copy { grid-column: 1; grid-row: 1; }
+.storefront .shop-hero-art { grid-column: 2; grid-row: 1; width: min(100%, 290px); aspect-ratio: 1; }
+.storefront .shop-hero-art::before { inset: 14% 5% 4%; clip-path: none; border-radius: 50%; background: #e2ad4e; }
+.storefront .shop-hero-art img { width: 100%; inset: auto 0 0; filter: none; }
+.storefront .shop-hero h1 { max-width: 8ch; color: #fff4df; font-size: clamp(3rem, 5.5vw, 5rem); }
+.storefront .shop-hero p { color: #fff4df; }
+.storefront .shop-hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1rem; }
+.storefront .shop-hero .button { margin: 0; }
+.storefront .ordering-status { font-size: .85rem; font-weight: 700; color: #fff4df; }
+.storefront .collection {
+  width: 100%; margin: 0; padding: 28px max(var(--space), calc((100% - 1100px) / 2)) 48px;
+  background: #f2ead7; color: #173c35;
+}
+.storefront .collection h2 { font-size: clamp(2rem, 3vw, 3rem); margin-bottom: .9rem; }
+.storefront .merch-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .65rem; }
+.storefront .design-card { color: #173c35; background: #fff9ed; border: 1px solid #c5bda9; border-radius: 2px; }
+.storefront .design-card:hover { border-color: #173c35; }
+.storefront .design-card:focus-visible { outline-color: #173c35; outline-offset: 2px; }
+.storefront .design-art, .storefront .logo-art, .storefront .classic-art { background: #fff9ed; }
+.storefront .design-art { position: relative; aspect-ratio: 1.25; }
+.storefront .design-art img { position: absolute; inset: 5% 6%; width: 88%; height: 90%; object-fit: contain; }
+.storefront .design-caption { padding: .45rem .55rem .6rem; }
+.storefront .design-caption strong { font: 700 .85rem/1.25 system-ui, -apple-system, sans-serif; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .storefront .merch-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 630px) {
+  .storefront .shop-hero { grid-template-columns: 1fr; gap: .2rem; min-height: 0; padding: 18px var(--space) 24px; text-align: left; }
+  .storefront .shop-hero-art { grid-column: 1; grid-row: 1; width: 125px; }
+  .storefront .shop-hero-copy { grid-column: 1; grid-row: 2; }
+  .storefront .shop-hero h1 { max-width: none; font-size: clamp(2.25rem, 8vw, 3rem); }
+  .storefront .shop-hero p { margin: .5rem 0 0; }
+  .storefront .collection { padding: 20px var(--space) 32px; }
+  .storefront .merch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .storefront .design-art { aspect-ratio: 1.55; }
+  .storefront .ordering-status { font-size: .75rem; }
+}
+
+.storefront .art-unavailable { padding: .75rem; text-align: center; font-size: .8rem; line-height: 1.3; color: #38544b; }

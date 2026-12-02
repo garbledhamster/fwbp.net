@@ -35,7 +35,7 @@ function photo(item) {
 }
 
 function add(item) {
-  return `<button type="button" class="add" data-add="${item.id}" aria-label="Add ${item.name} to preview cart">${icon("plus")}<span>Add to preview cart</span></button>`;
+  return `<button type="button" class="add" data-add="${item.id}" aria-label="Add to preview cart, ${item.name}">${icon("plus")}<span>Add to preview cart</span></button>`;
 }
 
 function product(item) {
@@ -127,14 +127,17 @@ shop.addEventListener("click", event => {
 
   if (addButton) {
     const id = addButton.dataset.add;
+    const item = products.get(id);
     const quantity = (cart.get(id) || 0) + 1;
     cart.set(id, quantity);
     updateCart();
-    cartStatus.textContent = `${products.get(id).name}. Quantity ${quantity} in cart.`;
+    cartStatus.textContent = `${item.name}. Quantity ${quantity} in cart.`;
     addButton.classList.add("added");
+    addButton.setAttribute("aria-label", `${item.name} added to preview cart`);
     addButton.innerHTML = `${icon("check")}<span>Added</span>`;
     setTimeout(() => {
       addButton.classList.remove("added");
+      addButton.setAttribute("aria-label", `Add to preview cart, ${item.name}`);
       addButton.innerHTML = `${icon("plus")}<span>Add to preview cart</span>`;
     }, 1000);
   } else if (pickButton) {

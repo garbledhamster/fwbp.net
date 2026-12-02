@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const root = process.argv[2] ?? fileURLToPath(new URL('./storefront/', import.meta.url));
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--allow-file-access-from-files'] });
+try {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.goto(pathToFileURL(`${root}/index.html`).href);
+  const bg = await page.locator('.collection').evaluate(el => getComputedStyle(el).backgroundColor);
+  assert.equal(bg, 'rgb(242, 234, 215)', 'the artwork shelf has the approved light surface');
+  assert.equal(await page.locator('.merch-grid .design-card').count(),16);
+  assert.equal(await page.locator('.merch-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),6,'six artwork cards fit across desktop');
+  assert.ok(await page.getByText('Ordering is closed.',{exact:true}).isVisible());
+  const cards = await page.locator('.design-card').evaluateAll(els => els.map(el => ({name: el.innerText.trim(), href: el.href})));
+  for (const card of cards) {
+    await page.goto(pathToFileURL(`${root}/index.html`).href);
+    await page.getByRole('link', {name: card.name, exact: true}).click();
+    assert.equal((await page.locator('#back-choice').innerText()).trim(), card.name, `${card.name} opens selected on the back`);
+  }
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({width, height: width === 1440 ? 900 : 844});
+    await page.goto(pathToFileURL(`${root}/index.html`).href);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px has no horizontal overflow`);
+    assert.equal(await page.locator('.design-art img').evaluateAll(imgs => imgs.every(img => { const a=img.parentElement.getBoundingClientRect(), b=img.getBoundingClientRect(); return b.top >= a.top - 1 && b.bottom <= a.bottom + 1 && b.left >= a.left - 1 && b.right <= a.right + 1; })), true, `${width}px artwork remains inside its frame`);
+    const link = page.locator('.design-card').first();
+    await link.focus();
+    assert.notEqual(await link.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'keyboard focus is visible');
+  }
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(pathToFileURL(`${root}/index.html`).href);
+  await page.evaluate(() => { document.body.style.zoom = '200%'; });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '200% zoom has no horizontal overflow');
+  await page.route('**/bryan-camera.webp', route => route.abort());
+  await page.goto(pathToFileURL(`${root}/index.html`).href);
+  const failed = page.getByRole('link', {name:'Underwater Camera'});
+  assert.ok(await failed.isVisible(), 'the unavailable image retains its named action');
+  assert.ok((await failed.getAttribute('href')).includes('underwater-camera'));
+  assert.ok(await failed.getByText('Artwork preview unavailable').isVisible(), 'missing artwork has a visible fallback');
+  console.log('Storefront checks passed: 16 design destinations, 1440/768/390/320 layouts, focus and missing image');
+} finally { await browser.close(); }

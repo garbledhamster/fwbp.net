@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shop.css?v=catalog-photos">
+<link rel="stylesheet" href="shop.css?v=tackle-counter-1">
 <style>
 /* Store shell, type, focus and actions come from shop.css. */
 .customizer { padding-block:clamp(1rem,3.5vw,2.75rem) clamp(2rem,5vw,4.5rem); }
@@ -42,6 +42,7 @@
 .choices { display:grid; gap:.7rem; margin:0 0 .85rem; }
 #artwork-fields[data-single=true] { grid-template-columns:minmax(0,1fr); }
 .figures { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.layout[data-single=true] .figures { grid-template-columns:minmax(0,1fr); max-width:26rem; }
 .scene { position:relative; aspect-ratio:1; border-radius:5px; overflow:hidden; }
 .print {
   position:absolute; left:var(--x); top:var(--y); width:var(--size); height:var(--size);
@@ -53,17 +54,35 @@
 .summary dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.2rem .7rem; margin:.55rem 0 .8rem; }
 .summary dt { font-weight:650; }
 .summary dd { margin:0; overflow-wrap:anywhere; }
-#notice:empty { display:none; }
+#notice:empty { margin:0; }
 .examples { border-top:1px solid var(--rule); padding-top:.8rem; margin-top:1.3rem; }
 .examples > summary { align-content:center; }
 .examples [role=tablist] { margin:.6rem 0; }
-#cart { padding:0; margin:.4rem 0 0; }
-#cart li { border-top:1px solid var(--rule); padding:.55rem 0; }
+#preview-cart { scroll-margin-block-start:.6rem; }
+#preview-cart:focus-visible { outline-offset:6px; }
+#cart:not(:empty) { display:grid; gap:.75rem; margin-top:1rem; }
+.cart-receipt {
+  padding:clamp(.75rem,2vw,1.1rem);
+  border:1px solid var(--rule);
+  border-radius:6px;
+  background:var(--panel);
+}
+.cart-receipt h3 { font-size:1.2rem; overflow-wrap:anywhere; }
+.cart-receipt .receipt-details { margin:.25rem 0 .55rem; }
+.cart-receipt dl {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+  gap:.2rem .75rem;
+  margin:0;
+}
+.cart-receipt dt, .cart-receipt dd { overflow-wrap:anywhere; }
+.cart-receipt dt { font-weight:650; }
+.cart-receipt dd { margin:0; }
+.cart-receipt .receipt-geometry { display:block; margin-top:.15rem; font-size:.9em; }
 .customizer [hidden] { display:none!important; }
 .customizer .mobile-preview-link { display:none; }
 @media(max-width:670px) {
   .layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"preview" "controls" "placement" "summary"; grid-template-rows:auto; }
-  .layout[data-single=true] { grid-template-areas:"preview" "controls" "summary"; }
   .layout > .preview { display:contents; }
   .preview-photo, .placement-guide {
     min-width:0; border:1px solid var(--rule); border-radius:8px;
@@ -114,6 +133,14 @@
 .product-photo-frame .scene { width:100%; height:100%; aspect-ratio:auto; background:white; }
 .photo-status { color:var(--blackwater); position:absolute; inset:auto 0 0; padding:1rem; margin:0; }
 .preview-note { font-size:.88rem; margin:0; }
+.preview-locations { display:flex; flex-wrap:wrap; gap:.5rem 1rem; padding:.65rem .75rem; margin:0 0 .65rem; border:1px solid var(--rule); border-radius:5px; background:var(--tent); }
+.preview-location { display:grid; gap:.15rem; min-width:0; }
+.preview-location-label { font-size:.75rem; font-weight:700; text-transform:uppercase; }
+.preview-location-value { display:flex; align-items:center; gap:.4rem; color:var(--lamp); font-weight:700; }
+.preview-location-value .decal-tile { width:28px; height:28px; }
+.preview-location-value .decal { width:26px; height:26px; }
+.preview-photo .mobile-preview-link { margin-top:.3rem; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .placement-guide { margin:0; display:grid; gap:.45rem; min-width:0; }
 .guide-scene { isolation:isolate; background:#e6e3d8; border:1px solid var(--rule); }
 .guide-area { position:absolute; left:var(--x); top:var(--y); width:var(--guide-width); height:var(--guide-height); transform:translate(-50%,-50%); border:1px dashed #657871; border-radius:4px; }
@@ -121,6 +148,16 @@
 .garment-guide.long-sleeve { clip-path:polygon(32% 2%, 42% 0, 50% 6%, 58% 0, 68% 2%, 80% 12%, 100% 85%, 88% 90%, 76% 48%, 76% 100%, 24% 100%, 24% 48%, 12% 90%, 0 85%, 20% 12%); }
 .garment-guide.zip::after { content:""; width:1px; background:#afb9ac; position:absolute; inset:7% auto 0 50%; }
 .guide-area.light-art { background:#5d7168; }
+[data-placement] { min-width:0; }
+[data-placement] .guide-area {
+  border-color:#f0d1a0; box-shadow:0 0 0 1px #1b352f; touch-action:auto;
+}
+[data-placement] .guide-area .print { touch-action:none; cursor:grab; }
+[data-placement] .guide-area .print:active { cursor:grabbing; }
+.placement-actions { display:grid; gap:.25rem; margin-top:.35rem; }
+.placement-directions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.25rem; }
+.placement-scale { display:grid; grid-template-columns:1fr 1fr 2fr; gap:.25rem; }
+.customizer .placement-actions button { min-width:0; padding:.25rem .15rem; font-size:.8rem; }
 .sticker-guide { display:grid; place-items:center; }
 .sticker-guide .guide-area:not(.light-art) { background:white; }
 .sticker-guide .print:not(.logo-print) { mix-blend-mode:normal; }
@@ -131,7 +168,8 @@
 .swatch[aria-pressed=true] span::after { content:"";position:absolute;inset:-4px;border:2px solid var(--tent);border-radius:50%; }
 .color-list { margin:.3rem 0; }
 .swatches { max-height:110px; overflow:auto; padding:3px; display:flex; flex-wrap:wrap; gap:5px; }
-.customizer .swatch { width:44px; padding:5px; display:grid; place-items:center; }
+.customizer .swatch { width:44px; min-height:44px; padding:5px; display:grid; place-items:center; border:1px solid var(--rule); border-radius:5px; background:var(--tent); cursor:pointer; }
+.customizer .swatch[aria-pressed=true] { background:var(--lamp); border-color:var(--lamp); }
 .swatch span { display:block; width:24px; height:24px; border:1px solid #a1b2aa; border-radius:50%; }
 
 
@@ -167,16 +205,20 @@
 <section class="preview" aria-labelledby="preview-title">
   <div class="preview-photo" id="merch-preview">
     <h2 id="preview-title">Product preview</h2>
+    <div class="preview-locations" id="preview-locations" aria-label="Chosen artwork locations"></div>
     <figure class="product-photo">
       <div id="product-photo" class="product-photo-frame"></div>
       <figcaption id="product-photo-caption"></figcaption>
     </figure>
     <p id="photo-note" class="preview-note muted" hidden>Artwork location is approximate. A Printful proof is needed to verify exact scale and alignment.</p>
+    <p id="catalog-photo-note" class="preview-note muted">Catalog photo · artwork not shown</p>
+    <a class="mobile-preview-link" id="photo-placement-link" href="#placement-guide">See the placement guide</a>
   </div>
   <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
     <h2 id="placement-title">Placement guide</h2>
+    <p class="preview-note muted">Drag the artwork or use the arrow and size buttons.</p>
     <div id="figures" class="figures" aria-label="Artwork placement"></div>
-    <p id="placement-note" class="preview-note muted">The guide shows the intended print locations. A Printful proof is needed to verify exact scale and alignment.</p>
+    <p id="placement-note" class="preview-note muted">The guide is approximate. A Printful proof is needed to verify exact scale and alignment.</p>
   </section>
 </section>
 <section class="controls" aria-labelledby="options-title">
@@ -185,7 +227,7 @@
   <label id="model-field">Style <select id="model"></select></label>
   <label class="size-field">Size <select id="size"></select></label>
   <label class="color-list">Product color <select id="product-color"></select></label>
-  <div class="swatches" id="swatches" role="group" aria-label="Product colors"></div>
+  <div class="swatches" id="swatches" aria-hidden="true"></div>
   <p class="catalog-note muted" id="catalog-note"></p>
 </div>
 <h2 id="choices-title">Choose artwork</h2>
@@ -206,6 +248,7 @@
     </details>
   </div>
 </div>
+<p class="visually-hidden" id="picker-status" role="status" aria-live="polite"></p>
 <label id="mug-scale-field" hidden>Artwork size <select id="mug-scale"><option>Small</option><option>Medium</option><option>Large</option></select></label>
 <button id="swap" type="button">Swap front and back</button>
 <div class="preview-links">
@@ -217,7 +260,7 @@
 <h2 id="summary-title">Your item</h2>
 <dl id="summary"></dl>
 <button id="add" class="button" type="button">Add to preview cart</button>
-<p id="notice" role="status"></p>
+<p id="notice" role="status" aria-atomic="true"></p>
 </section>
 </div>
 <details class="examples">
@@ -229,10 +272,11 @@
 </div>
 <div id="example-panel" role="tabpanel" aria-labelledby="example-two"><p id="example-copy"></p><div class="buttons" id="steps"></div></div>
 </details>
-<section class="examples" id="preview-cart" aria-labelledby="cart-title">
+<section class="examples" id="preview-cart" aria-labelledby="cart-title" tabindex="-1">
 <h2 id="cart-title">Preview cart</h2>
-<p class="muted">Ordering is closed.</p>
-<p id="cart-empty">Your cart is empty.</p><ul id="cart"></ul>
+<p class="muted">Ordering is closed. Reloading clears your preview cart.</p>
+<p id="cart-empty">Your cart is empty.</p>
+<ol id="cart" role="list"></ol>
 </section>
 </main>
   <footer class="site-footer">
@@ -297,14 +341,29 @@ function activeArtwork(state, slot) {
 const mugScales = {Small:.65, Medium:.82, Large:1};
 const defaults = {product:"tee",model:108,color:"White",size:"M",primary:"",secondary:"",primarySide:"back",primaryInk:"Black",secondaryInk:"Black",embroideryArt:null,thread:"Black",mugScale:"Medium"};
 const settings = {allowRepeats:true, allowBlank:false};
-const initial = () => ({...defaults,cart:[]});
+const initial = () => ({...defaults,artworkGeometry:{},cart:[]});
+const defaultGeometry = { x:50, y:50, size:70 };
+function defaultPlacement(state) {
+  return state.product === "mug"
+    ? {...defaultGeometry,size:mugScales[state.mugScale]*100}
+    : defaultGeometry;
+}
+const previewGeometry = (state, slot) => state.artworkGeometry[state.product]?.[slot] ?? defaultPlacement(state);
+
+function boundedGeometry({x, y, size}) {
+  const clamp = (value, lower, upper) => Math.round(Math.max(lower,Math.min(upper,value))*10)/10;
+  const scale = clamp(size,20,100);
+  const half = scale/2;
+  return {x:clamp(x,half,100-half),y:clamp(y,half,100-half),size:scale};
+}
 function printAt(state,label,slot) {
   const art = activeArtwork(state, slot);
+  const geometry = art ? {...previewGeometry(state,slot)} : null;
   if (isEmbroidery(state)) return {
-    label, art, ink:null, technique:"Flat embroidery", placement:"embroidery_front",
+    label, art, geometry, ink:null, technique:"Flat embroidery", placement:"embroidery_front",
     thread:art ? state.thread : null, threadNumber:art ? threadColors[state.thread][0] : null
   };
-  return {label,art,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
+  return {label,art,geometry,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
 }
 function printLocations(state) {
   const product = products[state.product];
@@ -344,7 +403,19 @@ function change(state, action) {
     case "color": return chooseVariant(state,state.product,state.model,action.value);
     case "ink": return isEmbroidery(state)
       ? {...state,thread:action.value} : {...state,[action.slot+"Ink"]:action.value};
-    case "mug-scale": return {...state,mugScale:action.value};
+    case "mug-scale": {
+      const selection = {...state,mugScale:action.value};
+      const value = {...previewGeometry(state,"primary"),size:defaultPlacement(selection).size};
+      return change(selection,{type:"geometry",slot:"primary",value});
+    }
+    case "geometry": {
+      const artworkGeometry = {...state.artworkGeometry};
+      artworkGeometry[state.product] = {
+        ...artworkGeometry[state.product],
+        [action.slot]:boundedGeometry(action.value)
+      };
+      return {...state,artworkGeometry};
+    }
     case "size": return {...state,size:action.value};
     case "art": {
       if (isEmbroidery(state)) return action.value && !artwork[action.value]?.logo
@@ -430,6 +501,7 @@ const artworkFields = ["front", "back"].map((side, index) => {
     button.onclick = () => {
       menu.open = false;
       run({type:"art",slot:currentSlot(),value:key});
+      $("picker-status").textContent = label.textContent + ": " + artName(key) + " selected.";
       trigger.focus();
     };
     row.append(button);
@@ -472,8 +544,57 @@ const examples = {
 };
 let state=initial();
 function run(action) {
+  const previousCount = state.cart.length;
   state=action.type==="clear"?{...state,primary:"",secondary:""}:change(state,action);
-  render(action.type==="add"?"Added to the preview cart.":"");
+  render();
+  if (state.cart.length > previousCount) appendCartReceipt(state.cart.at(-1));
+  if (action.type === "swap") $("picker-status").textContent = "Front and back artwork swapped.";
+}
+
+function percentLabel(value) {
+  return Math.round(value * 10) / 10 + "%";
+}
+
+function appendCartReceipt(item) {
+  const productName = products[item.product].name;
+  const receipt = document.createElement("li");
+  receipt.className = "cart-receipt";
+
+  const heading = document.createElement("h3");
+  heading.textContent = productName;
+  const details = document.createElement("p");
+  details.className = "receipt-details muted";
+  const variantDetails = [catalog[item.model].name, item.color, item.size];
+  if (item.mugScale) variantDetails.push(item.mugScale + " artwork");
+  details.textContent = variantDetails.filter(Boolean).join(" · ");
+
+  const placements = document.createElement("dl");
+  for (const print of item.prints) {
+    const location = document.createElement("dt");
+    location.textContent = print.label;
+    const art = document.createElement("dd");
+    art.textContent = [printName(print), print.technique].filter(Boolean).join(" · ");
+    if (print.art && print.geometry) {
+      const { x, y, size } = print.geometry;
+      const dimensions = document.createElement("small");
+      dimensions.className = "receipt-geometry muted";
+      dimensions.textContent = "Center " + percentLabel(x) + " from left, " + percentLabel(y)
+        + " from top · Size " + percentLabel(size) + " of box";
+      art.append(dimensions);
+    }
+    placements.append(location, art);
+  }
+
+  receipt.append(heading, details, placements);
+  $("cart").append(receipt);
+  $("cart-empty").hidden = true;
+  $("cart-count").textContent = state.cart.length;
+
+  const designNames = item.prints.filter(print => print.art).map(print => artName(print.art));
+  const designs = [...new Set(designNames)].join(" and ");
+  const countLabel = state.cart.length === 1 ? "1 item" : state.cart.length + " items";
+  $("notice").textContent = "Added to the preview cart. " + designs
+    + " on " + productName + ". " + countLabel + " in the cart.";
 }
 // Coordinates for the labeled placement guides. Printful photos are kept separate
 // when their camera angle or the missing reverse view would misrepresent placement.
@@ -517,24 +638,117 @@ function guideScene(className, x, y, width, height) {
   scene.append(area);
   return scene;
 }
-function garmentFigure(print, front) {
-  const [x,y,size] = front ? [63,33,16] : [50,45,45];
+function placementFigure(print, index, garment) {
+  const front = index === 0;
+  const [x,y,size] = garment ? front ? [63,33,16] : [50,45,45] : [50,50,62];
+  const wideSticker = state.product === "sticker" && state.size.startsWith("15");
   const figure = document.createElement("figure");
-  const scene = guideScene("", x, y, size, size);
-  const garment = document.createElement("span");
-  garment.className = "garment-guide";
-  if (state.product !== "tee") garment.classList.add("long-sleeve");
-  if (front && state.product === "hoodie") garment.classList.add("zip");
-  scene.prepend(garment);
-  const mark = artworkMark(print,x,y,size);
-  if (mark) {
-    if (mark.classList.contains("light-art")) scene.querySelector(".guide-area").classList.add("light-art");
-    scene.append(mark);
+  figure.dataset.placement = print.label;
+  const scene = guideScene("",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size);
+  if (garment) {
+    const silhouette = document.createElement("span");
+    silhouette.className = "garment-guide";
+    silhouette.style.backgroundColor = catalog[state.model].colors[state.color].hex;
+    if (state.product !== "tee") silhouette.classList.add("long-sleeve");
+    if (front && state.product === "hoodie") silhouette.classList.add("zip");
+    scene.prepend(silhouette);
   }
   const caption = document.createElement("figcaption");
-  caption.textContent = front ? "Front · left chest" : "Back · centered";
+  caption.textContent = garment ? front ? "Front · left chest" : "Back print area" : print.label;
   figure.append(scene,caption);
+  if (!print.art) return figure;
+
+  const slot = printLocations(state)[index].slot;
+  let geometry = print.geometry;
+  const mark = artworkMark(print,geometry.x,geometry.y,geometry.size);
+  mark.draggable = false;
+  const area = scene.querySelector(".guide-area");
+  area.classList.toggle("light-art",mark.classList.contains("light-art"));
+  area.append(mark);
+  const controls = document.createElement("div");
+  controls.className = "placement-actions";
+  controls.setAttribute("role","group");
+  controls.setAttribute("aria-label",print.label+" artwork placement");
+  const directions = document.createElement("div");
+  directions.className = "placement-directions";
+  const scale = document.createElement("div");
+  scale.className = "placement-scale";
+  controls.append(directions,scale);
+  const status = document.createElement("span");
+  status.className = "visually-hidden";
+  status.setAttribute("role","status");
+  figure.append(controls,status);
+
+  function update(next, announce) {
+    state = change(state,{type:"geometry",slot,value:next});
+    geometry = previewGeometry(state,slot);
+    for (const [key,value] of Object.entries(geometry)) mark.style.setProperty("--"+key,value+"%");
+    if (!garment && state.product !== "sticker") refreshPhotoArtwork();
+    if (announce) status.textContent = "Center "+geometry.x+"% from left, "+geometry.y
+      +"% from top. Size "+geometry.size+"%.";
+  }
+  const controlsToBuild = [
+    ["←","Move "+print.label+" artwork left",{x:-5}],
+    ["↑","Move "+print.label+" artwork up",{y:-5}],
+    ["↓","Move "+print.label+" artwork down",{y:5}],
+    ["→","Move "+print.label+" artwork right",{x:5}],
+    ["−","Shrink "+print.label+" artwork",{size:-5}],
+    ["+","Enlarge "+print.label+" artwork",{size:5}],
+    ["Reset","Reset "+print.label+" artwork",null]
+  ];
+  for (const [label,name,delta] of controlsToBuild) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-label",name);
+    button.title = name;
+    button.addEventListener("click",() => {
+      if (!delta) {
+        update(defaultPlacement(state),true);
+        return;
+      }
+      const next = {...geometry};
+      for (const [key,value] of Object.entries(delta)) next[key] += value;
+      update(next,true);
+    });
+    const group = delta && (delta.x || delta.y) ? directions : scale;
+    group.append(button);
+  }
+  let drag;
+  mark.addEventListener("pointerdown",event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const {width,height} = area.getBoundingClientRect();
+    if (!width || !height) return;
+    drag = {id:event.pointerId,x:event.clientX,y:event.clientY,width,height,geometry};
+    mark.setPointerCapture(event.pointerId);
+  });
+  mark.addEventListener("pointermove",event => {
+    if (drag?.id !== event.pointerId) return;
+    update({
+      x:drag.geometry.x+(event.clientX-drag.x)*100/drag.width,
+      y:drag.geometry.y+(event.clientY-drag.y)*100/drag.height,
+      size:geometry.size
+    },false);
+  });
+  for (const event of ["pointerup","pointercancel","lostpointercapture"]) {
+    mark.addEventListener(event,() => { drag = null; });
+  }
   return figure;
+}
+function refreshPhotoArtwork() {
+  const scene = $("product-photo").querySelector(".scene");
+  const image = scene?.querySelector("img.catalog-photo");
+  if (!image || image.hidden) return;
+  const print = positions(state)[0];
+  scene.querySelector(".print")?.remove();
+  if (!print.geometry) return;
+  const box = frontGuides[variant(state)] ?? frontGuides[state.model];
+  if (!box) return;
+  const [x,y,extent] = box;
+  const mark = artworkMark(print,x+(print.geometry.x-50)*extent/100,
+    y+(print.geometry.y-50)*extent/100,extent*print.geometry.size/100);
+  mark.hidden = !image.complete || !image.naturalWidth;
+  scene.append(mark);
 }
 function renderPhotos(product, prints) {
   const model = catalog[state.model];
@@ -544,7 +758,22 @@ function renderPhotos(product, prints) {
   const caption = $("product-photo-caption");
   const garment = Boolean(product.back);
   const sticker = state.product === "sticker";
-  $("placement-guide").hidden = !garment;
+  $("placement-guide").hidden = false;
+  $("photo-placement-link").hidden = false;
+  $("catalog-photo-note").hidden = !garment;
+  $("preview-locations").replaceChildren(...prints.map(print => {
+    const entry = document.createElement("div");
+    entry.className = "preview-location";
+    const heading = document.createElement("span");
+    heading.className = "preview-location-label";
+    heading.textContent = print.label;
+    const value = document.createElement("span");
+    value.className = "preview-location-value";
+    if (print.art) value.append(decal(print.art, print.thread || print.ink, print.thread ? threadColors[print.thread][1] : inkColors[print.ink]));
+    value.append(document.createTextNode(printName(print)));
+    entry.append(heading,value);
+    return entry;
+  }));
   $("photo-note").hidden = garment || sticker || !prints[0].art;
   selectedPhoto.classList.toggle("catalog-only", garment);
   caption.textContent = sticker ? "Kiss-cut sticker · " + state.size
@@ -552,11 +781,7 @@ function renderPhotos(product, prints) {
   if (sticker) {
     const wide = state.size.startsWith("15");
     const scene = guideScene("sticker-guide",50,50,80,wide ? 20 : 80);
-    const mark = artworkMark(prints[0],50,50,wide ? 20 : 72);
-    if (mark) {
-      if (mark.classList.contains("light-art")) scene.querySelector(".guide-area").classList.add("light-art");
-      scene.append(mark);
-    }
+    // The drawing shows the base sticker shape. Its adjustable artwork is below.
     selectedPhoto.replaceChildren(scene);
     caption.textContent += " · artwork area guide";
   } else {
@@ -588,19 +813,9 @@ function renderPhotos(product, prints) {
       selectedPhoto.replaceChildren(scene);
     }
     image.alt = model.title + " in " + state.color + ", " + state.size;
-    scene.querySelector(".print")?.remove();
-    if (!garment && !image.hidden) {
-      const [x,y,size] = frontGuides[variantId] ?? frontGuides[state.model];
-      const mark = artworkMark(prints[0],x,y,state.product === "mug" ? size*mugScales[state.mugScale] : size);
-      if (mark) {
-        mark.hidden = !image.complete || !image.naturalWidth;
-        scene.append(mark);
-      }
-    }
+    if (!garment) refreshPhotoArtwork();
   }
-  if (garment) {
-    $("figures").replaceChildren(garmentFigure(prints[0],true),garmentFigure(prints[1],false));
-  }
+  $("figures").replaceChildren(...prints.map((print,index)=>placementFigure(print,index,garment)));
 }
 const printName = print => artName(print.art)
   + (print.thread ? " (" + print.thread + " thread)" : print.ink ? " (" + print.ink + ")" : "");
@@ -620,11 +835,9 @@ function renderVariants() {
     swatches.dataset.model = state.model;
     $("product-color").replaceChildren(...Object.keys(product.colors).map(name=>new Option(name,name)));
     swatches.replaceChildren(...Object.entries(product.colors).map(([name,color]) => {
-      const button = document.createElement("button");
-      button.type = "button";
+      const button = document.createElement("span");
       button.className = "swatch";
       button.dataset.color = name;
-      button.setAttribute("aria-label",name);
       button.title = name;
       const chip = document.createElement("span");
       chip.style.background = color.hex2 ? `linear-gradient(135deg,${color.hex} 50%,${color.hex2} 50%)` : color.hex;
@@ -648,7 +861,7 @@ function renderVariants() {
     ? "Choose a logo for flat embroidery. Check the center seam on a Printful proof."
     : "Choose a logo for flat embroidery. Check stitch detail on a Printful proof.";
 }
-function render(notice="") {
+function render() {
   const product=products[state.product], apparel=product.back;
   const locations = printLocations(state);
   const prints = positions(state, locations);
@@ -657,7 +870,7 @@ function render(notice="") {
   productPicker.value = state.product;
   $("customizer-layout").dataset.single = String(!apparel);
   $("artwork-fields").dataset.single = String(!apparel);
-  $("placement-link").hidden = !apparel;
+  $("placement-link").hidden = false;
   $("back-field").hidden = !apparel;
   if (!apparel) $("back").open = false;
   locations.forEach(({label: location, slot}, index) => {
@@ -692,12 +905,7 @@ function render(notice="") {
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;return [dt,dd];
   }));
   $("add").disabled=!canAdd(state);
-  $("notice").textContent=notice || (!canAdd(state)?"Choose at least one design to add this item.":"");
-  $("cart-count").textContent=state.cart.length;
-  $("cart-empty").hidden=state.cart.length>0;
-  $("cart").replaceChildren(...state.cart.map(item=>{
-    const li=document.createElement("li");li.textContent=products[item.product].name+" · "+(models[item.product].length>1?catalog[item.model].name+" · ":"")+item.color+" · "+item.size+" · "+(item.mugScale?item.mugScale+" artwork · ":"")+item.prints.map(p=>p.label+(p.technique?" ("+p.technique+")":"")+" — "+printName(p)).join(" · ");return li;
-  }));
+  $("notice").textContent = canAdd(state) ? "" : "Choose at least one design to add this item.";
 }
 const tabs=[...document.querySelectorAll("[data-example]")];
 function chooseExample(tab,reset=true){
