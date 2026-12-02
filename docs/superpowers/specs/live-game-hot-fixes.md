@@ -295,7 +295,7 @@ Joe said, “i like the press and hold for cut depth and pressure, but it doesn'
 
 ### Out of Scope
 
-The v67 hot fix covers the requested control removal and the resulting layout. P1, P2 and P3 are design proposals. They have no implementation ticket, deployment, or playtest result.
+The v67 hot fix covers the requested control removal and the resulting layout. At v67, P1, P2 and P3 were design proposals. The approved build and its evidence follow.
 
 ### Further Notes
 
@@ -324,6 +324,8 @@ Joe replied “I like it” and asked to build the Roundtable’s feedback-first
 **Build checks · [#71](https://github.com/garbledhamster/fwbp.net/issues/71).** Run the same hole and auger through the live tap, half-hold, full hold and breakthrough. Check a canceled press, repeat input, release after a completed hold, assistance, Back, touch, keyboard and assistive activation. Check compact portrait and landscape, mute and audio unavailable, OS and in-game reduced motion, and saved credit without duplicates. Verify the splash is visible before automatic entry and the sound can stop on short release and close. Compare the prior build and the new one with an actual player as a separate follow-up.
 
 **Roundtable.** Reused independent Ask Schell, Input and Audiovisual Feedback, and Builder Debt & Fact-Checking seats with the non-voting Ask de Bono facilitator. Deep Thinking considered state-driven one-shots and bounded pose changes, a continuous motor and particle loop, and prerecorded sounds or a new pressure mechanic. The approved state-driven approach reuses the native dialog, portrait/landscape layouts and existing Game sound. The other approaches would add audio lifecycle, asset or timing complexity. Schell flagged the previous short payoff and the need for persistent contact on hold. Feedback flagged stale unlock and one-shot interruptions. Debt flagged counting a canceled press, midpoint audio duplication and foreground timing. Their independent notes and closing votes inform B1–B3.
+
+**v68 release.** [Game 1.0 v68](https://fwbp.net/v68/play/) went live at `828686834a4786ba43525d55c7fea98291e32602`. The public Chromium route passed repeat chip bursts, canceled input, early audio stop, the visible 420 ms payoff, both phone orientations, Game sound off, reduced motion, assistance, saved credit and reload. An iPhone-sized WebKit run with Web Audio unavailable reached fishing in 3.36 seconds. 81 rule tests and the tutorial sound regression passed. Root and numbered runtime and CSS matched. The matched human playtest remains open. [Pages deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46802460235).
 
 ## Further Notes
 
