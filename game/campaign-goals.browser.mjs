@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -120,7 +120,7 @@ async function buyPermit(qa, id, area) {
 async function drillSelected(qa, map) {
   const { page, press, tray } = qa;
   await press(map.locator('[data-map-drill]'), 'Enter');
-  await press(page.locator('[data-drill-skip]'), 'Enter');
+  await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
   await tray.locator('[data-fishing-goal]').waitFor();
 }

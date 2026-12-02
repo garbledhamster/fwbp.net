@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -119,7 +119,7 @@ await withBrowser(async browser => {
   const beforeEnd = (await profileCommand(page, open('E4', third.id))).profile;
   await press(page.locator('[data-map-cell="A3"]'), 'Enter');
   await press(page.locator('[data-map-drill]'), 'Enter');
-  await press(page.locator('[data-drill-skip]'), 'Enter');
+  await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
   await press(tray.locator('[data-open-map]'), 'Enter');
   await page.locator('.fishing-map[open]').waitFor();
@@ -139,7 +139,7 @@ await withBrowser(async browser => {
   await press(recap.locator('[data-recap-next]'), 'Enter');
   assert.match(await page.locator('.fishing-map[open] [data-map-allowance]').textContent(), /2 of 2 new holes/);
   await press(page.locator('[data-map-drill]'), 'Enter');
-  await press(page.locator('[data-drill-skip]'), 'Enter');
+  await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
   await page.clock.fastForward(20 * 60 * 1000);
   assert.match(await tray.locator('.fishing-action').textContent(), /Day Recap/);

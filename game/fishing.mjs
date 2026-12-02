@@ -1,4 +1,4 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=auger';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=no-drill-skip';
 import { createTutorialAudio } from './tutorial-audio.mjs';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=dev-mode';
@@ -3773,7 +3773,7 @@ function renderCampaignSkills(message = '') {
         <div class="fishing-rank-track"><meter min="0" max="${cap}" value="${rank}" aria-label="${name} rank"></meter></div>
         <p>${rankBenefit[id]}</p><p>${skillPractice[id]}</p>
         <button type="button" data-technique="${id}" aria-label="Add one rank to ${name}" ${!canSpend || capped || !progress.points ? 'disabled' : ''}>${capped ? 'Maximum rank' : '+1 rank'}</button></article>`;
-    }).join('')}<article data-drilling-skill><h3>Drilling</h3><p>${drilling.holes} ${drilling.holes === 1 ? 'hole' : 'holes'} drilled without skipping</p>
+    }).join('')}<article data-drilling-skill><h3>Drilling</h3><p>${drilling.holes} ${drilling.holes === 1 ? 'hole' : 'holes'} fully drilled</p>
     ${drilling.next ? `<div class="fishing-rank-track"><meter min="0" max="${drilling.next}" value="${drilling.holes}" aria-label="Drilling practice"></meter></div>
       <p>${drilling.next - drilling.holes} to the next milestone.</p>` : '<p>All drilling milestones reached.</p>'}
     <p>${drilling.allowance} new holes per day, starting with your next fishing day.</p>

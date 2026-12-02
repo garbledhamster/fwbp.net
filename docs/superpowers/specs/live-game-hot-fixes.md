@@ -249,6 +249,66 @@ Implementation tickets [#68 · drilling and animation](https://github.com/garble
 
 **v66 release.** The [numbered build](https://fwbp.net/v66/play/) was published at `75e598a6ee2fff15189ae1914271f9e7313df47f`. The normal public Play route in Chromium verified touch holds, cancellation, both shop upgrades, three full drills earning the next day’s extra slot, saved reload, and one credit for two concurrent claims. WebKit at an iPhone viewport completed the hand-auger path in 3.1 seconds. Root and archived runtime and sprite bytes matched the release. The 81 unit tests passed. [Pages deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46780633895).
 
+## Remove Skip from the drilling dialog · December 1
+
+<!-- kal:section
+Choose Campaign and select a new spot. Work the auger with taps and pressure holds. The drilling screen has one main action and a route back to the map. Returning to a hole you already opened still takes you straight to fishing.
+-->
+
+Joe asked to remove **Skip drilling** and said the current press and hold, cut depth, and pressure should stay. This supersedes the Skip control in the v66 drilling section. Keep touch and keyboard operation, Back to map, existing-hole revisits, nine-second deadline help and the current practice-credit rules. The assist can still open a hole if the player remains active at the deadline. Only completing all three passes earns practice.
+
+**Implementation [#70](https://github.com/garbledhamster/fwbp.net/issues/70).** From public Play, open a new Campaign hole. The drill dialog has no Skip button or handler, and the remaining action spans the console width beneath both gauges at portrait and short-landscape sizes. Back spends no hole. Finish using tap and hold, earn one practice credit, and revisit without drilling again. Use a separate case to verify deadline help still opens the hole without awarding practice.
+
+## Make the auger feel like it bites · Roundtable
+
+<!-- kal:section
+Think about the last pressure hold. The gauge fills, the ice gives, and your line can go down. The Roundtable would make that moment easier to feel, beginning with the exact instant you press. It would compare two versions of the same hole before adding a timing rule.
+-->
+
+### Problem Statement
+
+Joe said, “i like the press and hold for cut depth and pressure, but it doesn't feel actio packed”. He asked for an agent Roundtable and specifically requested Ask Schell. The existing drill moves and sprays chips while pressed, but we have no player evidence yet about which feedback is missed or why it feels flat.
+
+### Solution
+
+**P1 · Recommended for a prototype.** Make the bit visibly bite on press. Give each clearing tap a quick chip kick at the hole. As pressure builds, show stronger resistance on the ice and optionally add a cutting sound that respects the game’s sound setting. Make the final breakthrough visibly distinct from an ordinary pass. Preserve the current inputs, hold times, auger benefits and nine-second limit. At reduced motion use distinct engaged and breakthrough poses. With sound off, pressure and success are still readable in the scene.
+
+**P2 · Secondary adjustment.** If an A/B shows players miss the payoff before the screen switches, begin it earlier or carry a short cue into the transition. Compare the current 220 ms exit before extending the handoff to fishing. A closer framing can also help if players keep watching the console and miss what happens at the hole.
+
+**P3 · Later experiment.** Consider a wide pressure sweet spot with an optional reward and forgiving recovery if players want more timing skill after trying P1. Random hazards, combos and changes to deadline help require their own design decision.
+
+### User Stories
+
+1. **DR-RT-S1 · Proposed.** When tapping and holding the auger, I can see it contact the ice and feel each action change the cut. See P1 and test T1.
+2. **DR-RT-S2 · Proposed.** When the cut breaks through, I can tell the ice gave way even on a short brushless hold, with sound off or reduced motion active. See P1, P2 and tests T1–T2.
+
+### Implementation Decisions
+
+- **D1 · Confirmed.** Joe approved removing the explicit Skip control and keeping press-and-hold pressure and depth. The hot fix retains the nine-second help, which can open the hole and does not grant practice, even with no completed passes. See implementation [#70](https://github.com/garbledhamster/fwbp.net/issues/70).
+- **D2 · Recommended.** Prototype feedback driven by the existing gauge. Stronger visual or audio resistance changes what players perceive and leaves the actual pressure durations and outcomes intact.
+- **D3 · Open.** Would a forgiving sweet spot make repeated holes more interesting? The seats abstained from choosing a timing rule without a first comparison. Joe has requested brainstorming and has not approved a new rule.
+
+### Testing Decisions
+
+- **T1 · Proposed A/B.** Start with the same save, new hole and equipped auger. Reset to that saved setup before each trial. Have players drill three times in each build, alternating which build comes first. Ask which felt more engaging and what action caused the breakthrough. Record time to fishing, missed or repeated inputs, whether the final cue was noticed, and how often assistance fired. Revise the feedback if players miss the cue or the new build makes inputs less clear.
+- **T2 · Proposed control check.** Repeat with brushless, touch and keyboard, then check mute, reduced motion and assistive activation. Preserve normal completion and save retries so the prototype cannot spend an extra slot or award an extra credit.
+
+### Out of Scope
+
+The v67 hot fix covers the requested control removal and the resulting layout. P1, P2 and P3 are design proposals. They have no implementation ticket, deployment, or playtest result.
+
+### Further Notes
+
+**Setup.** Brainstorm on the v66 drilling feel, alongside an independently authorized control fix. Joe selected independent agents by asking for agents and named Schell. The facilitator filled the other two seats with input and feedback plus Builder Debt & Fact-Checking. Three native GPT-6.1 Terra High voting seats. The main assistant used Ask de Bono as the non-voting facilitator. No separate chats were opened.
+
+| Seat | Independent contribution and source | Closing vote |
+| --- | --- | --- |
+| Ask Schell | “I’m muscling through ice and suddenly break through.” Observed the existing tap/hold passes and proposed bite/pressure/breakthrough first, rhythmic clearing second, and a forgiving pressure window third. The checklist-tap diagnosis is a hypothesis. | D1 yes, P1–P2 yes as feedback, P3 defer. The quick exit deserves a comparison before adding delay. |
+| Input and audiovisual feedback | Measured source holds of 440/560/660 ms before auger scaling and a 220 ms progression to exit. Reported the scene reads calm and distant. Proposed immediate contact, per-tap chips, distinct pass payoff, then optional closer framing. | D1 yes, P1–P2 yes as feedback, P3 defer. The first check is the same finger or key producing a visible engaged pose, with static alternatives in reduced motion. |
+| Builder Debt & Fact-Checking | Traced deadline help, automatic finish, new-hole-only credit and revisit behavior in `drilling.mjs`, `drilling-dialog.mjs` and `profile.mjs`. Warned that current help can open a hole without a completed pass and that mandatory precision can create an access burden. Ranked visible resistance and payoff ahead of timing and scoring. | D1 yes, P1–P2 yes with unchanged durations and outcomes, P3 defer. Assistance and credit need explicit disclosure. |
+
+**Closing Blue.** The challenge about short brushless holds (238–356 ms) and the 220 ms exit shaped T1/P2. The challenge about “pressure-linked resistance” clarified D2 as presentation and kept the rules intact. The release and all three proposal dispositions were voted on. The unresolved question after the prototype is whether players want a timing decision or whether clearer feedback is enough. The current evidence is Joe’s report and the source. No first-player result was inferred.
+
 ## Further Notes
 
 <!-- kal:section

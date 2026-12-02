@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   const qa = await practicePage(browser);
@@ -61,10 +61,8 @@ await withBrowser(async browser => {
     assert.equal(await askBryan.evaluate(button => button === document.activeElement), true);
 
     await press(drillButton, 'Enter');
-    const skipDrilling = page.locator('.fishing-drill [data-drill-skip]');
-    await skipDrilling.waitFor();
     await page.evaluate(() => { Math.random = () => .05; });
-    await press(skipDrilling, 'Enter');
+    await finishDrilling(page);
     await tray.locator('[data-exit]:enabled').waitFor();
     const opened = (await save()).day;
     const roster = opened.rosters[spotId];

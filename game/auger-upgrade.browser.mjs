@@ -70,9 +70,12 @@ await withBrowser(async browser => {
         return box.left >= bounds.left && box.right <= bounds.right && box.top >= bounds.top && box.bottom <= bounds.bottom;
       };
       return { scrolls: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
-        controlsVisible: [...el.querySelectorAll('button, .drill-gauges')].every(contains) };
+        controlsVisible: [...el.querySelectorAll('button, .drill-gauges')].every(contains),
+        actions: el.querySelectorAll('button').length,
+        fullWidth: Math.abs(el.querySelector('[data-drill-turn]').getBoundingClientRect().width -
+          el.querySelector('.drill-gauges').getBoundingClientRect().width) < 2 };
     });
-    assert.deepEqual(layout, { scrolls: false, controlsVisible: true });
+    assert.deepEqual(layout, { scrolls: false, controlsVisible: true, actions: 2, fullWidth: true });
   }
   async function manual(auger, depth, shot) {
     for (const [i, pass] of drillPasses(auger, depth).entries()) {
@@ -178,7 +181,7 @@ await withBrowser(async browser => {
   if (publicPlay) await page.waitForURL(/play=1/);
   await start();
   await press(picker.getByRole('button', { name: 'Angler Skills', exact: true }));
-  await page.locator('[data-drilling-skill]').getByText('4 holes drilled without skipping').waitFor();
+  await page.locator('[data-drilling-skill]').getByText('4 holes fully drilled').waitFor();
   saved = await profileCommand(page);
   assert.equal(saved.equipped.auger, brushless.id);
   assert.deepEqual(qa.errors, []);

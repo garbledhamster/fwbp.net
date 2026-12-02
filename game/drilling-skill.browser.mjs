@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs?v=auger');
@@ -39,7 +39,7 @@ await withBrowser(async browser => {
     await press(cell(id), 'Enter');
     await press(open, 'Enter');
     if (newHole) {
-      await press(drill.locator('[data-drill-skip]'), 'Enter');
+      await finishDrilling(page);
       await drill.waitFor({ state: 'hidden' });
     } else await map.waitFor({ state: 'hidden' });
     await tray.locator('[data-exit]:enabled').waitFor();
@@ -118,7 +118,7 @@ await withBrowser(async browser => {
   await press(cell('C1'), 'Enter');
   assert.match(await map.locator('[data-map-permit]').textContent(), /Owned/);
   await press(open, 'Enter');
-  await press(drill.locator('[data-drill-skip]'), 'Enter');
+  await finishDrilling(page);
   await map.waitFor();
   assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), ['B1', 'A3', 'E4']);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);

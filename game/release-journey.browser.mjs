@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function checkTutorial(browser, input) {
   const mobile = input === 'touch' || input === 'landscape';
@@ -136,7 +136,7 @@ async function checkTutorial(browser, input) {
   assert.deepEqual(after.day.opened, [], 'a fresh Campaign begins without opening a hole');
   assert.deepEqual(after.awards, {}, 'the tutorial does not award a Campaign catch');
   await press(map.locator('[data-map-drill]'), 'Enter');
-  await press(page.locator('[data-drill-skip]'), 'Enter');
+  await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
   await press(tray.locator('[data-lure="jig"]'), 'Enter');
   // The helper controls RNG and aligns the lure; Campaign input here uses keyboard.

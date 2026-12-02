@@ -1,4 +1,4 @@
-import { createDrillingDialog } from './drilling-dialog.mjs';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=no-drill-skip';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
 export const mapCells = lakeMap.cells;

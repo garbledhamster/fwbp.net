@@ -12,6 +12,21 @@ export function lineDepth(page) {
 const outingSeed = [.05, .35, .55, .98, .05, .35].flatMap(species =>
   [species, .2, .5, .4, .1]);
 
+export async function finishDrilling(page) {
+  const drill = page.locator('.fishing-drill[open]');
+  const turn = drill.locator('[data-drill-turn]');
+  await turn.focus();
+  for (let pass = 0; pass < 3; pass++) {
+    const strokes = await drill.locator('.drill-strokes span:not([data-cleared])').count();
+    for (let i = 0; i < strokes; i++) await page.keyboard.press('Space');
+    await page.keyboard.down('Space');
+    await page.clock.runFor(700);
+    await page.keyboard.up('Space');
+  }
+  await page.clock.runFor(250);
+  await drill.waitFor({ state: 'hidden' });
+}
+
 export async function withBrowser(check) {
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
   const browser = await chromium.launch({
@@ -138,7 +153,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
         await press(map.locator('[data-map-drill]'), 'Enter');
         await drill.or(wallet).filter({ visible: true }).first().waitFor();
       }
-      if (await drill.isVisible()) await press(drill.locator('[data-drill-skip]'), 'Enter');
+      if (await drill.isVisible()) await finishDrilling(page);
       await wallet.waitFor();
     }
     // Both local modes read the saved profile before the outing is ready.

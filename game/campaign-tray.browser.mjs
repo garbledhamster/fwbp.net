@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const luresBySpecies = {
   perch: 'Jig', 'rock-bass': 'Jig', walleye: 'Minnow',
@@ -165,7 +165,7 @@ async function checkOuting(browser) {
         assert.equal(await map.locator('[data-map-drill]').isDisabled(), true, 'the fished-out hole stays quiet');
         await press(map.locator('[data-map-cell="E4"]'), 'Enter');
         await press(map.locator('[data-map-drill]'), 'Enter');
-        await press(page.locator('[data-drill-skip]'), 'Enter');
+        await finishDrilling(page);
         await map.waitFor({ state: 'hidden' });
         await tray.locator('[data-water]').filter({ hasText: 'E4' }).waitFor();
       }

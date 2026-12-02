@@ -23,10 +23,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
       <label>Cut depth <progress data-drill-depth max="100" value="0"></progress></label>
       <label>Pressure <meter data-drill-pressure min="0" max="100" value="0"></meter></label>
     </div>
-    <div class="drill-actions">
-      <button type="button" data-drill-turn aria-describedby="drill-cue">Tap to clear</button>
-      <button type="button" data-drill-skip>Skip drilling</button>
-    </div>
+    <button type="button" data-drill-turn aria-describedby="drill-cue">Tap to clear</button>
     <p data-map-message role="status"></p>
   </div>`;
   const turn = dialog.querySelector('[data-drill-turn]');
@@ -172,11 +169,6 @@ export function createDrillingDialog({ onFinish, onBack }) {
   window.addEventListener('blur', interrupt);
   document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
   dialog.addEventListener('close', () => { if (!dialog.open) stop(); });
-  dialog.querySelector('[data-drill-skip]').onclick = () => {
-    if (busy()) return;
-    stop();
-    onFinish(round.result === 'manual');
-  };
   dialog.querySelector('[data-drill-back]').onclick = onBack;
   dialog.addEventListener('cancel', event => { event.preventDefault(); onBack(); });
 

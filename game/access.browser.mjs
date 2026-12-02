@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   for (const mobile of [false, true]) {
@@ -35,7 +35,7 @@ await withBrowser(async browser => {
     assert.equal(await reef.evaluate(el => el === document.activeElement), true);
     assert.equal(await tray.isHidden(), true, 'claiming the permit does not drill the selected spot');
     await press(mapAction);
-    await press(page.locator('[data-drill-skip]'));
+    await finishDrilling(page);
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.match(await tray.locator('[data-water]').textContent(), /B1.*25 ft.*Reef edge/);
     const saved = await page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { drillPasses, starterAuger } from './drilling.mjs';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { activeDrillLimit, drillPasses, starterAuger } from './drilling.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function seedWallet(page) {
   await page.evaluate(async () => {
@@ -12,8 +12,8 @@ async function seedWallet(page) {
 
 await withBrowser(async (browser) => {
   const conditions = [];
-  for (const skip of [false, true]) {
-    const qa = await practicePage(browser, { mobile: skip });
+  for (const assisted of [false, true]) {
+    const qa = await practicePage(browser, { mobile: assisted });
     const { page, press, tray } = qa;
     await seedWallet(page);
     await qa.openGame();
@@ -27,7 +27,7 @@ await withBrowser(async (browser) => {
     const cell = id => map.locator(`[data-map-cell="${id}"]`);
     const open = map.locator('[data-map-drill]');
 
-    if (skip) await press(cell('E4'), 'Enter');
+    if (assisted) await press(cell('E4'), 'Enter');
     else await cell('E4').click();
     assert.match(await map.locator('[data-map-info]').textContent(), /10 ft/);
     await press(open, 'Enter');
@@ -43,8 +43,15 @@ await withBrowser(async (browser) => {
     await press(open, 'Enter');
     assert.match(await drill.locator('[data-drill-progress]').textContent(), /0 of 5 taps/, 'the two shore spots require different effort');
     assert.equal(await drillProgress.getAttribute('value'), '0');
-    if (skip) await press(drill.locator('[data-drill-skip]'), 'Enter');
-    else {
+    assert.equal(await drill.getByRole('button', { name: /skip/i }).count(), 0);
+    if (assisted) {
+      await turn.focus();
+      await page.keyboard.down('Space');
+      await page.clock.runFor(activeDrillLimit + 30);
+      await page.keyboard.up('Space');
+      await drill.getByText('Ice cleared with help.', { exact: true }).waitFor();
+      await page.clock.runFor(250);
+    } else {
       let elapsed = 0;
       for (const [index, pass] of drillPasses(starterAuger, 15).entries()) {
         for (let i = 0; i < pass.taps; i++) {
@@ -74,7 +81,7 @@ await withBrowser(async (browser) => {
     }
     await tray.locator('[data-exit]:enabled').waitFor();
     const drilled = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).drilledHoles ?? 0);
-    assert.equal(drilled, skip ? 0 : 1, 'skip and revisits never earn drilling practice');
+    assert.equal(drilled, assisted ? 0 : 1, 'deadline help earns no drilling practice');
     const water = await tray.locator('[data-water]').textContent();
     const bands = await page.locator('.lake > .dive:visible').count();
     assert.match(water, /A3.*15 ft.*Weed edge/);
@@ -87,7 +94,7 @@ await withBrowser(async (browser) => {
     await press(cell('E4'), 'Enter');
     assert.equal(await open.isDisabled(), false);
     await press(open, 'Enter');
-    await press(drill.locator('[data-drill-skip]'), 'Enter');
+    await finishDrilling(page);
     await tray.locator('[data-water]').filter({ hasText: 'E4' }).waitFor();
     await press(tray.locator('[data-open-map]'), 'Enter');
     await map.waitFor();
@@ -138,6 +145,6 @@ await withBrowser(async (browser) => {
     assert.deepEqual(qa.errors, []);
     await page.close();
   }
-  assert.deepEqual(conditions[0], conditions[1], 'drill and skip open identical hole conditions');
+  assert.deepEqual(conditions[0], conditions[1], 'manual drilling and deadline help open identical hole conditions');
 });
-console.log('Mouse, keyboard and touch drill progress, cancellation, skip parity, permit flow and gear passed.');
+console.log('Mouse, keyboard and touch drill progress, cancellation, deadline help, permit flow and gear passed.');
