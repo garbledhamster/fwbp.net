@@ -115,7 +115,7 @@ async function checkTutorial(browser, input) {
   if (input !== 'wheel') {
     const choice = map.locator('.fishing-first-choice');
     await choice.waitFor();
-    assert.match(await choice.innerText(), /fifteen feet/i);
+    assert.match(await choice.innerText(), /15 ft.*deeper weed edge.*10 ft.*shallower weed edge/is);
     assert.equal(await choice.locator('[data-starter-spot]').count(), 2);
     for (const spot of ['A3', 'E4']) assert.equal(await choice.locator('[data-starter-spot="' + spot + '"]').getAttribute('aria-pressed'), null);
     const spot = 'A3';

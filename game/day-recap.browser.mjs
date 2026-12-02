@@ -45,6 +45,8 @@ await withBrowser(async browser => {
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     await press(map.getByRole('button', { name: 'End day' }), 'Enter');
     await recap.waitFor();
+    await recap.getByText('Catch coins earned', { exact: true }).waitFor();
+    await recap.getByText('Campaign XP', { exact: true }).waitFor();
     assert.equal((await command(page)).day, undefined);
     assert.equal((await command(page)).bestDayCoins, total);
     if (!mobile) {
@@ -84,7 +86,8 @@ await withBrowser(async browser => {
     const shop = page.getByRole('dialog', { name: 'Tackle shop' });
     await shop.locator('[data-shop-balance]').filter({ hasText: `${total} coins` }).waitFor();
     const pictures = shop.locator('[data-shop-grid] .tackle-art');
-    assert.equal(await pictures.count(), 11);
+    const itemCount = await page.evaluate(async () => (await import('./game/profile.mjs')).shopItems.length);
+    assert.equal(await pictures.count(), itemCount);
     await pictures.evaluateAll(images => Promise.all(images.map(image => image.decode())));
     if (evidence) await page.screenshot({ path: `${evidence}/tackle-shop-${viewport.width}.png` });
     await press(shop.getByRole('button', { name: 'Back to recap' }), 'Enter');

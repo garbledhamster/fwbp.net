@@ -48,9 +48,11 @@ async function exercise(browser, { mobile = false, silent = false } = {}) {
   await activate(button('Go ice fishing with Bryan', page.getByRole('navigation', { name: 'Main', exact: true })));
   await activate(button('Start Game'));
   await activate(page.locator('[data-open-tutorial]'));
+  assert.match(await page.locator('#practice-description').textContent(), /Loosen.*Pull up/i);
   await activate(button('Learn the sounds'));
   const lesson = page.getByRole('dialog', { name: 'Learn the fishing sounds' });
   await lesson.waitFor();
+  assert.match(await lesson.locator('.fishing-audio-content > p').first().textContent(), /line tension.*untimed.*timed/is);
   assert.deepEqual(await evidence(), { pulses: [], loops: 0, stopped: 0 });
   await activate(button('Two clicks. Set the hook', lesson));
   if (silent) await lesson.getByText(/Sound is unavailable/).waitFor();

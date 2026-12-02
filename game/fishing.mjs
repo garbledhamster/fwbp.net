@@ -173,7 +173,7 @@ picker.innerHTML = `
         <div class="fishing-practice-art" aria-hidden="true">${illustratedFish('perch', 'sprite')}</div>
         <div class="fishing-practice-copy">
           <h3 id="fishing-practice-title">Fish on your own</h3>
-          <p id="practice-description">Use starter tackle. Land two fish to unlock a skill for this outing.</p>
+          <p id="practice-description">Fish with starter tackle. Loosen when the line is tight, then Pull up at the hole. Land two fish to unlock an outing skill.</p>
         </div>
         <button type="button" data-mode="practice" aria-describedby="practice-description">Practice <span aria-hidden="true">→</span></button>
       </section>
@@ -228,7 +228,7 @@ pause.innerHTML = `
   </header>
   <section data-pause-panel="menu">
     <p>Your fish and the outing clock will wait here.</p>
-    <p data-pause-day hidden>End the day to review catches and collect rewards.</p>
+    <p id="pause-day-consequence"></p>
     <p data-pause-error role="status"></p>
     <div class="fishing-menu-actions">
       <button type="button" data-action="skills" data-tutorial-hide>Angler Skills</button>
@@ -237,8 +237,8 @@ pause.innerHTML = `
       <button type="button" data-action="your-lake" data-open-your-lake data-tutorial-hide>${icon('your-lake')} My Lake</button>
       <button type="button" data-action="settings">${icon('settings')} Settings</button>
       <button type="button" data-action="controls">${icon('controls')} Controls</button>
-      <button type="button" data-action="end-day" data-pause-end hidden>End day</button>
-      <button type="button" data-action="leave">Leave outing</button>
+      <button type="button" data-action="end-day" data-pause-end aria-describedby="pause-day-consequence" hidden>End day</button>
+      <button type="button" data-action="leave" aria-describedby="pause-day-consequence">Leave outing</button>
     </div>
     <div class="fishing-website-links"><h3>On the website</h3>
       <a href="./#quick-reference" target="_blank" rel="noopener" data-website="reference">Quick Reference ↗</a>
@@ -322,7 +322,7 @@ tray.innerHTML = `
       ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
     </div>
     <div class="fishing-practice-choice" role="group" aria-label="Choose a skill" hidden>
-      <p>Next fish skips the choice.</p>
+      <p>Choose a skill before the next fish or you’ll lose this point.</p>
       <div class="fishing-row">
         ${Object.entries(practiceSkills).map(([id, description]) =>
           `<button type="button" data-skill="${id}"><span>${icon(id)} ${skills[id]}</span><small>${description}</small></button>`).join('')}
@@ -929,7 +929,9 @@ export function openPause(panel = 'menu') {
   endReelHold();
   pauseOpener = panel === 'gear' ? gearButton : document.activeElement;
   pauseRelease = acquireSuspension();
-  pause.querySelector('[data-pause-day]').hidden = mode !== 'campaign' || !campaignDayId;
+  pause.querySelector('#pause-day-consequence').textContent = mode === 'campaign' && campaignDayId
+    ? `End day opens Day Recap. Leave outing ends this day and returns to Play.${run?.committed ? ' Both release the fish and end the spent attempt.' : ''}`
+    : 'Leave outing closes this run.';
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
   pauseFromGear = panel === 'gear';
@@ -2211,12 +2213,15 @@ function render() {
   } else if (tutorialRetry && state.reaction === 'escaped') {
     cue = 'The perch got away. Try again and keep tapping to reel.';
   } else if (failed) cue = 'Ranking disconnected. You can start a practice outing.';
+  else if (cue === 'This outing expired.') {
+    cue = campaign ? 'Outing time ran out. Open Day Recap.' : 'This outing expired. Choose Fish again.';
+  }
   else if (linePhysics && state?.fight) cue = fightCue(state.fight);
   else if (practiceError) cue = practiceError;
   else if (linePhysics && state?.reaction === 'spooked') cue = 'We spooked it. There it goes.';
   else if (linePhysics && state?.reaction === 'timer') {
-    cue = 'The fish swam away. Start your jig sooner, then watch for the hook window.';
-    if (state.stage === 'done') detail = 'Outing complete.';
+    cue = 'The fish swam away. Search time ran out.';
+    detail = state.stage === 'done' ? (campaign ? 'Open Day Recap.' : 'Outing complete. Fish again.') : 'Choose Next fish.';
   } else if (linePhysics && state?.snap) {
     cue = 'Ah, the line snapped.';
     detail = `${state.snap.tension} lb exceeded your ${state.snap.lineStrength} lb line. Loosen when the line tightens.${state.snap.lineStrength < 12 && state.snap.tension <= 12 ? ' Stronger line holds up to 12 lb next outing.' : state.snap.lineStrength < 18 && state.snap.tension <= 18 ? ' Pro line holds up to 18 lb next outing.' : ' Ease the line before the next pull.'}`;
@@ -3271,7 +3276,7 @@ const examples = [
   ['miss', 'Missed hook. Try again'], ['landed', 'Splash. Fish landed'],
 ];
 audioLesson.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-close-audio>Back to fishing</button></nav><h2 id="audio-lesson-title" tabindex="-1">Learn the fishing sounds</h2>
-  <div class="fishing-audio-content"><p>Play each sound as often as you like. During practice, take your time and use the named fishing buttons. Use J to jig, R to hook or reel, and L to loosen on a keyboard.</p>
+  <div class="fishing-audio-content"><p>These cues teach the line tension fight. Try an untimed catch first, then a timed catch. Loosen a tight line and Pull up at the hole. On a keyboard, use J to jig, R to hook or reel, and L to loosen.</p>
   <div class="fishing-audio-examples">${examples.map(([key, label]) =>
     `<button type="button" data-audio-example="${key}">${label}</button>`).join('')}</div>
   <p><label><input type="checkbox" data-fishing-sound> Game sound</label></p>
@@ -3376,7 +3381,8 @@ settings.innerHTML = `
       <h3>Sound</h3>
       <label><input type="checkbox" data-settings-sound> Game sound</label>
       <label>Lake ambience <select data-settings-ambience><option value="standard">Standard</option><option value="quiet">Quiet</option><option value="off">Off</option></select></label>
-      <button type="button" data-settings-lesson>Sound and cue practice</button>
+      <button type="button" data-settings-lesson aria-describedby="settings-cue-description">Sound and cue practice</button>
+      <p id="settings-cue-description">Preview the line tension cues here.</p>
     </section>
     <section class="fishing-settings-card">
       <h3>Dev mode</h3>
@@ -3877,7 +3883,7 @@ function renderSavedCatch() {
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
       <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <p class="fishing-catch-credit">+${xp} XP · +1 practice point${catchReward ? ` · ${coins(catchReward)} to collect` : ''}</p>
+      <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point${catchReward ? ` · ${coins(catchReward)} to collect` : ''}</p>
       <p data-reward-goal></p>
       <div data-reward-video></div>
     </div>

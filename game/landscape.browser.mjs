@@ -95,7 +95,7 @@ async function checkLandscape(browser, mode) {
   assert.ok(landscape.gap < 1, 'the line stays attached across rotation');
   if (campaign) {
     await assertFightHud(page, anglerMeter);
-    assert.equal(await action.isVisible(), false);
+    await action.getByText('Reel', { exact: true }).waitFor();
     assert.equal(await loosen.isVisible(), false);
     for (const overlay of [anglerMeter, page.locator('.fishing-dialogue')]) {
       const bounds = await overlay.boundingBox();
@@ -106,7 +106,7 @@ async function checkLandscape(browser, mode) {
   } else {
     assert.equal(await load.evaluate(el => el.value), beforeRotation, 'rotation preserves the load');
   }
-  const touchTargets = campaign ? [button('Menu'), ...['Jig', 'Spoon', 'Minnow'].map(button)] : [action, loosen];
+  const touchTargets = campaign ? [action, button('Menu'), ...['Jig', 'Spoon', 'Minnow'].map(button)] : [action, loosen];
   for (const control of touchTargets) {
     const bounds = await control.boundingBox();
     assert.ok(bounds?.width >= 44 && bounds.height >= 44 && bounds.y + bounds.height <= 320,

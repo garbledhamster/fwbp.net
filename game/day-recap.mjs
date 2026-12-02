@@ -10,7 +10,7 @@ recap.innerHTML = `
   <header class="recap-header">
     <div><button type="button" class="fishing-back" data-recap-exit aria-label="Outings">Outings</button><p>Mille Lacs Lake</p><h2 id="fishing-recap-title" tabindex="-1">Day Recap</h2></div>
     <dl class="recap-totals">
-      <div><dt>Day’s earnings</dt><dd data-recap-total></dd></div>
+      <div><dt>Catch coins earned</dt><dd data-recap-total></dd></div>
       <div><dt>Best day</dt><dd data-recap-best></dd></div>
       <div><dt>Skill points available</dt><dd data-recap-points></dd></div>
     </dl>
@@ -63,7 +63,7 @@ function renderCatch() {
   const stats = [
     ['Size', fish && `${fish.length} in`], ['Age', fish && `${fish.age} yr`],
     ['Grade', fish?.grade], ['Quality', fish?.quality.toFixed(2)],
-    ['Hole', cellId], ['XP', xp],
+    ['Hole', cellId], ['Campaign XP', xp],
     ['Hook', fish?.hook?.name], ['Line', fish?.line?.name],
   ];
   get('[data-recap-details]').replaceChildren(...stats.filter(([, value]) => value !== undefined).map(([label, value]) => {
@@ -93,7 +93,7 @@ function render(saved, { keepTotal = false } = {}) {
   list.innerHTML = catches.map((entry, index) =>
     `<button type="button" data-recap-catch="${index}" aria-label="${species.get(entry.speciesId).name}, catch ${index + 1}">
       ${fishArt(entry, 'sprite')}<span>${species.get(entry.speciesId).name}</span>
-      <small>${entry.claimed ? 'Collected' : coins(entry.coins)}</small>
+      <small>${entry.claimed ? 'Collected' : `${coins(entry.coins)} to collect`}</small>
     </button>`).join('');
   list.scrollLeft = scroll;
   renderCatch();
