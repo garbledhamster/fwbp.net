@@ -261,13 +261,15 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   async function reelToHole({ keyboard = false, keepLandingOpen = false } = {}) {
     if (await page.locator('body[data-campaign-angler]').count()) {
       const meter = page.locator('.fishing-angler-meter');
+      const landing = page.locator('[data-landing-beat]:not([hidden])');
+      const revealIsOpen = () => keepLandingOpen && landing.isVisible();
       const random = await page.evaluateHandle(() => Math.random);
       await page.evaluate(() => { Math.random = () => .95; });
       try {
         let taps = 0;
-        while (await meter.isVisible() && taps < 180) {
+        while (await meter.isVisible() && !await revealIsOpen() && taps < 180) {
           await page.clock.runFor(260);
-          if (!await meter.isVisible()) break;
+          if (!await meter.isVisible() || await revealIsOpen()) break;
           if (keyboard) await page.keyboard.press('r');
           else {
             const y = (await tray.boundingBox()).y * .42;
@@ -276,9 +278,10 @@ export async function practicePage(browser, { mobile = false, viewport, configur
           }
           taps++;
         }
-        assert.equal(await meter.isVisible(), false, 'the Campaign fish reached the hole');
+        if (!await revealIsOpen()) {
+          assert.equal(await meter.isVisible(), false, 'the Campaign fish reached the hole');
+        }
         if (await tray.getAttribute('data-tutorial') === null) {
-          const landing = page.locator('[data-landing-beat]:not([hidden])');
           await landing.or(page.locator('.fishing-catch-popup[open]')).or(action.filter({ hasText: 'Save catch' })).first().waitFor();
           if (!keepLandingOpen && await landing.isVisible()) await page.clock.runFor(1500);
         }
