@@ -78,7 +78,8 @@
     const undo = element("canvas-undo");
     const layerLimit = element("canvas-layer-limit");
     const tools = element("canvas-tools");
-    const toolButtons = [...tools.querySelectorAll("[data-canvas-tool]")];
+    const actionBar = element("canvas-tool-bar");
+    const toolButtons = [...actionBar.querySelectorAll("[data-canvas-tool]")];
     const controls = element("canvas-controls");
     const secondaryActions = document.createElement("div");
     secondaryActions.className = "canvas-secondary-actions";
@@ -351,7 +352,10 @@
 
     for (const [index,tab] of viewTabs.entries()) {
       const view = tab.id.replace("canvas-view-","");
-      tab.addEventListener("click",()=>setView(view));
+      tab.addEventListener("click",()=>{
+        if (view === activeView) editScroll.scrollTop = 0;
+        else setView(view);
+      });
       tab.addEventListener("keydown",event=>{
         const target = {ArrowRight:1 - index,ArrowLeft:1 - index,Home:0,End:1}[event.key];
         if (target === undefined) return;
@@ -362,19 +366,24 @@
     }
 
     function placeLayers() {
-      const moving = [editorBar,gridSettings,layerStrip,tools];
+      const moving = [editorBar,gridSettings,layerStrip,tools,actionBar];
       const focused = moving.some(el=>el.contains(document.activeElement)) ? document.activeElement : null;
       editPanel.hidden = !narrow.matches;
       if (narrow.matches) {
         editPanel.prepend(editorBar);
         editScroll.append(gridSettings,layerStrip,tools);
+        editPanel.append(actionBar);
       } else {
         rail.append(editorBar,gridSettings,layerStrip);
         canvasMain.insertBefore(tools,editPanel);
+        tools.prepend(actionBar);
       }
       focused?.focus({preventScroll:true});
     }
-    narrow.addEventListener("change", placeLayers);
+    narrow.addEventListener("change", () => {
+      placeLayers();
+      updateSelection();
+    });
     placeLayers();
 
     function selectedButton() {
@@ -417,8 +426,10 @@
       if (activeButton) describeSide(activeButton, count);
       element("canvas-tool-name").textContent = selected ? name(selected.art) : "";
       tools.hidden = !selected || !toolsOpen;
+      actionBar.hidden = !selected || (!narrow.matches && !toolsOpen);
+      actionBar.toggleAttribute("data-collapsed",!toolsOpen);
       for (const button of toolButtons) {
-        button.setAttribute("aria-pressed", String(button.dataset.canvasTool === activeTool));
+        button.setAttribute("aria-pressed", String(toolsOpen && button.dataset.canvasTool === activeTool));
       }
       if (!editor) return;
       editor.directions.hidden = activeTool !== "move";
@@ -555,17 +566,27 @@
     });
     for (const button of toolButtons) button.addEventListener("click", () => {
       activeTool = button.dataset.canvasTool;
+      toolsOpen = true;
       updateSelection();
+      if (narrow.matches) {
+        const top = tools.getBoundingClientRect().top - editScroll.getBoundingClientRect().top;
+        editScroll.scrollTop += top;
+      }
     });
     function closeTools() {
       toolsOpen = false;
       updateSelection();
-      artworkFocus().focus({preventScroll:true});
+      const target = narrow.matches ? toolButtons.find(button=>button.dataset.canvasTool === activeTool) : artworkFocus();
+      target?.focus({preventScroll:true});
     }
     element("canvas-close-tools").addEventListener("click", closeTools);
-    tools.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !event.defaultPrevented) closeTools();
-    });
+    for (const region of [tools,actionBar]) {
+      region.addEventListener("keydown", event => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        closeTools();
+      });
+    }
 
     function render({productKey: nextKey, title, variantLabel, prints}) {
       element("canvas-product-name").textContent = title;

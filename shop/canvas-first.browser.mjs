@@ -31,7 +31,7 @@ test('a saved design opens its artwork side and supports editing and resuming a 
   let library = page.getByRole('dialog', { name: 'Add artwork' });
   await library.getByLabel('Artwork to add').selectOption('fwbp');
   await library.getByRole('button', { name: 'Add artwork', exact: true }).tap();
-  await controls(page).getByRole('button', { name: 'Size', exact: true }).tap();
+  await page.getByRole('button', { name: 'Size', exact: true }).tap();
   const range = controls(page).getByRole('slider', { name: /width|size/i });
   assert.equal(await range.isVisible(), true);
   const width = Number(await range.inputValue());
@@ -61,5 +61,34 @@ test('shopper can reach the guide and Add with desktop, phone and small viewport
     await add.focus();
     const action = await add.boundingBox();
     assert.ok(action.y >= 0 && action.y + action.height <= height + 1, 'Add is reachable by focus');
+  }
+});
+
+test('mobile adjustment buttons stay above Add while the inspector scrolls', async t => {
+  for (const [width,height] of [[390,844],[320,568]]) {
+    const page = await open(t,{width,height});
+    const scroller = page.locator('#canvas-editor-scroll');
+    const add = page.getByRole('button',{name:'Add to preview cart'});
+    const buttons = page.getByRole('group',{name:'Adjustment',exact:true}).getByRole('button');
+    const positions = () => buttons.evaluateAll(items=>items.map(item=>{
+      const {x,y,width,height} = item.getBoundingClientRect();
+      return {y,height,hittable:item.contains(document.elementFromPoint(x + width / 2,y + height / 2))};
+    }));
+    await page.getByRole('tab',{name:'Grid'}).tap();
+    await page.getByLabel('Back grid').selectOption('4x4');
+    const before = await positions();
+    assert.equal(before.length,3);
+    const cart = await add.boundingBox();
+    for (const button of before) {
+      assert.ok(button.y >= 0 && button.y + button.height <= cart.y);
+      assert.ok(button.hittable,'the tool can be tapped before scrolling');
+    }
+    await scroller.evaluate(node=>node.scrollTop = node.scrollHeight);
+    assert.ok(await scroller.evaluate(node=>node.scrollTop > 0));
+    assert.deepEqual(await positions(),before,'scrolling settings leaves the bottom actions in place');
+    await page.getByRole('button',{name:'Align',exact:true}).tap();
+    assert.equal(await page.getByRole('button',{name:'Align',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await positions(),before);
+    assert.equal(await page.evaluate(()=>window.scrollY),0);
   }
 });
