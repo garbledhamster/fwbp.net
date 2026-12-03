@@ -28,6 +28,8 @@ export const shopItems = [
   { id: 'pro-hook', category: 'hook', name: 'Pro jig setup', cost: 80, level: 10, effect: 'Adds 400 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 400, targetDiameter: 68 },
   { id: 'waxworm-bait', category: 'bait', name: 'Waxworm bait', cost: 15, level: 2, effect: 'Carry with Jig for 150 ms more to set the hook.', lure: 'jig', windowMs: 150 },
   ...augers.map(auger => ({ ...auger, category: 'auger' })),
+  { id: 'fish-finder', category: 'sonar', name: 'Fish finder', cost: 25, level: 2, effect: 'Scan an open hole for fish returns before you fish.' },
+  { id: 'underwater-camera', category: 'camera', name: 'Underwater camera', cost: 80, level: 4, effect: 'Look below an open hole before you fish.' },
   { id: 'live-minnow', category: 'bait', name: 'Live minnow', cost: 75, level: 10, effect: 'Carry with Minnow for 250 ms more to set the hook.', lure: 'minnow', windowMs: 250 },
 ];
 
@@ -146,7 +148,7 @@ function starterProfile() {
     revision: 0,
     coins: 0,
     owned: ['starter-line', 'starter-hook', starterAuger.id],
-    equipped: { line: 'starter-line', hook: 'starter-hook', auger: starterAuger.id },
+    equipped: { line: 'starter-line', hook: 'starter-hook', auger: starterAuger.id, sonar: null, camera: null },
     awards: {},
     catchLocations: {},
     elapsedMs: 0,
@@ -202,7 +204,8 @@ function collectionProfile(stored) {
     && saved.length === normalized.length && saved.every((id, index) => id === normalized[index]);
   if (profile.version >= 3 && sameIds(profile.caughtSpecies, caughtSpecies)
     && sameIds(profile.studiedSpecies, studiedSpecies) && collectionAwards === profile.collectionAwards
-    && day === profile.day && angler === profile.angler && !refund && !migrateSkills && !migrateAuger) return profile;
+    && day === profile.day && angler === profile.angler && !refund && !migrateSkills && !migrateAuger
+    && Object.hasOwn(profile.equipped, 'sonar') && Object.hasOwn(profile.equipped, 'camera')) return profile;
   return {
     ...profile,
     version: Math.max(3, profile.version ?? 1),
@@ -211,10 +214,11 @@ function collectionProfile(stored) {
     studiedSpecies,
     collectionAwards,
     angler,
+    equipped: { sonar: null, camera: null, ...profile.equipped,
+      ...(migrateAuger && { auger: knownAugers.some(auger => auger.id === profile.equipped.auger) ? profile.equipped.auger : starterAuger.id }) },
     ...(day && { day }),
     ...(migrateAuger && {
       owned: [...new Set([...profile.owned, starterAuger.id])],
-      equipped: { ...profile.equipped, auger: knownAugers.some(auger => auger.id === profile.equipped.auger) ? profile.equipped.auger : starterAuger.id },
     }),
     ...(refund && { coins: profile.coins + 25, reefPermitRefunded: true }),
     ...(migrateSkills && { skillRanks: campaignSkillRanks(profile) }),

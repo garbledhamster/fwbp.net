@@ -705,6 +705,18 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
   if (spooked && !first) run.reaction = 'spooked';
   return { fish, contact: Boolean(first), slot: first?.slot, spooked, departed };
 }
+// The scouting displays and fishing field share the same saved specimen placement.
+export function campaignRosterCandidates(hole, roster, useSpecimens = true, lake = 'mille-lacs') {
+  const deepest = campaignDepthBand(hole.depthFt);
+  return roster.map(({ speciesId, lane, ...candidate }) => {
+    const species = lakes[lake].fish.findIndex(entry => entry.id === speciesId);
+    const specimen = useSpecimens && species >= 0 && campaignSpecimen(lakes[lake].fish[species], candidate);
+    const trophy = specimen && specimen.grade !== 'Standard';
+    return { ...candidate, lane, species, speciesId, ...(specimen && { specimen }),
+      depth: trophy ? deepest : Math.max(0, deepest - lane),
+      x: [27, 50, 73][lane], y: trophy ? 65 + lane * 5 : 35 + lane * 10 };
+  });
+}
 export function moveToHole(run, hole, now, elapsedMs = 0, roster) {
   if (!run.holes || !hole?.id || !Object.hasOwn(campaignAreas, hole.area) || !Number.isFinite(hole.depthFt)) throw Error('Choose a valid Campaign hole.');
   if (run.committed || !['seek'].includes(run.stage)) throw Error('End the current attempt before moving.');
@@ -716,17 +728,7 @@ export function moveToHole(run, hole, now, elapsedMs = 0, roster) {
   const saved = run.holes[holeId];
   if (!saved) {
     const fish = roster ?? buildHoleRoster(run.lake, hole, elapsedMs, run.holeSeed, run.campaign.goalId);
-    const deepest = campaignDepthBand(hole.depthFt);
-    run.holes[holeId] = { candidates: fish.map(({ speciesId, lane, ...candidate }) => {
-      const species = lakes[run.lake].fish.findIndex(entry => entry.id === speciesId);
-      const specimen = run.campaign.anglerRanks && campaignSpecimen(lakes[run.lake].fish[species], candidate);
-      const trophy = specimen && specimen.grade !== 'Standard';
-      return {
-        ...candidate, lane, species, ...(specimen && { specimen }),
-        depth: trophy ? deepest : Math.max(0, deepest - lane),
-        x: [27, 50, 73][lane], y: trophy ? 65 + lane * 5 : 35 + lane * 10,
-      };
-    }) };
+    run.holes[holeId] = { candidates: campaignRosterCandidates(hole, fish, Boolean(run.campaign.anglerRanks), run.lake) };
   } else {
     if (roster) saved.candidates = saved.candidates.filter(fish => roster.some(entry => entry.key === fish.key));
     if (saved.swimming) saved.swimming.last = now;

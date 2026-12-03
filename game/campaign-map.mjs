@@ -67,6 +67,7 @@ map.innerHTML = `<header class="fishing-map-heading">
       <p data-map-allowance role="status"></p>
     </div>
     <button type="button" data-map-end>End day</button>
+    <button type="button" data-map-scout hidden>Scan hole</button>
     <button type="button" data-map-drill>Drill hole</button>
   </div>`;
 const help = document.createElement('dialog');
@@ -197,6 +198,8 @@ function drawMap() {
     `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today. Drilling uses one; returning to an open hole uses none.`;
+  const scout = map.querySelector('[data-map-scout]');
+  scout.hidden = !context.canScout || !alreadyOpen;
   const open = map.querySelector('[data-map-drill]');
   const outOfHoles = accessible && !alreadyOpen && !remaining;
   open.disabled = accessible && (quiet || outOfHoles);
@@ -311,6 +314,12 @@ map.addEventListener('cancel', (e) => {
 });
 map.querySelector('[data-map-back]').onclick = back;
 map.querySelector('[data-map-end]').onclick = () => void save(map, { type: 'end-day' }, context.onEnd);
+map.querySelector('[data-map-scout]').onclick = () => {
+  if (saving || !context.canScout || !context.day.opened.includes(selected)) return;
+  const cell = mapCells.find(cell => cell.id === selected);
+  map.close();
+  context.onScout(cell);
+};
 map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || map.querySelector('[data-map-drill]').disabled) return;
   const cell = mapCells.find((c) => c.id === selected);

@@ -1,3 +1,4 @@
+import { openScouting } from './scouting.mjs';
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=catch-flow';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
@@ -89,8 +90,8 @@ const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
-const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
-const categoryArt = { bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
+const itemArt = item => tackleArt(({ 'live-minnow': 'minnow', 'fish-finder': 'line-control', 'underwater-camera': 'pro-line' })[item.id] ?? item.id);
+const categoryArt = { sonar: 'line-control', camera: 'pro-line', bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
@@ -685,7 +686,7 @@ function finishCampaignDay() {
 
 const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
 const coinBalance = saved => saved.cheats?.unlimited ? '∞ coins' : coins(saved.coins);
-const shopLabels = { bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses' };
+const shopLabels = { sonar: 'Fish finder', camera: 'Camera', bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses' };
 const shopBalance = shop.querySelector('[data-shop-balance]');
 const shopMessage = shop.querySelector('[data-shop-message]');
 const shopList = shop.querySelector('[data-shop-items]');
@@ -774,7 +775,7 @@ function shopItemState(item) {
   const canEquip = Object.hasOwn(profile.equipped, item.category);
   const active = mode === 'campaign' && !tray.hidden && outingEquipment?.[item.category] === item.id;
   const statuses = {
-    equipped: item.category === 'auger' ? 'Equipped for your next hole' : active ? 'Equipped this outing and next' : 'Equipped for next outing',
+    equipped: ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : active ? 'Equipped this outing and next' : 'Equipped for next outing',
     owned: active ? 'Equipped this outing' : 'Owned',
     locked: `Level ${level} required`,
     unaffordable: `Need ${coins(shortfall)}`,
@@ -807,13 +808,13 @@ function renderShop() {
     }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected tackle">
       <button type="button" data-shop-grid-back>Back to tackle</button>
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${shopItemState(selected).owned ? 'In your gear' : shopItemState(selected).status}</p></div></div>
-      <p>${selected.effect}</p><p>${selected.category === 'auger' ? 'Auger changes apply when you drill your next new hole.' : 'Equipment changes apply to your next Campaign outing.'}</p></div>
+      <p>${selected.effect}</p><p>${['sonar', 'camera'].includes(selected.category) ? 'Equipped scouting tools are available at open holes.' : selected.category === 'auger' ? 'Auger changes apply when you drill your next new hole.' : 'Equipment changes apply to your next Campaign outing.'}</p></div>
       <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
 }
 function shopPurchase(item) {
   const { owned, equipped, canEquip, shortfall, locked } = shopItemState(item);
-  if (owned) return equipped ? `<strong>${item.category === 'auger' ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
+  if (owned) return equipped ? `<strong>${['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
     ? `<span>Owned</span><button type="button" data-shop-action="equip" aria-label="Equip ${item.name}">Equip</button>` : '<strong>Owned</strong>';
   return `<button type="button" data-shop-action="buy" aria-label="Buy ${item.name}" ${shortfall || locked ? 'disabled' : ''}>Buy · ${coins(item.cost)}</button>`;
 }
@@ -3679,11 +3680,16 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   if (preferredArea) {
     if (!day.opened.includes(selectedHole)) selectedHole = day.opened[0] ?? firstShoreHole;
   }
+  const eligibleRoster = cell => {
+    const roster = profile.day.rosters[cell.id] ?? [];
+    const candidates = active && run?.holes?.[cell.id]?.candidates;
+    return candidates ? roster.filter(fish => candidates.some(candidate => candidate.key === fish.key && !candidate.motion?.fled)) : roster;
+  };
   openCampaignMap({ selected: selectedHole, hasAccess: () => hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     get recognizedSpecies() { return profile.caughtSpecies; },
     get pastCatchSpots() { return Object.values(profile.catchLocations ?? {}).map(record => record.cellId); },
-    day, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
+    day, get canScout() { return Boolean(profile.equipped.sonar || profile.equipped.camera); }, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
     phase: campaignPhase(active ? outingElapsed() : profile.elapsedMs),
     onSelect: id => { selectedHole = id; },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
@@ -3700,7 +3706,18 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       if (active) leave({ next: 'recap' });
       showCampaignRecap(profile);
     },
+    onScout: cell => {
+      openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped,
+        onFish: () => fishHole(cell), onMap: () => showLakeMap(active, day.id) });
+    },
     onFish: cell => {
+      if (profile.equipped.sonar || profile.equipped.camera) {
+        openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped,
+          onFish: () => fishHole(cell), onMap: () => showLakeMap(active, day.id) });
+      } else fishHole(cell);
+    },
+  });
+  function fishHole(cell) {
       selectedHole = cell.id;
       releaseMap();
       if (!active) void startSelected('campaign', cell, profile);
@@ -3710,8 +3727,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         clearBite(); stopCountdown(); placeFish(); render(); syncCountdown();
         mapButton.focus({ preventScroll: true });
       }
-    },
-  });
+  }
 }
 function endAttemptIfNeeded(next) {
   if (!run?.committed) return next();
