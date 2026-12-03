@@ -10,8 +10,11 @@ One piece of artwork from Bryan’s merch collection.
 **Print location**:
 An area of a product that can hold artwork. Apparel has a front and a back print location.
 
-**Front grid**:
-An editing guide over the full front. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole front for those actions.
+**Print grid**:
+An editing guide over a print area. Every item and side uses the same grid controls. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole print area.
+
+**Design idea**:
+One of four editable compositions for a product using approved artwork. Applying an idea saves the prior design for that product and style so it can be restored. Product options and saved preview receipts stay intact.
 
 **Primary design**:
 The shopper’s first artwork choice. It starts on the back of apparel and can swap locations with the secondary design.

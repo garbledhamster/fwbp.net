@@ -140,9 +140,9 @@
 
     function arrangementLayers(layers, cell) {
       if (!cell) return layers;
-      const {x, y, extent} = cell;
-      return layers.filter(({geometry}) => geometry.x >= x && geometry.x < x + extent
-        && geometry.y >= y && geometry.y < y + extent);
+      const {x, y, width, height} = cell;
+      return layers.filter(({geometry}) => geometry.x >= x && geometry.x < x + width
+        && geometry.y >= y && geometry.y < y + height);
     }
 
     function arrange(mode, useAll) {
@@ -152,7 +152,7 @@
       // Pick the centered anchor when aligning artwork from another cell.
       const withinCell = cell && !arrangementLayers([selected], cell).length;
       const selection = useAll ? arrangementLayers(layers, cell) : withinCell
-        ? [{...selected, geometry:{...selected.geometry, x:cell.x + cell.extent / 2, y:cell.y + cell.extent / 2}}]
+        ? [{...selected, geometry:{...selected.geometry, x:cell.x + cell.width / 2, y:cell.y + cell.height / 2}}]
         : [selected];
       if (!selection.length || useAll && selection.length < 2) return;
       const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, minimum, cell)
@@ -176,7 +176,7 @@
         const x = existing === 0 ? 50 : existing % 2 ? 32 : 68;
         const y = existing === 0 ? 50 : existing % 2 ? 36 : 63;
         const geometry = bound(cell ? {
-          x:cell.x + cell.extent * x / 100, y:cell.y + cell.extent * y / 100, size:cell.extent * .55
+          x:cell.x + cell.width * x / 100, y:cell.y + cell.height * y / 100, size:Math.min(cell.width, cell.height * ratio) * .48
         } : {x, y, size:Math.min(25, 100 * ratio * .28)});
         if (!layers.some(layer => layer.id === "base")) {
           return {...record, baseArt:art, baseGeometry:geometry, selected:"base"};

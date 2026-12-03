@@ -97,24 +97,11 @@ const artworkFields = ["front", "back"].map((side, index) => {
 document.addEventListener("click", event => {
   for (const {menu} of artworkFields) if (!menu.contains(event.target)) menu.open = false;
 });
-const examples = {
-  two:{copy:"Put Walleye Catch on the back and FWBP on the chest. Swap them and see where each ends up.",steps:[
-    ["Choose Walleye Catch",{type:"art",slot:"primary",value:"walleye-catch"}],
-    ["Choose FWBP",{type:"art",slot:"secondary",value:"fwbp"}],
-    ["Swap locations",{type:"swap"}]]},
-  chest:{copy:"Leave the back blank and add a small BP chest print.",steps:[
-    ["Choose BP for the chest",{type:"art",slot:"secondary",value:"bp"}],
-    ["Add the item",{type:"add"}]]},
-  blank:{copy:"Try an empty garment, then add one design and watch the cart button become available.",steps:[
-    ["Clear both designs",{type:"clear"}],
-    ["Choose BP for the back",{type:"art",slot:"primary",value:"bp"}],
-    ["Add the item",{type:"add"}]]}
-};
 let state=initial();
 function run(action) {
   const previous = state;
   const previousCount = state.cart.length;
-  state=action.type==="clear"?{...state,primary:"",secondary:"",embroideryArt:null,layerRecords:{}}:change(state,action);
+  state=change(state,action);
   render();
   if (state.cart.length > previousCount) appendCartReceipt(state.cart.at(-1));
   if (action.type === "swap") $("picker-status").textContent = state === previous
@@ -212,6 +199,11 @@ function guideScene(className, x, y, width, height) {
   scene.append(area);
   return scene;
 }
+function darkGarment(hex) {
+  const [red,green,blue] = hex.slice(1).match(/../g).map(value => parseInt(value,16));
+  return .2126 * red + .7152 * green + .0722 * blue < 120;
+}
+
 function placementFigure(print, index, garment) {
   const front = index === 0;
   const slot = printLocations(state)[index].slot;
@@ -226,8 +218,7 @@ function placementFigure(print, index, garment) {
   const scene = guideScene(state.product === "sticker" ? "sticker-guide" : "",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size * context.ratio);
   if (garment) {
     const {hex} = catalog[state.model].colors[state.color];
-    const [red, green, blue] = hex.slice(1).match(/../g).map(value => parseInt(value,16));
-    scene.toggleAttribute("data-dark-shirt", .2126 * red + .7152 * green + .0722 * blue < 120);
+    scene.toggleAttribute("data-dark-shirt", darkGarment(hex));
     const silhouette = document.createElement("span");
     silhouette.className = "garment-guide";
     silhouette.style.backgroundColor = hex;
@@ -265,14 +256,12 @@ function placementFigure(print, index, garment) {
     scene.prepend(photo);
   }
   const caption = document.createElement("figcaption");
-  if (context.front) {
-    const mode = document.createElement("span");
-    mode.className = "canvas-guide-mode";
-    caption.append(mode, hasLargeBellaFront(state) ? " · 15 × 18 in · Approximate placement"
-      : state.model === 71 ? " · 11.5 × 13.8 in · Approximate placement" : " · Approximate placement");
-  } else {
-    caption.textContent = (garment ? "Back print area" : print.label) + " · Approximate placement";
-  }
+  const mode = document.createElement("span");
+  mode.className = "canvas-guide-mode";
+  mode.textContent = print.label;
+  const dimensions = context.front && state.model === 71
+    ? hasLargeBellaFront(state) ? " · 15 × 18 in" : " · 11.5 × 13.8 in" : "";
+  caption.append(mode,dimensions + " · Approximate placement");
   figure.append(scene,caption);
   const choices = Object.entries(artwork)
     .filter(([,asset]) => !isEmbroidery(state) || asset.logo)
@@ -287,7 +276,7 @@ function placementFigure(print, index, garment) {
     },
     read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
     defaults:id => layerGeometry(state,context,id),
-    getCell:context.front ? () => canvasEditor.getCell() : undefined,
+    getCell:() => canvasEditor.getCell(context.label),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;
       state = editLayerRecord(state,context,edit,remember);
@@ -496,34 +485,86 @@ function renderSummary(product, prints) {
   $("add").disabled=!canAdd(state);
   $("notice").textContent = canAdd(state) ? "" : "Choose at least one design to add this item.";
 }
-const tabs=[...document.querySelectorAll("[data-example]")];
-function chooseExample(tab,reset=true){
-  for(const t of tabs){t.setAttribute("aria-selected",String(t===tab));t.tabIndex=t===tab?0:-1;}
-  $("example-panel").setAttribute("aria-labelledby",tab.id);
-  const example=examples[tab.dataset.example];
-  $("example-copy").textContent=example.copy;
-  $("steps").replaceChildren(...example.steps.map(([label,action],index)=>{
-    const button=document.createElement("button");button.textContent=label;
-    button.onclick=()=>{
-      if(index===0)run({type:"reset"});
-      run(action);
-    };
-    return button;
-  }));
-  if(reset)run({type:"reset"});
-}
-for(const tab of tabs){
-  tab.onclick=()=>chooseExample(tab);
-  tab.onkeydown=event=>{
-    const index=tabs.indexOf(tab);
-    const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
-    if(next!==undefined){event.preventDefault();tabs[next].focus();chooseExample(tabs[next]);}
-  };
-}
 $("swap").onclick=()=>run({type:"swap"});
 $("add").onclick=()=>run({type:"add"});
-chooseExample(tabs[0],false);
 const design = new URLSearchParams(location.search).get("design");
 if (Object.hasOwn(artwork, design)) state = change(state,{type:"art",slot:"primary",value:design});
-const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers});
+const previousIdeaDrafts = new Map();
+const ideaKey = () => state.product + ":" + state.model;
+const ideaFields = ["primarySide","primaryInk","secondaryInk","thread"];
+const ideaKeys = () => printLocations(state).map(({label,slot}) => layerContext(state,label,slot).key);
+
+function useIdea(idea) {
+  const fields = Object.fromEntries(ideaFields.map(field => [field,state[field]]));
+  const records = Object.fromEntries(ideaKeys().map(key => [key,state.layerRecords[key]]));
+  previousIdeaDrafts.set(ideaKey(),{fields,records});
+  state = ideaState(state,idea);
+  canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
+  render();
+  $("canvas-layer-feedback").textContent = idea.name + " applied.";
+}
+
+$("canvas-restore-design").addEventListener("click", () => {
+  const key = ideaKey();
+  const draft = previousIdeaDrafts.get(key);
+  if (!draft) return;
+  const records = {...state.layerRecords};
+  for (const [id,previous] of Object.entries(draft.records)) {
+    if (previous) records[id] = previous;
+    else delete records[id];
+  }
+  previousIdeaDrafts.delete(key);
+  state = {...state,...draft.fields,layerRecords:records};
+  canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
+  render();
+  $("canvas-layer-feedback").textContent = "Previous design restored.";
+});
+
+function ideaPreview(idea) {
+  const next = ideaState(state,idea);
+  const group = document.createElement("span");
+  group.className = "design-idea-preview";
+  group.setAttribute("aria-hidden","true");
+  group.style.setProperty("--idea-color",catalog[state.model].colors[state.color].hex);
+  for (const {label,slot} of printLocations(next)) {
+    const context = layerContext(next,label,slot);
+    const panel = document.createElement("span");
+    panel.className = "design-idea-panel";
+    const stage = document.createElement("span");
+    stage.className = "design-idea-stage";
+    stage.style.setProperty("--idea-ratio",context.ratio);
+    for (const layer of renderedLayers(printAt(next,label,slot))) {
+      const {x,y,size} = layer.geometry;
+      const mark = artworkMark(layer,x,y,size);
+      mark.style.height = size / context.ratio + "%";
+      stage.append(mark);
+    }
+    const side = document.createElement("span");
+    side.className = "design-idea-side";
+    side.textContent = label;
+    panel.append(stage,side);
+    group.append(panel);
+  }
+  return group;
+}
+
+function renderIdeas() {
+  $("canvas-restore-design").hidden = !previousIdeaDrafts.has(ideaKey());
+  const cards = designIdeas[state.product].map(idea => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label","Use " + idea.name);
+    const title = document.createElement("strong");
+    title.textContent = idea.name;
+    const detail = document.createElement("small");
+    detail.textContent = [...new Set(Object.values(idea.panels).flat().map(([art]) => artName(art)))].join(" · ");
+    button.append(ideaPreview(idea),title,detail);
+    button.addEventListener("click",() => useIdea(idea));
+    row.append(button);
+    return row;
+  });
+  $("canvas-idea-list").replaceChildren(...cards);
+}
+const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas});
 render();

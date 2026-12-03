@@ -1,5 +1,5 @@
 (() => {
-  function create({name, layers}) {
+  function create({name, layers, renderIdeas}) {
     const element = id => document.getElementById(id);
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
@@ -10,7 +10,7 @@
     const productButton = element("canvas-product");
     const addArtwork = element("canvas-add-art");
     const removeLayer = element("canvas-remove-slot");
-    const frontSettings = element("canvas-front-settings");
+    const gridSettings = element("canvas-grid-settings");
     const gridPicker = element("canvas-grid");
     const cellPicker = element("canvas-grid-cell");
     const undo = element("canvas-undo");
@@ -22,90 +22,111 @@
     secondaryActions.className = "canvas-secondary-actions";
     const feedback = element("canvas-layer-feedback");
     const productDialog = element("canvas-product-dialog");
+    const ideaDialog = element("canvas-ideas-dialog");
+    const ideaButton = element("canvas-ideas");
     const artDialog = element("canvas-art-dialog");
     const cartDialog = element("canvas-cart-dialog");
     const cartLink = document.querySelector(".cart-toggle");
     const cartHash = "#preview-cart";
     const linkedAddButtons = new WeakSet();
     const dialogReturns = new WeakMap();
-    const frontViews = new Map();
+    const gridViews = new Map();
+    const productIcons = {mug:"coffee", tumbler:"cup-soda", bottle:"droplet", sticker:"sticker", hat:"tag", beanie:"tag"};
     const grids = {"1x1":[1,1], "1x3":[1,3], "2x2":[2,2], "3x3":[3,3], "4x4":[4,4]};
     let productKey;
     let activeSide;
     let editor;
     let activeTool = "size";
     let toolsOpen = true;
-    let frontView;
+    let gridView;
 
-    function getCell() {
-      if (!frontView || frontView.grid === "1x1") return null;
-      const {grid, row, column} = frontView;
-      const [,columns] = grids[grid];
-      const extent = 100 / columns;
-      return {x:column * extent, y:row * extent, extent, label:cellName(row, column, columns)};
+    function gridDimensions() {
+      const [rows,columns] = grids[gridView.grid];
+      const width = 100 / columns;
+      const height = activeSide === "Front" && gridView.grid === "1x3" ? 100 / 3 : 100 / rows;
+      return {rows,columns,width,height};
+    }
+
+    function getCell(side = activeSide) {
+      if (side !== activeSide || !gridView || gridView.grid === "1x1") return null;
+      const {row,column} = gridView;
+      const {width,height,columns} = gridDimensions();
+      return {x:column * width, y:row * height, width, height, label:cellName(row,column,columns)};
     }
 
     function cellName(row, column, columns) {
-      if (row === 0 && columns === 3) return ["Right chest","Center chest","Left chest"][column];
+      if (activeSide === "Front" && row === 0 && columns === 3) return ["Right chest","Center chest","Left chest"][column];
       return "Row " + (row + 1) + ", column " + (column + 1);
     }
 
     function setCell(row, column, remember = true) {
-      Object.assign(frontView, {row, column});
+      Object.assign(gridView, {row, column});
       const cell = getCell();
-      if (remember && cell) frontView.anchor = [cell.x + cell.extent / 2,cell.y + cell.extent / 2];
-      paintFrontGrid();
+      if (remember && cell) gridView.anchor = [cell.x + cell.width / 2,cell.y + cell.height / 2];
+      paintGrid(figures.querySelector("figure:not([hidden])"));
     }
 
-    function paintFrontGrid() {
-      const front = figures.querySelector('[data-placement="Front"]');
-      frontSettings.hidden = activeSide !== "Front" || !front;
-      if (!front) return;
-      const {grid, row, column} = frontView;
-      const [rows,columns] = grids[grid];
-      if (cellPicker.dataset.grid !== grid) {
+    function fullAreaName() {
+      if (activeSide === "Front") return "Full front";
+      if (activeSide === "Back") return "Full back";
+      return "Full area";
+    }
+
+    function paintGrid(figure) {
+      gridSettings.hidden = !figure;
+      if (!figure) return;
+      const {grid,row,column} = gridView;
+      const {rows,columns,width,height} = gridDimensions();
+      const optionsKey = activeSide + grid;
+      if (cellPicker.dataset.grid !== optionsKey) {
         cellPicker.replaceChildren();
-        cellPicker.dataset.grid = grid;
+        cellPicker.dataset.grid = optionsKey;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < columns; c++) cellPicker.add(new Option(cellName(r,c,columns), r + ":" + c));
         }
       }
+      element("canvas-grid-label").textContent = activeSide + " grid";
+      gridPicker.options[0].textContent = "1 × 1 · " + fullAreaName();
+      gridPicker.options[1].textContent = activeSide === "Front" ? "1 × 3 · Chest row" : "1 × 3";
       gridPicker.value = grid;
       cellPicker.value = row + ":" + column;
       cellPicker.parentElement.hidden = grid === "1x1";
-      front.querySelector(".canvas-guide-mode").textContent = grid === "1x1" ? "Full front" : "Front grid";
-      const guide = front.querySelector(".guide-area");
+      figure.querySelector(".canvas-guide-mode").textContent = activeSide === "Front"
+        ? grid === "1x1" ? fullAreaName() : "Front grid"
+        : activeSide === "Back" ? grid === "1x1" ? "Back print area" : "Back grid" : activeSide;
+      const guide = figure.querySelector(".guide-area");
       guide.dataset.grid = grid;
-      guide.style.setProperty("--cell-extent", 100 / columns + "%");
+      guide.style.setProperty("--cell-width", width + "%");
+      guide.style.setProperty("--cell-height", height + "%");
       guide.style.setProperty("--grid-row", 100 / rows + "%");
-      guide.style.setProperty("--grid-height", rows * 100 / columns + "%");
-      guide.style.setProperty("--cell-x", column * 100 / columns + "%");
-      guide.style.setProperty("--cell-y", row * 100 / columns + "%");
-      front.editorControls.updateScope();
+      guide.style.setProperty("--grid-height", rows * height + "%");
+      guide.style.setProperty("--cell-x", column * width + "%");
+      guide.style.setProperty("--cell-y", row * height + "%");
+      figure.editorControls.updateScope();
     }
 
     gridPicker.addEventListener("change", () => {
       if (!Object.hasOwn(grids,gridPicker.value)) return;
-      frontView.grid = gridPicker.value;
-      const [rows,columns] = grids[frontView.grid];
-      const [x,y] = frontView.anchor;
-      setCell(Math.min(rows - 1,Math.floor(y * columns / 100)), Math.min(columns - 1,Math.floor(x * columns / 100)), false);
+      gridView.grid = gridPicker.value;
+      const {rows,columns,width,height} = gridDimensions();
+      const [x,y] = gridView.anchor;
+      setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
     });
     cellPicker.addEventListener("change", () => setCell(...cellPicker.value.split(":").map(Number)));
     figures.addEventListener("click", event => {
-      const area = event.target.closest('[data-placement="Front"] .guide-area');
+      const area = event.target.closest('figure:not([hidden]) .guide-area');
       if (!area || event.target !== area || !getCell()) return;
-      const {left,top,width,height} = area.getBoundingClientRect();
-      const [rows,columns] = grids[frontView.grid];
-      const row = Math.floor((event.clientY - top) * columns / height);
-      const column = Math.floor((event.clientX - left) * columns / width);
+      const box = area.getBoundingClientRect();
+      const {rows,columns,width,height} = gridDimensions();
+      const row = Math.floor((event.clientY - box.top) * 100 / (box.height * height));
+      const column = Math.floor((event.clientX - box.left) * 100 / (box.width * width));
       if (row >= 0 && row < rows && column >= 0 && column < columns) setCell(row,column);
     });
 
     function placeLayers() {
-      const focused = [frontSettings, layerStrip].some(el => el.contains(document.activeElement)) ? document.activeElement : null;
-      if (narrow.matches) element("placement-guide").after(frontSettings, layerStrip);
-      else rail.append(frontSettings, layerStrip);
+      const focused = [gridSettings, layerStrip].some(el => el.contains(document.activeElement)) ? document.activeElement : null;
+      if (narrow.matches) element("placement-guide").after(gridSettings, layerStrip);
+      else rail.append(gridSettings, layerStrip);
       focused?.focus({preventScroll:true});
     }
     narrow.addEventListener("change", placeLayers);
@@ -171,7 +192,12 @@
         if (!figure.hidden) visible = figure;
       }
       editor = visible?.editorControls;
-      paintFrontGrid();
+      const gridKey = productKey + ":" + activeSide;
+      if (!gridViews.has(gridKey)) gridViews.set(gridKey,activeSide === "Front"
+        ? {grid:"3x3",row:0,column:2,anchor:[83,17]}
+        : {grid:"1x1",row:0,column:0,anchor:[50,50]});
+      gridView = gridViews.get(gridKey);
+      paintGrid(visible);
       if (!editor) {
         layerItems.replaceChildren();
         removeLayer.replaceChildren();
@@ -214,7 +240,7 @@
       target?.focus({preventScroll:true});
     }
 
-    for (const dialog of [productDialog, artDialog, cartDialog]) {
+    for (const dialog of [productDialog, artDialog, ideaDialog, cartDialog]) {
       dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
       dialog.addEventListener("close", () => {
         const trigger = dialogReturns.get(dialog);
@@ -243,6 +269,15 @@
     });
 
     productButton.addEventListener("click", () => openDialog(productDialog, productButton, element("product-picker")));
+    ideaButton.addEventListener("click", () => {
+      renderIdeas();
+      openDialog(ideaDialog,ideaButton,ideaDialog.querySelector("[data-close-dialog]"));
+    });
+    function finishIdea(side) {
+      toolsOpen = true;
+      activeSide = side ?? activeSide;
+      ideaDialog.close();
+    }
     addArtwork.addEventListener("click", () => {
       if (editor) openDialog(artDialog, addArtwork, editor.picker);
     });
@@ -286,12 +321,11 @@
     function render({productKey: nextKey, title, variantLabel, prints}) {
       element("canvas-product-name").textContent = title;
       element("canvas-product-variant").textContent = variantLabel;
+      if (productKey !== nextKey) productButton.querySelector("svg").replaceWith(ShopIcons.create(productIcons[nextKey] ?? "shirt"));
       if (productKey !== nextKey || !prints.some(print => print.label === activeSide)) {
         activeSide = prints.find(print => layers(print).length)?.label ?? prints[0]?.label;
       }
       productKey = nextKey;
-      if (!frontViews.has(nextKey)) frontViews.set(nextKey,{grid:"3x3",row:0,column:2,anchor:[83,17]});
-      frontView = frontViews.get(nextKey);
       const buttons = new Map([...sideGroup.children].map(button => [button.dataset.side, button]));
       for (const [label, button] of buttons) {
         if (!prints.some(print => print.label === label)) button.remove();
@@ -309,7 +343,7 @@
     }
 
     syncCart();
-    return {render, getCell};
+    return {render, getCell, finishIdea};
   }
 
   globalThis.TackleCanvas = {create};

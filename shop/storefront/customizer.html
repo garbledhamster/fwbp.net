@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=front-grid-1">
-<link rel="stylesheet" href="canvas-first.css?v=front-grid-1">
+<link rel="stylesheet" href="customizer.css?v=design-ideas-1">
+<link rel="stylesheet" href="canvas-first.css?v=design-ideas-1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -32,13 +32,15 @@
 <main class="customizer canvas-workspace" id="customizer" tabindex="-1">
   <h1 class="visually-hidden">Customize merch</h1>
   <div class="canvas-rail">
-    <button id="canvas-product" type="button" aria-haspopup="dialog">
+    <div class="canvas-product-actions"><button id="canvas-product" type="button" aria-haspopup="dialog">
       <span data-shop-icon="shirt"></span>
       <span><strong id="canvas-product-name">Product</strong><small id="canvas-product-variant"></small></span>
       <span data-shop-icon="chevron-down"></span>
     </button>
-    <div id="canvas-front-settings" hidden>
-      <label for="canvas-grid"><span>Front grid</span>
+      <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span>Ideas</button>
+    </div>
+    <div id="canvas-grid-settings" hidden>
+      <label for="canvas-grid"><span id="canvas-grid-label">Front grid</span>
         <select id="canvas-grid">
           <option value="1x1">1 × 1 · Full front</option>
           <option value="1x3">1 × 3 · Chest row</option>
@@ -138,15 +140,6 @@
 </details>
 <dl id="summary" hidden></dl>
 </div>
-<details class="examples">
-<summary>Try a combination</summary>
-<div class="buttons" role="tablist" aria-label="Examples">
-<button role="tab" id="example-two" aria-selected="true" aria-controls="example-panel" data-example="two">Two designs</button>
-<button role="tab" id="example-chest" aria-selected="false" aria-controls="example-panel" data-example="chest" tabindex="-1">Chest only</button>
-<button role="tab" id="example-blank" aria-selected="false" aria-controls="example-panel" data-example="blank" tabindex="-1">Both blank</button>
-</div>
-<div id="example-panel" role="tabpanel" aria-labelledby="example-two"><p id="example-copy"></p><div class="buttons" id="steps"></div></div>
-</details>
 <nav class="canvas-shop-links" aria-label="Shop departments">
   <a href="index.html#tackle">Tackle</a>
   <a href="index.html#merch">Merch</a>
@@ -157,6 +150,12 @@
   <div class="canvas-dialog-title"><h2 id="canvas-art-title">Add artwork</h2><button type="button" data-close-dialog>Cancel</button></div>
   <div id="canvas-art-controls"></div>
 </dialog>
+<dialog id="canvas-ideas-dialog" aria-labelledby="canvas-ideas-title">
+  <div class="canvas-dialog-title"><h2 id="canvas-ideas-title">Design ideas</h2><button type="button" data-close-dialog>Done</button></div>
+  <p class="idea-help">Choose a layout, then edit its layers. You can restore your previous design here.</p>
+  <ul id="canvas-idea-list" role="list"></ul>
+  <button type="button" id="canvas-restore-design" hidden>Restore previous design</button>
+</dialog>
 <dialog id="canvas-cart-dialog" aria-labelledby="cart-title">
 <section id="preview-cart" aria-labelledby="cart-title" tabindex="-1">
 <div class="canvas-dialog-title"><h2 id="cart-title">Preview cart</h2><button type="button" data-close-dialog>Continue editing</button></div>
@@ -165,11 +164,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=front-grid-1"></script>
-<script src="shop-icons.js?v=1"></script>
-<script src="placement-layout.js?v=front-grid-1"></script>
-<script src="layered-editor.js?v=front-grid-1"></script>
-<script src="canvas-first.js?v=front-grid-1"></script>
-<script src="customizer.js?v=front-grid-1"></script>
+<script src="customizer-state.js?v=design-ideas-1"></script>
+<script src="shop-icons.js?v=design-ideas-1"></script>
+<script src="placement-layout.js?v=design-ideas-1"></script>
+<script src="layered-editor.js?v=design-ideas-1"></script>
+<script src="canvas-first.js?v=design-ideas-1"></script>
+<script src="design-ideas.js?v=1"></script>
+<script src="customizer.js?v=design-ideas-1"></script>
 </body>
 </html>

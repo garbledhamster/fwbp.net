@@ -184,22 +184,22 @@ body.canvas-first { color-scheme: light; }
   inset: 0 0 auto; height: var(--grid-height);
   background-image: linear-gradient(to right,var(--grid-stroke,#28474390) 1px,transparent 1px),
                     linear-gradient(to bottom,var(--grid-stroke,#28474390) 1px,transparent 1px);
-  background-size: var(--cell-extent) 100%, 100% var(--grid-row);
+  background-size: var(--cell-width) 100%, 100% var(--grid-row);
   border-bottom: 1px solid var(--grid-stroke,#28474390);
   box-shadow: inset 0 0 0 1px #f7f3ed80;
 }
 .canvas-first .guide-scene[data-dark-shirt] { --grid-stroke: #e6f3eac4; }
 .canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::after {
-  left: var(--cell-x); top: var(--cell-y); width: var(--cell-extent); height: var(--cell-extent);
+  left: var(--cell-x); top: var(--cell-y); width: var(--cell-width); height: var(--cell-height);
   border: 2px solid #a76216; box-shadow: inset 0 0 0 1px #fff1d7;
 }
 .canvas-first .guide-area[data-grid] .print { z-index: 1; }
 .canvas-first .guide-area[data-grid] .layer-selection { z-index: 2; }
 .canvas-first .guide-area[data-grid] .layer-grip { z-index: 3; }
 
-#canvas-front-settings { display: grid; gap: 8px; margin-top: 14px; min-width: 0; }
-#canvas-front-settings label { gap: 3px; font-size: .82rem; }
-.canvas-first #canvas-front-settings select { background: #fffdfa; color: var(--canvas-ink); border-color: #929c91; min-width: 0; }
+#canvas-grid-settings { display: grid; gap: 8px; margin-top: 14px; min-width: 0; }
+#canvas-grid-settings label { gap: 3px; font-size: .82rem; }
+.canvas-first #canvas-grid-settings select { background: #fffdfa; color: var(--canvas-ink); border-color: #929c91; min-width: 0; }
 .canvas-first #canvas-layer-list button .layer-check { display: none; margin-left: auto; }
 .canvas-first #canvas-layer-list button[aria-pressed="true"] .layer-check { display: block; }
 #canvas-layer-items { min-width: 0; max-height: min(52vh, 420px); overflow: auto; padding: 4px; }
@@ -233,9 +233,9 @@ body.canvas-first { color-scheme: light; }
 .canvas-first #canvas-controls .canvas-secondary-actions { justify-content: flex-start; }
 
 @media (max-width: 700px) {
-  #canvas-front-settings { grid-row: 4; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
-  #canvas-front-settings label:only-child, #canvas-front-settings:has(label[hidden]) label:first-child { grid-column: 1 / -1; }
-  .canvas-first #canvas-front-settings select { padding-inline: 6px; font-size: .8rem; }
+  #canvas-grid-settings { grid-row: 4; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+  #canvas-grid-settings label:only-child, #canvas-grid-settings:has(label[hidden]) label:first-child { grid-column: 1 / -1; }
+  .canvas-first #canvas-grid-settings select { padding-inline: 6px; font-size: .8rem; }
   .canvas-first #canvas-layer-list { grid-row: 5; overflow: visible; }
   #canvas-layer-items { overflow: auto; }
   .canvas-layer-actions { grid-row: 5; grid-column: 2; }
@@ -244,7 +244,7 @@ body.canvas-first { color-scheme: light; }
   .canvas-first .canvas-footer { flex-wrap: wrap; gap: 4px; }
   .canvas-first .canvas-footer #notice { color: #40534f; flex-basis: 100%; }
   .canvas-first .canvas-footer #notice:empty { display: none; }
-  .canvas-first:has(#canvas-front-settings:not([hidden])) #placement-guide { width: min(100%, 250px); }
+  .canvas-first:has(#canvas-grid-settings:not([hidden])) #placement-guide { width: min(100%, 250px); }
   .canvas-first [data-placement="Front"] figcaption {
     width: min(350px, calc(100vw - 20px)); margin-left: 50%; transform: translateX(-50%);
   }
@@ -252,4 +252,33 @@ body.canvas-first { color-scheme: light; }
 @media (forced-colors: active) {
   .canvas-first .guide-area[data-grid]::before { forced-color-adjust: none; background-color: transparent; }
   .canvas-first .guide-area[data-grid]::after { border-color: Highlight; }
+}
+
+.canvas-product-actions { display: grid; gap: 6px; min-width: 0; }
+.canvas-first #canvas-ideas { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0 .7rem; }
+.canvas-first #canvas-ideas svg { width: 18px; height: 18px; }
+.canvas-first #canvas-ideas-dialog { width: min(100%, 32rem); }
+.canvas-first .idea-help { color: var(--muted); margin: .7rem 0 .9rem; font-size: .9rem; }
+#canvas-idea-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.canvas-first #canvas-idea-list button { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 6px; width: 100%; height: 100%; text-align: left; }
+.canvas-first #canvas-idea-list button:hover { background: #fff3dd; }
+#canvas-idea-list strong { line-height: 1.2; overflow-wrap: anywhere; }
+#canvas-idea-list small { color: var(--muted); font-size: .73rem; overflow-wrap: anywhere; }
+.design-idea-preview { display: flex; gap: 4px; min-width: 0; border: 1px solid #d6d0c7; padding: 3px; border-radius: 4px; }
+.design-idea-panel { flex: 1; min-width: 0; display: grid; place-items: center; grid-template-rows: 62px auto; gap: 2px; }
+.design-idea-stage { position: relative; width: min(100%,calc(62px / var(--idea-ratio))); aspect-ratio: calc(1 / var(--idea-ratio)); background: var(--idea-color); border-radius: 3px; box-shadow: inset 0 0 0 1px #73837a; }
+.design-idea-stage .print:not(.logo-print) { mix-blend-mode: normal; }
+.design-idea-side { font-size: .65rem; line-height: 1.15; text-align: center; }
+.canvas-first #canvas-restore-design { align-self: start; margin-top: .85rem; font-weight: 700; }
+
+@media (max-width: 700px) {
+  .canvas-product-actions { grid-row: 1; grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto; }
+  .canvas-first .canvas-product-actions #canvas-product { grid-column: auto; grid-row: auto; }
+  .canvas-first #canvas-product .shop-icon:first-child { width: 34px; }
+  .canvas-first #canvas-ideas { font-size: .85rem; }
+  .canvas-first:has([data-placement]:not([hidden]) .guide-area[data-grid="1x1"]) #placement-guide { width: min(100%, 285px); }
+  .canvas-first [data-placement] figcaption { width: min(350px,calc(100vw - 20px)); margin-left: 50%; transform: translateX(-50%); }
+}
+@media (max-width: 360px) {
+  .canvas-first #canvas-ideas { padding-inline: .4rem; }
 }

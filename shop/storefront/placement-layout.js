@@ -43,19 +43,20 @@
   }
 
   function arrangeInCell(layers, mode, ratio, minimum, cell) {
-    const {x, y, extent} = cell;
+    const {x, y, width, height} = cell;
+    const cellRatio = ratio * height / width;
     const localLayers = layers.map(layer => ({...layer, geometry:{
-      x:(layer.geometry.x - x) * 100 / extent,
-      y:(layer.geometry.y - y) * 100 / extent,
-      size:layer.geometry.size * 100 / extent
+      x:(layer.geometry.x - x) * 100 / width,
+      y:(layer.geometry.y - y) * 100 / height,
+      size:layer.geometry.size * 100 / width
     }}));
     const group = mode === "row" || mode === "column";
-    if (group && localLayers.some(({geometry}) => geometry.size > 100 * Math.min(1, ratio))) return null;
-    const arranged = arrange(localLayers, mode, ratio, minimum * 100 / extent);
+    if (group && localLayers.some(({geometry}) => geometry.size > 100 * Math.min(1, cellRatio) + .005)) return null;
+    const arranged = arrange(localLayers, mode, cellRatio, minimum * 100 / width);
     return arranged?.map(layer => ({...layer, geometry:{
-      x:rounded(x + layer.geometry.x * extent / 100),
-      y:rounded(y + layer.geometry.y * extent / 100),
-      size:rounded(layer.geometry.size * extent / 100)
+      x:rounded(x + layer.geometry.x * width / 100),
+      y:rounded(y + layer.geometry.y * height / 100),
+      size:rounded(layer.geometry.size * width / 100)
     }})) ?? null;
   }
 

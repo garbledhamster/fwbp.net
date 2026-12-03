@@ -86,6 +86,10 @@ test('touch picks a grid cell and preserves layered artwork across sides and an 
     await library.getByLabel('Artwork to add').selectOption(key);
     await library.getByRole('button',{name:'Add artwork',exact:true}).tap();
   }
+  await page.getByLabel('Front grid').selectOption('1x1');
+  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await page.getByRole('button',{name:'Top',exact:true}).click();
+  await page.getByLabel('Front grid').selectOption('4x4');
   const front = await snapshot();
   assert.equal(front[0].layers.length,4);
   await page.getByRole('button',{name:/^Back,/}).tap();
@@ -141,5 +145,75 @@ test('row and column arrange the pieces in the active cell only', async t => {
     assert.deepEqual(updated[2],before[2]);
     assert.equal(updated[0].geometry[axis],37.5);
     assert.equal(updated[1].geometry[axis],37.5);
+  }
+});
+
+test('the same adjustable grid works on every catalog print area', async t => {
+  const page = await open(t,390);
+  const select = page.locator('#canvas-grid');
+  const cell = page.getByLabel('Grid cell');
+  const art = page.getByRole('dialog',{name:'Add artwork'});
+  for (const key of ['tee','sweatshirt','mug','hat','beanie','tumbler','bottle','longsleeve','hoodie','sticker']) {
+    await page.locator('#canvas-product').click();
+    await page.locator('#product-picker').selectOption(key);
+    if (key==='sticker') await page.locator('#size').selectOption({label:'15″×3.75″'});
+    await page.locator('#canvas-product-dialog [data-close-dialog]').click();
+    assert.ok(await select.isVisible(),key + ' exposes the grid');
+    for (const [layout,count] of [['1x3',3],['2x2',4],['3x3',9],['4x4',16]]) {
+      await select.selectOption(layout);
+      assert.equal(await cell.locator('option').count(),count);
+    }
+    await cell.selectOption('3:3');
+    await page.locator('#canvas-add-art').click();
+    await art.getByLabel('Artwork to add').selectOption('fwbp');
+    await art.getByRole('button',{name:'Add artwork',exact:true}).click();
+    const area=page.locator('figure[data-placement]:visible .guide-area');
+    const added=area.locator('.print').last();
+    const box=await area.boundingBox(), mark=await added.boundingBox();
+    assert.ok(mark.x >= box.x + box.width * .75 - 1);
+    assert.ok(mark.y >= box.y + box.height * .75 - 1);
+    await page.getByRole('button',{name:'Align',exact:true}).click();
+    await page.getByRole('button',{name:'Right',exact:true}).click();
+    await page.getByRole('button',{name:'Bottom',exact:true}).click();
+    const aligned=await added.boundingBox(), alignedArea=await area.boundingBox();
+    assert.ok(Math.abs(aligned.x+aligned.width-(alignedArea.x+alignedArea.width))<2,key+' places at right edge');
+    assert.ok(Math.abs(aligned.y+aligned.height-(alignedArea.y+alignedArea.height))<2,key+' places at bottom edge');
+    const geometry=await added.getAttribute('style');
+    await select.selectOption('1x1');
+    assert.equal(await added.getAttribute('style'),geometry);
+  }
+});
+
+test('four design ideas per item preview, load as editable artwork, and restore the existing draft', async t => {
+  const page = await open(t,390);
+  const ideas = page.getByRole('dialog',{name:'Design ideas'});
+  const snapshot = () => page.evaluate(() => JSON.parse(JSON.stringify(positions(state))));
+  for (const key of ['tee','sweatshirt','mug','hat','beanie','tumbler','bottle','longsleeve','hoodie','sticker']) {
+    await page.locator('#canvas-product').click();
+    await page.locator('#product-picker').selectOption(key);
+    await page.locator('#canvas-product-dialog [data-close-dialog]').click();
+    const before=await snapshot();
+    const picked=[];
+    for (let index=0;index<4;index++) {
+      await page.getByRole('button',{name:'Design ideas'}).click();
+      const options=ideas.getByRole('button',{name:/^Use /});
+      assert.equal(await options.count(),4);
+      assert.equal(await ideas.locator('.design-idea-preview').count(),4);
+      await options.nth(index).click();
+      await ideas.waitFor({state:'hidden'});
+      const design=await snapshot();
+      assert.ok(design.some(print=>print.art));
+      picked.push(JSON.stringify(design));
+      assert.ok(await page.getByRole('button',{name:'Remove selected layer'}).isVisible());
+      if (index===0) {
+        await page.getByRole('button',{name:'Remove selected layer'}).click();
+        assert.notDeepEqual(await snapshot(),design);
+        await page.getByRole('button',{name:'Design ideas'}).click();
+        await ideas.getByRole('button',{name:'Restore previous design'}).click();
+        await ideas.waitFor({state:'hidden'});
+        assert.deepEqual(await snapshot(),before);
+      }
+    }
+    assert.equal(new Set(picked).size,4,key+' has four distinct layouts');
   }
 });

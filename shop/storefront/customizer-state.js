@@ -62,7 +62,7 @@ const hasLargeBellaFront = state => state.model === 71
 function layerContext(state, label, slot) {
   const front = label === "Front";
   const ratio = front ? 18 / 15 : state.product === "hat" && state.model === 100 ? 2.56 / 6.3 : state.product === "sticker" && state.size.startsWith("15") ? .25 : 1;
-  return {key:state.model + ":" + slot, label, ratio, front, minimum:products[state.product].back ? 5 : 20, limit:front ? 20 : 3};
+  return {key:state.model + ":" + slot, label, ratio, front, minimum:Math.min(5, 5 * ratio), limit:20};
 }
 const chestGeometry = {x:250/3, y:50/3, size:22};
 const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[]};
@@ -78,8 +78,8 @@ function editLayerRecord(state, context, edit, remember) {
 }
 function layerGeometry(state, context, id) {
   if (context.front) {
-    const cell = canvasEditor.getCell();
-    return cell ? {x:cell.x + cell.extent / 2,y:cell.y + cell.extent / 2,size:cell.extent * .55} : defaultGeometry;
+    const cell = canvasEditor.getCell(context.label);
+    return cell ? {x:cell.x + cell.width / 2,y:cell.y + cell.height / 2,size:cell.width * .55} : defaultGeometry;
   }
   if (id === "base") return context.ratio < 1
     ? {...defaultGeometry, size:100 * context.ratio * .45} : defaultPlacement(state);
@@ -214,7 +214,6 @@ function change(state, action) {
     }
     case "swap": return swapPrints(state);
     case "add": return canAdd(state) ? {...state,cart:[...state.cart,{product:state.product,color:state.color,size:state.size,variantId:variant(state),model:state.model,mugScale:state.product==="mug"?state.mugScale:null,prints:positions(state)}]} : state;
-    case "reset": return {...initial(),cart:state.cart};
     default: return state;
   }
 }
