@@ -92,8 +92,8 @@
 .design-menu summary, .design-options button { display:flex; align-items:center; gap:8px; min-height:46px; text-align:left; }
 .design-menu summary { cursor:pointer; list-style:none; padding:6px 9px; border:1px solid var(--rule); border-radius:5px; background:var(--tent); }
 .design-menu summary::-webkit-details-marker { display:none; }
-.design-menu summary::after { content:""; flex:none; width:7px; height:7px; margin-left:auto; margin-right:2px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
-.design-menu[open] summary::after { transform:rotate(225deg); }
+.design-menu summary > .shop-icon { margin-inline-start:auto; }
+.design-menu[open] summary > .shop-icon { transform:rotate(180deg); }
 .decal { flex:none; width:28px; height:28px; object-fit:contain; }
 .decal-tile { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:4px; background:#f2eee3; }
 .decal-tile.light-decal { background:var(--blackwater); }

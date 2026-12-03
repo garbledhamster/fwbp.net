@@ -44,6 +44,7 @@ function decal(key,ink="Black",color=inkColors[ink]) {
 const artworkFields = ["front", "back"].map((side, index) => {
   const menu = $(side);
   const trigger = menu.querySelector("summary");
+  trigger.append(ShopIcons.create("chevron-down"));
   const label = $(side + "-label");
   const name = $(side + "-choice");
   const currentSlot = () => printLocations(state)[index].slot;
