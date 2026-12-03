@@ -584,6 +584,8 @@ const shortLandscape = window.matchMedia('(min-width: 480px) and (max-height: 42
 const scrollKeys = { ArrowUp: -1, ArrowDown: 1, PageUp: -1, PageDown: 1, Home: -1, End: 1 };
 
 const usesLinePhysics = () => mode === 'campaign' || mode === 'practice';
+const expiredCampaignCatch = () => mode === 'campaign' && !tutorial && state?.stage === 'landed'
+  && !catchSaveFailed && outingTime.dateNow() >= run.expires;
 
 const phaseNames = { day: 'Day', dusk: 'Dusk', night: 'Night' };
 
@@ -2249,7 +2251,8 @@ function render() {
           : catchSaveState === 'closed-day' ? 'Recovery pending. This day ended in another tab. The fish is kept, but its day and reward still need a recovery decision.'
             : catchSaveState === 'conflict' ? 'Recovery pending. This fish is no longer in the hole roster. Its saved record needs review.'
             : 'Recovery pending. This fish is kept for retry. Save catch to try again.'
-        : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.' : 'Saved! You got one.';
+        : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.'
+          : expiredCampaignCatch() ? 'Catch saved. Outing time ran out. Open Day Recap.' : 'Saved! You got one.';
     } else {
       cue = `All right! ${cue}`;
     }
@@ -2282,7 +2285,7 @@ function render() {
   reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
     seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? (!tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure') : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
-    landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', lastFishAtHole() ? 'Move hole' : 'Next fish'],
+    landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', expiredCampaignCatch() ? 'Day Recap' : lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
   setAction(actionIcon, anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold ? 'Hold to reel' : label);
@@ -3172,10 +3175,10 @@ async function activatePrimary(reelEffort) {
   if (audioTutorial() && state.stage === 'landed' && tutorialAudioMode === 'untimed') return startTimedCatch();
   if (tutorial && state.stage === 'landed') return finishTutorial();
   if (tutorial && ['missed', 'done'].includes(state.stage)) return begin('tutorial');
-  if (failed || state.stage === 'done') {
+  if (failed || state.stage === 'done' || expiredCampaignCatch()) {
     if (!failed && mode === 'campaign') {
       if (!await finishCampaignDay()) { setStatus('Couldn’t end the day. Try again.'); return; }
-      if (tray.hidden || state?.stage !== 'done') return;
+      if (tray.hidden || (state?.stage !== 'done' && !expiredCampaignCatch())) return;
       leave({ next: 'recap' });
       return showCampaignRecap(profile);
     }
@@ -3922,6 +3925,7 @@ function renderSavedCatch() {
   const goal = campaignGoal(profile);
   const completed = profile.goalCatches?.includes(key);
   const finale = completed && !goal && speciesId === 'walleye';
+  const expired = expiredCampaignCatch();
   catchPopup.dataset.key = key;
   catchPopup.dataset.grade = fish.grade.toLowerCase();
   catchPopup.toggleAttribute('data-campaign-finale', finale);
@@ -3948,7 +3952,7 @@ function renderSavedCatch() {
       <div data-reward-video></div>
     </div>
     <footer>
-      <button type="button" data-reward-next>${state.index + 1 === state.count ? 'Finish outing' : lastFishAtHole() ? 'Move hole' : 'Next fish'}</button>
+      <button type="button" data-reward-next>${expired ? 'Day Recap' : state.index + 1 === state.count ? 'Finish outing' : lastFishAtHole() ? 'Move hole' : 'Next fish'}</button>
       <button type="button" data-reward-lake>My Lake</button>
       <button type="button" data-reward-skills>Angler Skills</button>
       <button type="button" data-reward-close>Back</button>
@@ -3959,7 +3963,7 @@ function renderSavedCatch() {
   if (finale) {
     catchPopup.querySelector('.fishing-starburst').textContent = 'All three!';
     const next = catchPopup.querySelector('[data-reward-next]');
-    next.textContent = state.index + 1 === state.count ? 'Finish this outing' : lastFishAtHole() ? 'Fish another hole' : 'Keep fishing';
+    if (!expired) next.textContent = state.index + 1 === state.count ? 'Finish this outing' : lastFishAtHole() ? 'Fish another hole' : 'Keep fishing';
   }
   renderSpeciesVideo(speciesId, catchPopup.querySelector('[data-reward-video]'));
   catchRelease = acquireSuspension();
@@ -3976,7 +3980,10 @@ catchPopup.addEventListener('click', event => {
   }
   if (event.target.closest('[data-reward-close]')) catchPopup.close();
   if (event.target.closest('[data-reward-next]')) {
-    catchPopup.addEventListener('close', () => { void perform('next'); }, { once: true });
+    catchPopup.addEventListener('close', () => {
+      if (expiredCampaignCatch()) void activatePrimary();
+      else void perform('next');
+    }, { once: true });
     catchPopup.close();
   }
 });
