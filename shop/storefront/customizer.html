@@ -157,6 +157,24 @@
 .placement-directions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.25rem; }
 .placement-scale { display:grid; grid-template-columns:1fr 1fr 2fr; gap:.25rem; }
 .customizer .placement-actions button { min-width:0; padding:.25rem .15rem; font-size:.8rem; }
+.layer-editor { margin-top:.45rem; text-align:left; border-top:1px solid var(--rule); }
+.layer-editor summary { cursor:pointer; padding:.4rem .18rem; min-height:40px; font-weight:650; }
+.layer-list { list-style:none; display:grid; gap:.25rem; margin:0 0 .5rem; padding:0; }
+.layer-list button { width:100%; text-align:left; overflow-wrap:anywhere; }
+.layer-add,.layer-arrange,.layer-row-actions { display:grid; gap:.3rem; margin:.45rem 0; }
+.layer-add { grid-template-columns:minmax(0,1fr); }
+.layer-arrange { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.layer-editor button,.layer-editor select { min-width:0; min-height:40px; font-size:.83rem; padding:.35rem .45rem; }
+.layer-row-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.layer-status { display:block; text-align:left; font-size:.8rem; }
+.guide-area .active-layer { outline:1px solid #102f35; box-shadow:0 0 0 2px #f9f2e3; }
+.layer-grip { position:absolute; display:grid; place-items:center; width:24px; height:24px; transform:translate(-50%,-50%); touch-action:none; cursor:nwse-resize; z-index:2; }
+.layer-grip::after { content:""; width:8px; height:8px; border:1px solid #102f35; background:#f9f2e3; border-radius:2px; pointer-events:none; }
+@media(max-width:670px) {
+  [data-placement]:has(.layer-editor[open]) { grid-column:1/-1; width:100%; max-width:25rem; justify-self:center; }
+  [data-placement]:has(.layer-editor[open]) .layer-add { grid-template-columns:minmax(0,1fr) auto; }
+  [data-placement]:has(.layer-editor[open]) .layer-arrange { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 .sticker-guide { display:grid; place-items:center; }
 .sticker-guide .guide-area { background:white; }
 .sticker-guide .print:not(.logo-print) { mix-blend-mode:normal; }
@@ -225,6 +243,8 @@
 <div class="variant-picker">
   <label id="model-field">Style <select id="model"></select></label>
   <label class="size-field">Size <select id="size"></select></label>
+  <label id="front-area-field" hidden>Front print area <select id="front-area"><option value="chest">Left chest</option><option value="large_front">Full front</option></select></label>
+  <p id="front-area-help" class="catalog-note muted" hidden>For a full-front print, choose the Bella+Canvas 3001 tee in size L or larger.</p>
   <label class="color-list">Product color <select id="product-color"></select></label>
   <div class="swatches" id="swatches" aria-hidden="true"></div>
   <p class="catalog-note muted" id="catalog-note"></p>
@@ -340,7 +360,7 @@ function activeArtwork(state, slot) {
 const mugScales = {Small:.65, Medium:.82, Large:1};
 const defaults = {product:"tee",model:108,color:"White",size:"M",primary:"",secondary:"",primarySide:"back",primaryInk:"Black",secondaryInk:"Black",embroideryArt:null,thread:"Black",mugScale:"Medium"};
 const settings = {allowRepeats:true, allowBlank:false};
-const initial = () => ({...defaults,artworkGeometry:{},cart:[]});
+const initial = () => ({...defaults,artworkGeometry:{},layerRecords:{},largeFront:false,cart:[]});
 const defaultGeometry = { x:50, y:50, size:70 };
 function defaultPlacement(state) {
   return state.product === "mug"
@@ -348,6 +368,30 @@ function defaultPlacement(state) {
     : defaultGeometry;
 }
 const previewGeometry = (state, slot) => state.artworkGeometry[state.product]?.[slot] ?? defaultPlacement(state);
+const supportsFullFront = state => state.product === "tee" && state.model === 71
+  && ["L","XL","2XL","3XL","4XL","5XL"].includes(state.size);
+function layerContext(state, label, slot) {
+  if (state.product !== "tee" && state.product !== "mug" && !(state.product === "hat" && state.model === 100)) return null;
+  const full = label === "Front" && state.largeFront && supportsFullFront(state);
+  const ratio = full ? 18 / 15 : state.product === "hat" ? 2.56 / 6.3 : 1;
+  return {key:state.model + ":" + slot + (full ? ":full" : ""), label, ratio, full};
+}
+const blankLayers = {open:false, selected:null, next:1, baseGeometry:null, extras:[], history:[]};
+const layerRecord = (state, context) => state.layerRecords[context.key] ?? blankLayers;
+function editLayerRecord(state, context, edit, remember) {
+  const current = layerRecord(state, context);
+  const next = edit(current);
+  if (remember) {
+    const {selected, next:sequence, baseGeometry, extras} = current;
+    next.history = [...current.history.slice(-24), {selected, next:sequence, baseGeometry, extras}];
+  }
+  return {...state, layerRecords:{...state.layerRecords, [context.key]:next}};
+}
+function layerGeometry(state, context, id) {
+  if (id === "base") return context.ratio < 1
+    ? {...defaultGeometry, size:100 * context.ratio * .45} : defaultPlacement(state);
+  return {x:50, y:50, size:Math.min(25, 100 * context.ratio * .28)};
+}
 
 function boundedGeometry({x, y, size}) {
   const clamp = (value, lower, upper) => Math.round(Math.max(lower,Math.min(upper,value))*10)/10;
@@ -357,13 +401,28 @@ function boundedGeometry({x, y, size}) {
 }
 function printAt(state,label,slot) {
   const art = activeArtwork(state, slot);
-  const geometry = art ? {...previewGeometry(state,slot)} : null;
-  if (isEmbroidery(state)) return {
+  const context = layerContext(state,label,slot);
+  const record = context ? layerRecord(state,context) : null;
+  const rawGeometry = record?.baseGeometry ?? (context?.ratio < 1 || context?.full ? layerGeometry(state,context,"base") : previewGeometry(state,slot));
+  const geometry = art ? context ? TacklePlacement.bound(rawGeometry, context.ratio) : {...rawGeometry} : null;
+  const embroidery = isEmbroidery(state);
+  const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:"embroidery_front",
     thread:art ? state.thread : null, threadNumber:art ? threadColors[state.thread][0] : null
-  };
-  return {label,art,geometry,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
+  } : {label,art,geometry,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
+  if (context?.full) print.placement = "large_front";
+  if (record?.extras.length) print.layers = [
+    ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread}] : []),
+    ...record.extras.map(layer => ({
+      ...layer,
+      geometry:TacklePlacement.bound(layer.geometry,context.ratio),
+      ink:!embroidery && artwork[layer.art]?.logo ? state[slot+"Ink"] : null,
+      thread:embroidery ? state.thread : null
+    }))
+  ];
+  return print;
 }
+const renderedLayers = print => print.layers ?? (print.art ? [{...print,id:"base"}] : []);
 function printLocations(state) {
   const product = products[state.product];
   if (!product.back) return [{label:product.position, slot:"primary"}];
@@ -373,7 +432,7 @@ function printLocations(state) {
 const positions = (state, locations = printLocations(state)) =>
   locations.map(({label,slot}) => printAt(state,label,slot));
 const variant = state => catalog[state.model].colors[state.color]?.sizes[state.size];
-const canAdd = state => Boolean(variant(state)) && (settings.allowBlank || positions(state).some(print=>print.art));
+const canAdd = state => Boolean(variant(state)) && (settings.allowBlank || positions(state).some(print=>renderedLayers(print).length));
 const defaultColors = {tee:"White",sweatshirt:"Sport Grey",hat:"Khaki",mug:"White",sticker:"White",longsleeve:"White",hoodie:"White"};
 const sizeOrder = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL"];
 function sizesFor(model,color) {
@@ -400,12 +459,18 @@ function change(state, action) {
     }
     case "model": return chooseVariant(state,state.product,action.value,state.color);
     case "color": return chooseVariant(state,state.product,state.model,action.value);
+    case "front-area": return {...state,largeFront:action.value === "large_front" && supportsFullFront(state)};
     case "ink": return isEmbroidery(state)
       ? {...state,thread:action.value} : {...state,[action.slot+"Ink"]:action.value};
     case "mug-scale": {
       const selection = {...state,mugScale:action.value};
       const value = {...previewGeometry(state,"primary"),size:defaultPlacement(selection).size};
-      return change(selection,{type:"geometry",slot:"primary",value});
+      const next = change(selection,{type:"geometry",slot:"primary",value});
+      const context = layerContext(state,"Mug print","primary");
+      const current = layerRecord(state,context);
+      return current.baseGeometry
+        ? editLayerRecord(next,context,record => ({...record,baseGeometry:TacklePlacement.bound({...record.baseGeometry,size:value.size})}),true)
+        : next;
     }
     case "geometry": {
       const artworkGeometry = {...state.artworkGeometry};
@@ -429,6 +494,8 @@ function change(state, action) {
   }
 }
 </script>
+<script src="placement-layout.js"></script>
+<script src="layered-editor.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const artName = key => artwork[key]?.name ?? "None";
@@ -570,16 +637,20 @@ function appendCartReceipt(item) {
   const placements = document.createElement("dl");
   for (const print of item.prints) {
     const location = document.createElement("dt");
-    location.textContent = print.label;
+    location.textContent = receiptLocation(print);
     const art = document.createElement("dd");
-    art.textContent = [printName(print), print.technique].filter(Boolean).join(" · ");
-    if (print.art && print.geometry) {
-      const { x, y, size } = print.geometry;
+    const layers = renderedLayers(print);
+    if (!layers.length) art.textContent = ["None", print.technique].filter(Boolean).join(" · ");
+    for (const layer of layers) {
+      const design = document.createElement("div");
+      design.textContent = [printName(layer), print.technique].filter(Boolean).join(" · ");
+      const { x, y, size } = layer.geometry;
       const dimensions = document.createElement("small");
       dimensions.className = "receipt-geometry muted";
       dimensions.textContent = "Center " + percentLabel(x) + " from left, " + percentLabel(y)
         + " from top · Size " + percentLabel(size) + " of box";
-      art.append(dimensions);
+      design.append(dimensions);
+      art.append(design);
     }
     placements.append(location, art);
   }
@@ -589,7 +660,7 @@ function appendCartReceipt(item) {
   $("cart-empty").hidden = true;
   $("cart-count").textContent = state.cart.length;
 
-  const designNames = item.prints.filter(print => print.art).map(print => artName(print.art));
+  const designNames = item.prints.flatMap(print => renderedLayers(print).map(layer => artName(layer.art)));
   const designs = [...new Set(designNames)].join(" and ");
   const countLabel = state.cart.length === 1 ? "1 item" : state.cart.length + " items";
   $("notice").textContent = "Added to the preview cart. " + designs
@@ -601,6 +672,7 @@ $("model").onchange = event => run({type:"model",value:Number(event.target.value
 $("mug-scale").onchange = event => run({type:"mug-scale",value:event.target.value});
 $("product-color").onchange = event => run({type:"color",value:event.target.value});
 $("size").onchange = event => run({type:"size",value:event.target.value});
+$("front-area").onchange = event => run({type:"front-area",value:event.target.value});
 const frontGuides = {
   100:[50,47,29], 206:[50,44,26], 252:[50,44,27], 99:[50,45,27],
   266:[50,68,21], 81:[50,66,22], 637:[50,69,20],
@@ -638,11 +710,13 @@ function guideScene(className, x, y, width, height) {
 }
 function placementFigure(print, index, garment) {
   const front = index === 0;
-  const [x,y,size] = garment ? front ? [63,33,16] : [50,45,45] : [50,50,62];
+  const slot = printLocations(state)[index].slot;
+  const context = layerContext(state,print.label,slot);
+  const [x,y,size] = context?.full ? [50,52,47] : garment ? front ? [63,33,16] : [50,45,45] : [50,50,62];
   const wideSticker = state.product === "sticker" && state.size.startsWith("15");
   const figure = document.createElement("figure");
   figure.dataset.placement = print.label;
-  const scene = guideScene("",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size);
+  const scene = guideScene("",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size * (context?.ratio ?? 1));
   if (garment) {
     const silhouette = document.createElement("span");
     silhouette.className = "garment-guide";
@@ -652,11 +726,29 @@ function placementFigure(print, index, garment) {
     scene.prepend(silhouette);
   }
   const caption = document.createElement("figcaption");
-  caption.textContent = garment ? front ? "Front · left chest" : "Back print area" : print.label;
+  caption.textContent = context?.full ? "Full front · 15 × 18 in" : garment ? front ? "Front · left chest" : "Back print area" : print.label;
   figure.append(scene,caption);
+  if (context) {
+    const choices = Object.entries(artwork)
+      .filter(([,asset]) => !isEmbroidery(state) || asset.logo)
+      .map(([value,asset]) => ({value,label:asset.name}));
+    TackleLayerEditor.mount({
+      figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName,
+      read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
+      defaults:id => layerGeometry(state,context,id),
+      commit:(edit, remember = true) => {
+        state = editLayerRecord(state,context,edit,remember);
+        if (!garment) refreshPhotoArtwork();
+        const prints = positions(state);
+        if (!garment) updateLayerPhotoCaption(prints[0]);
+        renderPreviewLocations(prints);
+        renderSummary(products[state.product],prints);
+      }
+    });
+    return figure;
+  }
   if (!print.art) return figure;
 
-  const slot = printLocations(state)[index].slot;
   let geometry = print.geometry;
   const mark = artworkMark(print,geometry.x,geometry.y,geometry.size);
   mark.draggable = false;
@@ -737,15 +829,41 @@ function refreshPhotoArtwork() {
   const image = scene?.querySelector("img.catalog-photo");
   if (!image || image.hidden) return;
   const print = positions(state)[0];
-  scene.querySelector(".print")?.remove();
-  if (!print.geometry) return;
+  scene.querySelectorAll(".print").forEach(mark => mark.remove());
   const box = frontGuides[variant(state)] ?? frontGuides[state.model];
   if (!box) return;
   const [x,y,extent] = box;
-  const mark = artworkMark(print,x+(print.geometry.x-50)*extent/100,
-    y+(print.geometry.y-50)*extent/100,extent*print.geometry.size/100);
-  mark.hidden = !image.complete || !image.naturalWidth;
-  scene.append(mark);
+  const ratio = layerContext(state,print.label,"primary")?.ratio ?? 1;
+  for (const layer of renderedLayers(print)) {
+    const {geometry} = layer;
+    const mark = artworkMark(layer,x+(geometry.x-50)*extent/100,
+      y+(geometry.y-50)*extent*ratio/100,extent*geometry.size/100);
+    mark.hidden = !image.complete || !image.naturalWidth;
+    scene.append(mark);
+  }
+}
+const receiptLocation = print => print.placement === "large_front" ? "Full front" : print.label;
+function updateLayerPhotoCaption(print) {
+  const containsArt = renderedLayers(print).length > 0;
+  $("photo-note").hidden = !containsArt;
+  $("product-photo-caption").textContent = state.color + " · " + state.size
+    + (containsArt ? " · placement preview" : " · Printful catalog photo");
+}
+function renderPreviewLocations(prints) {
+  $("preview-locations").replaceChildren(...prints.map(print => {
+    const entry = document.createElement("div");
+    entry.className = "preview-location";
+    const heading = document.createElement("span");
+    heading.className = "preview-location-label";
+    heading.textContent = receiptLocation(print);
+    const value = document.createElement("span");
+    value.className = "preview-location-value";
+    const first = renderedLayers(print)[0];
+    if (first) value.append(decal(first.art, first.thread || first.ink, first.thread ? threadColors[first.thread][1] : inkColors[first.ink]));
+    value.append(document.createTextNode(printSummary(print)));
+    entry.append(heading,value);
+    return entry;
+  }));
 }
 function renderPhotos(product, prints) {
   const model = catalog[state.model];
@@ -758,23 +876,11 @@ function renderPhotos(product, prints) {
   $("placement-guide").hidden = false;
   $("photo-placement-link").hidden = false;
   $("catalog-photo-note").hidden = !garment;
-  $("preview-locations").replaceChildren(...prints.map(print => {
-    const entry = document.createElement("div");
-    entry.className = "preview-location";
-    const heading = document.createElement("span");
-    heading.className = "preview-location-label";
-    heading.textContent = print.label;
-    const value = document.createElement("span");
-    value.className = "preview-location-value";
-    if (print.art) value.append(decal(print.art, print.thread || print.ink, print.thread ? threadColors[print.thread][1] : inkColors[print.ink]));
-    value.append(document.createTextNode(printName(print)));
-    entry.append(heading,value);
-    return entry;
-  }));
-  $("photo-note").hidden = garment || sticker || !prints[0].art;
+  renderPreviewLocations(prints);
+  $("photo-note").hidden = garment || sticker || !renderedLayers(prints[0]).length;
   selectedPhoto.classList.toggle("catalog-only", garment);
   caption.textContent = sticker ? "Kiss-cut sticker · " + state.size
-    : state.color + " · " + state.size + (garment || !prints[0].art ? " · Printful catalog photo" : " · placement preview");
+    : state.color + " · " + state.size + (garment || !renderedLayers(prints[0]).length ? " · Printful catalog photo" : " · placement preview");
   if (sticker) {
     const wide = state.size.startsWith("15");
     const scene = guideScene("sticker-guide",50,50,80,wide ? 20 : 80);
@@ -797,14 +903,12 @@ function renderPhotos(product, prints) {
       scene.append(image,status);
       image.addEventListener("load", () => {
         status.hidden = true;
-        const mark = scene.querySelector(".print");
-        if (mark) mark.hidden = false;
+        scene.querySelectorAll(".print").forEach(mark => { mark.hidden = false; });
       });
       image.addEventListener("error", () => {
         image.hidden = true;
         status.textContent = "Photo unavailable for this variant.";
-        const staleMark = scene.querySelector(".print");
-        if (staleMark) staleMark.hidden = true;
+        scene.querySelectorAll(".print").forEach(mark => { mark.hidden = true; });
       });
       image.src = src;
       selectedPhoto.replaceChildren(scene);
@@ -816,6 +920,7 @@ function renderPhotos(product, prints) {
 }
 const printName = print => artName(print.art)
   + (print.thread ? " (" + print.thread + " thread)" : print.ink ? " (" + print.ink + ")" : "");
+const printSummary = print => print.layers ? print.layers.map(printName).join(", ") : printName(print);
 function renderVariants() {
   const product = catalog[state.model];
   const model = $("model");
@@ -847,6 +952,9 @@ function renderVariants() {
   $("product-color").value = state.color;
   $("size").replaceChildren(...sizesFor(state.model,state.color).map(size=>new Option(size,size)));
   $("size").value = state.size;
+  $("front-area-field").hidden = !supportsFullFront(state);
+  $("front-area-help").hidden = state.product !== "tee" || supportsFullFront(state);
+  $("front-area").value = state.largeFront && supportsFullFront(state) ? "large_front" : "chest";
   const technique = isEmbroidery(state) ? " · Standard flat embroidery" : "";
   const panel = state.product === "hat"
     ? state.model === 100 ? " · Single front panel" : " · Center seam"
@@ -898,7 +1006,10 @@ function render() {
   });
   $("swap").hidden=!apparel;
   renderPhotos(product, prints);
-  $("summary").replaceChildren(...[["Product",product.name],...(models[state.product].length>1?[["Style",catalog[state.model].name]]:[]),["Color",state.color],["Size",state.size],...(state.product==="mug"?[["Artwork size",state.mugScale]]:[]),...prints.map(p=>[p.label,printName(p)])].flatMap(([label,value])=>{
+  renderSummary(product,prints);
+}
+function renderSummary(product, prints) {
+  $("summary").replaceChildren(...[["Product",product.name],...(models[state.product].length>1?[["Style",catalog[state.model].name]]:[]),["Color",state.color],["Size",state.size],...(state.product==="mug"?[["Artwork size",state.mugScale]]:[]),...prints.map(p=>[receiptLocation(p),printSummary(p)])].flatMap(([label,value])=>{
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;return [dt,dd];
   }));
   $("add").disabled=!canAdd(state);

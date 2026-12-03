@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import './storefront/placement-layout.js';
+
+const { bound, arrange } = globalThis.TacklePlacement;
+const layer = (id,x,y,size) => ({id,geometry:{x,y,size}});
+
+test('bounds clamp the whole artwork in square and wide print areas', () => {
+  assert.deepEqual(bound({x:105,y:-20,size:70}),{x:65,y:35,size:70});
+  const wide = bound({x:105,y:90,size:27},0.4);
+  assert.deepEqual(wide,{x:86.5,y:66.25,size:27});
+  assert.deepEqual(bound({x:50,y:50,size:100},0.4),{x:50,y:50,size:40});
+});
+test('row and column center the group and preserve order and transforms of inputs', () => {
+  const input = [layer('a',12,90,20),layer('b',30,55,30),layer('c',70,31,20)];
+  const row = arrange(input,'row');
+  assert.deepEqual(row.map(mark=>mark.id),['a','b','c']);
+  assert.deepEqual(row.map(mark=>mark.geometry),[{x:17,y:50,size:20},{x:50,y:50,size:30},{x:83,y:50,size:20}]);
+  assert.notStrictEqual(row[0].geometry,input[0].geometry);
+  assert.deepEqual(input[0].geometry,{x:12,y:90,size:20});
+  const column=arrange(input,'column');
+  assert.deepEqual(column.map(mark=>mark.geometry),[{x:50,y:17,size:20},{x:50,y:50,size:30},{x:50,y:83,size:20}]);
+  assert.equal(arrange([layer('a',50,50,65),layer('b',50,50,60)],'row'),null);
+  assert.equal(arrange([layer('a',50,50,22),layer('b',50,50,24)],'column',0.4),null);
+});
+test('edge and center alignment preserve the orthogonal position', () => {
+  const input=[layer('a',65,38,20)];
+  assert.deepEqual(arrange(input,'left'),[layer('a',10,38,20)]);
+  assert.deepEqual(arrange(input,'middle'),[layer('a',65,50,20)]);
+  assert.deepEqual(arrange(input,'bottom',0.5),[layer('a',65,80,20)]);
+});
+
