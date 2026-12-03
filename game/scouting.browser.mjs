@@ -23,6 +23,7 @@ await withBrowser(async browser => {
       await press(page.locator('.fishing-title').getByRole('button', { name: 'Start Game' }), 'Enter');
       await press(page.getByRole('button', { name: 'Tackle shop', exact: true }), 'Enter');
       const shop = page.getByRole('dialog', { name: 'Tackle shop' });
+      await shop.locator('[data-shop-grid]').waitFor();
       for (const [id, label] of [['fish-finder', 'Fish finder'], ['underwater-camera', 'Underwater camera']]) {
         const item = await selectTackle(id);
         await item.locator('img').evaluate(image => image.decode());

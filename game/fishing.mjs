@@ -262,7 +262,7 @@ pause.innerHTML = `
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
     <p data-campaign-gestures hidden>Drag or scroll to the fish’s depth. Flick on a phone to move the jig farther. Tap the water to jig, tap again when Bryan says to hook, then keep tapping to reel. If you pause, the fish takes line.</p>
-    <p>In Practice and Ranked, use the labeled fishing buttons. Details shows each item’s effect. Campaign tackle changes apply to the next outing. Practice uses starter tackle and its own Level 2 skill choice. Ranked uses server timing and an Exit button.</p>
+    <p>Practice uses the same fishing controls as Campaign, with starter tackle and its own Level 2 skill choice. Ranked uses labeled buttons, server timing and an Exit button. Details shows each item’s effect. Campaign tackle changes apply to the next outing.</p>
   </section><div class="fishing-frame-footer">${versionMark}</div>`;
 const itemDetails = document.createElement('dialog');
 itemDetails.className = 'fishing-picker fishing-frame fishing-item-details';
@@ -2422,7 +2422,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
       practice: mode === 'practice',
       campaign: mode === 'practice' ? {
         hole: { id: 'practice', area: starterArea, depthFt: 10, habitat: 'Weed edge' },
-        lineStrength, line, hook,
+        lineStrength, line, hook, anglerRanks: { line: 0, rhythm: 0, hook: 0 },
       } : mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs,
         assists: equipment.cheats?.enabled ? { ...equipment.cheats } : undefined } : undefined,

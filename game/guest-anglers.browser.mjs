@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
+import { chooseGuest } from './guest-anglers.mjs';
 
 const command = (page, input) => page.evaluate(async input => {
   const api = await import('./game/profile.mjs');
@@ -36,7 +37,6 @@ await withBrowser(async browser => {
     const second = await context.newPage();
     await second.goto(page.url(), { waitUntil: 'domcontentloaded' });
     assert.deepEqual((await command(second)).day, before.day);
-    await second.close();
     await openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     const map = page.locator('.fishing-map[open]');
@@ -55,6 +55,20 @@ await withBrowser(async browser => {
     await card.waitFor({ state: 'hidden' });
     assert.notEqual(await map.locator('[data-map-cell][aria-pressed="true"]').getAttribute('data-map-cell'), 'B1');
     assert.deepEqual((await command(page)).day, before.day);
+    if (!mobile) {
+      await press(map.locator('[data-map-end]'), 'Enter');
+      await page.locator('.fishing-day-recap[open]').waitFor();
+      const ids = Array.from({ length: 20 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+      const id = ids.find(candidate => chooseGuest(candidate, 'perch', true));
+      await Promise.all([page, second].map(tab => tab.evaluate(id => { crypto.randomUUID = () => id; }, id)));
+      const next = { type: 'next-day', dayId: before.day.id };
+      const results = await Promise.all([page, second].map(tab => command(tab, next)));
+      assert.deepEqual(results.map(x => x.status).sort(), ['day-current', 'day-started']);
+      assert.ok(results.every(x => x.profile.day.id === id));
+      assert.deepEqual(results[0].profile.day.guest, chooseGuest(id, 'perch', true));
+      assert.deepEqual(results[1].profile.day, results[0].profile.day);
+    }
+    await second.close();
     assert.deepEqual(errors, []);
     await context.close();
   }

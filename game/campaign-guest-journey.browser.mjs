@@ -96,6 +96,11 @@ await withBrowser(async browser => {
     assert.equal(after.day.rosters.C1.length, 2);
     assert.equal(after.day.attempts.length, 1);
     assert.deepEqual(after.day.guest, fixture.day.guest);
+    const rollback = await page.evaluate(async () => (await import('/v76/game/profile.mjs')).loadProfile());
+    assert.equal(rollback.coins, after.coins);
+    assert.deepEqual(rollback.landedFish, after.landedFish);
+    assert.deepEqual(rollback.day, after.day);
+    assert.deepEqual(rollback.equipped, after.equipped);
     assert.deepEqual(errors, []);
     await page.close();
   }
