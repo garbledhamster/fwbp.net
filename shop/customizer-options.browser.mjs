@@ -7,6 +7,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 try {
   const page = await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(pathToFileURL(root + '/storefront/customizer.html').href + '?design=bp');
+  const visibleGuide = page.locator('[data-placement=Back]');
+  assert.equal(await visibleGuide.isVisible(), true, 'saved Back is visible on entry');
+  assert.equal(await page.locator('[data-placement=Front]').isVisible(), false);
+  await page.locator('#canvas-product').click();
+  await page.getByText('Catalog photo and options',{exact:true}).click();
+  await page.getByText('Artwork and ink',{exact:true}).click();
   const preview = page.locator('#merch-preview');
   assert.match(await preview.innerText(), /Front\s+None/i, 'preview names the empty front');
   assert.match(await preview.innerText(), /Back\s+BP \(Black\)/i, 'preview names artwork and ink at the back');
@@ -19,8 +25,6 @@ try {
     return selected.sizeImages?.[state.size] ?? selected.image;
   });
   assert.equal(defaultPhoto, await catalogPhoto(), 'first photo matches the white fitted tee');
-  const firstView = await preview.locator('#preview-locations').boundingBox();
-  assert.ok(firstView.y >= 0 && firstView.y + firstView.height <= 844, 'placements fit on the first phone screen');
   assert.equal(await page.locator('#swatches button:not([tabindex="-1"])').count(), 0, 'the named color select is the single keyboard path');
   assert.equal(await page.locator('html').evaluate(e=>e.scrollWidth <= innerWidth), true, 'no horizontal overflow');
   await page.locator('#front summary').click();
@@ -71,12 +75,15 @@ try {
   await page.locator('#front .design-options button').filter({hasText:'None'}).click();
   await page.locator('#back summary').click();
   await page.locator('#back .design-options button').filter({hasText:'None'}).click();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   assert.equal(await page.locator('#add').isDisabled(), true, 'an empty design cannot be added');
   await page.setViewportSize({width:1440,height:900});
   await page.evaluate(()=>window.scrollTo(0,0));
   const offline = await browser.newPage({viewport:{width:390,height:844}});
   await offline.route('https://files.cdn.printful.com/**', route=>route.abort());
   await offline.goto(pathToFileURL(root + '/storefront/customizer.html').href + '?design=bp');
+  await offline.locator('#canvas-product').click();
+  await offline.getByText('Catalog photo and options',{exact:true}).click();
   await offline.getByText('Photo unavailable for this variant.').waitFor();
   assert.match(await offline.locator('#merch-preview').innerText(), /Back\s+BP \(Black\)/i, 'missing photo retains artwork identity and location');
   await offline.close();

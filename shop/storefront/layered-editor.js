@@ -14,7 +14,7 @@
     element.style.height = geometry.size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, name, choices, defaults}) {
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults}) {
     const {label, ratio} = context;
     const details = document.createElement("details");
     details.className = "layer-editor";
@@ -46,6 +46,15 @@
     directions.className = "placement-directions";
     const scale = document.createElement("div");
     scale.className = "placement-scale";
+    const width = document.createElement("input");
+    width.type = "range";
+    width.step = "any";
+    width.setAttribute("aria-label", "Artwork width");
+    const maxWidth = TacklePlacement.bound({size:1000}, ratio).size;
+    width.min = TacklePlacement.bound({size:0}, ratio).size;
+    width.max = maxWidth;
+    const sizeValue = document.createElement("span");
+    sizeValue.className = "canvas-size-value";
     controls.append(directions, scale);
 
     const marks = new Map();
@@ -64,6 +73,12 @@
     };
 
     function setGeometry(changes, retainHistory = true) {
+      const layers = current().layers;
+      const changed = changes.some(({id, geometry}) => {
+        const previous = layers.find(layer => layer.id === id)?.geometry;
+        return previous && ["x", "y", "size"].some(key => previous[key] !== geometry[key]);
+      });
+      if (!changed) return false;
       commit(record => {
         const geom = new Map(changes.map(layer => [layer.id, layer.geometry]));
         return {
@@ -73,6 +88,7 @@
         };
       }, retainHistory);
       paint();
+      return true;
     }
 
     function select(id) {
@@ -96,6 +112,29 @@
       setGeometry([{id:selected.id, geometry:TacklePlacement.bound(geometry, ratio)}]);
       announce(current().selected);
     }
+
+    let resizing = false;
+    const finishResize = () => {
+      if (resizing && current().selected) announce(current().selected);
+      resizing = false;
+    };
+    width.addEventListener("input", () => {
+      const {selected} = current();
+      if (!selected) return;
+      const geometry = TacklePlacement.bound({...selected.geometry, size:Number(width.value)}, ratio);
+      setGeometry([{id:selected.id,geometry}], !resizing);
+      resizing = true;
+    });
+    width.addEventListener("change", finishResize);
+    width.addEventListener("pointercancel", finishResize);
+    width.addEventListener("blur", finishResize);
+    width.addEventListener("keydown", event => {
+      const steps = {ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};
+      const delta = steps[event.key];
+      if (delta === undefined) return;
+      event.preventDefault();
+      changeSelected({size:delta});
+    });
 
     function arrange(mode, useAll) {
       const {layers, selected} = current();
@@ -135,7 +174,7 @@
       if (!current().record.history.length) return;
       commit(record => ({...record, ...record.history.at(-1), history:record.history.slice(0, -1)}), false);
       paint();
-      status.textContent = "Last placement change undone.";
+      status.textContent = "Last " + label.toLowerCase() + " placement change undone.";
       if (undo.disabled) summary.focus();
     });
 
@@ -151,24 +190,37 @@
       else picker.focus();
     });
 
+    const reset = makeButton("Reset", "Reset " + label + " artwork", () => changeSelected(null));
     for (const [text, description, delta] of [
       ["←", "Move " + label + " artwork left", {x:-5}],
       ["↑", "Move " + label + " artwork up", {y:-5}],
       ["↓", "Move " + label + " artwork down", {y:5}],
       ["→", "Move " + label + " artwork right", {x:5}],
       ["−", "Shrink " + label + " artwork", {size:-5}],
-      ["+", "Enlarge " + label + " artwork", {size:5}],
-      ["Reset", "Reset " + label + " artwork", null]
+      ["+", "Enlarge " + label + " artwork", {size:5}]
     ]) {
       const group = delta?.x || delta?.y ? directions : scale;
       group.append(makeButton(text, description, () => changeSelected(delta)));
     }
+    scale.insertBefore(width, scale.children[1]);
+    scale.append(sizeValue);
+    arrangement.setAttribute("aria-label", "Align selected artwork or arrange all artwork");
+    const alignCaption = document.createElement("strong");
+    alignCaption.className = "canvas-align-caption";
+    alignCaption.textContent = "Selected artwork";
+    arrangement.append(alignCaption);
     const layoutButtons = [];
     for (const [text, mode, all] of [
       ["Left", "left", false], ["Center", "center", false], ["Right", "right", false],
       ["Top", "top", false], ["Middle", "middle", false], ["Bottom", "bottom", false],
       ["Row", "row", true], ["Column", "column", true]
     ]) {
+      if (all && mode === "row") {
+        const caption = document.createElement("strong");
+        caption.className = "canvas-align-caption";
+        caption.textContent = "All artwork on this side";
+        arrangement.append(caption);
+      }
       const button = makeButton(text, text, () => arrange(mode, all));
       layoutButtons.push({button, all});
       arrangement.append(button);
@@ -196,8 +248,7 @@
         const next = resize
           ? {...drag.origin, size:drag.origin.size + resizeDelta * 2}
           : {...drag.origin, x:drag.origin.x + dx, y:drag.origin.y + dy};
-        setGeometry([{id:drag.layer, geometry:TacklePlacement.bound(next, ratio)}], !drag.recorded);
-        drag.recorded = true;
+        if (setGeometry([{id:drag.layer, geometry:TacklePlacement.bound(next, ratio)}], !drag.recorded)) drag.recorded = true;
       });
       for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
         element.addEventListener(type, event => {
@@ -236,14 +287,23 @@
         const button = rows.get(layer.id);
         const row = button.parentElement;
         if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
-        button.textContent = name(layer.art);
+        if (button.dataset.art !== layer.art) {
+          button.dataset.art = layer.art;
+          const text = document.createElement("span");
+          text.textContent = name(layer.art);
+          button.replaceChildren(...(createThumbnail ? [createThumbnail(layer.art)] : []),text);
+        }
         button.setAttribute("aria-label", "Select " + name(layer.art) + ", layer " + (index + 1));
         button.title = button.getAttribute("aria-label");
         button.setAttribute("aria-pressed", String(active));
       }
-      frame.hidden = grip.hidden = !details.open || !selected;
+      frame.hidden = grip.hidden = !selected;
       if (selected) {
         const {x,y,size} = selected.geometry;
+        width.value = size;
+        const value = Math.round(size * 10) / 10 + "% of guide width";
+        sizeValue.textContent = value;
+        width.setAttribute("aria-valuetext", value);
         updatePosition(frame, selected.geometry, ratio);
         grip.style.left = x + size / 2 + "%";
         grip.style.top = y + size / (2 * ratio) + "%";
@@ -255,6 +315,7 @@
       add.title = add.disabled ? "Up to three pieces in this area" : "Add artwork";
       undo.disabled = !record.history.length;
       for (const {button, all} of layoutButtons) button.disabled = all ? layers.length < 2 : !selected;
+      figure.dispatchEvent(new CustomEvent("tackle-layer-change", {bubbles:true}));
     }
 
     details.addEventListener("toggle", () => {
@@ -272,6 +333,7 @@
     rowActions.append(undo, remove);
     details.append(summary, list, addControls, arrangement, rowActions);
     figure.append(controls, details, status);
+    figure.editorControls = {list, addControls, picker, add, directions, scale, arrangement, undo, reset, remove, status, current};
     paint();
   }
 

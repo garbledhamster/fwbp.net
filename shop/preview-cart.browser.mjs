@@ -44,7 +44,13 @@ async function openDesign(page, design) {
   await page.locator('#product-color option').first().waitFor({ state: 'attached' });
 }
 
+async function product(page, fn) {
+  await page.locator('#canvas-product').click();
+  await fn();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
+}
 async function chooseArt(page, side, name) {
+  if (!await page.locator('.canvas-product-details').first().evaluate(el=>el.open)) await page.getByText('Artwork and ink',{exact:true}).click();
   const menu = page.locator('#' + side);
   await menu.locator('summary').click();
   await menu.getByRole('button', { name, exact: true }).click();
@@ -62,7 +68,7 @@ function expectedLine(page) {
   }));
 }
 
-const cart = page => page.getByRole('region', { name: 'Preview cart', exact: true });
+const cart = page => page.locator('#preview-cart');
 const count = page => page.locator('#cart-count');
 const add = page => page.getByRole('button', { name: 'Add to preview cart', exact: true });
 
@@ -76,8 +82,8 @@ test('preview cart identifies its lifetime and keeps its keyboard reading positi
     assert.equal(focused, true, 'activating Preview cart moves DOM focus to the receipt');
     assert.match(await cart(page).innerText(), /Ordering is closed/);
     assert.match(await cart(page).innerText(), /Reloading clears (?:the|your) preview cart/i);
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), 'https://fwbp.net/');
+    await page.getByRole('button',{name:'Continue editing'}).click();
+    assert.equal(await link.evaluate(el=>document.activeElement === el), true, 'closing returns focus to cart link');
     await link.tap();
     assert.equal(await cart(page).evaluate(element =>
       document.activeElement === element || element.contains(document.activeElement)), true);
@@ -88,9 +94,8 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
   await visit(async page => {
     await openDesign(page, 'walleye-catch');
     assert.equal(await count(page).innerText(), '0');
-    assert.match(await cart(page).innerText(), /Your cart is empty/);
-    await page.locator('#product-color').selectOption('Cool Blue');
-    await page.locator('#size').selectOption('S');
+    assert.match(await cart(page).textContent(), /Your cart is empty/);
+    await product(page, async()=>{ await page.locator('#product-color').selectOption('Cool Blue'); await page.locator('#size').selectOption('S'); });
     const first = await expectedLine(page);
     assert.equal(first.prints[1].art, 'walleye-catch');
     await add(page).tap();
@@ -99,9 +104,7 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
     assert.match(await status.innerText(), /1 item\b/i);
     assert.equal(await count(page).innerText(), '1');
 
-    await chooseArt(page, 'back', 'BP');
-    await page.locator('#product-color').selectOption('White');
-    await page.locator('#size').selectOption('M');
+    await product(page, async()=>{ await chooseArt(page, 'back', 'BP'); await page.locator('#product-color').selectOption('White'); await page.locator('#size').selectOption('M'); });
     const second = await expectedLine(page);
     assert.notEqual(first.variantId, second.variantId);
     assert.deepEqual(second.prints.map(({ geometry, ...print }) => print), [
@@ -111,9 +114,7 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
     assert.match(await status.innerText(), /BP/i);
     assert.match(await status.innerText(), /2 items\b/i);
 
-    await page.locator('#product-picker').selectOption('hat');
-    await chooseArt(page, 'front', 'BP');
-    await page.getByRole('combobox', { name: /thread color/i }).selectOption('Gold');
+    await product(page, async()=>{ await page.locator('#product-picker').selectOption('hat'); await chooseArt(page, 'front', 'BP'); await page.getByRole('combobox', { name: /thread color/i }).selectOption('Gold'); });
     const third = await expectedLine(page);
     assert.deepEqual(third.prints.map(({ geometry, ...print }) => print), [{
       label: 'Hat front', art: 'bp', ink: null, technique: 'Flat embroidery',
@@ -121,8 +122,9 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
     }]);
     await add(page).tap();
     assert.match(await status.innerText(), /3 items\b/i);
-    await page.locator('#product-picker').selectOption('mug');
+    await product(page, ()=>page.locator('#product-picker').selectOption('mug'));
     assert.deepEqual(await page.evaluate(() => state.cart), [first, second, third]);
+    await page.getByRole('link',{name:/^Preview cart/}).click();
     const receipts = cart(page).getByRole('listitem');
     assert.equal(await receipts.count(), 3);
     const [walleye, bp, hat] = await receipts.allInnerTexts();
@@ -140,7 +142,7 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(await count(page).innerText(), '0');
-    assert.match(await cart(page).innerText(), /Your cart is empty/);
+    assert.match(await cart(page).textContent(), /Your cart is empty/);
     assert.equal(await cart(page).getByRole('listitem').count(), 0);
   });
 });
@@ -151,15 +153,16 @@ test('each receipt keeps the position and size saved from the guide', async () =
     await openDesign(page, 'bp');
     const guide = page.locator('[data-placement="Back"]');
     const geometry = () => page.evaluate(() => positions(state).find(print => print.label === 'Back').geometry);
-    const shrink = guide.getByRole('button', { name: 'Shrink Back artwork', exact: true });
-    const moveRight = guide.getByRole('button', { name: 'Move Back artwork right', exact: true });
-    const moveDown = guide.getByRole('button', { name: 'Move Back artwork down', exact: true });
-    const reset = guide.getByRole('button', { name: 'Reset Back artwork', exact: true });
+    const shrink = page.getByRole('button', { name: 'Shrink Back artwork', exact: true });
+    const moveRight = page.getByRole('button', { name: 'Move Back artwork right', exact: true });
+    const moveDown = page.getByRole('button', { name: 'Move Back artwork down', exact: true });
+    const reset = page.getByRole('button', { name: 'Reset Back artwork', exact: true });
     assert.equal(await shrink.count(), 1, 'the occupied guide offers keyboard resizing');
 
     const initial = await geometry();
     await shrink.press('Space');
     assert.equal(await shrink.evaluate(button => button === document.activeElement), true);
+    await page.locator('[data-canvas-tool=move]').click();
     await moveRight.press('Space');
     const first = await geometry();
     assert.ok(first.size < initial.size);
@@ -174,7 +177,8 @@ test('each receipt keeps the position and size saved from the guide', async () =
     await add(page).tap();
 
     await reset.press('Space');
-    await page.locator('#product-color').selectOption('Black');
+    await product(page, ()=>page.locator('#product-color').selectOption('Black'));
+    await page.getByRole('link',{name:/^Preview cart/}).click();
     const stored = await page.evaluate(() => state.cart.map(item => item.prints.find(print => print.label === 'Back').geometry));
     assert.deepEqual(stored, [first, second]);
     const receipts = await cart(page).locator('.receipt-geometry').allInnerTexts();

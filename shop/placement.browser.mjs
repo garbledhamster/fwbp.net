@@ -14,6 +14,8 @@ try {
   const mark = back.locator('.guide-area .print');
   const backInk = page.locator('#back + .ink-field select');
   const productColor = page.locator('#product-color');
+  await page.locator('#canvas-product').click();
+  await page.getByText('Artwork and ink',{exact:true}).click();
   for (const shirt of ['Cool Blue', 'Black', 'White']) {
     await productColor.selectOption(shirt);
     const backing = back.locator('.guide-area');
@@ -24,6 +26,7 @@ try {
       assert.equal(await background(), 'rgba(0, 0, 0, 0)', shirt + ' shirt / ' + ink + ' ink');
     }
   }
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await mark.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => positions(state)[1].geometry);
   assert.deepEqual(before, { x: 50, y: 50, size: 70 });
@@ -44,11 +47,15 @@ try {
   assert.ok(moved.x + moved.width <= area.x + area.width + 1);
   assert.ok(moved.y + moved.height <= area.y + area.height + 1);
   assert.ok(Math.abs(moved.width / moved.height - 1) < .02);
-  await back.getByRole('button', { name: 'Enlarge Back artwork' }).press('Space');
+  await page.locator('[data-canvas-tool=size]').click();
+  await page.getByRole('button', { name: 'Enlarge Back artwork' }).press('Space');
   assert.deepEqual(await page.evaluate(() => positions(state)[1].geometry), { x: 62.5, y: 62.5, size: 75 });
+  await page.locator('#canvas-product').click();
   await page.locator('#swap').click();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), { x: 62.5, y: 62.5, size: 75 });
 
+  await page.locator('#canvas-product').click();
   for (const selection of ['Black', 'Cool Blue', 'White']) {
     await productColor.selectOption(selection);
     const result = await page.evaluate(() => {
@@ -67,10 +74,14 @@ try {
   await page.locator('#product-picker').selectOption('mug');
   await page.locator('#mug-scale').selectOption('Small');
   assert.equal(await page.evaluate(() => positions(state)[0].geometry.size), 65);
-  await guide('Mug print').getByRole('button', { name: 'Move Mug print artwork down' }).tap();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
+  await page.locator('[data-canvas-tool=move]').click();
+  await page.getByRole('button', { name: 'Move Mug print artwork down' }).tap();
   assert.equal(await page.evaluate(() => positions(state)[0].geometry.y), 55);
   assert.equal(await page.locator('#product-photo .print').count(), 1);
+  await page.locator('#canvas-product').click();
   await page.locator('#product-picker').selectOption('tee');
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), { x: 62.5, y: 62.5, size: 75 });
   await page.setViewportSize({ width: 320, height: 740 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);

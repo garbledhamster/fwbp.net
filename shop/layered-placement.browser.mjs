@@ -17,36 +17,47 @@ async function open(t) {
 }
 const guide = (page, label) => page.locator('[data-placement="' + label + '"]');
 const geometry = (mark) => mark.evaluate(element => ['--x', '--y', '--size'].map(key => element.style.getPropertyValue(key)));
-async function add(figure,key) {
-  await figure.getByLabel('Artwork to add').selectOption(key);
-  await figure.getByRole('button',{name:'Add artwork',exact:true}).click();
+async function product(page, fn) {
+  await page.locator('#canvas-product').click();
+  await fn();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
+}
+async function productChange(page, value) { await product(page, ()=>page.locator('#product-picker').selectOption(value)); }
+async function side(page, label) { await page.locator('#canvas-sides').getByRole('button',{name:new RegExp('^'+label)}).click(); }
+async function tool(page, name) { await page.locator(`[data-canvas-tool="${name}"]`).click(); }
+async function add(page,key) {
+  await page.locator('#canvas-add-art').click();
+  const dialog=page.locator('#canvas-art-dialog');
+  await dialog.getByLabel('Artwork to add').selectOption(key);
+  await dialog.getByRole('button',{name:'Add artwork',exact:true}).click();
 }
 
 test('a supported full front holds independently editable artwork and saves separate arrangements', async (t) => {
   const page = await open(t);
   const frontMode = page.getByLabel('Front print area');
-  await page.locator('#model').selectOption('71');
-  await page.locator('#size').selectOption('L');
-  await frontMode.selectOption('large_front', {timeout:3000});
+  await product(page, async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('L'); await frontMode.selectOption('large_front'); });
+  await side(page,'Front');
   const front=guide(page,'Front');
   assert.match(await front.locator('figcaption').innerText(),/Full front/);
-  await front.getByText('Edit layers',{exact:true}).click();
-  for (const key of ['bp','fwbp','walleye-catch']) await add(front,key);
+  for (const key of ['bp','fwbp','walleye-catch']) await add(page,key);
   const marks=front.locator('.guide-area .print');
   assert.equal(await marks.count(),3);
   const original=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
-  await front.getByRole('button',{name:'Select FWBP, layer 2'}).click();
+  await page.locator('#canvas-layer-list').getByRole('button',{name:'Select FWBP, layer 2'}).click();
   const frame=front.locator('.layer-selection');
   assert.equal(await frame.isVisible(),true);
   assert.equal(await frame.evaluate(el=>getComputedStyle(el).maskImage),'none');
   assert.deepEqual(await geometry(frame),await geometry(marks.nth(1)));
-  await front.getByRole('button',{name:'Move Front artwork right'}).press('Enter');
-  await front.getByRole('button',{name:'Shrink Front artwork'}).press('Enter');
+  await tool(page,'move');
+  await page.getByRole('button',{name:'Move Front artwork right'}).press('Enter');
+  await tool(page,'size');
+  await page.getByRole('button',{name:'Shrink Front artwork'}).press('Enter');
   const moved=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
   assert.deepEqual(moved[0],original[0]);
   assert.notDeepEqual(moved[1],original[1]);
   assert.deepEqual(moved[2],original[2]);
-  await front.getByRole('button',{name:'Row',exact:true}).click();
+  await tool(page,'align');
+  await page.getByRole('button',{name:'Row',exact:true}).click();
   const row=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
   assert.ok(parseFloat(row[0][0])<parseFloat(row[1][0])&&parseFloat(row[1][0])<parseFloat(row[2][0]));
   assert.ok(row.every(item=>item[1]==='50%'));
@@ -57,22 +68,26 @@ test('a supported full front holds independently editable artwork and saves sepa
   assert.match(await first.innerText(),/FWBP/);
   assert.match(await first.innerText(),/Walleye/);
   const receipt=await first.innerText();
-  await front.getByRole('button',{name:'Undo',exact:true}).click();
+  await page.locator('#canvas-undo').click();
   assert.deepEqual(await Promise.all([0,1,2].map(i=>geometry(marks.nth(i)))),moved);
-  await front.getByRole('button',{name:'Column',exact:true}).click();
+  await page.getByRole('button',{name:'Column',exact:true}).click();
   await page.locator('#add').click();
   assert.equal(await first.innerText(),receipt);
   assert.equal(await page.locator('#cart .cart-receipt').count(),2);
+  await page.locator('#canvas-product').click();
+  await page.getByText('Artwork and ink',{exact:true}).click();
   await page.locator('#front summary').click();
   await page.locator('#front').getByRole('button',{name:'FWBP',exact:true}).click();
+  await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   assert.equal(await marks.count(),3);
   assert.match(await marks.first().getAttribute('aria-label'),/FWBP/);
-  await front.getByRole('button',{name:'Undo',exact:true}).click();
+  await page.locator('#canvas-undo').click();
   assert.equal(await marks.first().getAttribute('aria-label'),'Black BP');
-  await front.getByRole('button',{name:'Select BP, layer 1'}).click();
-  await front.getByRole('button',{name:'Remove selected layer'}).click({timeout:3000});
+  await page.locator('#canvas-layer-list').getByRole('button',{name:'Select BP, layer 1'}).click();
+  await tool(page,'move');
+  await page.getByRole('button',{name:'Remove selected layer'}).click({timeout:3000});
   assert.equal(await marks.count(),2);
-  await front.getByRole('button',{name:'Undo',exact:true}).click();
+  await page.locator('#canvas-undo').click();
   assert.equal(await marks.count(),3);
   assert.equal(await marks.first().getAttribute('aria-label'),'Black BP');
   await page.reload();
@@ -82,23 +97,24 @@ test('a supported full front holds independently editable artwork and saves sepa
 test('mug and approved default hat use the same controls with separate eligible artwork', async (t) => {
   const page=await open(t);
   const product=page.locator('#product-picker');
-  await product.selectOption('mug');
+  await productChange(page,'mug');
   const mug=guide(page,'Mug print');
-  await mug.getByText('Edit layers',{exact:true}).click({timeout:3000});
-  await add(mug,'walleye-catch');
+  await add(page,'walleye-catch');
   assert.equal(await mug.locator('.guide-area .print').count(),2);
-  await product.selectOption('hat');
+  await productChange(page,'hat');
   const hat=guide(page,'Hat front');
-  await hat.getByText('Edit layers',{exact:true}).click({timeout:3000});
-  assert.equal(await hat.getByLabel('Artwork to add').locator('option[value="walleye-catch"]').count(),0);
-  await add(hat,'fwbp');
+  await page.locator('#canvas-add-art').click();
+  assert.equal(await page.locator('#canvas-art-dialog').getByLabel('Artwork to add').locator('option[value="walleye-catch"]').count(),0);
+  await page.locator('#canvas-art-dialog [data-close-dialog]').click();
+  await add(page,'fwbp');
   assert.equal(await hat.locator('.guide-area .print').count(),2);
-  await product.selectOption('mug');
+  await productChange(page,'mug');
   assert.equal(await mug.locator('.guide-area .print').count(),2);
 });
 
 test('unsupported tee sizes expose no full-front option',async(t)=>{
   const page=await open(t);
+  await page.locator('#canvas-product').click();
   await page.locator('#model').selectOption('71');
   await page.locator('#size').selectOption('M');
   assert.equal(await page.getByLabel('Front print area').isVisible(),false);
@@ -109,14 +125,14 @@ test('unsupported tee sizes expose no full-front option',async(t)=>{
 test('touch drag selects the touched layer and preserves the design when a row cannot fit',async(t)=>{
   const page=await open(t);
   const back=guide(page,'Back');
-  await back.getByText('Edit layers',{exact:true}).click();
-  await add(back,'fwbp');
-  await add(back,'walleye-catch');
+  await add(page,'fwbp');
+  await add(page,'walleye-catch');
   const marks=back.locator('.guide-area .print');
   const snapshot=async()=>Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
   const arrangement=await snapshot();
-  await back.getByRole('button',{name:'Row',exact:true}).click();
-  assert.match(await back.getByRole('status').innerText(),/too large to fit/);
+  await tool(page,'align');
+  await page.getByRole('button',{name:'Row',exact:true}).click();
+  assert.match(await page.locator('#canvas-layer-feedback').innerText(),/too large to fit/);
   assert.deepEqual(await snapshot(),arrangement);
 
   await marks.nth(1).scrollIntoViewIfNeeded();
@@ -126,12 +142,12 @@ test('touch drag selects the touched layer and preserves the design when a row c
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x-12,y:start.y+9}]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  assert.equal(await back.getByRole('button',{name:'Select FWBP, layer 2'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#canvas-layer-list').getByRole('button',{name:'Select FWBP, layer 2'}).getAttribute('aria-pressed'),'true');
   const moved=await snapshot();
   assert.notDeepEqual(moved[1],arrangement[1]);
   assert.deepEqual(moved[0],arrangement[0]);
   assert.deepEqual(moved[2],arrangement[2]);
-  await back.getByRole('button',{name:'Undo',exact:true}).click();
+  await page.locator('#canvas-undo').click();
   assert.deepEqual(await snapshot(),arrangement);
 });
 
