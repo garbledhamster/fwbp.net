@@ -376,14 +376,14 @@ function layerContext(state, label, slot) {
   const ratio = full ? 18 / 15 : state.product === "hat" ? 2.56 / 6.3 : 1;
   return {key:state.model + ":" + slot + (full ? ":full" : ""), label, ratio, full};
 }
-const blankLayers = {open:false, selected:null, next:1, baseGeometry:null, extras:[], history:[]};
+const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[]};
 const layerRecord = (state, context) => state.layerRecords[context.key] ?? blankLayers;
 function editLayerRecord(state, context, edit, remember) {
   const current = layerRecord(state, context);
   const next = edit(current);
   if (remember) {
-    const {selected, next:sequence, baseGeometry, extras} = current;
-    next.history = [...current.history.slice(-24), {selected, next:sequence, baseGeometry, extras}];
+    const {selected, next:sequence, baseArt, baseGeometry, extras} = current;
+    next.history = [...current.history.slice(-24), {selected, next:sequence, baseArt, baseGeometry, extras}];
   }
   return {...state, layerRecords:{...state.layerRecords, [context.key]:next}};
 }
@@ -400,9 +400,9 @@ function boundedGeometry({x, y, size}) {
   return {x:clamp(x,half,100-half),y:clamp(y,half,100-half),size:scale};
 }
 function printAt(state,label,slot) {
-  const art = activeArtwork(state, slot);
   const context = layerContext(state,label,slot);
   const record = context ? layerRecord(state,context) : null;
+  const art = record?.baseArt ?? activeArtwork(state, slot);
   const rawGeometry = record?.baseGeometry ?? (context?.ratio < 1 || context?.full ? layerGeometry(state,context,"base") : previewGeometry(state,slot));
   const geometry = art ? context ? TacklePlacement.bound(rawGeometry, context.ratio) : {...rawGeometry} : null;
   const embroidery = isEmbroidery(state);
@@ -482,8 +482,14 @@ function change(state, action) {
     }
     case "size": return {...state,size:action.value};
     case "art": {
-      if (isEmbroidery(state)) return action.value && !artwork[action.value]?.logo
-        ? state : {...state,embroideryArt:action.value};
+      const embroidery = isEmbroidery(state);
+      if (embroidery && action.value && !artwork[action.value]?.logo) return state;
+      const label = printLocations(state).find(location => location.slot === action.slot)?.label;
+      const context = label ? layerContext(state,label,action.slot) : null;
+      if (context && layerRecord(state,context).baseArt !== null) {
+        return editLayerRecord(state,context,record => ({...record,baseArt:action.value}),true);
+      }
+      if (embroidery) return {...state,embroideryArt:action.value};
       const other = action.slot==="primary"?"secondary":"primary";
       return {...state,[action.slot]:action.value,[other]:!settings.allowRepeats && state[other]===action.value?"":state[other]};
     }
@@ -737,10 +743,12 @@ function placementFigure(print, index, garment) {
       read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
       defaults:id => layerGeometry(state,context,id),
       commit:(edit, remember = true) => {
+        const oldBase = layerRecord(state,context).baseArt;
         state = editLayerRecord(state,context,edit,remember);
         if (!garment) refreshPhotoArtwork();
         const prints = positions(state);
         if (!garment) updateLayerPhotoCaption(prints[0]);
+        if (oldBase !== layerRecord(state,context).baseArt) renderArtworkOptions(printLocations(state),prints,garment);
         renderPreviewLocations(prints);
         renderSummary(products[state.product],prints);
       }
@@ -978,6 +986,12 @@ function render() {
   $("placement-link").hidden = false;
   $("back-field").hidden = !apparel;
   if (!apparel) $("back").open = false;
+  renderArtworkOptions(locations,prints,apparel);
+  $("swap").hidden=!apparel;
+  renderPhotos(product, prints);
+  renderSummary(product,prints);
+}
+function renderArtworkOptions(locations, prints, apparel) {
   locations.forEach(({label: location, slot}, index) => {
     const {label,trigger,name,options,inkField,inkSelect,chip,colorLabel} = artworkFields[index];
     const embroidery = isEmbroidery(state);
@@ -990,13 +1004,13 @@ function render() {
       inkSelect.replaceChildren(...Object.keys(palette).map(color => new Option(color,color)));
       inkSelect.dataset.palette = colorTitle;
     }
-    const key = activeArtwork(state, slot);
+    const key = prints[index].art;
     const ink = embroidery ? state.thread : state[slot+"Ink"];
     const color = embroidery ? threadColors[ink][1] : inkColors[ink];
     name.textContent = artName(key);
     trigger.querySelector(".decal-tile, .decal")?.remove();
     trigger.prepend(decal(key,ink,color));
-    inkField.hidden = !artwork[key]?.logo;
+    inkField.hidden = !renderedLayers(prints[index]).some(layer=>artwork[layer.art]?.logo);
     inkSelect.value = ink;
     chip.style.background = color;
     for (const option of options) {
@@ -1004,9 +1018,6 @@ function render() {
       option.button.setAttribute("aria-pressed", String(option.key === key));
     }
   });
-  $("swap").hidden=!apparel;
-  renderPhotos(product, prints);
-  renderSummary(product,prints);
 }
 function renderSummary(product, prints) {
   $("summary").replaceChildren(...[["Product",product.name],...(models[state.product].length>1?[["Style",catalog[state.model].name]]:[]),["Color",state.color],["Size",state.size],...(state.product==="mug"?[["Artwork size",state.mugScale]]:[]),...prints.map(p=>[receiptLocation(p),printSummary(p)])].flatMap(([label,value])=>{

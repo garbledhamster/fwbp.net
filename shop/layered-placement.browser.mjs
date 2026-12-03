@@ -63,6 +63,18 @@ test('a supported full front holds independently editable artwork and saves sepa
   await page.locator('#add').click();
   assert.equal(await first.innerText(),receipt);
   assert.equal(await page.locator('#cart .cart-receipt').count(),2);
+  await page.locator('#front summary').click();
+  await page.locator('#front').getByRole('button',{name:'FWBP',exact:true}).click();
+  assert.equal(await marks.count(),3);
+  assert.match(await marks.first().getAttribute('aria-label'),/FWBP/);
+  await front.getByRole('button',{name:'Undo',exact:true}).click();
+  assert.equal(await marks.first().getAttribute('aria-label'),'Black BP');
+  await front.getByRole('button',{name:'Select BP, layer 1'}).click();
+  await front.getByRole('button',{name:'Remove selected layer'}).click({timeout:3000});
+  assert.equal(await marks.count(),2);
+  await front.getByRole('button',{name:'Undo',exact:true}).click();
+  assert.equal(await marks.count(),3);
+  assert.equal(await marks.first().getAttribute('aria-label'),'Black BP');
   await page.reload();
   assert.equal(await page.locator('#cart-count').innerText(),'0');
 });

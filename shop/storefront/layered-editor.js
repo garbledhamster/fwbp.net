@@ -115,12 +115,15 @@
       if (!picker.value || layers.length >= 3) return;
       const art = picker.value;
       commit(record => {
-        const id = "added-" + record.next;
         const geometry = TacklePlacement.bound({
           x:layers.length === 0 ? 50 : layers.length === 1 ? 32 : 68,
           y:layers.length === 0 ? 50 : layers.length === 1 ? 36 : 63,
           size: Math.min(25, 100 * ratio * .28)
         }, ratio);
+        if (!layers.some(layer => layer.id === "base")) {
+          return {...record, baseArt:art, baseGeometry:geometry, selected:"base"};
+        }
+        const id = "added-" + record.next;
         return {...record, next:record.next + 1, selected:id, extras:[...record.extras, {id, art, geometry}]};
       });
       paint();
@@ -136,10 +139,12 @@
       if (undo.disabled) summary.focus();
     });
 
-    const remove = makeButton("Remove", "Remove selected added layer", () => {
+    const remove = makeButton("Remove", "Remove selected layer", () => {
       const {selected} = current();
-      if (!selected || selected.id === "base") return;
-      commit(record => ({...record, selected:null, extras:record.extras.filter(layer => layer.id !== selected.id)}));
+      if (!selected) return;
+      commit(record => selected.id === "base"
+        ? {...record, selected:null, baseArt:"", baseGeometry:null}
+        : {...record, selected:null, extras:record.extras.filter(layer => layer.id !== selected.id)});
       paint();
       status.textContent = "Removed " + name(selected.art) + ".";
       if (current().selected) rows.get(current().selected.id)?.focus();
@@ -211,13 +216,15 @@
       for (const [index, layer] of layers.entries()) {
         const active = selected?.id === layer.id;
         let mark = marks.get(layer.id);
-        if (!mark) {
+        if (mark?.dataset.art !== layer.art) {
+          mark?.remove();
           mark = createMark(layer, layer.geometry.x, layer.geometry.y, layer.geometry.size);
+          mark.dataset.art = layer.art;
           mark.draggable = false;
           registerDrag(mark, layer.id);
           marks.set(layer.id, mark);
-          area.insertBefore(mark, frame);
         }
+        if (area.children[index] !== mark) area.insertBefore(mark, area.children[index]);
         updatePosition(mark, layer.geometry, ratio);
         if (!rows.has(layer.id)) {
           const row = document.createElement("li");
@@ -227,6 +234,8 @@
           list.append(row);
         }
         const button = rows.get(layer.id);
+        const row = button.parentElement;
+        if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
         button.textContent = name(layer.art);
         button.setAttribute("aria-label", "Select " + name(layer.art) + ", layer " + (index + 1));
         button.title = button.getAttribute("aria-label");
@@ -241,7 +250,7 @@
       }
       controls.hidden = !selected;
       list.hidden = !selected;
-      remove.hidden = !selected || selected.id === "base";
+      remove.hidden = !selected;
       picker.disabled = add.disabled = layers.length >= 3;
       add.title = add.disabled ? "Up to three pieces in this area" : "Add artwork";
       undo.disabled = !record.history.length;
