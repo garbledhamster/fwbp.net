@@ -63,7 +63,11 @@ function chooseOutingSpecies(run, elapsedMs) {
   const pool = encounterPool(run.lake, campaignPhase(elapsedMs), run.campaign?.area ?? starterArea);
   encounter.species = pool[Math.floor(encounter.speciesRoll * pool.length)];
 }
-const fightConfig = run => run.practice ? { anglerRanks: { line: 0, rhythm: run.skills.lift, hook: run.skills.control }, lineStrength: starterLineStrength } : run.campaign;
+const fightConfig = run => run.practice ? {
+  ...run.campaign,
+  anglerRanks: { line: 0, rhythm: run.skills.lift, hook: run.skills.control },
+  lineStrength: run.campaign?.lineStrength ?? starterLineStrength,
+} : run.campaign;
 const tapFight = run => Boolean(run.practice || run.campaign?.anglerRanks);
 const practiceLevelCatches = 2;
 const practiceCatchXp = 10;
