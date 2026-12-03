@@ -408,6 +408,14 @@ Buy tackle from Marnie and open Practice to try it. The fish picker can take you
 
 Add Practice to the shop header and reuse the six-fish picker. Back and Escape return to the shop. After Practice, load the latest saved inventory and reopen the same item and pane. Bought items can be tried immediately. Temporary tackle changes and Practice catches leave saves alone. If a player arrived from a paused Campaign fight, confirm before leaving the committed attempt. Save the paused day and return to the Campaign map when they leave the reopened shop. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024) · [Implementation #96](https://github.com/garbledhamster/fwbp.net/issues/96).
 
+## Campaign map, shop and Practice · December 3
+
+<!-- kal:section
+Pick a spot on the Campaign map, visit Marnie’s, and try your new gear in Practice. Return to the same shop item and then the same spot on the map. The Campaign day stays paused through the detour.
+-->
+
+Joe asked to integrate the map, shop and Practice. Add Marnie’s Tackle Shop to the Campaign map beside Practice and Ask Bryan. Shopping preserves the selected spot and Campaign day. Back to map restores focus to the shop shortcut. Going through Practice returns to the same shop item and then the same saved map. Verify a real practice catch, intentional gear purchase and equip, the full saved profile, and the remaining attempt and drill counts through one normal Play journey. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024) · [Implementation #97](https://github.com/garbledhamster/fwbp.net/issues/97).
+
 ## Next Campaign systems · December 3
 
 <!-- kal:section

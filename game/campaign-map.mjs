@@ -13,6 +13,7 @@ map.innerHTML = `<header class="fishing-map-heading">
     <button type="button" data-map-back class="fishing-back">Back</button>
     <h2 id="lake-map-title">Campaign · Mille Lacs</h2>
     <div class="fishing-map-shortcuts">
+      <button type="button" data-map-shop aria-haspopup="dialog">Tackle shop</button>
       <button type="button" data-map-practice aria-haspopup="dialog">Practice</button>
       <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
         <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
@@ -288,6 +289,12 @@ practiceButton.onclick = () => {
   context.onPractice({ close: () => map.close(), focus: () => practiceButton.focus({ preventScroll: true }),
     firstChoice: !firstChoice.hidden });
 };
+const shopButton = map.querySelector('[data-map-shop]');
+shopButton.onclick = () => {
+  if (saving) return;
+  map.close();
+  context.onShop(!firstChoice.hidden);
+};
 const helpButton = map.querySelector('[data-map-help]');
 const helpClose = help.querySelector('[data-map-help-close]');
 helpButton.onclick = () => {
@@ -343,12 +350,13 @@ export function openCampaignMap(options) {
   selected = options.selected ?? selected;
   firstChoice.hidden = !options.firstChoice;
   map.toggleAttribute('data-first-choice', Boolean(options.firstChoice));
-  showMap(options.focusPractice);
+  showMap(options.focusShortcut);
 }
-function showMap(focusPractice = false) {
+function showMap(focusShortcut) {
   drawMap();
   map.showModal();
-  if (focusPractice) practiceButton.focus({ preventScroll: true });
+  const shortcut = { practice: practiceButton, shop: shopButton }[focusShortcut];
+  if (shortcut) shortcut.focus({ preventScroll: true });
   else if (firstChoice.hidden) focusSelectedCell();
   else firstChoice.querySelector('h3').focus();
 }

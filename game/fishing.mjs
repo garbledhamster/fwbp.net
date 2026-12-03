@@ -1,4 +1,4 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=map-practice';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=map-shop-practice';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
@@ -1184,7 +1184,7 @@ export async function openShop({ itemId, onClose, backLabel = 'Back', view, focu
 shopPractice.addEventListener('click', () => {
   if (shopBusy) return;
   const dayId = !tray.hidden ? campaignDayId : undefined;
-  const onClose = dayId ? () => showLakeMap(false, dayId) : shopReturn;
+  const onClose = dayId ? () => showLakeMap(false, dayId, undefined, { focusShortcut: 'shop' }) : shopReturn;
   const backLabel = dayId ? 'Back to map' : shop.querySelector('[data-shop-back]').textContent;
   const itemId = shopSelection;
   const grid = shopList.querySelector('[data-shop-grid]');
@@ -3749,7 +3749,7 @@ function showCampaignRecap(saved) {
 }
 
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
-async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusPractice = false } = {}) {
+async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusShortcut } = {}) {
   if (mapOpening) return;
   mapOpening = true;
   mapRelease ??= acquireSuspension();
@@ -3784,10 +3784,14 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   };
   openCampaignMap({ selected: selectedHole, hasAccess: () => hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
-    focusPractice,
+    focusShortcut,
+    onShop: firstChoice => openShop({
+      backLabel: 'Back to map',
+      onClose: () => showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'shop' }),
+    }),
     onPractice: ({ close, focus, firstChoice }) => {
       practiceEntry = { backLabel: 'Back to map', close, focus,
-        reopen: () => showLakeMap(false, day.id, undefined, { firstChoice, focusPractice: true }) };
+        reopen: () => showLakeMap(false, day.id, undefined, { firstChoice, focusShortcut: 'practice' }) };
       showPickerPage('practice');
     },
     get recognizedSpecies() { return profile.caughtSpecies; },
