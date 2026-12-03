@@ -1,5 +1,5 @@
 import Phaser from '../assets/vendor/phaser-4.2.1.esm.js';
-import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=catch-flow';
+import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=campaign-scouting';
 
 // One projection feeds both instruments; the roster remains the saved day's source.
 export function scoutingReturns(cell, roster) {

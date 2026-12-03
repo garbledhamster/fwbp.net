@@ -40,10 +40,11 @@ test('Line Control widens the window with any lure and stacks with the equipped 
   assert.equal(tryHook({ campaign, delay: 549 }).stage, 'seek', 'neither upgrade opens the window early');
 });
 
-test('a fresh Practice or Ranked outing retains the original hook window', () => {
-  for (const practice of [false, true]) {
-    assert.deepEqual(tryHook({ practice, delay: 2101 }), {
-      window: { from: 550, until: 2100 }, stage: 'seek',
-    });
-  }
+test('Practice uses Campaign hook timing while Ranked retains its own window', () => {
+  assert.deepEqual(tryHook({ practice: true, delay: 2101 }), {
+    window: { from: 520, until: 2920, buffer: 220 }, stage: 'fight',
+  });
+  assert.deepEqual(tryHook({ practice: false, delay: 2101 }), {
+    window: { from: 550, until: 2100 }, stage: 'seek',
+  });
 });

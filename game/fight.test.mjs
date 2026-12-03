@@ -222,21 +222,28 @@ test('Campaign reeling takes up slack before it moves the fish', () => {
   assert.ok(reeled.remaining < tookUpSlack.remaining, 'a taut line lets the next reel move the fish');
 });
 
-test('Practice line fight ignores Campaign stroke effort', () => {
-  const reel = reelEffort => {
-    const run = rules.start(1000, () => 0, undefined, { practice: true });
+test('Practice and Campaign use the same hook window and tap fight', () => {
+  const make = options => {
+    const run = rules.start(1000, () => .75, undefined, options);
+    run.encounters[0] = { ...run.encounters[0], species: 0, sizeRoll: .4, colorRoll: 0, depth: 1, y: 50 };
     rules.apply(run, { action: 'jig', lure: 'jig' }, 1300);
-    rules.apply(run, { action: 'reel' }, 2000);
-    return rules.apply(run, { action: 'reel' }, 2300, { reelEffort }).fight;
+    rules.apply(run, { action: 'reel' }, 1820, { depthPx: 410 });
+    return run;
   };
-  assert.deepEqual(reel(1000), reel(1));
-  const loosen = reelEffort => {
-    const run = rules.start(1000, () => 0, undefined, { practice: true });
-    rules.apply(run, { action: 'jig', lure: 'jig' }, 1300);
-    rules.apply(run, { action: 'reel' }, 2000);
-    return rules.apply(run, { action: 'loosen' }, 2300, { reelEffort }).fight;
-  };
-  assert.deepEqual(loosen(1000), loosen(1));
+  const practice = make({ practice: true });
+  const campaign = make({ campaign: { anglerRanks: { line: 0, rhythm: 0, hook: 0 }, lineStrength: 8 } });
+  assert.deepEqual(rules.publicRun(practice).window, rules.publicRun(campaign).window);
+  assert.deepEqual(practice.fight, campaign.fight);
+  assert.throws(() => rules.apply(practice, { action: 'loosen' }, 2000), /unavailable/);
+  assert.throws(() => rules.apply(practice, { action: 'lift' }, 2000), /unavailable/);
+  for (let now = 2080; now < 12000 && practice.stage === 'fight'; now += 260) {
+    rules.apply(practice, { action: 'reel' }, now);
+    rules.apply(campaign, { action: 'reel' }, now);
+    assert.deepEqual(practice.fight, campaign.fight);
+  }
+  assert.equal(practice.stage, 'landed');
+  assert.equal(campaign.stage, 'landed');
+  assert.equal(rules.publicRun(practice).practice.xp, 10);
 });
 
 test('a fresh Campaign encounter accepts Jig after the previous fish was lifted', () => {
@@ -245,24 +252,6 @@ test('a fresh Campaign encounter accepts Jig after the previous fish was lifted'
   rules.apply(run, { action: 'lift' }, 3200);
   rules.apply(run, { action: 'next' }, 3201);
   assert.equal(rules.apply(run, { action: 'jig', lure: 'jig' }, 3202).stage, 'bite');
-});
-
-test('Practice hooks a perch with starter gear and awards XP only after it reaches the hole', () => {
-  const run = rules.start(1000, () => 0, 'mille-lacs', { practice: true });
-  rules.apply(run, { action: 'jig', lure: 'jig' }, 1300);
-  const hooked = rules.apply(run, { action: 'reel' }, 2000);
-  assert.equal(hooked.stage, 'fight');
-  assert.equal(hooked.fight.lineStrength, 8);
-  assert.equal(hooked.score, 0);
-  assert.equal(hooked.practice.xp, 0);
-  assert.throws(() => rules.apply(run, { action: 'lift' }, 2300), /ice hole/i);
-  for (const time of [2300, 2600, 2900]) rules.apply(run, { action: 'reel' }, time);
-  assert.equal(rules.publicRun(run).fight.pullUp, true);
-  assert.equal(rules.publicRun(run).practice.xp, 0);
-  const landed = rules.apply(run, { action: 'lift' }, 3200);
-  assert.equal(landed.stage, 'landed');
-  assert.equal(landed.score, 10);
-  assert.equal(landed.practice.xp, 10);
 });
 
 test('wrong lures move local fish away and spook a muskie sooner than a perch', () => {

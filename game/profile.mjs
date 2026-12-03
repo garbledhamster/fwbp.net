@@ -1,9 +1,9 @@
-import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=dev-mode';
+import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=campaign-scouting';
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 import { chooseGuest } from './guest-anglers.mjs';
-export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=dev-mode';
+export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
 export function randomId() {

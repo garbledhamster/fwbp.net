@@ -47,7 +47,7 @@ test('light line, matching hook and paid training stack without opening the wind
   assert.equal(hook({ ...setup, delay: 549 }).stage, 'seek');
 });
 
-test('an outing snapshots tackle and Practice and Ranked keep their original timing', () => {
+test('an outing snapshots tackle; Practice uses starter Campaign timing and Ranked keeps its timing', () => {
   const line = { lure: 'jig', windowMs: 100 };
   const hook = { lure: 'jig', windowMs: 200 };
   const run = start(1000, () => 0, undefined, { campaign: { line, hook } });
@@ -56,8 +56,8 @@ test('an outing snapshots tackle and Practice and Ranked keep their original tim
   assert.equal(publicRun(run).window.until, 2400);
   for (const practice of [false, true]) {
     const result = hookAttempt(practice);
-    assert.equal(result.window.until, 2100);
-    assert.equal(result.stage, 'seek');
+    assert.equal(result.window.until, practice ? 2920 : 2100);
+    assert.equal(result.stage, practice ? 'fight' : 'seek');
   }
 });
 

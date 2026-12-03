@@ -202,7 +202,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   }
 
   async function findFish({ species, depthTolerance = 12 } = {}) {
-    if (await tray.getAttribute('data-mode') === 'campaign') {
+    if (await page.locator('body[data-campaign-angler]').count()) {
       const swimmers = page.locator(species
         ? `.fishing-swimmer[data-species="${species}"]`
         : '.fishing-swimmer');
