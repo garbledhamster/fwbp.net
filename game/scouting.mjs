@@ -55,7 +55,7 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
             for (let i = 0; i <= 4; i++) {
               const y = 28 + i * 62.5;
               g.lineBetween(46, y, 600, y);
-              this.add.text(4, y - 8, `${Math.round(cell.depthFt * i / 4)} ft`, { fontFamily: 'Barlow Condensed, sans-serif', fontSize: '27px', color: '#e9f6da' });
+              this.add.text(4, y - 8, `${Math.round(cell.depthFt * i / 4)} ft`, { fontFamily: 'Barlow Condensed, sans-serif', fontSize: '36px', color: '#e9f6da' });
             }
             g.fillStyle(0x759b78).fillRect(0, 298, 600, 22);
           }
