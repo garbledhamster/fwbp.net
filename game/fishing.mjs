@@ -3,7 +3,7 @@ import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, practiceLevelXp, practiceSkills, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=catch-flow';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice } from './profile.mjs?v=catch-flow';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest } from './profile.mjs?v=catch-flow';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=catch-flow';
@@ -3689,7 +3689,14 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     get recognizedSpecies() { return profile.caughtSpecies; },
     get pastCatchSpots() { return Object.values(profile.catchLocations ?? {}).map(record => record.cellId); },
-    day, get canScout() { return Boolean(profile.equipped.sonar || profile.equipped.camera); }, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
+    get dailyQuest() { return dailyLakeQuest(profile); },
+    onClaimDailyQuest: async () => {
+      const result = await applyProfile({ type: 'collect-quest' });
+      profile = result.profile;
+      return result;
+    },
+    get canScout() { return Boolean(profile.equipped.sonar || profile.equipped.camera); },
+    day, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
     phase: campaignPhase(active ? outingElapsed() : profile.elapsedMs),
     onSelect: id => { selectedHole = id; },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },

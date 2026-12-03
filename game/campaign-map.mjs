@@ -17,6 +17,16 @@ map.innerHTML = `<header class="fishing-map-heading">
     </button>
   </header>
   <div class="fishing-map-scroll">
+  <section class="fishing-daily-lead" aria-labelledby="map-daily-title" hidden>
+    <div>
+      <h3 id="map-daily-title">Daily perch</h3>
+      <p data-daily-progress role="status" tabindex="-1"></p>
+      <p data-daily-tip>Try a jig along the shallow weed edge.</p>
+    </div>
+    <button type="button" data-daily-spot hidden>Show a perch spot</button>
+    <button type="button" data-daily-claim hidden></button>
+    <p data-daily-notice role="status" hidden></p>
+  </section>
   <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
     <span class="fishing-map-guest-label" data-map-guest-label hidden><span aria-hidden="true">●</span> Visiting angler</span>
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
@@ -132,7 +142,68 @@ const habitatTips = {
   'Deep basin': 'Compare the basin with the nearest shallower spot. Start near the slope if you want to try the edge where those two depths meet.',
 };
 const quietMessage = 'This hole is quiet. Choose another spot to fish.';
+const dailyLead = map.querySelector('.fishing-daily-lead');
+const dailyProgress = dailyLead.querySelector('[data-daily-progress]');
+const dailyTip = dailyLead.querySelector('[data-daily-tip]');
+const dailySpot = dailyLead.querySelector('[data-daily-spot]');
+const dailyClaim = dailyLead.querySelector('[data-daily-claim]');
+const dailyNotice = dailyLead.querySelector('[data-daily-notice]');
+
+function dailyPerchSpot() {
+  const { allowance, guest, opened, rosters } = context.day;
+  const available = starterSpots.filter(cell => cell.id !== guest?.cellId && context.hasAccess(cell.area));
+  return available.find(cell => rosters?.[cell.id]?.some(fish => fish.speciesId === 'perch'))
+    ?? available.find(cell => !opened.includes(cell.id) && opened.length < allowance)
+    ?? available.find(cell => rosters?.[cell.id]?.length > 0);
+}
+
+function drawDailyLead() {
+  const quest = context.dailyQuest;
+  dailyLead.hidden = !quest || !firstChoice.hidden;
+  if (dailyLead.hidden) return;
+  const complete = quest.count >= quest.target;
+  dailyProgress.textContent = quest.claimed ? `${quest.coins} coins collected` : `${quest.count} of ${quest.target} yellow perch · ${quest.coins} coins`;
+  dailyTip.hidden = complete;
+  dailySpot.hidden = complete || !dailyPerchSpot();
+  dailyClaim.hidden = !complete || quest.claimed;
+  dailyClaim.textContent = `Collect ${quest.coins} coins`;
+}
+
+dailySpot.onclick = () => {
+  if (saving) return;
+  const cell = dailyPerchSpot();
+  if (!cell) return;
+  selected = cell.id;
+  context.onSelect?.(selected);
+  drawMap();
+  focusSelectedCell();
+};
+
+dailyClaim.onclick = async () => {
+  if (saving) return;
+  saving = true;
+  dailyClaim.setAttribute('aria-disabled', 'true');
+  dailyLead.setAttribute('aria-busy', 'true');
+  dailyNotice.hidden = false;
+  dailyNotice.textContent = 'Collecting reward…';
+  try {
+    const { status } = await context.onClaimDailyQuest();
+    drawDailyLead();
+    dailyNotice.textContent = status === 'claimed' || context.dailyQuest.claimed
+      ? '' : status === 'nothing-to-claim' ? 'Today’s quest has no reward to collect.' : 'Couldn’t collect yet. Try again.';
+    dailyNotice.hidden = !dailyNotice.textContent;
+    if (dailyClaim.hidden) dailyProgress.focus({ preventScroll: true });
+  } catch {
+    dailyNotice.textContent = 'Couldn’t collect yet. Try again.';
+  } finally {
+    saving = false;
+    dailyClaim.removeAttribute('aria-disabled');
+    dailyLead.removeAttribute('aria-busy');
+  }
+};
+
 function drawMap() {
+  drawDailyLead();
   const cell = mapCells.find((c) => c.id === selected);
   const { allowance, opened, rosters } = context.day;
   const remaining = allowance - opened.length;
@@ -258,6 +329,8 @@ function focusSelectedCell() {
 
 export function openCampaignMap(options) {
   context = options;
+  dailyNotice.hidden = true;
+  dailyNotice.textContent = '';
   selected = options.selected ?? selected;
   firstChoice.hidden = !options.firstChoice;
   map.toggleAttribute('data-first-choice', Boolean(options.firstChoice));
