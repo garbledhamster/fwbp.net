@@ -89,8 +89,8 @@ const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
-const itemArt = item => tackleArt(({ 'live-minnow': 'minnow', 'fish-finder': 'line-control', 'underwater-camera': 'pro-line' })[item.id] ?? item.id);
-const categoryArt = { sonar: 'line-control', camera: 'pro-line', bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
+const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
+const categoryArt = { sonar: 'fish-finder', camera: 'underwater-camera', bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
