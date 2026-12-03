@@ -488,8 +488,7 @@ const reelUp = tray.querySelector('[data-reel-up]');
 let launch, previousScroll, run, state, token, target, busy, failed, biteAt, frame;
 let mode, rigFrame, fightFrame, jigAt = -Infinity;
 let tutorial = false;
-let retractTimer, retractFrame, retractAt;
-let lastTouchY, lineTouch, wheelBurst, lurePress;
+let lineTouch, wheelBurst, lurePress;
 let depthFrame, depthGoal, depthPosition, depthAt;
 let cameraLag = 0, cameraPanAt;
 let reelMotion, lineKick;
@@ -1378,10 +1377,6 @@ function searchRig(water, hole, start = iceHole(hole)) {
     return { x: start.x - water.left, y: iceDepth + Math.max(7, depthPosition - bounce) };
   }
   const end = searchEye(hole);
-  if (retractAt !== undefined && window.scrollY <= 2) {
-    const progress = Math.min(1, (outingTime.now() - retractAt) / 240);
-    end.y = start.y + 11 + (end.y - start.y - 11) * (1 - progress) ** 2;
-  }
   return { x: end.x - water.left, y: Math.max(start.y + 7, end.y - bounce) - water.top };
 }
 
@@ -1549,15 +1544,6 @@ function positionFishingLine(search, water = lake.getBoundingClientRect()) {
   drawFishingLine(eye, curve, fight || undefined, search, water, cue);
 }
 
-function reframeHookedFish() {
-  const fish = target.getBoundingClientRect();
-  const waterTop = window.visualViewport?.offsetTop ?? 0;
-  const waterBottom = tray.getBoundingClientRect().top;
-  if (waterBottom - waterTop <= fish.height || (fish.top >= waterTop && fish.bottom < waterBottom)) return;
-  window.scrollBy({ top: fish.top + fish.height / 2 - (waterTop + waterBottom) / 2, behavior: 'instant' });
-  updateSearch();
-}
-
 function fightCue(fight) {
   if (tutorial && !audioTutorial()) return coarsePointer.matches
     ? 'Keep tapping to reel. The perch dives when you stop.'
@@ -1635,7 +1621,8 @@ function animateLineFight() {
     }
     renderLineLoad();
     setStatus(fightCue(fight));
-    setAction(anglerOuting() ? 'reel' : fight.pullUp ? 'lift' : 'reel', anglerOuting() ? 'Reel' : fight.pullUp ? 'Pull up' : 'Reel');
+    const manualLift = !anglerOuting() && fight.pullUp;
+    setAction(manualLift ? 'lift' : 'reel', manualLift ? 'Pull up' : 'Reel');
     action.classList.toggle('fishing-action-quiet', fight.tight);
     loosen.classList.toggle('fishing-recommended', fight.tight);
   }
@@ -1791,12 +1778,6 @@ function focusPrimaryControl() {
   control?.focus({ preventScroll: true });
 }
 
-function resetRetraction() {
-  outingTime.cancel(retractTimer);
-  outingTime.cancel(retractFrame);
-  retractTimer = retractAt = undefined;
-}
-
 function stopDepthMotion() {
   outingTime.cancel(depthFrame);
   depthFrame = depthVelocity = undefined;
@@ -1881,22 +1862,6 @@ function nudgeDepth(delta) {
   depthAt = outingTime.now();
   cameraPanAt = depthAt + (depthGoal > depthPosition && !cameraLag ? 40 : 0);
   depthFrame = outingTime.frame(advanceDepth);
-}
-
-function retractAtHole() {
-  if (usesLinePhysics() || tray.hidden || outingTime.suspended || !usesLinePhysics() || state?.stage !== 'seek' || window.scrollY > 2
-    || retractAt !== undefined) return;
-  outingTime.cancel(retractTimer);
-  retractTimer = outingTime.timeout(() => {
-    retractTimer = undefined;
-    if (tray.hidden || state?.stage !== 'seek' || window.scrollY > 2) return;
-    retractAt = outingTime.now() - (reducedMotion() ? 240 : 0);
-    const settle = () => {
-      positionFishingLine();
-      if (outingTime.now() - retractAt < 240) retractFrame = outingTime.frame(settle);
-    };
-    settle();
-  }, 125);
 }
 
 function reducedMotion() {
@@ -2383,7 +2348,6 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   clearBite();
   stopCountdown();
   outingTime.cancel(rigFrame);
-  resetRetraction();
   outingTime.cancel(fightFrame);
   jigAt = -Infinity;
   jigActivation = fightActivation = false;
@@ -2551,7 +2515,6 @@ function leave({ next = 'title' } = {}) {
   clearBite();
   stopCountdown();
   outingTime.cancel(rigFrame);
-  resetRetraction();
   outingTime.cancel(fightFrame);
   removeTarget();
   removeCampaignSwimmers();
@@ -2670,7 +2633,6 @@ document.addEventListener('keydown', event => {
       : event.key.startsWith('Page') ? tray.getBoundingClientRect().top * .85
       : document.documentElement.scrollHeight;
     event.preventDefault();
-    if (scrollKeys[event.key] < 0) retractAtHole();
     const delta = step * scrollKeys[event.key];
     if (usesLinePhysics()) nudgeDepth(delta);
     else window.scrollBy({ top: delta, behavior: 'instant' });
@@ -2680,7 +2642,6 @@ document.addEventListener('keydown', event => {
 });
 function updateDepthView() {
   if (outingTime.suspended) return;
-  if (window.scrollY > 2 && (retractTimer !== undefined || retractAt !== undefined)) resetRetraction();
   updateSearch();
 }
 window.addEventListener('scroll', () => { if (mode !== 'campaign') updateDepthView(); }, { passive: true });
@@ -2865,33 +2826,10 @@ for (const eventName of ['pointercancel', 'lostpointercapture']) {
   });
 }
 
-window.addEventListener('wheel', event => {
-  if (usesLinePhysics() || event.defaultPrevented || outingTime.suspended || dialogOpen()) return;
-  if (event.deltaY < 0 && !event.target.closest('.fishing-tray')) retractAtHole();
-}, { passive: false });
-campaignViewport.addEventListener('touchstart', event => {
-  if (usesLinePhysics() || outingTime.suspended || dialogOpen()) return;
-  lastTouchY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
-}, { passive: true });
-campaignViewport.addEventListener('touchmove', event => {
-  if (usesLinePhysics() || event.defaultPrevented || outingTime.suspended || dialogOpen()) {
-    lastTouchY = undefined;
-    return;
-  }
-  const y = event.touches.length === 1 ? event.touches[0].clientY : undefined;
-  if (y !== undefined && lastTouchY !== undefined) {
-    const delta = lastTouchY - y;
-    if (delta < -2) retractAtHole();
-  }
-  lastTouchY = y;
-}, { passive: false });
 window.addEventListener('resize', () => {
   if (outingTime.suspended) return;
   positionLine();
   updateSearch();
-  if (mode === 'campaign' || !shortLandscape.matches || !usesLinePhysics() || state?.stage !== 'fight' || !target) return;
-
-  reframeHookedFish();
 });
 window.visualViewport?.addEventListener('scroll', updateSearch, { passive: true });
 window.visualViewport?.addEventListener('resize', updateSearch);
@@ -3173,15 +3111,6 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
   render();
   syncCountdown(serverNow);
   if (move === 'next' && state.stage === 'seek' && quietHole()) return mode === 'practice' ? begin('practice') : showLakeMap(true);
-  const reeledIn = move === 'reel' && state.fight && state.fight.remaining < prior.fight?.remaining;
-  if (!usesLinePhysics() && usesLinePhysics() && target && prior.fight && (reeledIn || state.stage === 'landed')) {
-    if (state.stage === 'landed' || state.fight?.pullUp) {
-      resetDepth();
-      updateSearch();
-    } else {
-      reframeHookedFish();
-    }
-  }
   if (audioTutorial() && state.stage === 'landed' && prior.stage !== 'landed') {
     status.tabIndex = -1;
     status.focus({ preventScroll: true });
