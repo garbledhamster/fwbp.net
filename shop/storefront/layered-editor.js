@@ -23,6 +23,7 @@
     summary.textContent = "Edit layers";
     const list = document.createElement("ol");
     list.className = "layer-list";
+    list.setAttribute("role", "list");
     list.setAttribute("aria-label", label + " artwork layers");
     const addControls = document.createElement("div");
     addControls.className = "layer-add";
@@ -49,6 +50,9 @@
 
     const marks = new Map();
     const rows = new Map();
+    const frame = document.createElement("span");
+    frame.className = "layer-selection";
+    frame.setAttribute("aria-hidden", "true");
     const grip = document.createElement("span");
     grip.className = "layer-grip";
     grip.setAttribute("aria-hidden", "true");
@@ -212,10 +216,9 @@
           mark.draggable = false;
           registerDrag(mark, layer.id);
           marks.set(layer.id, mark);
-          area.insertBefore(mark, grip);
+          area.insertBefore(mark, frame);
         }
         updatePosition(mark, layer.geometry, ratio);
-        mark.classList.toggle("active-layer", active && details.open);
         if (!rows.has(layer.id)) {
           const row = document.createElement("li");
           const button = makeButton(name(layer.art), "", () => select(layer.id));
@@ -229,9 +232,10 @@
         button.title = button.getAttribute("aria-label");
         button.setAttribute("aria-pressed", String(active));
       }
-      grip.hidden = !details.open || !selected;
+      frame.hidden = grip.hidden = !details.open || !selected;
       if (selected) {
         const {x,y,size} = selected.geometry;
+        updatePosition(frame, selected.geometry, ratio);
         grip.style.left = x + size / 2 + "%";
         grip.style.top = y + size / (2 * ratio) + "%";
       }
@@ -252,7 +256,7 @@
       paint();
     });
     registerDrag(grip, null, true);
-    area.append(grip);
+    area.append(frame, grip);
     addControls.append(picker, add);
     const rowActions = document.createElement("div");
     rowActions.className = "layer-row-actions";

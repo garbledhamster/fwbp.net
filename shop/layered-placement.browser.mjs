@@ -36,6 +36,10 @@ test('a supported full front holds independently editable artwork and saves sepa
   assert.equal(await marks.count(),3);
   const original=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
   await front.getByRole('button',{name:'Select FWBP, layer 2'}).click();
+  const frame=front.locator('.layer-selection');
+  assert.equal(await frame.isVisible(),true);
+  assert.equal(await frame.evaluate(el=>getComputedStyle(el).maskImage),'none');
+  assert.deepEqual(await geometry(frame),await geometry(marks.nth(1)));
   await front.getByRole('button',{name:'Move Front artwork right'}).press('Enter');
   await front.getByRole('button',{name:'Shrink Front artwork'}).press('Enter');
   const moved=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));

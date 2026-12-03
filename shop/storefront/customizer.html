@@ -167,7 +167,7 @@
 .layer-editor button,.layer-editor select { min-width:0; min-height:40px; font-size:.83rem; padding:.35rem .45rem; }
 .layer-row-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .layer-status { display:block; text-align:left; font-size:.8rem; }
-.guide-area .active-layer { outline:1px solid #102f35; box-shadow:0 0 0 2px #f9f2e3; }
+.layer-selection { position:absolute; left:var(--x); top:var(--y); width:var(--size); outline:1px solid #102f35; box-shadow:0 0 0 2px #f9f2e3; transform:translate(-50%,-50%); pointer-events:none; z-index:1; }
 .layer-grip { position:absolute; display:grid; place-items:center; width:24px; height:24px; transform:translate(-50%,-50%); touch-action:none; cursor:nwse-resize; z-index:2; }
 .layer-grip::after { content:""; width:8px; height:8px; border:1px solid #102f35; background:#f9f2e3; border-radius:2px; pointer-events:none; }
 @media(max-width:670px) {
