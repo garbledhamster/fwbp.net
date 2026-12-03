@@ -47,6 +47,7 @@ test('a saved design opens its artwork side and supports editing and resuming a 
   assert.equal(await sides(page).getByRole('button', { name: /Front/ }).getAttribute('aria-pressed'), 'true');
   assert.equal(await range.isVisible(), true);
   assert.equal(await opener.evaluate(el => document.activeElement === el), true);
+  await page.waitForURL(url => !url.hash);
   await page.reload();
   assert.equal(await page.locator('#cart-count').innerText(), '0');
 });
