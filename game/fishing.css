@@ -1,14 +1,28 @@
 .game-entry { border: 1px solid #81936f; background: #213a2d; }
 .game-entry:hover { background: #36513a; }
 .fishing :is(.mast, .skip, .surface, .angler-banner, .dive-content, .library, .field-notes, .merch, .lakebed-feature, .footer-rig, .footer-inner) { display: none; }
+/* The game owns the viewport even when it has no open dialog or active outing. */
+body[data-game-session] > :is(.mast, .skip, .footer),
+body[data-game-session]:not(.fishing) > .fishing-route {
+  display: none;
+}
+html:has(body[data-game-session]:not(.fishing)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body[data-game-session]:not(.fishing) {
+  min-height: 100dvh;
+  background: linear-gradient(0deg, #071e20ec 5%, #071e20ba 50%, #071e2045),
+    #0a2424 url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
+}
 /* Game menus can scroll, but taps and pinches should not zoom the page. */
-html:has(body.fishing, dialog:is(.fishing-picker, .fishing-frame)[open]),
+html:has(body[data-game-session]),
 dialog:is(.fishing-picker, .fishing-frame)[open] {
   touch-action: pan-x pan-y;
 }
 @supports (-webkit-touch-callout: none) {
   /* iOS disables double-tap zoom with manipulation; gesture events handle pinch. */
-  html:has(body.fishing, dialog:is(.fishing-picker, .fishing-frame)[open]),
+  html:has(body[data-game-session]),
   dialog:is(.fishing-picker, .fishing-frame)[open] {
     touch-action: manipulation;
   }
@@ -980,7 +994,8 @@ body.fishing:has(.fishing-tray[data-mode="campaign"]) .fishing-target[data-candi
 .fishing-menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .fishing-menu-actions button { display: flex; gap: 8px; align-items: center; justify-content: center; }
 .fishing-menu-actions [data-action="resume"] { grid-column: 1 / -1; background: var(--lamp); color: #18332a; border-color: var(--lamp); font-weight: 750; }
-.fishing-menu-actions [data-action="leave"] { grid-column: 1 / -1; margin-top: 6px; }
+.fishing-menu-actions :is([data-action="leave"], [data-action="end-game"]) { grid-column: 1 / -1; }
+.fishing-menu-actions [data-action="leave"] { margin-top: 6px; }
 .fishing-pause [data-pause-panel] > p { margin-block: 12px; }
 .fishing-pause [data-pause-panel] > button { margin-block-start: 16px; }
 .fishing-pause h3 { margin-block: 22px 8px; font: bold 1.2rem/1.3 Georgia, serif; }
@@ -1010,7 +1025,7 @@ body[data-fishing-paused] :is(.fishing-target, .fishing-target *, .fishing-bobbe
 @media (orientation: landscape) and (max-height: 430px) {
   .fishing-pause, .fishing-shop { max-height: calc(100dvh - 16px); }
   .fishing-menu-actions { margin-top: 10px; gap: 6px; }
-  .fishing-menu-actions [data-action="resume"], .fishing-menu-actions [data-action="leave"] { grid-column: auto; margin-top: 0; }
+  .fishing-menu-actions :is([data-action="resume"], [data-action="leave"], [data-action="end-game"]) { grid-column: auto; margin-top: 0; }
   .fishing-shop-categories { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fishing-shop-categories button { flex-direction: column; gap: 2px; font-size: .75rem; padding: 4px; }
 }

@@ -24,11 +24,11 @@
   <link rel="stylesheet" href="./brands.css?v=angler-1">
   <script type="module" src="./brands.js?v=painted-fish"></script>
   <script type="module" src="./site.js?v=camera-clips"></script>
-  <link rel="stylesheet" href="./game/fishing.css?v=catch-flow">
+  <link rel="stylesheet" href="./game/fishing.css?v=game-session">
   <link rel="stylesheet" href="./game/illustrated-ui.css?v=loading-jig">
   <link rel="stylesheet" href="./game/responsive-stage.css?v=catch-flow">
   <link rel="stylesheet" href="./game/drilling.css?v=bite">
-  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=loading-jig"></script>
+  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=game-session"></script>
   <script type="module" src="./assets/live-counters.mjs"></script>
   <script type="module" src="./assets/analytics.mjs"></script>
   <script type="application/ld+json">
@@ -71,12 +71,15 @@
   <script>
     {
       const loader = document.querySelector('.fishing-loader');
-      const direct = new URLSearchParams(location.search).get('play') === '1' ||
-        navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-      if (direct) loader.showModal();
-      loader.addEventListener('cancel', () => {
-        if (!loader.hasAttribute('data-wired')) loader.setAttribute('data-dismissed', '');
-      });
+      const entry = new URL(location.href);
+      if (entry.searchParams.get('play') === '1') {
+        document.body.setAttribute('data-game-session', '');
+        loader.showModal();
+        // Play starts a session once. Refresh uses the website URL.
+        entry.searchParams.delete('play');
+        history.replaceState(history.state, '', entry);
+      }
+      loader.addEventListener('cancel', event => event.preventDefault());
       document.querySelector('#fishing-runtime').addEventListener('error', () => {
         loader.querySelector('[data-load-message]').textContent = 'The game couldn’t load.';
         loader.querySelector('.fishing-loader-progress').hidden = true;

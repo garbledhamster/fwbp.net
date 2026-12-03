@@ -6,10 +6,16 @@ await withBrowser(async browser => {
     const { page, tray, errors, launch: game, tick } = await practicePage(browser, { viewport, mobile: viewport.width === 320 });
     const nav = page.getByRole('navigation', { name: 'Main', exact: true });
     assert.equal(await nav.evaluate(element => element.scrollWidth <= element.clientWidth), true);
-    const menu = page.getByRole('dialog', { name: 'Ice Fishing with Bryan', exact: true });
+    const menu = page.locator('.fishing-title');
     const picker = page.getByRole('dialog', { name: 'Choose an outing' });
     const start = menu.getByRole('button', { name: 'Start Game', exact: true });
     const exit = menu.getByRole('button', { name: 'Exit Game', exact: true });
+    async function waitForTitle() {
+      const prepared = page.locator('.fishing-loader[open]').getByText('Getting ready to fish…', { exact: true });
+      await prepared.or(start).waitFor({ timeout: 15000 });
+      await page.clock.fastForward(10000);
+      await menu.waitFor();
+    }
 
     const preview = page.getByRole('tooltip');
     if (viewport.width === 320) {
@@ -38,22 +44,27 @@ await withBrowser(async browser => {
       await preview.waitFor();
       await page.keyboard.press('Enter');
     }
-    await menu.waitFor();
+    await waitForTitle();
     assert.equal(await picker.isVisible(), false);
     assert.equal(await preview.isVisible(), false);
     await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), true);
+    assert.equal(await nav.isVisible(), false);
+    await exit.click();
     await menu.waitFor({ state: 'hidden' });
     assert.equal(await game.evaluate(element => document.activeElement === element), true);
 
     assert.equal(await nav.getByRole('link', { name: 'Merch', exact: true }).getAttribute('href'), '#merch');
     assert.equal(await nav.getByRole('link', { name: 'YouTube', exact: true }).getAttribute('href'), 'https://www.youtube.com/@BryanProkuski');
     await game.click();
+    await waitForTitle();
     assert.equal(await start.evaluate(element => document.activeElement === element), true);
     await exit.click();
     await menu.waitFor({ state: 'hidden' });
     assert.equal(await game.evaluate(element => document.activeElement === element), true);
 
     await game.click();
+    await waitForTitle();
     await start.click();
     await picker.waitFor();
     assert.equal(await menu.isVisible(), false);
@@ -84,7 +95,7 @@ await withBrowser(async browser => {
     await page.goto(process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/', { waitUntil: 'domcontentloaded' });
     const surface = page.locator('#surface');
     const entry = surface.getByRole('button', { name: 'Enter Ice Fishing with Bryan through the ice hole' });
-    const splash = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
+    const splash = page.locator('.fishing-title');
     await entry.click();
     if (reducedMotion === 'no-preference') await surface.locator('xpath=self::*[@data-game-descent]').waitFor();
     await splash.waitFor();
@@ -120,9 +131,9 @@ await withBrowser(async browser => {
       await firstRequest;
       assert.equal(await page.locator('.fishing-title').count(), 0);
       await page.locator(entry).click();
-      const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan', exact: true });
+      const title = page.locator('.fishing-title');
       await title.waitFor();
-      assert.equal(new URL(page.url()).searchParams.get('play'), '1');
+      assert.equal(new URL(page.url()).searchParams.has('play'), false);
       assert.equal(await page.locator('dialog[open]').count(), 1);
       await title.getByRole('button', { name: 'Start Game' }).click();
       await page.getByRole('dialog', { name: 'Choose an outing' }).waitFor();

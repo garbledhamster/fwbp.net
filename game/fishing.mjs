@@ -11,7 +11,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=catch-flow';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=loading-jig';
+import { prepareGame } from './game-loading.mjs?v=game-session';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
@@ -37,8 +37,8 @@ let earlyHookFeedback, hookWindowMissed = false, attemptNoticeUntil = -Infinity;
 let audioRequest = 0;
 const audioTutorial = () => tutorial && Boolean(tutorialAudioMode);
 
-const directGameLaunch = launchParams.get('play') === '1' ||
-  navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const directGameLaunch = document.body.hasAttribute('data-game-session');
+const siteTitle = document.title;
 const endpoint = document.querySelector('meta[name="fishing-api"]')?.content;
 const lake = document.querySelector('.lake');
 const water = [...lake.querySelectorAll(':scope > .dive')];
@@ -240,6 +240,7 @@ pause.innerHTML = `
       <button type="button" data-action="controls">${icon('controls')} Controls</button>
       <button type="button" data-action="end-day" data-pause-end aria-describedby="pause-day-consequence" hidden>End day</button>
       <button type="button" data-action="leave" aria-describedby="pause-day-consequence">Leave outing</button>
+      <button type="button" data-action="end-game" aria-describedby="pause-day-consequence">End game</button>
     </div>
     <div class="fishing-website-links"><h3>On the website</h3>
       <a href="./#quick-reference" target="_blank" rel="noopener" data-website="reference">Quick Reference ↗</a>
@@ -561,8 +562,7 @@ export function acquireSuspension() {
 
 const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
 const gameBlocked = () => tray.hidden || busy || outingTime.suspended || dialogOpen();
-const gameViewOpen = () => document.body.classList.contains('fishing') ||
-  Boolean(document.querySelector('dialog:is(.fishing-picker, .fishing-frame)[open]'));
+const gameViewOpen = () => document.body.hasAttribute('data-game-session');
 
 // Safari exposes pinch as a gesture event. Cancel it only while playing or in a game menu.
 for (const name of ['gesturestart', 'gesturechange']) {
@@ -943,7 +943,7 @@ export function openPause(panel = 'menu') {
   pauseOpener = panel === 'gear' ? gearButton : document.activeElement;
   pauseRelease = acquireSuspension();
   pause.querySelector('#pause-day-consequence').textContent = mode === 'campaign' && campaignDayId
-    ? `End day opens Day Recap. Leave outing ends this day and returns to Play.${run?.committed ? ' Both release the fish and end the spent attempt.' : ''}`
+    ? `End day opens Day Recap. Leave outing ends this day and returns to the game title.${run?.committed ? ' Both release the fish and end the spent attempt.' : ''} End game keeps your saved day.`
     : 'Leave outing closes this run.';
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => { button.hidden = tutorial; });
@@ -982,6 +982,23 @@ pause.addEventListener('click', async event => {
   if (destination === 'settings') void showSettings(control);
   if (destination === 'resume') pause.close();
   if (destination === 'back') returnToPauseMenu();
+  if (destination === 'end-game') {
+    const currentClock = clock;
+    if (currentClock?.save) {
+      leavingOuting = true;
+      const written = await saveCampaignClock(outingElapsed());
+      leavingOuting = false;
+      if (!written) {
+        pause.querySelector('[data-pause-error]').textContent = 'Couldn’t save the outing clock. Try End game again.';
+        return;
+      }
+      currentClock.save = false;
+    }
+    pause.close();
+    leave({ next: 'exit' });
+    endGame();
+    return;
+  }
   if (destination === 'end-day' || destination === 'leave') {
     leavingOuting = true;
     const ended = mode !== 'campaign' || await finishCampaignDay();
@@ -992,7 +1009,7 @@ pause.addEventListener('click', async event => {
         leave({ next: 'recap' });
         showCampaignRecap(profile);
       } else {
-        leave({ next: tutorial || mode === 'practice' ? 'tutorial' : 'home' });
+        leave({ next: tutorial || mode === 'practice' ? 'tutorial' : 'title' });
       }
     }
     else pause.querySelector('[data-pause-error]').textContent = 'A catch may be pending recovery. Reload to retry it before ending the day.';
@@ -2480,8 +2497,10 @@ async function enter(event) {
         descent.cancel();
       }
     }
+    document.body.setAttribute('data-game-session', '');
+    document.title = 'Ice Fishing with Bryan';
     if (await prepareGame()) titleScreen.showModal();
-    else launch.focus({ preventScroll: true });
+    else endGame();
   } finally {
     openingTitle = false;
   }
@@ -2509,7 +2528,7 @@ async function startSelected(selectedMode, hole, savedProfile) {
   }
 }
 
-function leave({ next = 'home' } = {}) {
+function leave({ next = 'title' } = {}) {
   audioRequest++;
   tutorialAudio.stop();
   tutorialAudioMode = previewLesson = undefined;
@@ -2547,11 +2566,26 @@ function leave({ next = 'home' } = {}) {
   campaignScene = campaignPointer = undefined;
   anglerMeter.hidden = true;
   document.body.classList.remove('fishing');
-  window.scrollTo({ top: previousScroll, behavior: 'instant' });
-  launch.focus({ preventScroll: true });
   if (next === 'tutorial') showPickerPage('tutorial');
-  if (next === 'home' && directGameLaunch) titleScreen.showModal();
+  if (next === 'title') titleScreen.showModal();
 }
+
+function endGame() {
+  titleScreen.close();
+  picker.close();
+  document.body.removeAttribute('data-game-session');
+  document.title = siteTitle;
+  window.scrollTo({ top: previousScroll, behavior: 'instant' });
+  launch?.focus({ preventScroll: true });
+}
+
+for (const menu of [titleScreen, picker]) {
+  menu.addEventListener('submit', event => {
+    event.preventDefault();
+    endGame();
+  });
+}
+titleScreen.addEventListener('cancel', event => event.preventDefault());
 
 document.querySelectorAll('.game-entry').forEach(entry => entry.addEventListener('click', enter));
 titleScreen.querySelector('[data-start-game]').addEventListener('click', async () => {
@@ -2564,9 +2598,8 @@ function backToOutings() {
 }
 
 picker.addEventListener('cancel', event => {
-  if (picker.querySelector('[data-picker-page="tutorial"]').hidden) return;
   event.preventDefault();
-  backToOutings();
+  if (!picker.querySelector('[data-picker-page="tutorial"]').hidden) backToOutings();
 });
 picker.addEventListener('click', event => {
   if (event.target.closest('[data-open-tutorial]')) return showPickerPage('tutorial');
@@ -2895,7 +2928,7 @@ async function saveLanding(current) {
       return;
     }
     if (result.status === 'stale-save') {
-      leave();
+      leave({ next: 'outings' });
       showOutingPicker(undefined, 'This save was restarted. Choose an outing to fish again.');
       return;
     }
@@ -3629,7 +3662,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   if (!active && profile.dayRecap) { releaseMap(); return showCampaignRecap(profile); }
   function staleDay() {
     releaseMap();
-    if (active) leave();
+    if (active) leave({ next: 'outings' });
     showOutingPicker(preferredArea, 'This day ended in another tab. Choose Campaign to open the map.');
   }
   const day = profile.day;
@@ -3988,7 +4021,4 @@ catchPopup.addEventListener('click', event => {
   }
 });
 
-if (directGameLaunch && !document.querySelector('.fishing-loader[data-dismissed]')) {
-  document.title = 'Ice Fishing with Bryan';
-  document.querySelector('.mast-game').click();
-}
+if (directGameLaunch) document.querySelector('.mast-game').click();

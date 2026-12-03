@@ -182,9 +182,15 @@ try {
       '<meta name="fishing-build" content="v999999">');
     await route.fulfill({ response, body });
   }, { times: 1 });
+  const refreshedEntry = stale.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.isNavigationRequest() && url.searchParams.get('build') === 'v999999' &&
+      url.searchParams.get('play') === '1';
+  });
   await stale.goto(new URL('play/', origin).href, { waitUntil: 'domcontentloaded' });
-  await stale.waitForURL(url => url.searchParams.get('build') === 'v999999');
-  assert.equal(new URL(stale.url()).searchParams.get('play'), '1');
+  await refreshedEntry;
+  await stale.waitForURL(url => url.searchParams.get('build') === 'v999999' && !url.searchParams.has('play'));
+  assert.equal(await stale.locator('.fishing-loader').isVisible(), true);
   await stale.close();
   console.log(`PASS ${engine}: timed tips, smooth progress, animated jig, slow load, retry, warm-cache refresh, current-release navigation and game lettering`);
 } finally {

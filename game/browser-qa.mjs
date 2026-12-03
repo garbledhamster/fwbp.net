@@ -162,15 +162,18 @@ export async function practicePage(browser, { mobile = false, viewport, configur
 
   async function startGame() {
     const loader = page.locator('.fishing-loader[open]');
+    const start = page.locator('.fishing-title').getByRole('button', { name: 'Start Game' });
     if (await loader.count()) {
-      await loader.locator('progress[value]').waitFor();
-      await page.clock.fastForward(9750);
+      const prepared = loader.getByText('Getting ready to fish…', { exact: true });
+      await prepared.or(start).waitFor({ timeout: 15000 });
+      await page.clock.fastForward(10000);
     }
-    const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
-    await press(title.getByRole('button', { name: 'Start Game' }), 'Enter');
+    await press(start, 'Enter');
   }
 
   async function openGame() {
+    if (await page.locator('.fishing-title[open]').count()) return startGame();
+    if (await page.getByRole('dialog', { name: 'Choose an outing' }).isVisible()) return;
     const training = page.getByRole('dialog', { name: 'Tutorial', exact: true });
     if (await training.isVisible()) {
       await press(training.getByRole('button', { name: 'Back to outings' }), 'Enter');

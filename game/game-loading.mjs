@@ -67,9 +67,9 @@ async function currentBuild(signal) {
   if (!shown || shown === latest) return true;
   if (!latest) throw new Error('The current game build could not be verified.');
   const entry = new URL(location.href);
+  if (entry.searchParams.get('build') === latest) throw new Error('The game page is still out of date.');
   entry.searchParams.set('play', '1');
   entry.searchParams.set('build', latest);
-  if (entry.href === location.href) throw new Error('The game page is still out of date.');
   location.replace(entry);
   return false;
 }
@@ -104,15 +104,9 @@ export async function prepareGame() {
       dialog.close();
       resolve(ready);
     };
-    dialog.addEventListener('cancel', event => {
-      event.preventDefault();
-      close(false);
-    }, { signal });
     dialog.querySelector('[data-load-back]').addEventListener('click', event => {
       event.preventDefault();
-      const home = event.currentTarget.href;
       close(false);
-      if (new URLSearchParams(location.search).get('play') === '1') location.assign(home);
     }, { signal });
 
     async function load() {

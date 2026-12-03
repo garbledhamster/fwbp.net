@@ -341,6 +341,18 @@ Use Carter One for game controls on the painted surfaces, and keep Barlow Conden
 
 Joe’s follow-up after trying v71 asks for a larger and more obvious tip callout, a sharper Bryan portrait, a smooth fill after the assets finish, and a small hook and jig that moves up and down while the game loads. Keep all three tips on one line at 320 px and preserve the 3.25-second cadence. Use the existing close-up portrait and tackle-shop jig. Keep the jig still under reduced motion and after an error. Drive the bar from asset progress during loading, and when all assets and the runtime are ready, fill from the current value to full at a steady rate over the remaining wait. If loading outlasts the tips or fails, the game still waits for a successful load. Check Play and retry on both engines, including portrait phone and short landscape. [Loading polish #86](https://github.com/garbledhamster/fwbp.net/issues/86).
 
+## Keep the game on screen · December 3
+
+<!-- kal:section
+When you choose Campaign, the game may need a moment to read your saved day and open the map. The lake stays on screen while you wait. Use Escape to go back within the menus or to pause Campaign and Practice. Choose Exit Game, Back to the site or End game to return to Bryan’s site. Refreshing the browser also takes you back.
+-->
+
+Joe saw the website during game scene changes. He wants the game to replace the website until he ends the session or refreshes. Use a game background from the existing Mille Lacs art between screens. Keep website navigation hidden and out of the focus order from the loader through menus, map, fishing and recap. The ice-hole descent leads into this session from the website.
+
+Escape goes back within game menus or pauses Campaign, Tutorial and Practice. If Ranked is available, its existing exit moves to the game title. The title and outing picker stay open until an explicit action. Leaving an outing returns to the game. The title’s Exit Game, the menu’s Back to the site and Pause’s End game return to the website. End game during an outing saves its clock and keeps the Campaign day. A failed save leaves Pause open for retry. End day still opens Day Recap. Consume the direct Play intent when the game opens so a standard refresh returns to the site. Restore the launch control and scroll position after an explicit exit.
+
+**Build checks.** Hold a Campaign save read while opening the map and verify that the website stays hidden. Check Escape, starting and leaving an outing, End game, refresh, direct and numbered Play, and the normal ice-hole route. Check both desktop keyboard and phone. [Game session #87](https://github.com/garbledhamster/fwbp.net/issues/87).
+
 ## Further Notes
 
 <!-- kal:section
