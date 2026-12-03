@@ -49,7 +49,8 @@ await withBrowser(async browser => {
   profileBefore = await page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
 
   await enter('Ranked');
-  await tray.getByText(/Mille Lacs · Ranked · 0 pts/).waitFor();
+  await tray.locator('[data-water]').filter({ hasText: /^Mille Lacs$/ }).waitFor();
+  await tray.locator('[data-run-progress]').filter({ hasText: /Ranked · 0 pts/ }).waitFor();
   assert.equal(await tray.locator('[data-lure="jig"]').getAttribute('aria-pressed'), 'true',
     'Ranked starts with its own lure selection');
   await findFish();
