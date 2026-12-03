@@ -392,6 +392,8 @@ Use the Builder guest-anglers proposal and the eleven-item Rival and Scouting pr
 | [Fish finder and underwater camera #91](https://github.com/garbledhamster/fwbp.net/issues/91) | Buy earned gear, drill before inspection, see consistent live returns and fish in the two views, then fish the hole or move. Cover an empty hole, a three-fish hole and a guest-occupied hole. Verify persistence and no accidental attempt charge. | At Marnie’s, the finder costs 25 coins at Level 2 and the camera costs 80 coins at Level 4. Equipment stays in its own slots. |
 | Remaining catch flow | Compare the three private fights, follow a first Campaign setback, verify the matching Tutorial and complete saves and rollout. | Shared lesson uses the selected rules. Changed legacy discovery, durable departures and older-closed-day reward attribution have separate owner decisions. |
 
+The v77 root passed the Campaign journey. The v77 numbered snapshot omitted three Campaign files from the release allowlist. Add the visiting-angler module, scouting module and scouting style to the existing packaging route. Rebuild as a new numbered snapshot, then check the files and play through the numbered entry. [Packaging #93](https://github.com/garbledhamster/fwbp.net/issues/93).
+
 ## Further Notes
 
 <!-- kal:section
