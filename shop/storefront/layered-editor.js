@@ -15,7 +15,7 @@
     element.style.height = geometry.size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getClip}) {
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getClip, crop}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum);
     const details = document.createElement("details");
@@ -60,6 +60,8 @@
     controls.append(directions, scale);
 
     const marks = new Map();
+    let ghost;
+    let ghostSource;
     const rows = new Map();
     const frame = document.createElement("span");
     frame.className = "layer-selection";
@@ -340,9 +342,28 @@
     function updateScope() {
       const {layers, selected} = current();
       const cell = getCell?.();
+      let clippedSelection;
       for (const {id,geometry} of layers) {
-        marks.get(id).style.clipPath = TacklePlacement.clipPath(geometry,ratio,getClip(geometry));
+        const mark = marks.get(id);
+        mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,getClip(geometry));
+        if (id === selected?.id && mark.style.clipPath) clippedSelection = mark;
       }
+      if (clippedSelection && ghostSource !== clippedSelection) {
+        ghost?.remove();
+        ghostSource = clippedSelection;
+        ghost = clippedSelection.cloneNode(false);
+        ghost.classList.replace("print","layer-ghost");
+        ghost.removeAttribute("aria-label");
+        ghost.setAttribute("aria-hidden","true");
+        ghost.style.clipPath = "";
+        area.append(ghost);
+      }
+      if (ghost) {
+        ghost.hidden = !clippedSelection;
+        if (clippedSelection) updatePosition(ghost,selected.geometry,ratio);
+      }
+      crop.hidden = !clippedSelection;
+      frame.classList.toggle("layer-selection-cropped",Boolean(clippedSelection));
       alignCaption.textContent = cell ? "Align selected artwork to " + cell.label.toLowerCase() : "Align selected artwork";
       groupCaption.textContent = cell ? "Artwork in this cell" : "All artwork on this side";
       for (const {button, all} of layoutButtons) {

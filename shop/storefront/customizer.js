@@ -151,8 +151,8 @@ function appendCartReceipt(item) {
       grid.textContent = [
         formatting.grid.replace("x"," × ") + " grid",
         formatting.gap ? formatting.gap + "% cell gap" : "",
-        formatting.clippedRows.length ? "Clip artwork in " + (formatting.clippedRows.length === 1 ? "row " : "rows ")
-          + formatting.clippedRows.join(", ") : ""
+        ...formatting.clipping.map(rule=>(rule.clip ? "Clip artwork in row " : "Allow bleed in row ") + (rule.row + 1)
+          + (rule.grid === formatting.grid ? "" : " of " + rule.grid.replace("x"," × ")))
       ].filter(Boolean).join(" · ");
       art.append(grid);
       for (const fill of formatting.backgrounds) {
@@ -239,9 +239,10 @@ function placementFigure(print, index, garment) {
   figure.dataset.placement = print.label;
   figure.toggleAttribute("data-embroidery",isEmbroidery(state));
   const scene = guideScene(state.product === "sticker" ? "sticker-guide" : "",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size * context.ratio);
+  const {hex} = catalog[state.model].colors[state.color];
+  scene.toggleAttribute("data-dark-product", darkGarment(hex));
+  scene.style.transformOrigin = x + "% " + y + "%";
   if (garment) {
-    const {hex} = catalog[state.model].colors[state.color];
-    scene.toggleAttribute("data-dark-shirt", darkGarment(hex));
     const silhouette = document.createElement("span");
     silhouette.className = "garment-guide";
     silhouette.style.backgroundColor = hex;
@@ -284,13 +285,20 @@ function placementFigure(print, index, garment) {
   mode.textContent = print.label;
   const dimensions = context.front && state.model === 71
     ? hasLargeBellaFront(state) ? " · 15 × 18 in" : " · 11.5 × 13.8 in" : "";
-  caption.append(mode,dimensions + " · Approximate placement");
-  figure.append(scene,caption);
+  const crop = document.createElement("span");
+  crop.className = "canvas-clip-status";
+  crop.textContent = " · Cropped to cell";
+  crop.hidden = true;
+  caption.append(mode,dimensions + " · Approximate placement",crop);
+  const sceneWindow = document.createElement("div");
+  sceneWindow.className = "canvas-scene-window";
+  sceneWindow.append(scene);
+  figure.append(sceneWindow,caption);
   const choices = Object.entries(artwork)
     .filter(([,asset]) => !isEmbroidery(state) || asset.logo)
     .map(([value,asset]) => ({value,label:asset.name}));
   TackleLayerEditor.mount({
-    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName,
+    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName, crop,
     createThumbnail:key => {
       const image = new Image();
       image.src = artwork[key].src;

@@ -237,7 +237,14 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   assert.equal(await bleed.isChecked(),true);
   await bleed.uncheck();
   const mark = page.locator('[data-placement="Back"] .guide-area .print').first();
-  assert.match(await mark.evaluate(el=>getComputedStyle(el).clipPath),/^inset\(/);
+  const originalClip = await mark.evaluate(el=>getComputedStyle(el).clipPath);
+  assert.match(originalClip,/^inset\(/);
+  assert.equal(await page.locator('figure[data-placement="Back"] .layer-ghost').isVisible(),true);
+  await grid.selectOption('3x3');
+  assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),originalClip);
+  await grid.selectOption('1x1');
+  assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),originalClip);
+  await grid.selectOption('2x2');
   await page.getByLabel('Grid cell').selectOption('1:0');
   assert.equal(await bleed.isChecked(),true);
   assert.match(await mark.evaluate(el=>getComputedStyle(el).clipPath),/^inset\(/);
@@ -245,6 +252,7 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   assert.equal(await bleed.isChecked(),false);
   await bleed.check();
   assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),'none');
+  assert.equal(await page.locator('figure[data-placement="Back"] .layer-ghost').isVisible(),false);
   assert.deepEqual(await geometry(),before);
 });
 
@@ -265,7 +273,7 @@ test('cell fills and gutters stay on their grid and are saved in the preview rec
   await page.getByRole('button',{name:'Clear background'}).tap();
   assert.equal(await fills.count(),1);
   await page.getByLabel('Back grid').selectOption('1x1');
-  assert.equal(await fills.count(),0);
+  assert.equal(await fills.count(),1,'the visible design survives the grid switch');
   await page.getByLabel('Back grid').selectOption('2x2');
   assert.equal(await fills.count(),1);
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'20');
@@ -295,4 +303,30 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).isVisible(),true);
   assert.equal(await page.getByLabel('Cell background').isVisible(),false);
   assert.equal(await page.getByText(/embroidery proof/i,{exact:false}).first().isVisible(),true);
+  const hat = page.locator('figure[data-placement="Hat front"]');
+  const guides = hat.locator('.guide-area');
+  assert.equal(await hat.locator('.guide-scene').getAttribute('data-dark-product'),'');
+  const beforeZoom = await guides.boundingBox();
+  const zoom = page.getByRole('button',{name:'Zoom print area'});
+  await zoom.tap();
+  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+  assert.ok((await guides.boundingBox()).width > beforeZoom.width * 1.8);
+  await zoom.tap();
+  assert.ok(Math.abs((await guides.boundingBox()).width - beforeZoom.width) < 1);
+});
+
+
+test('the phone can edit a cell and still see the print area and Add', async t => {
+  const page = await open(t,320);
+  await page.setViewportSize({width:320,height:568});
+  await page.getByLabel('Back grid').selectOption('2x2');
+  await page.getByText('Grid options',{exact:true}).tap();
+  await page.getByLabel('Grid cell').selectOption('0:0');
+  await page.getByLabel('Cell background').fill('#296873');
+  const guide = await page.locator('figure[data-placement="Back"] .guide-area').boundingBox();
+  const add = await page.locator('#add').boundingBox();
+  assert.ok(guide.y >= 0 && guide.y + guide.height < add.y);
+  assert.ok(guide.width >= 65,"the short viewport still leaves room to work on the shirt");
+  assert.ok(add.y + add.height <= 568,'Add stays inside the viewport as the edit panel scrolls');
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
 });

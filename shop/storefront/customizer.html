@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=grid-options-1">
-<link rel="stylesheet" href="canvas-first.css?v=grid-options-1">
+<link rel="stylesheet" href="customizer.css?v=grid-options-2">
+<link rel="stylesheet" href="canvas-first.css?v=grid-options-2">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -59,10 +59,10 @@
             </label>
             <label for="canvas-grid-gap"><span>Cell gap <span id="canvas-grid-gap-value" aria-hidden="true">0%</span></span></label>
             <input id="canvas-grid-gap" type="range" min="0" max="40" step="1" value="0" aria-describedby="canvas-grid-help">
-            <p id="canvas-grid-help">Bleed stays within the print area. Each grid keeps its settings during this visit.</p>
+            <p id="canvas-grid-help">Bleed stays within the print area. Changing the grid keeps the design in place.</p>
           </div>
           <div id="canvas-grid-color-controls">
-            <label for="canvas-grid-color">Cell background</label>
+            <label for="canvas-grid-color">Cell background <small id="canvas-grid-color-status"></small></label>
             <div class="canvas-grid-color-input">
               <input id="canvas-grid-color" type="color" value="#205f52">
               <button type="button" id="canvas-grid-use-color">Use color</button>
@@ -87,6 +87,9 @@
     <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
       <h2 class="visually-hidden" id="placement-title">Placement guide</h2>
       <div id="figures" class="figures" aria-label="Artwork placement"></div>
+      <button id="canvas-zoom" type="button" aria-label="Zoom print area" aria-pressed="false" hidden>
+        <span data-shop-icon="maximize-2"></span> Zoom
+      </button>
     </section>
     <section id="canvas-tools" aria-label="Artwork adjustments" hidden>
       <div class="canvas-tool-heading">
@@ -102,6 +105,7 @@
       </div>
       <div id="canvas-controls"></div>
     </section>
+    <div id="canvas-edit-panel" role="region" aria-label="Canvas controls" tabindex="0" hidden></div>
     <p id="canvas-layer-feedback" class="visually-hidden" role="status"></p>
   </div>
 </main>
@@ -186,12 +190,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=grid-options-1"></script>
-<script src="shop-icons.js?v=grid-options-1"></script>
-<script src="placement-layout.js?v=grid-options-1"></script>
-<script src="layered-editor.js?v=grid-options-1"></script>
-<script src="canvas-first.js?v=grid-options-1"></script>
+<script src="customizer-state.js?v=grid-options-2"></script>
+<script src="shop-icons.js?v=grid-options-2"></script>
+<script src="placement-layout.js?v=grid-options-2"></script>
+<script src="layered-editor.js?v=grid-options-2"></script>
+<script src="canvas-first.js?v=grid-options-2"></script>
 <script src="design-ideas.js?v=1"></script>
-<script src="customizer.js?v=grid-options-1"></script>
+<script src="customizer.js?v=grid-options-2"></script>
 </body>
 </html>
