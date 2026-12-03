@@ -156,21 +156,29 @@ async function checkTutorial(browser, input) {
     image.src = background.slice(5, -2);
     await image.decode();
     const rim = getComputedStyle(surface.parentElement.querySelector('.fishing-landing-rim'));
-    return { url: image.src, width: image.naturalWidth, clip: rim.clipPath, layer: rim.zIndex };
+    return { url: image.src, width: image.naturalWidth, renderWidth: surface.getBoundingClientRect().width,
+      clip: rim.clipPath, layer: rim.zIndex };
   });
   assert.match(ice.url, /assets\/fishing\/landing-ice\.webp$/);
   assert.ok(ice.width >= 800, 'the painted ice hole was decoded');
   assert.match(ice.clip, /^polygon/);
   const motion = await landing.locator('.fishing-landing-fish').evaluate(el => {
     const style = getComputedStyle(el);
-    return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex };
+    return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex,
+      frameWidth: el.getBoundingClientRect().width };
   });
+  const label = await landing.locator('[data-landing-label]').textContent();
+  assert.match(label, /perch.*saved/i);
+  const length = Number(label.match(/(\d+(?:\.\d+)?) in/)?.[1]);
+  const inferredDiameter = ice.renderWidth * .6 * length / (motion.frameWidth * .86);
+  assert.ok(Math.abs(inferredDiameter - 8) < .05, 'opening is eight inches relative to the saved fish');
+
   assert.ok(Number(ice.layer) > Number(motion.layer), 'the near lip covers the fish when it is below the rim');
   assert.equal(motion.animation, mobile ? 'none' : 'landing-rise');
   if (!mobile) {
     assert.equal(motion.duration, '0.65s');
     const rise = await landing.locator('.fishing-landing-fish').evaluate(fish => {
-      const rim = fish.parentElement.querySelector('.fishing-landing-rim');
+      const rim = fish.closest('.fishing-landing-scene').querySelector('.fishing-landing-rim');
       const rimBox = rim.getBoundingClientRect();
       const lip = rimBox.top + rimBox.height * .72;
       const animation = fish.getAnimations()[0];
@@ -185,7 +193,6 @@ async function checkTutorial(browser, input) {
     });
     assert.deepEqual(rise, { covered: true, cleared: true }, 'the fish emerges from behind the painted lip');
   }
-  assert.match(await landing.locator('[data-landing-label]').textContent(), /perch.*saved/i);
 
   if (process.env.FISHING_EVIDENCE_DIR) {
     if (!mobile) {

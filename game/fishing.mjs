@@ -409,8 +409,11 @@ landingBeat.dataset.landingBeat = '';
 landingBeat.hidden = true;
 landingBeat.setAttribute('aria-label', 'Fish landed');
 landingBeat.innerHTML = `<div class="fishing-landing-scene" aria-hidden="true">
-  <span class="fishing-landing-line"></span><span class="fishing-landing-water"></span>
-  <span class="fishing-landing-fish"></span><span class="fishing-landing-rim"></span>
+  <span class="fishing-landing-water"></span>
+  <div class="fishing-landing-above-ice">
+    <span class="fishing-landing-line"></span><span class="fishing-landing-fish"></span>
+  </div>
+  <span class="fishing-landing-rim"></span>
   </div><p role="status" data-landing-label></p><form method="dialog"><button data-landing-continue>Continue</button></form>`;
 const announcement = document.createElement('span');
 announcement.className = 'fishing-announcement';
@@ -2957,6 +2960,12 @@ function finishTutorialLanding() {
 function presentLanding() {
   if (mode !== 'campaign' || tutorial || catchSaveFailed || !settledCatch) return Promise.resolve();
   const fish = settledCatch.fish;
+  const measuredLength = Number(fish.length);
+  const length = Number.isFinite(measuredLength) && measuredLength > 0 ? measuredLength : 12;
+  const holeDiameter = 8;
+  // The opening spans 60% of the ice art. The fish frame spans 60% of the scene,
+  // with the painted fish taking up about 86% of that frame.
+  landingBeat.style.setProperty('--landing-ice-scale', .86 * holeDiameter / length);
   landingBeat.dataset.species = settledCatch.speciesId;
   landingBeat.dataset.fishKey = state.activeFishKey ?? '';
   landingBeat.toggleAttribute('data-still', reducedMotion());
