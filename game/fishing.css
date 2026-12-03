@@ -281,15 +281,28 @@ body.fishing .dive-ceiling { transform: none !important; }
   grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center;
   padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: #193a3a; color: #fff4dd; text-align: center;
+  background: linear-gradient(180deg, #102c2dfa 10%, #173637eb 38%, #1736379d 62%, #102728f7 96%),
+    #193a3a url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
+  color: #fff4dd;
+  text-align: center;
 }
 .fishing-landing-scene { position: relative; width: min(80vw, 330px); height: 100%; min-height: 85px; }
-.fishing-landing-scene::before { content: ''; position: absolute; inset: 58% 0 0; border-radius: 50% 50% 12px 12px; background: #b7d0c9; }
 .fishing-landing-water, .fishing-landing-rim {
-  position: absolute; left: 12%; width: 76%; top: 62%; height: 23%; border-radius: 50%;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: min(126%, 95vw, 120dvh);
+  aspect-ratio: 2;
+  transform: translate(-50%, -54%);
+  background: url('../assets/fishing/landing-ice.webp') center / contain no-repeat;
+  mask-image: radial-gradient(ellipse 51% 52% at center, #000 66%, transparent);
 }
-.fishing-landing-water { background: #18393e; box-shadow: 0 4px 0 8px #d8e5df, 0 8px 0 13px #a6c4bf; }
-.fishing-landing-rim { border-bottom: 8px solid #e8f1e7; z-index: 3; }
+/* The foreground follows the painted near edge so the fish rises out of the opening. */
+.fishing-landing-rim {
+  clip-path: polygon(0 56%, 19% 56%, 22% 62%, 27% 66%, 33% 69%, 42% 71.5%,
+    50% 72%, 58% 71.5%, 66% 69%, 74% 64%, 79% 58%, 81% 55%, 100% 55%, 100% 100%, 0 100%);
+  z-index: 3;
+}
 .fishing-landing-line { position: absolute; z-index: 1; top: 0; left: 26%; height: calc(40% + min(12vw, 48px)); border-left: 2px solid #f5e6c2; animation: landing-line .65s ease-out both; }
 .fishing-landing-fish { position: absolute; z-index: 2; left: 50%; top: 40%; width: 60%; transform: translateX(-50%); animation: landing-rise .65s ease-out both; }
 .fishing-landing-fish svg { display: block; width: 100%; filter: drop-shadow(0 5px 5px #092425); }

@@ -258,7 +258,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     assert.fail(`the fish did not bite: ${await tray.getByRole('status').textContent()}`);
   }
 
-  async function reelToHole({ keyboard = false } = {}) {
+  async function reelToHole({ keyboard = false, keepLandingOpen = false } = {}) {
     if (await page.locator('body[data-campaign-angler]').count()) {
       const meter = page.locator('.fishing-angler-meter');
       const random = await page.evaluateHandle(() => Math.random);
@@ -280,7 +280,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
         if (await tray.getAttribute('data-tutorial') === null) {
           const landing = page.locator('[data-landing-beat]:not([hidden])');
           await landing.or(page.locator('.fishing-catch-popup[open]')).or(action.filter({ hasText: 'Save catch' })).first().waitFor();
-          if (await landing.isVisible()) await page.clock.runFor(1500);
+          if (!keepLandingOpen && await landing.isVisible()) await page.clock.runFor(1500);
         }
         return taps;
       } finally {

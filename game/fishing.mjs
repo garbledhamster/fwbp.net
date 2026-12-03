@@ -11,7 +11,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=catch-flow';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=game-session';
+import { prepareGame } from './game-loading.mjs?v=landing-ice';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.

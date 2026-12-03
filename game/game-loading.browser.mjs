@@ -151,7 +151,7 @@ try {
   await checkTips(home, returning);
   const refreshed = await home.evaluate(() => ({ urls: window.gameRefreshes, local: localStorage.getItem('game-load-keep') }));
   assert.equal(refreshed.local, 'keep');
-  for (const path of ['/index.html', '/game/fishing.mjs?', '/carter-one.woff2', '/mille-lacs-deep-basin.webp']) {
+  for (const path of ['/index.html', '/game/fishing.mjs?', '/carter-one.woff2', '/mille-lacs-deep-basin.webp', '/landing-ice.webp']) {
     assert.equal(refreshed.urls.filter(url => url.includes(path)).length, 2, `${path} refreshed on each entry`);
   }
   await home.close();

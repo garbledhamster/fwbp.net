@@ -146,11 +146,60 @@ async function checkTutorial(browser, input) {
   await tick(700);
   await page.keyboard.press('r');
   await meter.waitFor();
-  await reelToHole({ keyboard: true });
+  await reelToHole({ keyboard: true, keepLandingOpen: true });
   const catchDialog = page.locator('.fishing-catch-popup[open]');
   const landing = page.locator('[data-landing-beat][open]');
-  await landing.or(catchDialog).first().waitFor();
-  if (await landing.isVisible()) await tick(1500);
+  await landing.waitFor();
+  const ice = await landing.locator('.fishing-landing-water').evaluate(async surface => {
+    const background = getComputedStyle(surface).backgroundImage;
+    const image = new Image();
+    image.src = background.slice(5, -2);
+    await image.decode();
+    const rim = getComputedStyle(surface.parentElement.querySelector('.fishing-landing-rim'));
+    return { url: image.src, width: image.naturalWidth, clip: rim.clipPath, layer: rim.zIndex };
+  });
+  assert.match(ice.url, /assets\/fishing\/landing-ice\.webp$/);
+  assert.ok(ice.width >= 800, 'the painted ice hole was decoded');
+  assert.match(ice.clip, /^polygon/);
+  const motion = await landing.locator('.fishing-landing-fish').evaluate(el => {
+    const style = getComputedStyle(el);
+    return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex };
+  });
+  assert.ok(Number(ice.layer) > Number(motion.layer), 'the near lip covers the fish when it is below the rim');
+  assert.equal(motion.animation, mobile ? 'none' : 'landing-rise');
+  if (!mobile) {
+    assert.equal(motion.duration, '0.65s');
+    const rise = await landing.locator('.fishing-landing-fish').evaluate(fish => {
+      const rim = fish.parentElement.querySelector('.fishing-landing-rim');
+      const rimBox = rim.getBoundingClientRect();
+      const lip = rimBox.top + rimBox.height * .72;
+      const animation = fish.getAnimations()[0];
+      animation.pause();
+      animation.currentTime = 0;
+      const start = fish.getBoundingClientRect();
+      const x = start.left + start.width / 2;
+      const covered = start.bottom > lip + 2 && start.top < lip &&
+        document.elementFromPoint(x, lip + 2) === rim;
+      animation.currentTime = 650;
+      return { covered, cleared: fish.getBoundingClientRect().bottom < lip };
+    });
+    assert.deepEqual(rise, { covered: true, cleared: true }, 'the fish emerges from behind the painted lip');
+  }
+  assert.match(await landing.locator('[data-landing-label]').textContent(), /perch.*saved/i);
+
+  if (process.env.FISHING_EVIDENCE_DIR) {
+    if (!mobile) {
+      await landing.locator('.fishing-landing-fish').evaluate(fish => {
+        for (const anim of fish.parentElement.getAnimations({ subtree: true })) {
+          anim.pause();
+          anim.currentTime = 470;
+        }
+      });
+    }
+    await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, `campaign-landing-${input}.png`) });
+  }
+  if (mobile) await press(landing.getByRole('button', { name: 'Continue' }), 'Enter');
+  else await tick(1500);
   await catchDialog.waitFor();
   assert.match(await catchDialog.locator('[data-reward-goal]').textContent(), /goal complete.*pike/i);
   await press(catchDialog.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');

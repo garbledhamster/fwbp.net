@@ -353,6 +353,16 @@ Escape goes back within game menus or pauses Campaign, Tutorial and Practice. If
 
 **Build checks.** Hold a Campaign save read while opening the map and verify that the website stays hidden. Check Escape, starting and leaving an outing, End game, refresh, direct and numbered Play, and the normal ice-hole route. Check both desktop keyboard and phone. [Game session #87](https://github.com/garbledhamster/fwbp.net/issues/87).
 
+## Ice hole in the catch reveal · December 3
+
+<!-- kal:section
+Land a Campaign fish. It rises through a drilled opening with dark water, textured ice, and a chipped lip. The fish and line move as before. The saved fish label and Continue still lead to the catch card.
+-->
+
+Joe likes the fish-rising animation and asked for a better image of the hole. Replace the flat rings with a close-up of a real drilled ice opening. Show the near lip in front of the rising fish until it clears the ice. Keep the current fish, line movement, reduced-motion pose, timing, and Continue behavior. Preload the new art with the game files so it is ready before the first catch.
+
+**Build checks.** Land the first Campaign perch through the normal game controls. Check the moving reveal on desktop, the reduced-motion pose at phone width, and the saved fish details and catch card that follow. Verify the same art in current and numbered Play. [Catch-reveal art #88](https://github.com/garbledhamster/fwbp.net/issues/88).
+
 ## Further Notes
 
 <!-- kal:section

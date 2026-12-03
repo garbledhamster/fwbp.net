@@ -15,7 +15,7 @@ const art = {
   'fishing/tackle': tackle,
   'fishing/ui': ['case-frame', 'plate-rest', 'plate-hover', 'plate-held',
     ...[...tackle, 'live-minnow', 'panel', 'reel'].map(item => `face-${item === 'waxworm-bait' ? 'waxworm' : item}`)],
-  fishing: ['conservation-officer', 'marnie', 'mille-lacs-dawn', 'tackle-shop'],
+  fishing: ['conservation-officer', 'landing-ice', 'marnie', 'mille-lacs-dawn', 'tackle-shop'],
 };
 const images = Object.entries(art).flatMap(([folder, files]) => files.map(file => `${folder}/${file}.webp`));
 images.push(...species.map(fish => `fishing/fish/sprites/${fish}.png`),
