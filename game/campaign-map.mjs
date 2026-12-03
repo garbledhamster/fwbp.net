@@ -12,9 +12,12 @@ const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg vi
 map.innerHTML = `<header class="fishing-map-heading">
     <button type="button" data-map-back class="fishing-back">Back</button>
     <h2 id="lake-map-title">Campaign · Mille Lacs</h2>
-    <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
-      <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
-    </button>
+    <div class="fishing-map-shortcuts">
+      <button type="button" data-map-practice aria-haspopup="dialog">Practice</button>
+      <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
+        <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
+      </button>
+    </div>
   </header>
   <div class="fishing-map-scroll">
   <section class="fishing-daily-lead" aria-labelledby="map-daily-title" hidden>
@@ -279,6 +282,12 @@ function drawMap() {
     ? 'You’ve opened all your new holes for today. Return to an open hole or end the day.'
     : '';
 }
+const practiceButton = map.querySelector('[data-map-practice]');
+practiceButton.onclick = () => {
+  if (saving) return;
+  context.onPractice({ close: () => map.close(), focus: () => practiceButton.focus({ preventScroll: true }),
+    firstChoice: !firstChoice.hidden });
+};
 const helpButton = map.querySelector('[data-map-help]');
 const helpClose = help.querySelector('[data-map-help-close]');
 helpButton.onclick = () => {
@@ -334,12 +343,13 @@ export function openCampaignMap(options) {
   selected = options.selected ?? selected;
   firstChoice.hidden = !options.firstChoice;
   map.toggleAttribute('data-first-choice', Boolean(options.firstChoice));
-  showMap();
+  showMap(options.focusPractice);
 }
-function showMap() {
+function showMap(focusPractice = false) {
   drawMap();
   map.showModal();
-  if (firstChoice.hidden) focusSelectedCell();
+  if (focusPractice) practiceButton.focus({ preventScroll: true });
+  else if (firstChoice.hidden) focusSelectedCell();
   else firstChoice.querySelector('h3').focus();
 }
 map.addEventListener('click', (e) => {

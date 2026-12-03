@@ -143,12 +143,19 @@ body dialog.fishing-map[open] {
   margin-inline: auto;
 }
 .fishing-map-heading { grid-template-columns: auto minmax(0, 1fr) auto; }
+.fishing-map-shortcuts { display: flex; justify-content: end; gap: clamp(4px, 1vmin, 12px); }
 .fishing-map-heading h2 {
   text-align: center;
   font-size: clamp(1.1rem, 3.8vmin, 3.5rem);
   line-height: 1.03;
 }
-.fishing-map[data-first-choice] .fishing-map-heading [data-map-back] { display: block; }
+.fishing-map[data-first-choice] .fishing-map-heading :is([data-map-back], [data-map-practice]) { display: block; }
+@media (max-width: 490px) {
+  .fishing-map .fishing-map-heading { grid-template-columns: auto minmax(0, 1fr); gap: 4px 7px; }
+  .fishing-map .fishing-map-heading h2 { text-align: left; }
+  .fishing-map-shortcuts { grid-column: 1 / -1; }
+  .fishing-map-shortcuts button { padding-inline: 9px; }
+}
 .fishing-map[data-first-choice] .fishing-map-actions { display: none; }
 body dialog.fishing-map[data-first-choice][open] { grid-template-rows: auto minmax(0, 1fr); }
 .fishing-map .fishing-map-layout {

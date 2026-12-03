@@ -390,6 +390,16 @@ Joe clarified that players should choose the fish they want to catch from Tutori
 - **No progress credit.** Use Campaign's bite and reel behavior and the existing landing animation. No practice catch writes a collection record, points, XP, rewards or other progress. Repeat the selected species with the current practice rig. Preserve older saved catches and leave Campaign and the sound lesson available.
 - **Check.** Enter through Play and follow the picker, lure swap underwater, gear swap, hook, landing, retry and Change fish. Confirm the selected species and compare the full saved profile before and after. Check on a desktop with keyboard and a narrow phone with touch. The v78 archive is the rollback anchor.
 
+## Practice from the Campaign map · December 3
+
+<!-- kal:section
+From the map, open Practice to try a fish without using anything from your day. Back returns to the same map spot. If you start practicing, Leave outing brings you back to the saved day.
+-->
+
+Joe asked to make Practice available from the Campaign map. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024) · [Implementation #95](https://github.com/garbledhamster/fwbp.net/issues/95).
+
+Put Practice in the map header and open the existing fish picker. Back and Escape keep the map’s selection and restore focus. If an active Campaign outing is open, save its paused clock before leaving it. Practice spends no fishing attempts or drilling slots. Leaving Practice returns to the same spot and saved day. Verify the opening map and a played outing, including narrow touch and keyboard.
+
 ## Next Campaign systems · December 3
 
 <!-- kal:section
