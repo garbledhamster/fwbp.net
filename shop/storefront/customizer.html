@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=design-ideas-1">
-<link rel="stylesheet" href="canvas-first.css?v=design-ideas-1">
+<link rel="stylesheet" href="customizer.css?v=grid-options-1">
+<link rel="stylesheet" href="canvas-first.css?v=grid-options-1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -50,6 +50,28 @@
         </select>
       </label>
       <label for="canvas-grid-cell"><span>Grid cell</span><select id="canvas-grid-cell"></select></label>
+      <details id="canvas-grid-options">
+        <summary><span>Grid options</span><span data-shop-icon="chevron-down"></span></summary>
+        <div class="canvas-grid-options-body">
+          <div id="canvas-grid-spacing">
+            <label class="canvas-bleed"><input id="canvas-grid-bleed" type="checkbox" checked aria-describedby="canvas-grid-help">
+              <span>Allow artwork to bleed <small id="canvas-grid-row-name"></small></span>
+            </label>
+            <label for="canvas-grid-gap"><span>Cell gap <span id="canvas-grid-gap-value" aria-hidden="true">0%</span></span></label>
+            <input id="canvas-grid-gap" type="range" min="0" max="40" step="1" value="0" aria-describedby="canvas-grid-help">
+            <p id="canvas-grid-help">Bleed stays within the print area. Each grid keeps its settings during this visit.</p>
+          </div>
+          <div id="canvas-grid-color-controls">
+            <label for="canvas-grid-color">Cell background</label>
+            <div class="canvas-grid-color-input">
+              <input id="canvas-grid-color" type="color" value="#205f52">
+              <button type="button" id="canvas-grid-use-color">Use color</button>
+              <button type="button" id="canvas-grid-clear-color" hidden>Clear background</button>
+            </div>
+          </div>
+          <p id="canvas-grid-embroidery" hidden>Background fills need an embroidery proof.</p>
+        </div>
+      </details>
     </div>
     <div class="canvas-layers">
       <nav id="canvas-layer-list" aria-label="Artwork layers"><h2>Layers</h2><div id="canvas-layer-items"></div></nav>
@@ -164,12 +186,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=design-ideas-1"></script>
-<script src="shop-icons.js?v=design-ideas-1"></script>
-<script src="placement-layout.js?v=design-ideas-1"></script>
-<script src="layered-editor.js?v=design-ideas-1"></script>
-<script src="canvas-first.js?v=design-ideas-1"></script>
+<script src="customizer-state.js?v=grid-options-1"></script>
+<script src="shop-icons.js?v=grid-options-1"></script>
+<script src="placement-layout.js?v=grid-options-1"></script>
+<script src="layered-editor.js?v=grid-options-1"></script>
+<script src="canvas-first.js?v=grid-options-1"></script>
 <script src="design-ideas.js?v=1"></script>
-<script src="customizer.js?v=design-ideas-1"></script>
+<script src="customizer.js?v=grid-options-1"></script>
 </body>
 </html>

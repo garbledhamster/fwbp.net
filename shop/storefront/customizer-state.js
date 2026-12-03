@@ -126,7 +126,8 @@ function printLocations(state) {
 const positions = (state, locations = printLocations(state)) =>
   locations.map(({label,slot}) => printAt(state,label,slot));
 const variant = state => catalog[state.model].colors[state.color]?.sizes[state.size];
-const canAdd = state => Boolean(variant(state)) && (settings.allowBlank || positions(state).some(print=>renderedLayers(print).length));
+const canAdd = (state, prints = positions(state)) => Boolean(variant(state)) && (settings.allowBlank
+  || prints.some(print=>renderedLayers(print).length || print.gridSettings?.backgrounds.length));
 const defaultColors = {tee:"White",sweatshirt:"Sport Grey",hat:"Khaki",mug:"White",sticker:"White",longsleeve:"White",hoodie:"White"};
 const sizeOrder = ["XS","S","M","L","XL","2XL","3XL","4XL","5XL"];
 function sizesFor(model,color) {
@@ -213,7 +214,12 @@ function change(state, action) {
       return {...state,[action.slot]:action.value,[other]:!settings.allowRepeats && state[other]===action.value?"":state[other]};
     }
     case "swap": return swapPrints(state);
-    case "add": return canAdd(state) ? {...state,cart:[...state.cart,{product:state.product,color:state.color,size:state.size,variantId:variant(state),model:state.model,mugScale:state.product==="mug"?state.mugScale:null,prints:positions(state)}]} : state;
+    case "add": {
+      const prints = action.prints ?? positions(state);
+      if (!canAdd(state,prints)) return state;
+      return {...state,cart:[...state.cart,{product:state.product,color:state.color,size:state.size,variantId:variant(state),
+        model:state.model,mugScale:state.product==="mug"?state.mugScale:null,prints}]};
+    }
     default: return state;
   }
 }

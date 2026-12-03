@@ -11,7 +11,7 @@ One piece of artwork from Bryan’s merch collection.
 An area of a product that can hold artwork. Apparel has a front and a back print location.
 
 **Print grid**:
-An editing guide over a print area. Every item and side uses the same grid controls. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole print area.
+An editing guide over a print area. Every item and side uses the same grid controls. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole print area. Grid options are saved by product, print location, and grid size during the editing session. The gap adds gutters between cells. Artwork can cross cell edges by default. Turning bleed off for a row crops each piece to the cell that contains its center. This leaves placement coordinates intact. A cell can have a solid print color or remain transparent. Flat embroidery colors need their own proof before background fills are offered.
 
 **Design idea**:
 One of four editable compositions for a product using approved artwork. Applying an idea saves the prior design for that product and style so it can be restored. Product options and saved preview receipts stay intact.
@@ -26,7 +26,7 @@ The shopper’s second artwork choice on apparel. It starts on the front, can sw
 The chosen product and the artwork assigned to its print locations. Both locations start blank. A shopper can use the same design in both locations.
 
 **Preview cart**:
-A list of customizations the shopper has chosen to keep while trying the customizer. An item needs artwork in at least one print location to be added.
+A list of customizations the shopper has chosen to keep while trying the customizer. An item needs artwork or a printed background in at least one print location to be added. The receipt keeps the grid settings and color boxes from the moment the item was added.
 
 **Printful variant**:
 The provider’s catalog entry for a specific product, color, and size. The preview cart records its ID with the shopper’s print locations.

@@ -217,3 +217,82 @@ test('four design ideas per item preview, load as editable artwork, and restore 
     assert.equal(new Set(picked).size,4,key+' has four distinct layouts');
   }
 });
+
+test('row bleed clips artwork to its own cell and can be reversed without moving the layer', async t => {
+  const page = await open(t,1000);
+  const grid = page.getByLabel('Back grid');
+  await grid.selectOption('2x2');
+  await page.getByLabel('Grid cell').selectOption('0:0');
+  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await page.getByRole('button',{name:'Center',exact:true}).click();
+  await page.getByRole('button',{name:'Middle',exact:true}).click();
+  await page.getByRole('button',{name:'Size',exact:true}).click();
+  await page.getByRole('slider',{name:'Artwork width'}).press('PageUp');
+  for (let i = 0; i < 6; i++) await page.getByRole('slider',{name:'Artwork width'}).press('PageUp');
+  const geometry = () => page.evaluate(() => renderedLayers(positions(state).find(print=>print.label==='Back'))[0].geometry);
+  const before = await geometry();
+  assert.ok(before.x + before.size / 2 > 50);
+  await page.getByText('Grid options',{exact:true}).click();
+  const bleed = page.getByRole('checkbox',{name:'Allow artwork to bleed'});
+  assert.equal(await bleed.isChecked(),true);
+  await bleed.uncheck();
+  const mark = page.locator('[data-placement="Back"] .guide-area .print').first();
+  assert.match(await mark.evaluate(el=>getComputedStyle(el).clipPath),/^inset\(/);
+  await page.getByLabel('Grid cell').selectOption('1:0');
+  assert.equal(await bleed.isChecked(),true);
+  assert.match(await mark.evaluate(el=>getComputedStyle(el).clipPath),/^inset\(/);
+  await page.getByLabel('Grid cell').selectOption('0:1');
+  assert.equal(await bleed.isChecked(),false);
+  await bleed.check();
+  assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),'none');
+  assert.deepEqual(await geometry(),before);
+});
+
+test('cell fills and gutters stay on their grid and are saved in the preview receipt', async t => {
+  const page = await open(t,390);
+  await page.getByLabel('Back grid').selectOption('2x2');
+  await page.getByLabel('Grid cell').selectOption('0:0');
+  await page.getByText('Grid options',{exact:true}).tap();
+  await page.getByRole('slider',{name:'Cell gap'}).fill('20');
+  await page.getByLabel('Cell background').fill('#267059');
+  await page.getByLabel('Grid cell').selectOption('0:1');
+  await page.getByLabel('Cell background').fill('#e2af60');
+  const fills = page.locator('[data-placement="Back"] .grid-cell-fill');
+  assert.deepEqual(await fills.evaluateAll(els=>els.map(el=>[el.style.left,el.style.width,el.style.backgroundColor])),[
+    ['0%','45%','rgb(38, 112, 89)'],['55%','45%','rgb(226, 175, 96)']
+  ]);
+  await page.locator('#add').click();
+  await page.getByRole('button',{name:'Clear background'}).tap();
+  assert.equal(await fills.count(),1);
+  await page.getByLabel('Back grid').selectOption('1x1');
+  assert.equal(await fills.count(),0);
+  await page.getByLabel('Back grid').selectOption('2x2');
+  assert.equal(await fills.count(),1);
+  assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'20');
+  await page.locator('.cart-toggle').tap();
+  const receipt = page.locator('.cart-receipt');
+  assert.match(await receipt.innerText(),/20% cell gap/);
+  assert.match(await receipt.innerText(),/Row 1, column 2.*#E2AF60/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+});
+
+test('a printed background can stand alone and embroidery keeps grid spacing without color fills', async t => {
+  const page = await open(t,390);
+  await page.locator('#canvas-product').tap();
+  await page.locator('#product-picker').selectOption('mug');
+  await page.getByRole('dialog',{name:'Product'}).getByRole('button',{name:'Done'}).tap();
+  while (await page.getByRole('button',{name:'Remove selected layer'}).isVisible()) {
+    await page.getByRole('button',{name:'Remove selected layer'}).tap();
+  }
+  assert.equal(await page.locator('#add').isDisabled(),true);
+  await page.getByText('Grid options',{exact:true}).tap();
+  await page.getByLabel('Cell background').fill('#204557');
+  assert.equal(await page.locator('#add').isEnabled(),true);
+  await page.locator('#canvas-product').tap();
+  await page.locator('#product-picker').selectOption('hat');
+  await page.getByRole('dialog',{name:'Product'}).getByRole('button',{name:'Done'}).tap();
+  await page.getByLabel('Hat front grid').selectOption('2x2');
+  assert.equal(await page.getByRole('slider',{name:'Cell gap'}).isVisible(),true);
+  assert.equal(await page.getByLabel('Cell background').isVisible(),false);
+  assert.equal(await page.getByText(/embroidery proof/i,{exact:false}).first().isVisible(),true);
+});

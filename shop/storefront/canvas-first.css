@@ -172,26 +172,22 @@ body.canvas-first {
   .canvas-first .canvas-size-value { grid-column: 1 / -1; }
 }
 
-/* The grid is a guide over one print surface. Artwork stays above its guides. */
+/* Cell fills are below artwork, and the guides stay out of pointer hit testing. */
 body.canvas-first { color-scheme: light; }
 .canvas-first .guide-area[data-grid] { border-radius: 0; border-color: var(--grid-stroke,#334e49); }
 .canvas-first .guide-area[data-grid]:not([data-grid="1x1"]) { cursor: crosshair; }
-.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::before,
-.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::after {
-  content: ""; position: absolute; pointer-events: none;
-}
-.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::before {
-  inset: 0 0 auto; height: var(--grid-height);
-  background-image: linear-gradient(to right,var(--grid-stroke,#28474390) 1px,transparent 1px),
-                    linear-gradient(to bottom,var(--grid-stroke,#28474390) 1px,transparent 1px);
-  background-size: var(--cell-width) 100%, 100% var(--grid-row);
-  border-bottom: 1px solid var(--grid-stroke,#28474390);
-  box-shadow: inset 0 0 0 1px #f7f3ed80;
-}
 .canvas-first .guide-scene[data-dark-shirt] { --grid-stroke: #e6f3eac4; }
-.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::after {
-  left: var(--cell-x); top: var(--cell-y); width: var(--cell-width); height: var(--cell-height);
-  border: 2px solid #a76216; box-shadow: inset 0 0 0 1px #fff1d7;
+.canvas-first .grid-cells { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.canvas-first .grid-cells > span, .canvas-first .grid-photo-fill { position: absolute; pointer-events: none; }
+.canvas-first .guide-area:not([data-grid="1x1"]) .grid-cells > span {
+  outline: 1px solid var(--grid-stroke,#28474390);
+  outline-offset: -1px;
+}
+.canvas-first .guide-area .grid-cells > .grid-cell-selected {
+  outline: 2px solid #a76216;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px #fff1d7;
+  z-index: 1;
 }
 .canvas-first .guide-area[data-grid] .print { z-index: 1; }
 .canvas-first .guide-area[data-grid] .layer-selection { z-index: 2; }
@@ -200,6 +196,28 @@ body.canvas-first { color-scheme: light; }
 #canvas-grid-settings { display: grid; gap: 8px; margin-top: 14px; min-width: 0; }
 #canvas-grid-settings label { gap: 3px; font-size: .82rem; }
 .canvas-first #canvas-grid-settings select { background: #fffdfa; color: var(--canvas-ink); border-color: #929c91; min-width: 0; }
+#canvas-grid-options {
+  grid-column: 1 / -1; min-width: 0; border-bottom: 1px solid var(--canvas-line); font-size: .82rem;
+}
+#canvas-grid-options summary {
+  display: flex; justify-content: space-between; align-items: center; min-height: 44px;
+  padding: 4px 8px; border-radius: 6px; font-weight: 700; cursor: pointer;
+}
+#canvas-grid-options summary::-webkit-details-marker { display: none; }
+#canvas-grid-options[open] summary svg { transform: rotate(180deg); }
+#canvas-grid-options summary:hover { background: #eee9e0; }
+.canvas-grid-options-body { padding: 4px 8px 10px; }
+.canvas-grid-options-body p { color: #40534f; margin: 2px 0 8px; }
+.canvas-first #canvas-grid-settings .canvas-bleed { display: flex; gap: 8px; min-height: 44px; align-items: center; cursor: pointer; }
+.canvas-bleed input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: #0878e9; }
+.canvas-bleed small { display: block; color: #40534f; font-size: .75rem; }
+#canvas-grid-gap-value { float: right; font-variant-numeric: tabular-nums; }
+#canvas-grid-gap { width: 100%; min-height: 36px; margin: 0; accent-color: #0878e9; }
+.canvas-grid-color-input { display: flex; gap: 7px; margin-top: 4px; }
+#canvas-grid-color { width: 52px; min-height: 44px; padding: 4px; border: 1px solid var(--canvas-line); border-radius: 8px; background: #fffdfa; cursor: pointer; }
+.canvas-grid-color-input button { padding: 4px 10px; }
+.cart-receipt .ink-chip { margin-right: .4em; }
+
 .canvas-first #canvas-layer-list button .layer-check { display: none; margin-left: auto; }
 .canvas-first #canvas-layer-list button[aria-pressed="true"] .layer-check { display: block; }
 #canvas-layer-items { min-width: 0; max-height: min(52vh, 420px); overflow: auto; padding: 4px; }
@@ -234,7 +252,8 @@ body.canvas-first { color-scheme: light; }
 
 @media (max-width: 700px) {
   #canvas-grid-settings { grid-row: 4; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
-  #canvas-grid-settings label:only-child, #canvas-grid-settings:has(label[hidden]) label:first-child { grid-column: 1 / -1; }
+  #canvas-grid-settings:has(> label[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+  #canvas-grid-settings:has(> label[hidden]) > #canvas-grid-options:not([open]) { grid-column: auto; align-self: end; }
   .canvas-first #canvas-grid-settings select { padding-inline: 6px; font-size: .8rem; }
   .canvas-first #canvas-layer-list { grid-row: 5; overflow: visible; }
   #canvas-layer-items { overflow: auto; }
@@ -250,8 +269,8 @@ body.canvas-first { color-scheme: light; }
   }
 }
 @media (forced-colors: active) {
-  .canvas-first .guide-area[data-grid]::before { forced-color-adjust: none; background-color: transparent; }
-  .canvas-first .guide-area[data-grid]::after { border-color: Highlight; }
+  .canvas-first .grid-cells > .grid-cell-fill { forced-color-adjust: none; }
+  .canvas-first .guide-area .grid-cells > .grid-cell-selected { outline-color: Highlight; }
 }
 
 .canvas-product-actions { display: grid; gap: 6px; min-width: 0; }

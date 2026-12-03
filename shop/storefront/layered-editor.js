@@ -15,7 +15,7 @@
     element.style.height = geometry.size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell}) {
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getClip}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum);
     const details = document.createElement("details");
@@ -155,7 +155,7 @@
         ? [{...selected, geometry:{...selected.geometry, x:cell.x + cell.width / 2, y:cell.y + cell.height / 2}}]
         : [selected];
       if (!selection.length || useAll && selection.length < 2) return;
-      const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, minimum, cell)
+      const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, minimum, cell.inset)
         : TacklePlacement.arrange(selection, mode, ratio, minimum);
       if (!laidOut) {
         status.textContent = "These pieces are too large to fit. Shrink a piece and try again.";
@@ -175,8 +175,9 @@
         const existing = arrangementLayers(layers, cell).length;
         const x = existing === 0 ? 50 : existing % 2 ? 32 : 68;
         const y = existing === 0 ? 50 : existing % 2 ? 36 : 63;
-        const geometry = bound(cell ? {
-          x:cell.x + cell.width * x / 100, y:cell.y + cell.height * y / 100, size:Math.min(cell.width, cell.height * ratio) * .48
+        const box = cell?.inset;
+        const geometry = bound(box ? {
+          x:box.x + box.width * x / 100, y:box.y + box.height * y / 100, size:Math.min(box.width, box.height * ratio) * .48
         } : {x, y, size:Math.min(25, 100 * ratio * .28)});
         if (!layers.some(layer => layer.id === "base")) {
           return {...record, baseArt:art, baseGeometry:geometry, selected:"base"};
@@ -339,6 +340,9 @@
     function updateScope() {
       const {layers, selected} = current();
       const cell = getCell?.();
+      for (const {id,geometry} of layers) {
+        marks.get(id).style.clipPath = TacklePlacement.clipPath(geometry,ratio,getClip(geometry));
+      }
       alignCaption.textContent = cell ? "Align selected artwork to " + cell.label.toLowerCase() : "Align selected artwork";
       groupCaption.textContent = cell ? "Artwork in this cell" : "All artwork on this side";
       for (const {button, all} of layoutButtons) {

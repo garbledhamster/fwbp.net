@@ -60,6 +60,16 @@
     }})) ?? null;
   }
 
-  globalThis.TacklePlacement = {bound, arrange, arrangeInCell};
+  function clipPath({x,y,size}, ratio, cell) {
+    if (!cell) return "";
+    const height = size / ratio, left = x - size / 2, top = y - height / 2;
+    const inset = [
+      (cell.y - top) / height, (left + size - cell.x - cell.width) / size,
+      (top + height - cell.y - cell.height) / height, (cell.x - left) / size
+    ].map(value=>rounded(clamp(value,0,1) * 100));
+    return inset.some(Boolean) ? "inset(" + inset.map(value=>value + "%").join(" ") + ")" : "";
+  }
+
+  globalThis.TacklePlacement = {bound, arrange, arrangeInCell, clipPath};
 })();
 

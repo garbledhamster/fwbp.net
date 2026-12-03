@@ -1,5 +1,5 @@
 (() => {
-  function create({name, layers, renderIdeas}) {
+  function create({name, layers, renderIdeas, layoutChanged}) {
     const element = id => document.getElementById(id);
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
@@ -13,6 +13,14 @@
     const gridSettings = element("canvas-grid-settings");
     const gridPicker = element("canvas-grid");
     const cellPicker = element("canvas-grid-cell");
+    const bleed = element("canvas-grid-bleed");
+    const gap = element("canvas-grid-gap");
+    const gapValue = element("canvas-grid-gap-value");
+    const color = element("canvas-grid-color");
+    const useColor = element("canvas-grid-use-color");
+    const clearColor = element("canvas-grid-clear-color");
+    const defaultColor = color.value;
+    const emptyLayout = {gap:0, clippedRows:new Set(), colors:new Map()};
     const undo = element("canvas-undo");
     const layerLimit = element("canvas-layer-limit");
     const tools = element("canvas-tools");
@@ -40,22 +48,69 @@
     let toolsOpen = true;
     let gridView;
 
-    function gridDimensions() {
-      const [rows,columns] = grids[gridView.grid];
+    function gridDimensions(side, grid) {
+      const [rows,columns] = grids[grid];
       const width = 100 / columns;
-      const height = activeSide === "Front" && gridView.grid === "1x3" ? 100 / 3 : 100 / rows;
+      const height = side === "Front" && grid === "1x3" ? 100 / 3 : 100 / rows;
       return {rows,columns,width,height};
+    }
+
+    function getLayout(view) {
+      return view?.layouts.get(view.grid) ?? emptyLayout;
+    }
+
+    function editLayout() {
+      if (!gridView.layouts.has(gridView.grid)) {
+        gridView.layouts.set(gridView.grid,{gap:0, clippedRows:new Set(), colors:new Map()});
+      }
+      return getLayout(gridView);
+    }
+
+    function cellBox(side, grid, row, column, gap = 0) {
+      const {rows,columns,width,height} = gridDimensions(side,grid);
+      const halfX = width * gap / 200, halfY = height * gap / 200;
+      const left = column ? halfX : 0, top = row ? halfY : 0;
+      return {
+        x:column * width + left, y:row * height + top,
+        width:width - left - (column < columns - 1 ? halfX : 0),
+        height:height - top - (row < rows - 1 ? halfY : 0)
+      };
     }
 
     function getCell(side = activeSide) {
       if (side !== activeSide || !gridView || gridView.grid === "1x1") return null;
-      const {row,column} = gridView;
-      const {width,height,columns} = gridDimensions();
-      return {x:column * width, y:row * height, width, height, label:cellName(row,column,columns)};
+      const {grid,row,column} = gridView;
+      const {columns} = gridDimensions(side,grid);
+      return {...cellBox(side,grid,row,column), label:cellName(side,row,column,columns),
+        inset:cellBox(side,grid,row,column,getLayout(gridView).gap)};
     }
 
-    function cellName(row, column, columns) {
-      if (activeSide === "Front" && row === 0 && columns === 3) return ["Right chest","Center chest","Left chest"][column];
+    function getClip(key, side, geometry) {
+      const view = gridViews.get(key + ":" + side);
+      const {clippedRows,gap} = getLayout(view);
+      if (!clippedRows.size) return null;
+      const {columns, width, height} = gridDimensions(side,view.grid);
+      const row = Math.floor(geometry.y / height);
+      if (!clippedRows.has(row)) return null;
+      return cellBox(side,view.grid,row,Math.min(columns - 1,Math.floor(geometry.x / width)),gap);
+    }
+
+    function getFormatting(key, side) {
+      const view = gridViews.get(key + ":" + side);
+      const {gap, clippedRows, colors} = getLayout(view);
+      if (!gap && !clippedRows.size && !colors.size) return null;
+      const {grid} = view;
+      const {columns} = gridDimensions(side,grid);
+      const backgrounds = [...colors].map(([id,color]) => {
+        const [row,column] = id.split(":").map(Number);
+        const cell = grid === "1x1" ? "Full area" : cellName(side,row,column,columns);
+        return {cell,color,...cellBox(side,grid,row,column,gap)};
+      });
+      return {grid,gap,clippedRows:[...clippedRows].sort().map(row=>row + 1),backgrounds};
+    }
+
+    function cellName(side, row, column, columns) {
+      if (side === "Front" && row === 0 && columns === 3) return ["Right chest","Center chest","Left chest"][column];
       return "Row " + (row + 1) + ", column " + (column + 1);
     }
 
@@ -63,7 +118,7 @@
       Object.assign(gridView, {row, column});
       const cell = getCell();
       if (remember && cell) gridView.anchor = [cell.x + cell.width / 2,cell.y + cell.height / 2];
-      paintGrid(figures.querySelector("figure:not([hidden])"));
+      paintGrid();
     }
 
     function fullAreaName() {
@@ -72,52 +127,118 @@
       return "Full area";
     }
 
-    function paintGrid(figure) {
+    function paintGrid(figure = figures.querySelector("figure:not([hidden])")) {
       gridSettings.hidden = !figure;
       if (!figure) return;
       const {grid,row,column} = gridView;
-      const {rows,columns,width,height} = gridDimensions();
+      const {rows,columns} = gridDimensions(activeSide,grid);
+      const layout = getLayout(gridView);
       const optionsKey = activeSide + grid;
       if (cellPicker.dataset.grid !== optionsKey) {
         cellPicker.replaceChildren();
         cellPicker.dataset.grid = optionsKey;
         for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < columns; c++) cellPicker.add(new Option(cellName(r,c,columns), r + ":" + c));
+          for (let c = 0; c < columns; c++) cellPicker.add(new Option(cellName(activeSide,r,c,columns), r + ":" + c));
         }
       }
+      const cellId = row + ":" + column;
+      const fill = layout.colors.get(cellId);
+      const embroidery = figure.hasAttribute("data-embroidery");
       element("canvas-grid-label").textContent = activeSide + " grid";
       gridPicker.options[0].textContent = "1 × 1 · " + fullAreaName();
       gridPicker.options[1].textContent = activeSide === "Front" ? "1 × 3 · Chest row" : "1 × 3";
       gridPicker.value = grid;
-      cellPicker.value = row + ":" + column;
+      cellPicker.value = cellId;
       cellPicker.parentElement.hidden = grid === "1x1";
+      element("canvas-grid-spacing").hidden = grid === "1x1";
+      element("canvas-grid-row-name").textContent = "Row " + (row + 1);
+      element("canvas-grid-color-controls").hidden = embroidery;
+      element("canvas-grid-embroidery").hidden = !embroidery;
+      bleed.checked = !layout.clippedRows.has(row);
+      gap.value = layout.gap;
+      gapValue.textContent = layout.gap + "%";
+      gap.setAttribute("aria-valuetext", layout.gap + "% of a cell");
+      color.value = fill ?? defaultColor;
+      useColor.hidden = Boolean(fill);
+      clearColor.hidden = !fill;
       figure.querySelector(".canvas-guide-mode").textContent = activeSide === "Front"
         ? grid === "1x1" ? fullAreaName() : "Front grid"
         : activeSide === "Back" ? grid === "1x1" ? "Back print area" : "Back grid" : activeSide;
+
       const guide = figure.querySelector(".guide-area");
       guide.dataset.grid = grid;
-      guide.style.setProperty("--cell-width", width + "%");
-      guide.style.setProperty("--cell-height", height + "%");
-      guide.style.setProperty("--grid-row", 100 / rows + "%");
-      guide.style.setProperty("--grid-height", rows * height + "%");
-      guide.style.setProperty("--cell-x", column * width + "%");
-      guide.style.setProperty("--cell-y", row * height + "%");
+      let overlay = guide.querySelector(".grid-cells");
+      if (!overlay) {
+        overlay = document.createElement("span");
+        overlay.className = "grid-cells";
+        overlay.setAttribute("aria-hidden","true");
+        guide.append(overlay);
+      }
+      const cells = document.createDocumentFragment();
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < columns; c++) {
+          const cellFill = layout.colors.get(r + ":" + c);
+          if (grid === "1x1" && !cellFill) continue;
+          const tile = document.createElement("span");
+          const box = cellBox(activeSide,grid,r,c,layout.gap);
+          for (const [property, value] of Object.entries({left:box.x,top:box.y,width:box.width,height:box.height})) {
+            tile.style[property] = value + "%";
+          }
+          if (cellFill) {
+            tile.classList.add("grid-cell-fill");
+            tile.style.backgroundColor = cellFill;
+          }
+          tile.classList.toggle("grid-cell-selected", grid !== "1x1" && r === row && c === column);
+          cells.append(tile);
+        }
+      }
+      overlay.replaceChildren(cells);
       figure.editorControls.updateScope();
     }
 
     gridPicker.addEventListener("change", () => {
       if (!Object.hasOwn(grids,gridPicker.value)) return;
       gridView.grid = gridPicker.value;
-      const {rows,columns,width,height} = gridDimensions();
+      const {rows,columns,width,height} = gridDimensions(activeSide,gridView.grid);
       const [x,y] = gridView.anchor;
       setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
+      layoutChanged();
     });
     cellPicker.addEventListener("change", () => setCell(...cellPicker.value.split(":").map(Number)));
+    bleed.addEventListener("change", () => {
+      const {clippedRows} = editLayout();
+      if (bleed.checked) clippedRows.delete(gridView.row);
+      else clippedRows.add(gridView.row);
+      paintGrid();
+      layoutChanged();
+    });
+    gap.addEventListener("input", () => {
+      editLayout().gap = Math.max(0,Math.min(40,Number(gap.value)));
+      paintGrid();
+      layoutChanged();
+    });
+    function applyColor(value) {
+      const colors = editLayout().colors;
+      const key = gridView.row + ":" + gridView.column;
+      if (value) colors.set(key,value);
+      else colors.delete(key);
+      paintGrid();
+      layoutChanged();
+    }
+    color.addEventListener("input", () => applyColor(color.value));
+    useColor.addEventListener("click", () => {
+      applyColor(color.value);
+      clearColor.focus({preventScroll:true});
+    });
+    clearColor.addEventListener("click", () => {
+      applyColor(null);
+      useColor.focus({preventScroll:true});
+    });
     figures.addEventListener("click", event => {
       const area = event.target.closest('figure:not([hidden]) .guide-area');
       if (!area || event.target !== area || !getCell()) return;
       const box = area.getBoundingClientRect();
-      const {rows,columns,width,height} = gridDimensions();
+      const {rows,columns,width,height} = gridDimensions(activeSide,gridView.grid);
       const row = Math.floor((event.clientY - box.top) * 100 / (box.height * height));
       const column = Math.floor((event.clientX - box.left) * 100 / (box.width * width));
       if (row >= 0 && row < rows && column >= 0 && column < columns) setCell(row,column);
@@ -193,9 +314,11 @@
       }
       editor = visible?.editorControls;
       const gridKey = productKey + ":" + activeSide;
-      if (!gridViews.has(gridKey)) gridViews.set(gridKey,activeSide === "Front"
-        ? {grid:"3x3",row:0,column:2,anchor:[83,17]}
-        : {grid:"1x1",row:0,column:0,anchor:[50,50]});
+      if (!gridViews.has(gridKey)) {
+        const front = activeSide === "Front";
+        gridViews.set(gridKey,{grid:front ? "3x3" : "1x1",row:0,column:front ? 2 : 0,
+          anchor:front ? [83,17] : [50,50], layouts:new Map()});
+      }
       gridView = gridViews.get(gridKey);
       paintGrid(visible);
       if (!editor) {
@@ -343,7 +466,7 @@
     }
 
     syncCart();
-    return {render, getCell, finishIdea};
+    return {render, getCell, getClip, getFormatting, finishIdea};
   }
 
   globalThis.TackleCanvas = {create};

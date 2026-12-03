@@ -132,7 +132,7 @@ function appendCartReceipt(item) {
     location.textContent = receiptLocation(print);
     const art = document.createElement("dd");
     const layers = renderedLayers(print);
-    if (!layers.length) art.textContent = ["None", print.technique].filter(Boolean).join(" · ");
+    if (!layers.length && !print.gridSettings?.backgrounds.length) art.textContent = ["None", print.technique].filter(Boolean).join(" · ");
     for (const layer of layers) {
       const design = document.createElement("div");
       design.textContent = [printName(layer), print.technique].filter(Boolean).join(" · ");
@@ -144,6 +144,28 @@ function appendCartReceipt(item) {
       design.append(dimensions);
       art.append(design);
     }
+    const formatting = print.gridSettings;
+    if (formatting) {
+      const grid = document.createElement("small");
+      grid.className = "receipt-geometry muted";
+      grid.textContent = [
+        formatting.grid.replace("x"," × ") + " grid",
+        formatting.gap ? formatting.gap + "% cell gap" : "",
+        formatting.clippedRows.length ? "Clip artwork in " + (formatting.clippedRows.length === 1 ? "row " : "rows ")
+          + formatting.clippedRows.join(", ") : ""
+      ].filter(Boolean).join(" · ");
+      art.append(grid);
+      for (const fill of formatting.backgrounds) {
+        const entry = document.createElement("small");
+        entry.className = "receipt-geometry muted";
+        const swatch = document.createElement("span");
+        swatch.className = "ink-chip";
+        swatch.style.backgroundColor = fill.color;
+        swatch.setAttribute("aria-hidden","true");
+        entry.append(swatch, fill.cell + " background " + fill.color.toUpperCase());
+        art.append(entry);
+      }
+    }
     placements.append(location, art);
   }
 
@@ -153,7 +175,7 @@ function appendCartReceipt(item) {
   $("cart-count").textContent = state.cart.length;
 
   const designNames = item.prints.flatMap(print => renderedLayers(print).map(layer => artName(layer.art)));
-  const designs = [...new Set(designNames)].join(" and ");
+  const designs = [...new Set(designNames)].join(" and ") || "Cell background";
   const countLabel = state.cart.length === 1 ? "1 item" : state.cart.length + " items";
   $("notice").textContent = "Added to the preview cart. " + designs
     + " on " + productName + ". " + countLabel + " in the cart.";
@@ -215,6 +237,7 @@ function placementFigure(print, index, garment) {
   const wideSticker = state.product === "sticker" && state.size.startsWith("15");
   const figure = document.createElement("figure");
   figure.dataset.placement = print.label;
+  figure.toggleAttribute("data-embroidery",isEmbroidery(state));
   const scene = guideScene(state.product === "sticker" ? "sticker-guide" : "",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size * context.ratio);
   if (garment) {
     const {hex} = catalog[state.model].colors[state.color];
@@ -277,6 +300,7 @@ function placementFigure(print, index, garment) {
     read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
     defaults:id => layerGeometry(state,context,id),
     getCell:() => canvasEditor.getCell(context.label),
+    getClip:geometry => canvasEditor.getClip(state.product,context.label,geometry),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;
       state = editLayerRecord(state,context,edit,remember);
@@ -295,22 +319,37 @@ function refreshPhotoArtwork() {
   const image = scene?.querySelector("img.catalog-photo");
   if (!image || image.hidden) return;
   const print = positions(state)[0];
-  scene.querySelectorAll(".print").forEach(mark => mark.remove());
+  scene.querySelectorAll(".print, .grid-photo-fill").forEach(mark => mark.remove());
   const box = frontGuides[variant(state)] ?? frontGuides[state.model];
   if (!box) return;
   const [x,y,extent] = box;
   const ratio = layerContext(state,print.label,"primary")?.ratio ?? 1;
+  const {backgrounds = []} = canvasEditor.getFormatting(state.product,print.label) ?? {};
+  for (const fill of backgrounds) {
+    const tile = document.createElement("span");
+    tile.className = "grid-photo-fill";
+    tile.hidden = !image.complete || !image.naturalWidth;
+    tile.setAttribute("aria-hidden","true");
+    tile.style.backgroundColor = fill.color;
+    tile.style.left = x + (fill.x - 50) * extent / 100 + "%";
+    tile.style.top = y + (fill.y - 50) * extent * ratio / 100 + "%";
+    tile.style.width = fill.width * extent / 100 + "%";
+    tile.style.height = fill.height * extent * ratio / 100 + "%";
+    scene.append(tile);
+  }
   for (const layer of renderedLayers(print)) {
     const {geometry} = layer;
     const mark = artworkMark(layer,x+(geometry.x-50)*extent/100,
       y+(geometry.y-50)*extent*ratio/100,extent*geometry.size/100);
+    mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,canvasEditor.getClip(state.product,print.label,geometry));
     mark.hidden = !image.complete || !image.naturalWidth;
     scene.append(mark);
   }
 }
 const receiptLocation = print => print.label;
 function updateLayerPhotoCaption(print) {
-  const containsArt = renderedLayers(print).length > 0;
+  const containsArt = renderedLayers(print).length > 0
+    || canvasEditor.getFormatting(state.product,print.label)?.backgrounds.length > 0;
   $("photo-note").hidden = !containsArt;
   $("product-photo-caption").textContent = state.color + " · " + state.size
     + (containsArt ? " · placement preview" : " · Printful catalog photo");
@@ -368,18 +407,21 @@ function renderPhotos(product, prints) {
       scene.append(image,status);
       image.addEventListener("load", () => {
         status.hidden = true;
-        scene.querySelectorAll(".print").forEach(mark => { mark.hidden = false; });
+        scene.querySelectorAll(".print, .grid-photo-fill").forEach(mark => { mark.hidden = false; });
       });
       image.addEventListener("error", () => {
         image.hidden = true;
         status.textContent = "Photo unavailable for this variant.";
-        scene.querySelectorAll(".print").forEach(mark => { mark.hidden = true; });
+        scene.querySelectorAll(".print, .grid-photo-fill").forEach(mark => { mark.hidden = true; });
       });
       image.src = src;
       selectedPhoto.replaceChildren(scene);
     }
     image.alt = model.title + " in " + state.color + ", " + state.size;
-    if (!garment) refreshPhotoArtwork();
+    if (!garment) {
+      refreshPhotoArtwork();
+      updateLayerPhotoCaption(prints[0]);
+    }
   }
   $("figures").replaceChildren(...prints.map((print,index)=>placementFigure(print,index,garment)));
 }
@@ -482,11 +524,27 @@ function renderSummary(product, prints) {
   $("summary").replaceChildren(...[["Product",product.name],...(models[state.product].length>1?[["Style",catalog[state.model].name]]:[]),["Color",state.color],["Size",state.size],...(state.product==="mug"?[["Artwork size",state.mugScale]]:[]),...prints.map(p=>[receiptLocation(p),printSummary(p)])].flatMap(([label,value])=>{
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;return [dt,dd];
   }));
-  $("add").disabled=!canAdd(state);
-  $("notice").textContent = canAdd(state) ? "" : "Choose at least one design to add this item.";
+  const enabled = canAdd(state,formattedPrints(prints));
+  $("add").disabled = !enabled;
+  $("notice").textContent = enabled ? "" : "Add artwork or a background to preview this item.";
 }
 $("swap").onclick=()=>run({type:"swap"});
-$("add").onclick=()=>run({type:"add"});
+function formattedPrints(prints = positions(state)) {
+  return prints.map(print => {
+    const gridSettings = canvasEditor.getFormatting(state.product,print.label);
+    return gridSettings ? {...print,gridSettings} : print;
+  });
+}
+function layoutChanged() {
+  const product = products[state.product];
+  const prints = positions(state);
+  if (!product.back && state.product !== "sticker") {
+    refreshPhotoArtwork();
+    updateLayerPhotoCaption(prints[0]);
+  }
+  renderSummary(product,prints);
+}
+$("add").onclick=()=>run({type:"add",prints:formattedPrints()});
 const design = new URLSearchParams(location.search).get("design");
 if (Object.hasOwn(artwork, design)) state = change(state,{type:"art",slot:"primary",value:design});
 const previousIdeaDrafts = new Map();
@@ -566,5 +624,5 @@ function renderIdeas() {
   });
   $("canvas-idea-list").replaceChildren(...cards);
 }
-const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas});
+const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged});
 render();
