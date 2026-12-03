@@ -1604,7 +1604,8 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing-frame-footer { flex: none; display: flex; justify-content: end; padding-top: 10px; margin-top: 10px; border-top: 1px solid #b59a61; }
 .fishing-frame-footer button { min-width: 150px; }
 .fishing-pause [data-pause-panel]:not([hidden]) { flex: 1; }
-.fishing-shop form { justify-content: space-between; gap: 8px; }
+.fishing-shop form { justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; }
+.fishing-shop-shortcuts { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-inline-start: auto; }
 .fishing-shop [data-shop-resume] { border-color: #e5bc70; }
 @media (max-width: 599px) { .fishing-shop form button { padding: 5px 8px; font-size: .8rem; } }
 @media (max-height: 420px) { .fishing-frame-footer { padding-top: 5px; margin-top: 5px; } }

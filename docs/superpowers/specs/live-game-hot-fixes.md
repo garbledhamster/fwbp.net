@@ -400,6 +400,14 @@ Joe asked to make Practice available from the Campaign map. [Owner direction](co
 
 Put Practice in the map header and open the existing fish picker. Back and Escape keep the map’s selection and restore focus. If an active Campaign outing is open, save its paused clock before leaving it. Practice spends no fishing attempts or drilling slots. Leaving Practice returns to the same spot and saved day. Verify the opening map and a played outing, including narrow touch and keyboard.
 
+## Practice from the Tackle Shop · December 3
+
+<!-- kal:section
+Buy tackle from Marnie and open Practice to try it. The fish picker can take you back to the item you were looking at. After practicing, return to the shop with your purchase intact.
+-->
+
+Add Practice to the shop header and reuse the six-fish picker. Back and Escape return to the shop. After Practice, load the latest saved inventory and reopen the same item and pane. Bought items can be tried immediately. Temporary tackle changes and Practice catches leave saves alone. If a player arrived from a paused Campaign fight, confirm before leaving the committed attempt. Save the paused day and return to the Campaign map when they leave the reopened shop. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024) · [Implementation #96](https://github.com/garbledhamster/fwbp.net/issues/96).
+
 ## Next Campaign systems · December 3
 
 <!-- kal:section

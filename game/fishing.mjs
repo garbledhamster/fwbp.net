@@ -93,7 +93,7 @@ const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id
 const practiceFish = lakes['mille-lacs'].fish;
 const starterPracticeGear = { line: 'starter-line', hook: 'starter-hook' };
 const practiceGearCategories = { line: 'Line', hook: 'Hooks', bait: 'Bait' };
-let practiceSpecies = practiceFish[0], practiceLoadout, practiceMap;
+let practiceSpecies = practiceFish[0], practiceLoadout, practiceEntry;
 
 const categoryArt = { sonar: 'fish-finder', camera: 'underwater-camera', bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
@@ -203,7 +203,13 @@ const shop = document.createElement('dialog');
 shop.className = 'fishing-picker fishing-frame fishing-shop';
 shop.setAttribute('aria-labelledby', 'fishing-shop-title');
 shop.innerHTML = `
-  <form method="dialog" class="fishing-page-nav"><button data-shop-back class="fishing-back">Back to outings</button><button type="button" data-shop-resume hidden>Resume fishing</button></form>
+  <form method="dialog" class="fishing-page-nav">
+    <button data-shop-back class="fishing-back">Back to outings</button>
+    <div class="fishing-shop-shortcuts">
+      <button type="button" data-shop-practice aria-haspopup="dialog">Practice</button>
+      <button type="button" data-shop-resume hidden>Resume fishing</button>
+    </div>
+  </form>
   <div class="fishing-dialog-intro">
     <div class="fishing-shop-heading">
       <div class="fishing-shopkeeper">
@@ -692,6 +698,7 @@ const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
 const coinBalance = saved => saved.cheats?.unlimited ? '∞ coins' : coins(saved.coins);
 const shopLabels = { sonar: 'Fish finder', camera: 'Camera', bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses' };
 const shopBalance = shop.querySelector('[data-shop-balance]');
+const shopPractice = shop.querySelector('[data-shop-practice]');
 const shopMessage = shop.querySelector('[data-shop-message]');
 const shopList = shop.querySelector('[data-shop-items]');
 const compactTackle = matchMedia('(max-width: 599px)');
@@ -703,7 +710,7 @@ function showPickerPage(name, focus) {
   const heading = { outings: 'fishing-picker-title', tutorial: 'fishing-tutorial-title',
     practice: 'fishing-practice-picker-title' }[name];
   if (name === 'practice') {
-    picker.querySelector('[data-back-practice]').textContent = practiceMap ? 'Back to map' : 'Back to Tutorial';
+    picker.querySelector('[data-back-practice]').textContent = practiceEntry?.backLabel ?? 'Back to Tutorial';
     setPracticeMessage('');
   }
   picker.setAttribute('aria-labelledby', heading);
@@ -1072,9 +1079,9 @@ pause.addEventListener('click', async event => {
     return;
   }
   if (destination === 'end-day' || destination === 'leave') {
-    if (mode === 'practice' && practiceMap) {
+    if (mode === 'practice' && practiceEntry) {
       pause.close();
-      leave({ next: 'map' });
+      leave({ next: null });
       return returnFromPractice();
     }
     leavingOuting = true;
@@ -1112,9 +1119,10 @@ function setShopBusy(value) {
   shopBusy = value;
   shop.querySelector('[data-shop-back]').disabled = value;
   shop.querySelector('[data-shop-resume]').disabled = value;
+  shopPractice.disabled = value;
 }
 
-export async function openShop({ itemId, onClose, backLabel = 'Back' } = {}) {
+export async function openShop({ itemId, onClose, backLabel = 'Back', view, focusPractice = false } = {}) {
   // A pending catch must settle before a purchase can use its balance.
   if (!tray.hidden && (busy || catchSaveFailed || !usesLinePhysics())) return;
   if (shopBusy || shop.open) return;
@@ -1156,19 +1164,43 @@ export async function openShop({ itemId, onClose, backLabel = 'Back' } = {}) {
     profile = loaded;
     const targeted = shopItems.find(item => item.id === itemId);
     shopSelection = targeted?.id ?? 'stronger-line';
-    shopPane = targeted ? 'details' : 'grid';
-    shopGridScroll = 0;
+    shopPane = view?.pane ?? (targeted ? 'details' : 'grid');
+    shopGridScroll = view?.scroll ?? 0;
     renderShop();
     shopMessage.textContent = returnToPause ? 'Equipment changes apply to your next Campaign outing.' : '';
-    if (targeted) {
+    if (targeted && !focusPractice && shopPane === 'details') {
       shopList.querySelector('[data-item]')?.focus({ preventScroll: true });
     }
   } catch {
     if (current === shopGeneration) shopMessage.textContent = 'Couldn’t open your saved tackle. Close the shop and try again.';
   } finally {
-    if (current === shopGeneration) setShopBusy(false);
+    if (current === shopGeneration) {
+      setShopBusy(false);
+      if (focusPractice && shop.open) shopPractice.focus({ preventScroll: true });
+    }
   }
 }
+
+shopPractice.addEventListener('click', () => {
+  if (shopBusy) return;
+  const dayId = !tray.hidden ? campaignDayId : undefined;
+  const onClose = dayId ? () => showLakeMap(false, dayId) : shopReturn;
+  const backLabel = dayId ? 'Back to map' : shop.querySelector('[data-shop-back]').textContent;
+  const itemId = shopSelection;
+  const grid = shopList.querySelector('[data-shop-grid]');
+  const view = { pane: shopPane, scroll: grid?.offsetHeight ? grid.scrollTop : shopGridScroll };
+  practiceEntry = {
+    backLabel: 'Back to shop',
+    focus: () => shopPractice.focus({ preventScroll: true }),
+    reopen: () => openShop({ itemId, onClose, backLabel, view, focusPractice: true }),
+    close: () => {
+      shopReturn = undefined;
+      shop.close();
+      if (pause.open) pause.close();
+    },
+  };
+  showPickerPage('practice');
+});
 
 shop.addEventListener('close', () => {
   shopGeneration++;
@@ -2616,7 +2648,7 @@ function leave({ next = 'title' } = {}) {
 }
 
 function endGame() {
-  practiceMap = undefined;
+  practiceEntry = undefined;
   titleScreen.close();
   picker.close();
   document.body.removeAttribute('data-game-session');
@@ -2650,32 +2682,44 @@ function setPracticeMessage(text) {
 }
 
 function returnFromPractice() {
-  if (!practiceMap) return showPickerPage('tutorial', '[data-open-practice]');
-  if (practiceMap.starting) return;
-  const { started, reopen, focus } = practiceMap;
-  practiceMap = undefined;
+  if (!practiceEntry) return showPickerPage('tutorial', '[data-open-practice]');
+  if (practiceEntry.starting) return;
+  const { started, reopen, focus } = practiceEntry;
+  practiceEntry = undefined;
   picker.close();
   if (started) void reopen();
   else focus();
 }
 
-async function startPractice(fish) {
-  if (practiceMap?.starting) return;
-  if (practiceMap && !practiceMap.started) {
+async function startPractice(fish, confirmed = false) {
+  const entry = practiceEntry;
+  if (entry?.starting) return;
+  if (entry && !entry.started) {
     if (clock?.save) {
-      practiceMap.starting = true;
+      if (!confirmed && run?.committed && ['seek', 'bite', 'fight'].includes(state.stage)) {
+        entry.starting = true;
+        confirmEndAttempt(state.stage === 'fight', () => {
+          entry.starting = false;
+          void startPractice(fish, true);
+        }, () => {
+          entry.starting = false;
+          picker.querySelector(`[data-pick-fish="${fish.id}"]`).focus({ preventScroll: true });
+        });
+        return;
+      }
+      entry.starting = true;
       setPracticeMessage('Saving your Campaign day…');
       const saved = await saveCampaignClock(outingElapsed());
-      practiceMap.starting = false;
+      entry.starting = false;
       if (!['clock-saved', 'clock-current'].includes(saved?.status)) {
         setPracticeMessage('Couldn’t save your Campaign day. Try again or go back to the map.');
         return;
       }
       clock.save = false;
     }
-    practiceMap.started = true;
-    practiceMap.close();
-    leave({ next: 'map' });
+    entry.started = true;
+    entry.close();
+    leave({ next: null });
   }
   practiceSpecies = fish;
   return startSelected('practice');
@@ -3742,7 +3786,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusPractice,
     onPractice: ({ close, focus, firstChoice }) => {
-      practiceMap = { close, focus, reopen: () => showLakeMap(false, day.id, undefined, { firstChoice, focusPractice: true }) };
+      practiceEntry = { backLabel: 'Back to map', close, focus,
+        reopen: () => showLakeMap(false, day.id, undefined, { firstChoice, focusPractice: true }) };
       showPickerPage('practice');
     },
     get recognizedSpecies() { return profile.caughtSpecies; },
