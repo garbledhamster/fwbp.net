@@ -32,6 +32,7 @@ test('remove is reachable from Size and Undo restores the exact layer', async t 
 
 test('grid and cells share one print, with insertion and alignment scoped to the selected cell', async t => {
   const page = await open(t,390);
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByRole('button',{name:/^Front,/}).click();
   const grid = page.getByLabel('Front grid');
   const cell = page.getByLabel('Grid cell');
@@ -71,6 +72,7 @@ test('grid and cells share one print, with insertion and alignment scoped to the
 
 test('touch picks a grid cell and preserves layered artwork across sides and an incompatible swap', async t => {
   const page = await open(t,390);
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByRole('button',{name:/^Front,/}).tap();
   await page.getByLabel('Front grid').selectOption('4x4');
   const grid = page.locator('[data-placement=Front] .guide-area');
@@ -125,6 +127,7 @@ test('custom artwork and order requests stay outside the preview', async t => {
 
 test('row and column arrange the pieces in the active cell only', async t => {
   const page = await open(t,1000);
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByRole('button',{name:/^Front,/}).click();
   await page.getByLabel('Front grid').selectOption('4x4');
   for (const [cell,key] of [['1:1','bp'],['1:1','fwbp'],['0:0','walleye-catch']]) {
@@ -150,6 +153,7 @@ test('row and column arrange the pieces in the active cell only', async t => {
 
 test('the same adjustable grid works on every catalog print area', async t => {
   const page = await open(t,390);
+  await page.getByRole('tab',{name:'Grid'}).click();
   const select = page.locator('#canvas-grid');
   const cell = page.getByLabel('Grid cell');
   const art = page.getByRole('dialog',{name:'Add artwork'});
@@ -184,7 +188,7 @@ test('the same adjustable grid works on every catalog print area', async t => {
   }
 });
 
-test('four design ideas per item preview, load as editable artwork, and restore the existing draft', async t => {
+test('six design ideas per item preview, load as editable artwork, and restore the existing draft', async t => {
   const page = await open(t,390);
   const ideas = page.getByRole('dialog',{name:'Design ideas'});
   const snapshot = () => page.evaluate(() => JSON.parse(JSON.stringify(positions(state))));
@@ -194,11 +198,11 @@ test('four design ideas per item preview, load as editable artwork, and restore 
     await page.locator('#canvas-product-dialog [data-close-dialog]').click();
     const before=await snapshot();
     const picked=[];
-    for (let index=0;index<4;index++) {
+    for (let index=0;index<6;index++) {
       await page.getByRole('button',{name:'Design ideas'}).click();
       const options=ideas.getByRole('button',{name:/^Use /});
-      assert.equal(await options.count(),4);
-      assert.equal(await ideas.locator('.design-idea-preview').count(),4);
+      assert.equal(await options.count(),6);
+      assert.equal(await ideas.locator('.design-idea-preview').count(),6);
       await options.nth(index).click();
       await ideas.waitFor({state:'hidden'});
       const design=await snapshot();
@@ -214,12 +218,13 @@ test('four design ideas per item preview, load as editable artwork, and restore 
         assert.deepEqual(await snapshot(),before);
       }
     }
-    assert.equal(new Set(picked).size,4,key+' has four distinct layouts');
+    assert.equal(new Set(picked).size,6,key+' has six distinct layouts');
   }
 });
 
 test('row bleed clips artwork to its own cell and can be reversed without moving the layer', async t => {
   const page = await open(t,1000);
+  await page.getByRole('tab',{name:'Grid'}).click();
   const grid = page.getByLabel('Back grid');
   await grid.selectOption('2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
@@ -232,7 +237,6 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   const geometry = () => page.evaluate(() => renderedLayers(positions(state).find(print=>print.label==='Back'))[0].geometry);
   const before = await geometry();
   assert.ok(before.x + before.size / 2 > 50);
-  await page.getByText('Grid options',{exact:true}).click();
   const bleed = page.getByRole('checkbox',{name:'Allow artwork to bleed'});
   assert.equal(await bleed.isChecked(),true);
   await bleed.uncheck();
@@ -258,9 +262,9 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
 
 test('cell fills and gutters stay on their grid and are saved in the preview receipt', async t => {
   const page = await open(t,390);
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByLabel('Back grid').selectOption('2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
-  await page.getByText('Grid options',{exact:true}).tap();
   await page.getByRole('slider',{name:'Cell gap'}).fill('20');
   await page.getByLabel('Cell background').fill('#267059');
   await page.getByLabel('Grid cell').selectOption('0:1');
@@ -293,7 +297,7 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
     await page.getByRole('button',{name:'Remove selected layer'}).tap();
   }
   assert.equal(await page.locator('#add').isDisabled(),true);
-  await page.getByText('Grid options',{exact:true}).tap();
+  await page.getByRole('tab',{name:'Grid'}).tap();
   await page.getByLabel('Cell background').fill('#204557');
   assert.equal(await page.locator('#add').isEnabled(),true);
   await page.locator('#canvas-product').tap();
@@ -318,9 +322,9 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
 
 test('the phone can edit a cell and still see the print area and Add', async t => {
   const page = await open(t,320);
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.setViewportSize({width:320,height:568});
   await page.getByLabel('Back grid').selectOption('2x2');
-  await page.getByText('Grid options',{exact:true}).tap();
   await page.getByLabel('Grid cell').selectOption('0:0');
   await page.getByLabel('Cell background').fill('#296873');
   const guide = await page.locator('figure[data-placement="Back"] .guide-area').boundingBox();
@@ -329,4 +333,52 @@ test('the phone can edit a cell and still see the print area and Add', async t =
   assert.ok(guide.width >= 65,"the short viewport still leaves room to work on the shirt");
   assert.ok(add.y + add.height <= 568,'Add stays inside the viewport as the edit panel scrolls');
   assert.equal(await page.evaluate(()=>window.scrollY),0);
+});
+
+test('Grid and Artwork switch without moving the canvas editor or cart action', async t => {
+  const page = await open(t,390);
+  const grid = page.getByRole('tab',{name:'Grid'});
+  const art = page.getByRole('tab',{name:'Artwork'});
+  assert.equal(await art.getAttribute('aria-selected'),'true');
+  const frame = page.locator('figure[data-placement="Back"] .guide-area');
+  const add = page.locator('#add');
+  const start = [await frame.boundingBox(),await add.boundingBox()];
+  await art.press('ArrowRight');
+  assert.equal(await grid.getAttribute('aria-selected'),'true');
+  assert.equal(await page.getByLabel('Back grid').isVisible(),true);
+  assert.equal(await page.locator('#canvas-grid-options summary').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Add artwork',exact:true}).isVisible(),true);
+  await page.getByLabel('Back grid').selectOption('2x2');
+  assert.equal(await page.getByRole('slider',{name:'Cell gap'}).isVisible(),true);
+  await grid.press('ArrowLeft');
+  assert.equal(await art.getAttribute('aria-selected'),'true');
+  assert.equal(await page.getByRole('button',{name:'Select BP, layer 1'}).isVisible(),true);
+  assert.deepEqual([await frame.boundingBox(),await add.boundingBox()],start);
+});
+
+test('a three-column idea uses three oversize avatars without bleed and restores the previous grid design', async t => {
+  const page = await open(t,390);
+  const gridView = page.getByRole('tab',{name:'Grid'});
+  await gridView.click();
+  await page.getByLabel('Back grid').selectOption('2x2');
+  await page.getByLabel('Grid cell').selectOption('0:0');
+  await page.getByLabel('Cell background').fill('#296873');
+  const dialog = page.getByRole('dialog',{name:'Design ideas'});
+  const ideas = page.getByRole('button',{name:'Design ideas'});
+  await ideas.click();
+  const idea = dialog.getByRole('button',{name:'Use Three Bryans'});
+  assert.equal(await idea.locator('.print').evaluateAll(marks=>marks.filter(mark=>mark.style.clipPath).length),3);
+  await idea.click();
+  await gridView.click();
+  assert.equal(await page.getByLabel('Back grid').inputValue(),'1x3');
+  assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'12');
+  assert.equal(await page.getByRole('checkbox',{name:'Allow artwork to bleed'}).isChecked(),false);
+  const panel = page.locator('figure[data-placement="Back"] .guide-area');
+  assert.equal(await panel.locator('.print').evaluateAll(marks=>new Set(marks.map(mark=>mark.dataset.art)).size),3);
+  assert.equal(await panel.locator('.print').evaluateAll(marks=>marks.filter(mark=>mark.style.clipPath).length),3);
+  await ideas.click();
+  await dialog.getByRole('button',{name:'Restore previous design'}).click();
+  await gridView.click();
+  assert.equal(await page.getByLabel('Back grid').inputValue(),'2x2');
+  assert.equal(await panel.locator('.grid-cell-fill').evaluate(el=>el.style.backgroundColor),'rgb(41, 104, 115)');
 });

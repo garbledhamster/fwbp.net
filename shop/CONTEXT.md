@@ -14,7 +14,7 @@ An area of a product that can hold artwork. Apparel has a front and a back print
 An editing guide over a print area. Every item and side uses the same grid controls. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole print area. The selected grid controls markup and alignment. Color fills and crop boundaries stay anchored to the print area when the guide changes. The gap adds gutters between cells. Artwork can cross cell edges by default. Turning bleed off for a row crops each piece to the cell that contains its center. The editor shows the portion outside the crop faintly, and leaves placement coordinates intact. A cell can have a solid print color or remain transparent. Flat embroidery has editing zoom and contrast-aware guides. Its color fills need a separate print proof.
 
 **Design idea**:
-One of four editable compositions for a product using approved artwork. Applying an idea saves the prior design for that product and style so it can be restored. Product options and saved preview receipts stay intact.
+One of six editable compositions for a product using approved artwork. Applying an idea saves the prior artwork and print-area layout for that product and style so it can be restored. Product options and saved preview receipts stay intact.
 
 **Primary design**:
 The shopper’s first artwork choice. It starts on the back of apparel and can swap locations with the secondary design.

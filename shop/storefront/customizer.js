@@ -563,7 +563,10 @@ const ideaKeys = () => printLocations(state).map(({label,slot}) => layerContext(
 function useIdea(idea) {
   const fields = Object.fromEntries(ideaFields.map(field => [field,state[field]]));
   const records = Object.fromEntries(ideaKeys().map(key => [key,state.layerRecords[key]]));
-  previousIdeaDrafts.set(ideaKey(),{fields,records});
+  const sides = printLocations(state).map(({label})=>label);
+  const layouts = canvasEditor.captureLayouts(state.product,sides);
+  previousIdeaDrafts.set(ideaKey(),{fields,records,layouts});
+  canvasEditor.applyIdeaLayouts(state.product,sides,idea.layouts);
   state = ideaState(state,idea);
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
@@ -581,6 +584,7 @@ $("canvas-restore-design").addEventListener("click", () => {
   }
   previousIdeaDrafts.delete(key);
   state = {...state,...draft.fields,layerRecords:records};
+  canvasEditor.restoreLayouts(state.product,draft.layouts);
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
   $("canvas-layer-feedback").textContent = "Previous design restored.";
@@ -594,15 +598,19 @@ function ideaPreview(idea) {
   group.style.setProperty("--idea-color",catalog[state.model].colors[state.color].hex);
   for (const {label,slot} of printLocations(next)) {
     const context = layerContext(next,label,slot);
+    const art = renderedLayers(printAt(next,label,slot));
+    if (!art.length) continue;
     const panel = document.createElement("span");
     panel.className = "design-idea-panel";
     const stage = document.createElement("span");
     stage.className = "design-idea-stage";
     stage.style.setProperty("--idea-ratio",context.ratio);
-    for (const layer of renderedLayers(printAt(next,label,slot))) {
+    const getClip = TackleCanvas.ideaClip(label,idea.layouts?.[label] ?? idea.layouts?.main);
+    for (const layer of art) {
       const {x,y,size} = layer.geometry;
       const mark = artworkMark(layer,x,y,size);
       mark.style.height = size / context.ratio + "%";
+      mark.style.clipPath = TacklePlacement.clipPath(layer.geometry,context.ratio,getClip(layer.geometry));
       stage.append(mark);
     }
     const side = document.createElement("span");
@@ -615,6 +623,7 @@ function ideaPreview(idea) {
 }
 
 function renderIdeas() {
+  $("canvas-ideas-product").textContent = products[state.product].name + " · Select a design to edit";
   $("canvas-restore-design").hidden = !previousIdeaDrafts.has(ideaKey());
   const cards = designIdeas[state.product].map(idea => {
     const row = document.createElement("li");
@@ -624,8 +633,12 @@ function renderIdeas() {
     const title = document.createElement("strong");
     title.textContent = idea.name;
     const detail = document.createElement("small");
-    detail.textContent = [...new Set(Object.values(idea.panels).flat().map(([art]) => artName(art)))].join(" · ");
-    button.append(ideaPreview(idea),title,detail);
+    const graphics = [...new Set(Object.values(idea.panels).flat().map(([art]) => artName(art)))];
+    detail.textContent = (idea.layouts ? ["Three columns", ...graphics] : graphics).join(" · ");
+    const action = document.createElement("span");
+    action.className = "design-idea-action";
+    action.textContent = "Use design";
+    button.append(ideaPreview(idea),title,detail,action);
     button.addEventListener("click",() => useIdea(idea));
     row.append(button);
     return row;

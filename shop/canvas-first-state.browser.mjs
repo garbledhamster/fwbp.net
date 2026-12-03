@@ -29,6 +29,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   await page.locator('#size').selectOption('L');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await side('Front').click();
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByLabel('Front grid').selectOption('1x1');
   await page.locator('#canvas-add-art').click();
   const library = page.locator('#canvas-art-dialog');

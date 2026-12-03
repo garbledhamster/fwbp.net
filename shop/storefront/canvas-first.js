@@ -1,4 +1,53 @@
 (() => {
+  const grids = {"1x1":[1,1], "1x3":[1,3], "2x2":[2,2], "3x3":[3,3], "4x4":[4,4]};
+  function gridDimensions(side, grid) {
+    const [rows,columns] = grids[grid];
+    const width = 100 / columns;
+    const height = side === "Front" && grid === "1x3" ? 100 / 3 : 100 / rows;
+    return {rows,columns,width,height};
+  }
+
+  const gapFor = (view, grid) => view.gaps.get(grid) ?? 0;
+
+  function ruleAt(view, y) {
+    return view?.rowRules.findLast(rule => y >= rule.top && y < rule.bottom);
+  }
+
+  function rowRange(side, grid, row) {
+    const {height} = gridDimensions(side,grid);
+    return {top:row * height,bottom:(row + 1) * height};
+  }
+
+  function cellBox(side, grid, row, column, gap = 0) {
+    const {rows,columns,width,height} = gridDimensions(side,grid);
+    const halfX = width * gap / 200, halfY = height * gap / 200;
+    const left = column ? halfX : 0, top = row ? halfY : 0;
+    return {
+      x:column * width + left, y:row * height + top,
+      width:width - left - (column < columns - 1 ? halfX : 0),
+      height:height - top - (row < rows - 1 ? halfY : 0)
+    };
+  }
+
+  function makeView(side, preset) {
+    if (preset) {
+      const {grid,gap,clippedRows} = preset;
+      const rowRules = clippedRows.map(row=>({clip:true,grid,row,...rowRange(side,grid,row)}));
+      return {grid,row:0,column:0,anchor:[100 / 6,50],gaps:new Map([[grid,gap]]),
+        fills:new Map(),rowRules,zoomed:false};
+    }
+    const front = side === "Front";
+    return {grid:front ? "3x3" : "1x1",row:0,column:front ? 2 : 0,anchor:front ? [83,17] : [50,50],
+      gaps:new Map(),fills:new Map(),rowRules:[],zoomed:false};
+  }
+
+  function layoutClip(side, view, geometry) {
+    const rule = ruleAt(view,geometry.y);
+    if (!rule?.clip) return null;
+    const {columns,width} = gridDimensions(side,rule.grid);
+    return cellBox(side,rule.grid,rule.row,Math.min(columns - 1,Math.floor(geometry.x / width)),gapFor(view,rule.grid));
+  }
+
   function create({name, layers, renderIdeas, layoutChanged}) {
     const element = id => document.getElementById(id);
     const figures = element("figures");
@@ -6,6 +55,9 @@
     const rail = document.querySelector(".canvas-rail");
     const layerStrip = document.querySelector(".canvas-layers");
     const editPanel = element("canvas-edit-panel");
+    const editScroll = element("canvas-editor-scroll");
+    const editorBar = element("canvas-editor-bar");
+    const viewTabs = [...editorBar.querySelectorAll('[role="tab"]')];
     const canvasMain = document.querySelector(".canvas-main");
     const zoom = element("canvas-zoom");
     const narrow = matchMedia("(max-width: 700px), (max-width: 950px) and (max-height: 550px) and (pointer: coarse)");
@@ -42,31 +94,13 @@
     const dialogReturns = new WeakMap();
     const gridViews = new Map();
     const productIcons = {mug:"coffee", tumbler:"cup-soda", bottle:"droplet", sticker:"sticker", hat:"tag", beanie:"tag"};
-    const grids = {"1x1":[1,1], "1x3":[1,3], "2x2":[2,2], "3x3":[3,3], "4x4":[4,4]};
     let productKey;
     let activeSide;
     let editor;
+    let activeView = "artwork";
     let activeTool = "size";
     let toolsOpen = true;
     let gridView;
-
-    function gridDimensions(side, grid) {
-      const [rows,columns] = grids[grid];
-      const width = 100 / columns;
-      const height = side === "Front" && grid === "1x3" ? 100 / 3 : 100 / rows;
-      return {rows,columns,width,height};
-    }
-
-    const gapFor = (view, grid) => view.gaps.get(grid) ?? 0;
-
-    function ruleAt(view, y) {
-      return view?.rowRules.findLast(rule => y >= rule.top && y < rule.bottom);
-    }
-
-    function rowRange(side, grid, row) {
-      const {height} = gridDimensions(side,grid);
-      return {top:row * height,bottom:(row + 1) * height};
-    }
 
     function rowStatus(side, view, row) {
       const {top,bottom} = rowRange(side,view.grid,row);
@@ -79,17 +113,6 @@
       return {clipped:flags.some(Boolean), mixed:flags.some(Boolean) && flags.some(value=>!value)};
     }
 
-    function cellBox(side, grid, row, column, gap = 0) {
-      const {rows,columns,width,height} = gridDimensions(side,grid);
-      const halfX = width * gap / 200, halfY = height * gap / 200;
-      const left = column ? halfX : 0, top = row ? halfY : 0;
-      return {
-        x:column * width + left, y:row * height + top,
-        width:width - left - (column < columns - 1 ? halfX : 0),
-        height:height - top - (row < rows - 1 ? halfY : 0)
-      };
-    }
-
     function getCell(side = activeSide) {
       if (side !== activeSide || !gridView || gridView.grid === "1x1") return null;
       const {grid,row,column} = gridView;
@@ -99,11 +122,28 @@
     }
 
     function getClip(key, side, geometry) {
-      const view = gridViews.get(key + ":" + side);
-      const rule = ruleAt(view,geometry.y);
-      if (!rule?.clip) return null;
-      const {columns,width} = gridDimensions(side,rule.grid);
-      return cellBox(side,rule.grid,rule.row,Math.min(columns - 1,Math.floor(geometry.x / width)),gapFor(view,rule.grid));
+      return layoutClip(side,gridViews.get(key + ":" + side),geometry);
+    }
+
+    function captureLayouts(key, sides) {
+      return Object.fromEntries(sides.map(side=>[side,structuredClone(gridViews.get(key + ":" + side))]));
+    }
+
+    function applyIdeaLayouts(key, sides, layouts) {
+      for (const side of sides) {
+        const id = key + ":" + side;
+        const view = makeView(side,layouts?.[side] ?? layouts?.main);
+        view.zoomed = gridViews.get(id)?.zoomed ?? false;
+        gridViews.set(id,view);
+      }
+    }
+
+    function restoreLayouts(key, layouts) {
+      for (const [side,view] of Object.entries(layouts)) {
+        const id = key + ":" + side;
+        if (view) gridViews.set(id,view);
+        else gridViews.delete(id);
+      }
     }
 
     function fillsFor(side, view) {
@@ -154,7 +194,7 @@
     }
 
     function paintGrid(figure = figures.querySelector("figure:not([hidden])")) {
-      gridSettings.hidden = !figure;
+      gridSettings.hidden = !figure || activeView !== "grid";
       if (!figure) return;
       const {grid,row,column} = gridView;
       const {rows,columns} = gridDimensions(activeSide,grid);
@@ -289,15 +329,47 @@
       const {rows,columns,width,height} = gridDimensions(activeSide,gridView.grid);
       const row = Math.floor((event.clientY - box.top) * 100 / (box.height * height));
       const column = Math.floor((event.clientX - box.left) * 100 / (box.width * width));
-      if (row >= 0 && row < rows && column >= 0 && column < columns) setCell(row,column);
+      if (row >= 0 && row < rows && column >= 0 && column < columns) {
+        setView("grid");
+        setCell(row,column);
+      }
     });
 
+    function setView(view) {
+      if (view === activeView) return;
+      activeView = view;
+      for (const tab of viewTabs) {
+        const active = tab.id === "canvas-view-" + view;
+        tab.tabIndex = active ? 0 : -1;
+        tab.setAttribute("aria-selected",String(active));
+      }
+      layerStrip.hidden = view !== "artwork";
+      gridSettings.hidden = view !== "grid" || !editor;
+      editScroll.scrollTop = 0;
+      if (view === "artwork") revealSelectedLayer();
+    }
+
+    for (const [index,tab] of viewTabs.entries()) {
+      const view = tab.id.replace("canvas-view-","");
+      tab.addEventListener("click",()=>setView(view));
+      tab.addEventListener("keydown",event=>{
+        const target = {ArrowRight:1 - index,ArrowLeft:1 - index,Home:0,End:1}[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        viewTabs[target].click();
+        viewTabs[target].focus();
+      });
+    }
+
     function placeLayers() {
-      const focused = [gridSettings,layerStrip,tools].some(el=>el.contains(document.activeElement)) ? document.activeElement : null;
+      const moving = [editorBar,gridSettings,layerStrip,tools];
+      const focused = moving.some(el=>el.contains(document.activeElement)) ? document.activeElement : null;
       editPanel.hidden = !narrow.matches;
-      if (narrow.matches) editPanel.append(gridSettings,layerStrip,tools);
-      else {
-        rail.append(gridSettings,layerStrip);
+      if (narrow.matches) {
+        editPanel.prepend(editorBar);
+        editScroll.append(gridSettings,layerStrip,tools);
+      } else {
+        rail.append(editorBar,gridSettings,layerStrip);
         canvasMain.insertBefore(tools,editPanel);
       }
       focused?.focus({preventScroll:true});
@@ -310,6 +382,7 @@
     }
 
     function revealSelectedLayer() {
+      if (activeView !== "artwork") return;
       const selected = selectedButton();
       if (!selected?.isConnected) return;
       const viewport = layerItems.getBoundingClientRect();
@@ -366,11 +439,7 @@
       }
       editor = visible?.editorControls;
       const gridKey = productKey + ":" + activeSide;
-      if (!gridViews.has(gridKey)) {
-        const front = activeSide === "Front";
-        gridViews.set(gridKey,{grid:front ? "3x3" : "1x1",row:0,column:front ? 2 : 0,
-          anchor:front ? [83,17] : [50,50], gaps:new Map(), fills:new Map(), rowRules:[], zoomed:false});
-      }
+      if (!gridViews.has(gridKey)) gridViews.set(gridKey,makeView(activeSide));
       gridView = gridViews.get(gridKey);
       paintGrid(visible);
       if (!editor) {
@@ -390,7 +459,7 @@
           if (artDialog.open) {
             toolsOpen = true;
             updateSelection();
-            dialogReturns.set(artDialog, selectedButton() ?? addArtwork);
+            dialogReturns.set(artDialog, artworkFocus());
             artDialog.close();
           }
         });
@@ -407,6 +476,10 @@
       feedback.textContent = message;
       feedback.classList.toggle("visually-hidden", !message.startsWith("These pieces"));
     });
+
+    function artworkFocus() {
+      return (activeView === "artwork" && selectedButton()) || addArtwork;
+    }
 
     function openDialog(dialog, trigger, target) {
       if (dialog.open) return;
@@ -449,6 +522,7 @@
       openDialog(ideaDialog,ideaButton,ideaDialog.querySelector("[data-close-dialog]"));
     });
     function finishIdea(side) {
+      setView("artwork");
       toolsOpen = true;
       activeSide = side ?? activeSide;
       ideaDialog.close();
@@ -458,7 +532,7 @@
     });
     undo.addEventListener("click", () => {
       editor?.undo.click();
-      if (undo.disabled) (selectedButton() ?? addArtwork).focus({preventScroll:true});
+      if (undo.disabled) artworkFocus().focus({preventScroll:true});
     });
     sideGroup.addEventListener("click", event => {
       const button = event.target.closest("button[data-side]");
@@ -486,7 +560,7 @@
     function closeTools() {
       toolsOpen = false;
       updateSelection();
-      selectedButton()?.focus({preventScroll:true});
+      artworkFocus().focus({preventScroll:true});
     }
     element("canvas-close-tools").addEventListener("click", closeTools);
     tools.addEventListener("keydown", event => {
@@ -518,8 +592,13 @@
     }
 
     syncCart();
-    return {render, getCell, getClip, getFormatting, finishIdea};
+    return {render, getCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
   }
 
-  globalThis.TackleCanvas = {create};
+  function ideaClip(side, preset) {
+    const view = preset ? makeView(side,preset) : null;
+    return geometry => layoutClip(side,view,geometry);
+  }
+
+  globalThis.TackleCanvas = {create, ideaClip};
 })();

@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=grid-options-2">
-<link rel="stylesheet" href="canvas-first.css?v=grid-options-2">
+<link rel="stylesheet" href="customizer.css?v=canvas-panels-1">
+<link rel="stylesheet" href="canvas-first.css?v=canvas-panels-1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -37,48 +37,57 @@
       <span><strong id="canvas-product-name">Product</strong><small id="canvas-product-variant"></small></span>
       <span data-shop-icon="chevron-down"></span>
     </button>
-      <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span>Ideas</button>
+      <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span><span>Design ideas</span></button>
     </div>
-    <div id="canvas-grid-settings" hidden>
-      <label for="canvas-grid"><span id="canvas-grid-label">Front grid</span>
-        <select id="canvas-grid">
-          <option value="1x1">1 × 1 · Full front</option>
-          <option value="1x3">1 × 3 · Chest row</option>
-          <option value="2x2">2 × 2</option>
-          <option value="3x3" selected>3 × 3</option>
-          <option value="4x4">4 × 4</option>
-        </select>
-      </label>
-      <label for="canvas-grid-cell"><span>Grid cell</span><select id="canvas-grid-cell"></select></label>
-      <details id="canvas-grid-options">
-        <summary><span>Grid options</span><span data-shop-icon="chevron-down"></span></summary>
-        <div class="canvas-grid-options-body">
-          <div id="canvas-grid-spacing">
-            <label class="canvas-bleed"><input id="canvas-grid-bleed" type="checkbox" checked aria-describedby="canvas-grid-help">
-              <span>Allow artwork to bleed <small id="canvas-grid-row-name"></small></span>
-            </label>
-            <label for="canvas-grid-gap"><span>Cell gap <span id="canvas-grid-gap-value" aria-hidden="true">0%</span></span></label>
-            <input id="canvas-grid-gap" type="range" min="0" max="40" step="1" value="0" aria-describedby="canvas-grid-help">
-            <p id="canvas-grid-help">Bleed stays within the print area. Changing the grid keeps the design in place.</p>
-          </div>
-          <div id="canvas-grid-color-controls">
-            <label for="canvas-grid-color">Cell background <small id="canvas-grid-color-status"></small></label>
-            <div class="canvas-grid-color-input">
-              <input id="canvas-grid-color" type="color" value="#205f52">
-              <button type="button" id="canvas-grid-use-color">Use color</button>
-              <button type="button" id="canvas-grid-clear-color" hidden>Clear background</button>
-            </div>
-          </div>
-          <p id="canvas-grid-embroidery" hidden>Background fills need an embroidery proof.</p>
-        </div>
-      </details>
-    </div>
-    <div class="canvas-layers">
-      <nav id="canvas-layer-list" aria-label="Artwork layers"><h2>Layers</h2><div id="canvas-layer-items"></div></nav>
-      <div class="canvas-layer-actions"><span id="canvas-remove-slot"></span><button id="canvas-add-art" type="button" aria-label="Add artwork" aria-haspopup="dialog">
-        <span data-shop-icon="plus"></span><span>Artwork</span>
-      </button>
+    <div class="canvas-editor-bar" id="canvas-editor-bar">
+      <div class="canvas-view-tabs" role="tablist" aria-label="Design controls">
+        <button id="canvas-view-artwork" type="button" role="tab" aria-selected="true" aria-controls="canvas-artwork-settings">
+          <span data-shop-icon="layers"></span>Artwork
+        </button>
+        <button id="canvas-view-grid" type="button" role="tab" aria-selected="false" aria-controls="canvas-grid-settings" tabindex="-1">
+          <span data-shop-icon="grid-2x2"></span>Grid
+        </button>
       </div>
+      <button id="canvas-add-art" type="button" aria-label="Add artwork" aria-haspopup="dialog">
+        <span data-shop-icon="plus"></span><span>Add artwork</span>
+      </button>
+    </div>
+    <div id="canvas-grid-settings" role="tabpanel" aria-labelledby="canvas-view-grid" tabindex="0" hidden>
+      <div class="canvas-grid-fields">
+        <label for="canvas-grid"><span id="canvas-grid-label">Front grid</span>
+          <select id="canvas-grid">
+            <option value="1x1">1 × 1 · Full front</option>
+            <option value="1x3">1 × 3 · Chest row</option>
+            <option value="2x2">2 × 2</option>
+            <option value="3x3" selected>3 × 3</option>
+            <option value="4x4">4 × 4</option>
+          </select>
+        </label>
+        <label for="canvas-grid-cell"><span>Grid cell</span><select id="canvas-grid-cell"></select></label>
+      </div>
+      <div class="canvas-grid-options-body">
+        <div id="canvas-grid-spacing">
+          <label class="canvas-bleed"><input id="canvas-grid-bleed" type="checkbox" checked aria-describedby="canvas-grid-help">
+            <span>Allow artwork to bleed <small id="canvas-grid-row-name"></small></span>
+          </label>
+          <label for="canvas-grid-gap"><span>Cell gap <span id="canvas-grid-gap-value" aria-hidden="true">0%</span></span></label>
+          <input id="canvas-grid-gap" type="range" min="0" max="40" step="1" value="0" aria-describedby="canvas-grid-help">
+          <p id="canvas-grid-help">Bleed stops at the print area.</p>
+        </div>
+        <div id="canvas-grid-color-controls">
+          <label for="canvas-grid-color">Cell background <small id="canvas-grid-color-status"></small></label>
+          <div class="canvas-grid-color-input">
+            <input id="canvas-grid-color" type="color" value="#205f52">
+            <button type="button" id="canvas-grid-use-color">Use color</button>
+            <button type="button" id="canvas-grid-clear-color" hidden>Clear background</button>
+          </div>
+        </div>
+        <p id="canvas-grid-embroidery" hidden>Background fills need an embroidery proof.</p>
+      </div>
+    </div>
+    <div class="canvas-layers" id="canvas-artwork-settings" role="tabpanel" aria-labelledby="canvas-view-artwork" tabindex="0">
+      <nav id="canvas-layer-list" aria-label="Artwork layers"><h2>Layers</h2><div id="canvas-layer-items"></div></nav>
+      <div class="canvas-layer-actions"><span id="canvas-remove-slot"></span></div>
       <p id="canvas-layer-limit" class="canvas-layer-limit" hidden></p>
     </div>
   </div>
@@ -105,7 +114,9 @@
       </div>
       <div id="canvas-controls"></div>
     </section>
-    <div id="canvas-edit-panel" role="region" aria-label="Canvas controls" tabindex="0" hidden></div>
+    <div id="canvas-edit-panel" hidden>
+      <div id="canvas-editor-scroll" role="region" aria-label="Canvas controls" tabindex="0"></div>
+    </div>
     <p id="canvas-layer-feedback" class="visually-hidden" role="status"></p>
   </div>
 </main>
@@ -178,7 +189,7 @@
 </dialog>
 <dialog id="canvas-ideas-dialog" aria-labelledby="canvas-ideas-title">
   <div class="canvas-dialog-title"><h2 id="canvas-ideas-title">Design ideas</h2><button type="button" data-close-dialog>Done</button></div>
-  <p class="idea-help">Choose a layout, then edit its layers. You can restore your previous design here.</p>
+  <p class="idea-help" id="canvas-ideas-product"></p>
   <ul id="canvas-idea-list" role="list"></ul>
   <button type="button" id="canvas-restore-design" hidden>Restore previous design</button>
 </dialog>
@@ -190,12 +201,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=grid-options-2"></script>
-<script src="shop-icons.js?v=grid-options-2"></script>
-<script src="placement-layout.js?v=grid-options-2"></script>
-<script src="layered-editor.js?v=grid-options-2"></script>
-<script src="canvas-first.js?v=grid-options-2"></script>
-<script src="design-ideas.js?v=1"></script>
-<script src="customizer.js?v=grid-options-2"></script>
+<script src="customizer-state.js?v=canvas-panels-1"></script>
+<script src="shop-icons.js?v=canvas-panels-1"></script>
+<script src="placement-layout.js?v=canvas-panels-1"></script>
+<script src="layered-editor.js?v=canvas-panels-1"></script>
+<script src="canvas-first.js?v=canvas-panels-1"></script>
+<script src="design-ideas.js?v=2"></script>
+<script src="customizer.js?v=canvas-panels-1"></script>
 </body>
 </html>
