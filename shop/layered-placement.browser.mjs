@@ -34,9 +34,9 @@ async function add(page,key) {
 
 test('a supported full front holds independently editable artwork and saves separate arrangements', async (t) => {
   const page = await open(t);
-  const frontMode = page.getByLabel('Front print area');
-  await product(page, async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('L'); await frontMode.selectOption('large_front'); });
+  await product(page, async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('L'); });
   await side(page,'Front');
+  await page.getByLabel('Front grid').selectOption('1x1');
   const front=guide(page,'Front');
   assert.match(await front.locator('figcaption').innerText(),/Full front/);
   for (const key of ['bp','fwbp','walleye-catch']) await add(page,key);
@@ -63,7 +63,7 @@ test('a supported full front holds independently editable artwork and saves sepa
   assert.ok(row.every(item=>item[1]==='50%'));
   await page.locator('#add').click();
   const first=page.locator('#cart .cart-receipt').first();
-  assert.match(await first.innerText(),/Full front/);
+  assert.match(await first.innerText(),/Front/);
   assert.match(await first.innerText(),/BP/);
   assert.match(await first.innerText(),/FWBP/);
   assert.match(await first.innerText(),/Walleye/);
@@ -112,14 +112,14 @@ test('mug and approved default hat use the same controls with separate eligible 
   assert.equal(await mug.locator('.guide-area .print').count(),2);
 });
 
-test('unsupported tee sizes expose no full-front option',async(t)=>{
+test('the full printable front remains available on Bella sizes M and L',async(t)=>{
   const page=await open(t);
-  await page.locator('#canvas-product').click();
-  await page.locator('#model').selectOption('71');
-  await page.locator('#size').selectOption('M');
-  assert.equal(await page.getByLabel('Front print area').isVisible(),false);
-  await page.locator('#size').selectOption('L');
-  assert.equal(await page.getByLabel('Front print area').isVisible(),true);
+  await product(page,async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('M'); });
+  await side(page,'Front');
+  await page.getByLabel('Front grid').selectOption('1x1');
+  assert.match(await guide(page,'Front').locator('figcaption').innerText(), /Full front · 11.5 × 13.8 in/);
+  await product(page,()=>page.locator('#size').selectOption('L'));
+  assert.match(await guide(page,'Front').locator('figcaption').innerText(), /Full front · 15 × 18 in/);
 });
 
 test('touch drag selects the touched layer and preserves the design when a row cannot fit',async(t)=>{

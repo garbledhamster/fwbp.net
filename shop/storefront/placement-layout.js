@@ -4,10 +4,10 @@
   const rounded = value => Math.round(value * 1000) / 1000;
   const aspect = value => value > 0 && Number.isFinite(value) ? value : 1;
 
-  function bound(geometry, ratio = 1) {
+  function bound(geometry, ratio = 1, minimum = 20) {
     ratio = aspect(ratio);
     const maxWidth = Math.min(100, 100 * ratio);
-    const size = rounded(clamp(number(geometry.size, 50), Math.min(20, maxWidth * .22), maxWidth));
+    const size = rounded(clamp(number(geometry.size, 50), Math.min(minimum, maxWidth * .22), maxWidth));
     const halfWidth = size / 2;
     const halfHeight = Math.min(50, size / (2 * ratio));
     return {
@@ -17,9 +17,9 @@
     };
   }
 
-  function arrange(layers, mode, ratio = 1) {
+  function arrange(layers, mode, ratio = 1, minimum = 20) {
     ratio = aspect(ratio);
-    const arranged = layers.map(layer => ({...layer, geometry:bound(layer.geometry, ratio)}));
+    const arranged = layers.map(layer => ({...layer, geometry:bound(layer.geometry, ratio, minimum)}));
     if (mode === "row" || mode === "column") {
       const row = mode === "row";
       const extents = arranged.map(layer => row ? layer.geometry.size : layer.geometry.size / ratio);
@@ -31,17 +31,34 @@
       return arranged.map((layer, index) => {
         const center = next + extents[index] / 2;
         next += extents[index] + gap;
-        return {...layer, geometry:bound({...layer.geometry, x:row ? center : 50, y:row ? 50 : center}, ratio)};
+        return {...layer, geometry:bound({...layer.geometry, x:row ? center : 50, y:row ? 50 : center}, ratio, minimum)};
       });
     }
     return arranged.map(layer => {
       const {geometry} = layer;
       const horizontal = {left:0, center:50, right:100};
       const vertical = {top:0, middle:50, bottom:100};
-      return {...layer, geometry:bound({...geometry, x:horizontal[mode] ?? geometry.x, y:vertical[mode] ?? geometry.y}, ratio)};
+      return {...layer, geometry:bound({...geometry, x:horizontal[mode] ?? geometry.x, y:vertical[mode] ?? geometry.y}, ratio, minimum)};
     });
   }
 
-  globalThis.TacklePlacement = {bound, arrange};
+  function arrangeInCell(layers, mode, ratio, minimum, cell) {
+    const {x, y, extent} = cell;
+    const localLayers = layers.map(layer => ({...layer, geometry:{
+      x:(layer.geometry.x - x) * 100 / extent,
+      y:(layer.geometry.y - y) * 100 / extent,
+      size:layer.geometry.size * 100 / extent
+    }}));
+    const group = mode === "row" || mode === "column";
+    if (group && localLayers.some(({geometry}) => geometry.size > 100 * Math.min(1, ratio))) return null;
+    const arranged = arrange(localLayers, mode, ratio, minimum * 100 / extent);
+    return arranged?.map(layer => ({...layer, geometry:{
+      x:rounded(x + layer.geometry.x * extent / 100),
+      y:rounded(y + layer.geometry.y * extent / 100),
+      size:rounded(layer.geometry.size * extent / 100)
+    }})) ?? null;
+  }
+
+  globalThis.TacklePlacement = {bound, arrange, arrangeInCell};
 })();
 

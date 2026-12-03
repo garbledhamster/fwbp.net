@@ -1,15 +1,5 @@
 // Tackle Counter catalog and preview cart.
-const icons = {
-  right: '<path d="m9 18 6-6-6-6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  cart: '<path d="M3 4h2l2.4 10.4a2 2 0 0 0 2 1.6h8a2 2 0 0 0 2-1.6L21 7H6m4 13h.01M17 20h.01"/>',
-};
-
-function icon(name) {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
-}
+const icon = ShopIcons.markup;
 
 const tackle = [
   {
@@ -53,7 +43,7 @@ function counterList(items) {
   return `<ul>${items.map(item => `<li>
     <button class="counter-row" data-pick="${item.id}" aria-pressed="${item.id === selected}" type="button">
       <img src="assets/${item.id}.jpg" alt="" width="56" height="56">
-      <strong>${item.name}</strong>${icon("right")}
+      <strong>${item.name}</strong>${icon("chevron-right")}
     </button>
   </li>`).join("")}</ul>`;
 }
@@ -87,7 +77,7 @@ function updateCart() {
     const item = products.get(id);
     return `<li class="cart-line"><img src="assets/${item.image || id + ".jpg"}" alt="" width="56" height="56">
       <div><strong>${item.name}</strong><span>Quantity ${quantity}</span></div>
-      <button class="remove" type="button" data-remove="${id}" aria-label="Remove one ${item.name}">${icon("close")}</button>
+      <button class="remove" type="button" data-remove="${id}" aria-label="Remove one ${item.name}">${icon("x")}</button>
     </li>`;
   }).join("")}</ul>` : "<p>Your cart is empty.</p>";
 
@@ -99,8 +89,8 @@ function openCart(event) {
   document.querySelector("#close-cart").focus();
 }
 
-document.querySelector(".cart-icon").innerHTML = icon("cart");
-document.querySelector("#close-cart").innerHTML = icon("close");
+document.querySelector(".cart-icon").innerHTML = icon("shopping-cart");
+document.querySelector("#close-cart").innerHTML = icon("x");
 cartToggle.addEventListener("click", openCart);
 document.querySelector("#close-cart").addEventListener("click", () => cartDialog.close());
 cartDialog.addEventListener("close", () => cartOpener?.focus());

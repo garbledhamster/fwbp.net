@@ -8,13 +8,16 @@ Shoppers choose a product and place artwork from Bryan’s design collection on 
 One piece of artwork from Bryan’s merch collection.
 
 **Print location**:
-An area of a product that can hold artwork. A T-shirt or sweatshirt has a large back print location and a small chest print location.
+An area of a product that can hold artwork. Apparel has a front and a back print location.
+
+**Front grid**:
+An editing guide over the full front. Choosing a grid or cell leaves every layer where it is. A cell chooses where new artwork goes, where the selected layer aligns, and which pieces Row or Column arranges. The 1 × 1 view uses the whole front for those actions.
 
 **Primary design**:
 The shopper’s first artwork choice. It starts on the back of apparel and can swap locations with the secondary design.
 
 **Secondary design**:
-The shopper’s second artwork choice on apparel. It starts on the chest, can swap locations with Primary, and is remembered while a single-print product is selected.
+The shopper’s second artwork choice on apparel. It starts on the front, can swap with Primary when both layouts fit on the opposite side, and is remembered while a single-print product is selected.
 
 **Customization**:
 The chosen product and the artwork assigned to its print locations. Both locations start blank. A shopper can use the same design in both locations.
@@ -24,3 +27,6 @@ A list of customizations the shopper has chosen to keep while trying the customi
 
 **Printful variant**:
 The provider’s catalog entry for a specific product, color, and size. The preview cart records its ID with the shopper’s print locations.
+
+**Preview boundary**:
+The browser handles placement and temporary receipts using the built-in artwork collection. The storefront serves static files. Printful catalog images are displayed by the preview. Checkout, customer artwork uploads, and fulfillment actions are unavailable.

@@ -8,7 +8,7 @@ const target = base ? new URL('/customizer?design=bp', base).href : pathToFileUR
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 test.after(() => browser.close());
 
-test('saved Back, blank Front, unsupported size and independent receipts retain editing context', async t => {
+test('saved Back, blank Front, narrower size and independent receipts retain editing context', async t => {
   const page = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
   page.setDefaultTimeout(4000);
   t.after(()=>page.close());
@@ -27,9 +27,9 @@ test('saved Back, blank Front, unsupported size and independent receipts retain 
   await page.locator('#canvas-product').click();
   await page.locator('#model').selectOption('71');
   await page.locator('#size').selectOption('L');
-  await page.getByLabel('Front print area').selectOption('large_front');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await side('Front').click();
+  await page.getByLabel('Front grid').selectOption('1x1');
   await page.locator('#canvas-add-art').click();
   const library = page.locator('#canvas-art-dialog');
   await library.getByLabel('Artwork to add').selectOption('fwbp');
@@ -38,18 +38,18 @@ test('saved Back, blank Front, unsupported size and independent receipts retain 
   await page.getByRole('button',{name:'Shrink Front artwork'}).click();
   const first = await snapshot();
   await page.locator('#add').click();
+  const guide = page.locator('[data-placement=Front] .guide-area');
+  const largeWidth = (await guide.boundingBox()).width;
   await page.locator('#canvas-product').click();
-  await page.getByText('Artwork and ink', {exact:true}).click();
-  await page.getByRole('button', {name:'Swap front and back'}).click();
-  assert.match(await page.locator('#picker-status').innerText(), /unavailable for Full front/);
-  assert.deepEqual(await snapshot(),first,'unavailable Swap preserves both compositions');
   await page.locator('#size').selectOption('M');
-  assert.match(await page.locator('#canvas-variant-warning').innerText(), /Full front artwork is hidden/i);
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await page.locator('#add').click();
   const saved = await page.evaluate(()=>JSON.parse(JSON.stringify(state.cart)));
   assert.deepEqual(saved[0].prints,first);
-  assert.equal(saved[1].prints[0].art,'');
+  assert.equal(saved[1].prints[0].art,'fwbp');
+  assert.equal(saved[1].prints[0].placement,undefined);
+  assert.deepEqual(saved[1].prints[0].geometry,first[0].geometry);
+  assert.ok((await guide.boundingBox()).width < largeWidth,'smaller print area scales the whole composition');
   await page.locator('#canvas-product').click();
   await page.locator('#size').selectOption('L');
   await page.locator('#product-picker').selectOption('mug');
@@ -66,8 +66,8 @@ test('saved Back, blank Front, unsupported size and independent receipts retain 
   assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true);
   const receipts=await dialog.locator('.cart-receipt').allInnerTexts();
   assert.equal(receipts.length,2);
-  assert.match(receipts[0],/Full front[\s\S]*FWBP[\s\S]*Back[\s\S]*BP/);
-  assert.match(receipts[1],/Back[\s\S]*BP/);
+  assert.match(receipts[0],/Front[\s\S]*FWBP[\s\S]*Back[\s\S]*BP/);
+  assert.match(receipts[1],/Front[\s\S]*FWBP[\s\S]*Back[\s\S]*BP/);
   await dialog.getByRole('button',{name:'Continue editing'}).click();
   assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
   assert.equal(await side('Front').getAttribute('aria-pressed'),'true');

@@ -1,8 +1,9 @@
 (() => {
-  function makeButton(label, name, handler) {
+  function makeButton(label, name, handler, icon) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
+    if (icon) button.prepend(ShopIcons.create(icon));
     button.setAttribute("aria-label", name);
     button.title = name;
     button.addEventListener("click", handler);
@@ -14,8 +15,9 @@
     element.style.height = geometry.size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults}) {
-    const {label, ratio} = context;
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell}) {
+    const {label, ratio, minimum, limit} = context;
+    const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum);
     const details = document.createElement("details");
     details.className = "layer-editor";
     details.open = read().record.open;
@@ -50,8 +52,8 @@
     width.type = "range";
     width.step = "any";
     width.setAttribute("aria-label", "Artwork width");
-    const maxWidth = TacklePlacement.bound({size:1000}, ratio).size;
-    width.min = TacklePlacement.bound({size:0}, ratio).size;
+    const maxWidth = bound({size:1000}).size;
+    width.min = bound({size:0}).size;
     width.max = maxWidth;
     const sizeValue = document.createElement("span");
     sizeValue.className = "canvas-size-value";
@@ -109,7 +111,7 @@
       const geometry = delta
         ? {x:selected.geometry.x + (delta.x ?? 0), y:selected.geometry.y + (delta.y ?? 0), size:selected.geometry.size + (delta.size ?? 0)}
         : defaults(selected.id);
-      setGeometry([{id:selected.id, geometry:TacklePlacement.bound(geometry, ratio)}]);
+      setGeometry([{id:selected.id, geometry:bound(geometry)}]);
       announce(current().selected);
     }
 
@@ -121,7 +123,7 @@
     width.addEventListener("input", () => {
       const {selected} = current();
       if (!selected) return;
-      const geometry = TacklePlacement.bound({...selected.geometry, size:Number(width.value)}, ratio);
+      const geometry = bound({...selected.geometry, size:Number(width.value)});
       setGeometry([{id:selected.id,geometry}], !resizing);
       resizing = true;
     });
@@ -136,10 +138,25 @@
       changeSelected({size:delta});
     });
 
+    function arrangementLayers(layers, cell) {
+      if (!cell) return layers;
+      const {x, y, extent} = cell;
+      return layers.filter(({geometry}) => geometry.x >= x && geometry.x < x + extent
+        && geometry.y >= y && geometry.y < y + extent);
+    }
+
     function arrange(mode, useAll) {
       const {layers, selected} = current();
       if (!selected) return;
-      const laidOut = TacklePlacement.arrange(useAll ? layers : [selected], mode, ratio);
+      const cell = getCell?.();
+      // Pick the centered anchor when aligning artwork from another cell.
+      const withinCell = cell && !arrangementLayers([selected], cell).length;
+      const selection = useAll ? arrangementLayers(layers, cell) : withinCell
+        ? [{...selected, geometry:{...selected.geometry, x:cell.x + cell.extent / 2, y:cell.y + cell.extent / 2}}]
+        : [selected];
+      if (!selection.length || useAll && selection.length < 2) return;
+      const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, minimum, cell)
+        : TacklePlacement.arrange(selection, mode, ratio, minimum);
       if (!laidOut) {
         status.textContent = "These pieces are too large to fit. Shrink a piece and try again.";
         return;
@@ -151,14 +168,16 @@
 
     const add = makeButton("Add artwork", "Add artwork", () => {
       const {layers} = current();
-      if (!picker.value || layers.length >= 3) return;
+      if (!choices.some(({value}) => value === picker.value) || layers.length >= limit) return;
       const art = picker.value;
       commit(record => {
-        const geometry = TacklePlacement.bound({
-          x:layers.length === 0 ? 50 : layers.length === 1 ? 32 : 68,
-          y:layers.length === 0 ? 50 : layers.length === 1 ? 36 : 63,
-          size: Math.min(25, 100 * ratio * .28)
-        }, ratio);
+        const cell = getCell?.();
+        const existing = arrangementLayers(layers, cell).length;
+        const x = existing === 0 ? 50 : existing % 2 ? 32 : 68;
+        const y = existing === 0 ? 50 : existing % 2 ? 36 : 63;
+        const geometry = bound(cell ? {
+          x:cell.x + cell.extent * x / 100, y:cell.y + cell.extent * y / 100, size:cell.extent * .55
+        } : {x, y, size:Math.min(25, 100 * ratio * .28)});
         if (!layers.some(layer => layer.id === "base")) {
           return {...record, baseArt:art, baseGeometry:geometry, selected:"base"};
         }
@@ -166,9 +185,9 @@
         return {...record, next:record.next + 1, selected:id, extras:[...record.extras, {id, art, geometry}]};
       });
       paint();
-      status.textContent = "Added " + name(art) + "." + (current().layers.length === 3 ? " This area has three pieces." : "");
+      status.textContent = "Added " + name(art) + "." + (current().layers.length === limit ? " This side is full." : "");
       if (add.disabled) rows.get(current().selected.id)?.focus();
-    });
+    }, "plus");
 
     const undo = makeButton("Undo", "Undo", () => {
       if (!current().record.history.length) return;
@@ -178,7 +197,7 @@
       if (undo.disabled) summary.focus();
     });
 
-    const remove = makeButton("Remove", "Remove selected layer", () => {
+    const remove = makeButton("", "Remove selected layer", () => {
       const {selected} = current();
       if (!selected) return;
       commit(record => selected.id === "base"
@@ -186,21 +205,21 @@
         : {...record, selected:null, extras:record.extras.filter(layer => layer.id !== selected.id)});
       paint();
       status.textContent = "Removed " + name(selected.art) + ".";
-      if (current().selected) rows.get(current().selected.id)?.focus();
-      else picker.focus();
-    });
+      if (current().selected) rows.get(current().selected.id)?.focus({preventScroll:true});
+      else document.getElementById("canvas-add-art")?.focus({preventScroll:true});
+    }, "trash-2");
 
-    const reset = makeButton("Reset", "Reset " + label + " artwork", () => changeSelected(null));
-    for (const [text, description, delta] of [
-      ["←", "Move " + label + " artwork left", {x:-5}],
-      ["↑", "Move " + label + " artwork up", {y:-5}],
-      ["↓", "Move " + label + " artwork down", {y:5}],
-      ["→", "Move " + label + " artwork right", {x:5}],
-      ["−", "Shrink " + label + " artwork", {size:-5}],
-      ["+", "Enlarge " + label + " artwork", {size:5}]
+    const reset = makeButton("Reset", "Reset " + label + " artwork", () => changeSelected(null), "rotate-ccw");
+    for (const [icon, description, delta] of [
+      ["arrow-left", "Move " + label + " artwork left", {x:-5}],
+      ["arrow-up", "Move " + label + " artwork up", {y:-5}],
+      ["arrow-down", "Move " + label + " artwork down", {y:5}],
+      ["arrow-right", "Move " + label + " artwork right", {x:5}],
+      ["minus", "Shrink " + label + " artwork", {size:-5}],
+      ["plus", "Enlarge " + label + " artwork", {size:5}]
     ]) {
       const group = delta?.x || delta?.y ? directions : scale;
-      group.append(makeButton(text, description, () => changeSelected(delta)));
+      group.append(makeButton("", description, () => changeSelected(delta), icon));
     }
     scale.insertBefore(width, scale.children[1]);
     scale.append(sizeValue);
@@ -210,18 +229,15 @@
     alignCaption.textContent = "Selected artwork";
     arrangement.append(alignCaption);
     const layoutButtons = [];
-    for (const [text, mode, all] of [
-      ["Left", "left", false], ["Center", "center", false], ["Right", "right", false],
-      ["Top", "top", false], ["Middle", "middle", false], ["Bottom", "bottom", false],
-      ["Row", "row", true], ["Column", "column", true]
+    const groupCaption = document.createElement("strong");
+    groupCaption.className = "canvas-align-caption";
+    for (const [text, mode, icon, all] of [
+      ["Left", "left", "align-left"], ["Center", "center", "align-center"], ["Right", "right", "align-right"],
+      ["Top", "top", "align-start-horizontal"], ["Middle", "middle", "align-center-horizontal"], ["Bottom", "bottom", "align-end-horizontal"],
+      ["Row", "row", "rows-2", true], ["Column", "column", "columns-2", true]
     ]) {
-      if (all && mode === "row") {
-        const caption = document.createElement("strong");
-        caption.className = "canvas-align-caption";
-        caption.textContent = "All artwork on this side";
-        arrangement.append(caption);
-      }
-      const button = makeButton(text, text, () => arrange(mode, all));
+      if (all && mode === "row") arrangement.append(groupCaption);
+      const button = makeButton(text, text, () => arrange(mode, all), icon);
       layoutButtons.push({button, all});
       arrangement.append(button);
     }
@@ -248,7 +264,7 @@
         const next = resize
           ? {...drag.origin, size:drag.origin.size + resizeDelta * 2}
           : {...drag.origin, x:drag.origin.x + dx, y:drag.origin.y + dy};
-        if (setGeometry([{id:drag.layer, geometry:TacklePlacement.bound(next, ratio)}], !drag.recorded)) drag.recorded = true;
+        if (setGeometry([{id:drag.layer, geometry:bound(next)}], !drag.recorded)) drag.recorded = true;
       });
       for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
         element.addEventListener(type, event => {
@@ -291,7 +307,9 @@
           button.dataset.art = layer.art;
           const text = document.createElement("span");
           text.textContent = name(layer.art);
-          button.replaceChildren(...(createThumbnail ? [createThumbnail(layer.art)] : []),text);
+          const check = ShopIcons.create("check");
+          check.classList.add("layer-check");
+          button.replaceChildren(...(createThumbnail ? [createThumbnail(layer.art)] : []),text,check);
         }
         button.setAttribute("aria-label", "Select " + name(layer.art) + ", layer " + (index + 1));
         button.title = button.getAttribute("aria-label");
@@ -311,11 +329,21 @@
       controls.hidden = !selected;
       list.hidden = !selected;
       remove.hidden = !selected;
-      picker.disabled = add.disabled = layers.length >= 3;
-      add.title = add.disabled ? "Up to three pieces in this area" : "Add artwork";
+      picker.disabled = add.disabled = layers.length >= limit;
+      add.title = add.disabled ? "This side is full" : "Add artwork";
       undo.disabled = !record.history.length;
-      for (const {button, all} of layoutButtons) button.disabled = all ? layers.length < 2 : !selected;
+      updateScope();
       figure.dispatchEvent(new CustomEvent("tackle-layer-change", {bubbles:true}));
+    }
+
+    function updateScope() {
+      const {layers, selected} = current();
+      const cell = getCell?.();
+      alignCaption.textContent = cell ? "Align selected artwork to " + cell.label.toLowerCase() : "Align selected artwork";
+      groupCaption.textContent = cell ? "Artwork in this cell" : "All artwork on this side";
+      for (const {button, all} of layoutButtons) {
+        button.disabled = all ? arrangementLayers(layers, cell).length < 2 : !selected;
+      }
     }
 
     details.addEventListener("toggle", () => {
@@ -333,7 +361,7 @@
     rowActions.append(undo, remove);
     details.append(summary, list, addControls, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, addControls, picker, add, directions, scale, arrangement, undo, reset, remove, status, current};
+    figure.editorControls = {list, addControls, picker, add, directions, scale, arrangement, undo, reset, remove, status, current, limit, updateScope};
     paint();
   }
 

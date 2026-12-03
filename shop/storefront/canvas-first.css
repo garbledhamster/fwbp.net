@@ -43,7 +43,6 @@ body.canvas-first {
 #canvas-layer-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px; text-align: left; overflow-wrap: anywhere; }
 #canvas-layer-list button img { width: 54px; height: 48px; object-fit: contain; flex: none; padding: 4px; border: 1px solid #e3ded7; border-radius: 5px; background: white; }
 .canvas-first #canvas-layer-list button[aria-pressed="true"], .canvas-first #canvas-layer-list button[aria-selected="true"] { background: #ffe0ad; border: 2px solid #ac6300; padding: 4px; }
-.canvas-first #canvas-layer-list button[aria-pressed="true"]::after, .canvas-first #canvas-layer-list button[aria-selected="true"]::after { content: "✓"; margin-left: auto; font-weight: 900; }
 #canvas-add-art { width: 100%; padding: 8px; }
 .canvas-main { min-width: 0; padding: 16px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #canvas-sides { display: flex; width: min(100%, 284px); border: 1px solid var(--canvas-line); border-radius: 12px; overflow: hidden; }
@@ -71,7 +70,6 @@ body.canvas-first {
 .canvas-footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 10px 20px; background: var(--canvas-teal); color: white; }
 .canvas-first .canvas-footer #add { min-height: 48px; min-width: 230px; padding: 8px 18px; color: #142820; background: var(--canvas-amber); border-color: #af6b00; font-weight: 800; }
 .canvas-first .canvas-footer #add:hover { background: #ffd17b; }
-.canvas-first dialog { color: #f5faf7; }
 .canvas-first dialog button, .canvas-first dialog select { min-height: 44px; }
 @media (max-width: 700px) {
   .canvas-header { min-height: 56px; padding: 5px 10px; }
@@ -172,4 +170,86 @@ body.canvas-first {
 }
 @media (max-width: 360px) {
   .canvas-first .canvas-size-value { grid-column: 1 / -1; }
+}
+
+/* The grid is a guide over one print surface. Artwork stays above its guides. */
+body.canvas-first { color-scheme: light; }
+.canvas-first .guide-area[data-grid] { border-radius: 0; border-color: var(--grid-stroke,#334e49); }
+.canvas-first .guide-area[data-grid]:not([data-grid="1x1"]) { cursor: crosshair; }
+.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::before,
+.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::after {
+  content: ""; position: absolute; pointer-events: none;
+}
+.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::before {
+  inset: 0 0 auto; height: var(--grid-height);
+  background-image: linear-gradient(to right,var(--grid-stroke,#28474390) 1px,transparent 1px),
+                    linear-gradient(to bottom,var(--grid-stroke,#28474390) 1px,transparent 1px);
+  background-size: var(--cell-extent) 100%, 100% var(--grid-row);
+  border-bottom: 1px solid var(--grid-stroke,#28474390);
+  box-shadow: inset 0 0 0 1px #f7f3ed80;
+}
+.canvas-first .guide-scene[data-dark-shirt] { --grid-stroke: #e6f3eac4; }
+.canvas-first .guide-area[data-grid]:not([data-grid="1x1"])::after {
+  left: var(--cell-x); top: var(--cell-y); width: var(--cell-extent); height: var(--cell-extent);
+  border: 2px solid #a76216; box-shadow: inset 0 0 0 1px #fff1d7;
+}
+.canvas-first .guide-area[data-grid] .print { z-index: 1; }
+.canvas-first .guide-area[data-grid] .layer-selection { z-index: 2; }
+.canvas-first .guide-area[data-grid] .layer-grip { z-index: 3; }
+
+#canvas-front-settings { display: grid; gap: 8px; margin-top: 14px; min-width: 0; }
+#canvas-front-settings label { gap: 3px; font-size: .82rem; }
+.canvas-first #canvas-front-settings select { background: #fffdfa; color: var(--canvas-ink); border-color: #929c91; min-width: 0; }
+.canvas-first #canvas-layer-list button .layer-check { display: none; margin-left: auto; }
+.canvas-first #canvas-layer-list button[aria-pressed="true"] .layer-check { display: block; }
+#canvas-layer-items { min-width: 0; max-height: min(52vh, 420px); overflow: auto; padding: 4px; }
+.canvas-layer-actions { display: flex; align-items: stretch; gap: 5px; }
+.canvas-layer-actions #canvas-remove-slot:not(:empty) { display: flex; }
+.canvas-first #canvas-remove-slot button { min-width: 44px; min-height: 44px; color: #8c3121; }
+.canvas-first #canvas-remove-slot button:hover { background: #fff0e7; border-color: #a34f3a; }
+.canvas-first #canvas-remove-slot button:focus-visible { outline-offset: -3px; }
+
+.canvas-first dialog {
+  color-scheme: light;
+  --blackwater: #fffdfa; --tent: #fffdfa; --panel: #f7f3ed;
+  --foam: #102b29; --muted: #40534f; --rule: #929c91; --lamp: #ffca72;
+  background: var(--panel); color: var(--foam); gap: 0;
+}
+.canvas-first dialog::backdrop { background: #092324a8; }
+.canvas-first dialog label { min-width: 0; }
+.canvas-first dialog select, .canvas-first dialog button:not(.button) {
+  color: var(--foam); background: var(--tent); border: 1px solid var(--rule); border-radius: 6px;
+  padding: .45rem .6rem; max-width: 100%; min-width: 0;
+}
+.canvas-first dialog select { width: 100%; }
+.canvas-first dialog button[aria-pressed="true"], .canvas-first dialog button[aria-selected="true"] { background: var(--lamp); color: var(--foam); }
+.canvas-first dialog button:not(:disabled):hover, .canvas-first dialog select:hover { border-color: var(--canvas-teal); }
+.canvas-first dialog .design-options { box-shadow: 0 5px 14px #071a2238; }
+.canvas-first .decal-tile.light-decal { background: var(--canvas-teal); }
+.canvas-first .cart-receipt { background: #fffdfa; }
+.canvas-first .canvas-footer #notice { flex: 1; margin: 0; font-size: .85rem; }
+.canvas-first .canvas-align-caption { padding-top: 2px; }
+.canvas-first #canvas-controls .layer-arrange button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.canvas-first #canvas-controls .canvas-secondary-actions { justify-content: flex-start; }
+
+@media (max-width: 700px) {
+  #canvas-front-settings { grid-row: 4; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+  #canvas-front-settings label:only-child, #canvas-front-settings:has(label[hidden]) label:first-child { grid-column: 1 / -1; }
+  .canvas-first #canvas-front-settings select { padding-inline: 6px; font-size: .8rem; }
+  .canvas-first #canvas-layer-list { grid-row: 5; overflow: visible; }
+  #canvas-layer-items { overflow: auto; }
+  .canvas-layer-actions { grid-row: 5; grid-column: 2; }
+  .canvas-layer-limit { grid-row: 6; }
+  #canvas-tools { grid-row: 7; }
+  .canvas-first .canvas-footer { flex-wrap: wrap; gap: 4px; }
+  .canvas-first .canvas-footer #notice { color: #40534f; flex-basis: 100%; }
+  .canvas-first .canvas-footer #notice:empty { display: none; }
+  .canvas-first:has(#canvas-front-settings:not([hidden])) #placement-guide { width: min(100%, 250px); }
+  .canvas-first [data-placement="Front"] figcaption {
+    width: min(350px, calc(100vw - 20px)); margin-left: 50%; transform: translateX(-50%);
+  }
+}
+@media (forced-colors: active) {
+  .canvas-first .guide-area[data-grid]::before { forced-color-adjust: none; background-color: transparent; }
+  .canvas-first .guide-area[data-grid]::after { border-color: Highlight; }
 }

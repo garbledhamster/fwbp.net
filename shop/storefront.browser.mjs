@@ -16,6 +16,7 @@ try {
   for (const card of cards) {
     await page.goto(pathToFileURL(`${root}/index.html`).href);
     await page.getByRole('link', {name: card.name, exact: true}).click();
+    await page.locator('#canvas-sides [data-side=Back][aria-pressed=true]').waitFor();
     assert.equal((await page.locator('#back-choice').innerText()).trim(), card.name, `${card.name} opens selected on the back`);
   }
   for (const width of [1440, 768, 390, 320]) {

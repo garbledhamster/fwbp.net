@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Fishing with Bryan Shop</title>
   <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
   <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-  <script defer src="shop.js?v=tackle-counter-1"></script>
+  <script defer src="shop-icons.js?v=1"></script>
+  <script defer src="shop.js?v=front-grid-1"></script>
   <script defer src="storefront.js?v=1"></script>
 </head>
 <body class="storefront">
@@ -39,7 +40,7 @@
         <div class="shop-hero-copy">
           <h1 id="shop-heading">The Tackle Counter</h1>
           <p>Pick Bryan’s artwork and preview it on a tee, sweatshirt, mug, hat or sticker.</p>
-          <div class="shop-hero-actions"><a class="button" href="#merch">Choose a design <span aria-hidden="true">→</span></a><span class="ordering-status">Ordering is closed.</span></div>
+          <div class="shop-hero-actions"><a class="button" href="#merch">Choose a design <span data-shop-icon="arrow-right"></span></a><span class="ordering-status">Ordering is closed.</span></div>
         </div>
       </div>
     </section>
