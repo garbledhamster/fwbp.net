@@ -365,6 +365,33 @@ Joe liked the new artwork and asked for a realistic hole size. Use an eight-inch
 
 **Build checks.** Land the first Campaign perch through the normal game controls. Check the moving reveal on desktop, the reduced-motion pose at phone width, and the saved fish details and catch card that follow. Verify the same art in current and numbered Play. [Catch-reveal art #88](https://github.com/garbledhamster/fwbp.net/issues/88).
 
+## Practice uses the Campaign fight · December 3
+
+<!-- kal:section
+Open Practice, lower your jig and wait for the same hook cue you see in Campaign. The same Reel action shows whether you brought in line, held steady or lost ground. Use Practice to repeat the encounter before an outing. The separate sound lesson still teaches its own controls and says which exercise you are playing.
+-->
+
+Joe reported that Practice does not match the real game and asked for it and the remaining gameplay work to be implemented with delegated review and live verification. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024). [Catch-flow issue #38](https://github.com/garbledhamster/fwbp.net/issues/38) owns Practice parity and the eventual shared lesson.
+
+- **P1 · Same fight.** Practice uses the live Campaign hook and fight rules, feedback, visible buttons and inputs. Use the currently published Campaign fight as the reference. Keep a dedicated sound exercise available with accurate labels. The separate fight comparison still owns changes to the Campaign fight itself.
+- **P2 · Repeat without a Campaign cost.** Start Practice directly from the existing menu. Keep Practice catches, reset and retry separate from Campaign's day clock, hole budgets, wallet, goal XP and quest rewards. Preserve existing saves and make resulting Practice progress clear.
+- **P3 · Transfer check.** Follow a matched encounter from first jig to hook, Hold/Slip, Reel, landing and retry in the two modes. On a phone and desktop, the main action and feedback must transfer without switching to Loosen or manual Pull up. Exercise keyboard/touch, reduced motion, sound off, missed hooks, retry and existing save continuity. Keep the previous numbered v75 release available for recovery.
+
+## Next Campaign systems · December 3
+
+<!-- kal:section
+Return to the Campaign map on a new day. A visiting angler may be working a promising hole. Their card suggests another one worth trying. Once you drill a hole, follow an available lead, use any scouting tools you've earned, and decide to fish or move. Each piece can be tested on its own and then as one outing.
+-->
+
+Use the Builder guest-anglers proposal and the eleven-item Rival and Scouting proof addendum as source material. The lead owns integration and the Pages release. The first releasable batch is the Practice parity correction. Keep the later Campaign systems in a private candidate through rule, visual, save and ordinary Play checks. The existing numbered site builds are rollback references.
+
+| Slice | Initial route and acceptance | Integration dependency |
+| --- | --- | --- |
+| Visiting anglers | From a saved Campaign day, try a promising occupied hole with pointer and keyboard, read its card and choose an alternative. Reload and open a second tab. A change of day can change occupation. Existing drilled holes, eligible alternatives and attempt counts are protected. | Occupation/data rules and Campaign map can be developed separately. Production roster may use an original generic guest. Named creator likeness and dialogue depend on the first creator picks and approval. |
+| Daily leads and catch quests | Read a concise clue and a Daily Perch target, choose sensible water, land the target and earn one reward. Repeat after reload, failed write and day change. | Settle the first Campaign rules and reuse current profile/quest persistence. Independently check a first clue and the existing reward path. |
+| Fish finder and underwater camera | Buy earned gear, drill before inspection, see consistent live returns and fish in the two views, then fish the hole or move. Cover an empty hole, a three-fish hole and a guest-occupied hole. Verify persistence and no accidental attempt charge. | Item and scan rules can be checked from isolated hole fixtures. Artwork and controls get a visual pass before normal Campaign integration. |
+| Remaining catch flow | Compare the three private fights, follow a first Campaign setback, verify the matching Tutorial and complete saves and rollout. | Shared lesson uses the selected rules. Changed legacy discovery, durable departures and older-closed-day reward attribution have separate owner decisions. |
+
 ## Further Notes
 
 <!-- kal:section
