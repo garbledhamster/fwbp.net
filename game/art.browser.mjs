@@ -136,6 +136,9 @@ await withBrowser(async browser => {
     await closeDialog(tutorialPause, tutorialPause.getByRole('button', { name: 'Leave outing' }));
     await training.waitFor();
     await press(practice);
+    const fishPicker = page.getByRole('dialog', { name: 'Choose a fish' });
+    await capture(page, `${size}-practice-picker`);
+    await press(fishPicker.getByRole('button', { name: 'Yellow perch', exact: true }));
     await page.locator('.fishing-tray[data-mode="practice"] [data-exit]:enabled').waitFor();
     await capture(page, `${size}-practice-game`);
     await press(page.locator('[data-exit]'));

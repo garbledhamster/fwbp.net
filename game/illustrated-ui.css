@@ -667,3 +667,70 @@ body[data-reduced] .fishing-loader-jig span { animation: none; }
   .fishing-loader h2 { font-size: clamp(1.65rem, 5.4vw, 2.2rem); }
   .fishing-loader h2 br { display: none; }
 }
+
+/* The Practice board reuses the painted fish and the outing menu's plates. */
+[data-picker-page="practice"] { width: min(100%, 1040px); margin-inline: auto; }
+[data-picker-page="practice"] .fishing-menu-masthead > p:last-child {
+  margin: 0;
+  color: #e2eee8;
+  font: 600 clamp(1rem, 2.5vw, 1.2rem)/1.25 var(--sign-caption);
+}
+.fishing-practice-fish {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(7px, 1.5vw, 14px);
+}
+.fishing-outing-picker .fishing-practice-fish button {
+  --plate-rim: 16px;
+  display: grid;
+  grid-template-rows: clamp(48px, 13vh, 104px) auto;
+  place-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 6px 11px;
+  font-size: clamp(.87rem, 2.6vw, 1.32rem);
+  text-align: center;
+}
+.fishing-practice-fish svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  filter: drop-shadow(0 4px 4px #001a19b0);
+}
+.fishing-practice-gear-note { margin: 0 0 12px; }
+.fishing-practice-gear { display: grid; gap: 14px; }
+.fishing-practice-gear h3 { margin: 0 0 5px; }
+.fishing-practice-gear section > p { margin: 0; }
+dialog.fishing-pause .fishing-practice-gear .fishing-item-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+dialog.fishing-pause .fishing-practice-gear .fishing-item-grid [data-practice-gear] {
+  --item-art-size: 46px;
+  display: grid;
+  grid-template-columns: var(--item-art-size) minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: center;
+  min-height: 65px;
+  padding: 6px 9px;
+  text-align: left;
+}
+.fishing-practice-gear [data-practice-gear][aria-pressed="true"] small { color: var(--fishing-gold); }
+
+@media (max-width: 500px) {
+  .fishing-practice-fish { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fishing-outing-picker .fishing-practice-fish button { grid-template-rows: 52px auto; }
+  dialog.fishing-pause .fishing-practice-gear .fishing-item-grid [data-practice-gear] {
+    --item-art-size: 40px;
+    min-height: 59px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  [data-picker-page="practice"] { gap: 7px; }
+  .fishing-outing-picker .fishing-practice-fish button {
+    grid-template-rows: 39px auto;
+    gap: 4px;
+    padding-block: 7px;
+  }
+}

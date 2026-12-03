@@ -377,6 +377,19 @@ Joe reported that Practice does not match the real game and asked for it and the
 - **P2 · Repeat without a Campaign cost.** Start Practice directly from the existing menu. Keep Practice catches, reset and retry separate from Campaign's day clock, hole budgets, wallet, goal XP and quest rewards. Preserve existing saves and make resulting Practice progress clear.
 - **P3 · Transfer check.** Follow a matched encounter from first jig to hook, Hold/Slip, Reel, landing and retry in the two modes. On a phone and desktop, the main action and feedback must transfer without switching to Loosen or manual Pull up. Exercise keyboard/touch, reduced motion, sound off, missed hooks, retry and existing save continuity. Keep the previous numbered v75 release available for recovery.
 
+## Targeted Solo Practice · December 3
+
+<!-- kal:section
+Open Tutorial, choose Practice and select a painted fish. In the hole, change the lure while it is underwater and try the line, hooks and bait you already own. Land the fish or try again. Everything you do here stays in this practice session.
+-->
+
+Joe clarified that players should choose the fish they want to catch from Tutorial → Practice. His follow-up replaces the earlier Practice catch and skill credit. [Owner direction](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024) · [Implementation #94](https://github.com/garbledhamster/fwbp.net/issues/94).
+
+- **Fish picker.** Use the six existing painted fish and their real names. A fish button opens the practice hole with that species. Back and Escape return to Tutorial, and a Change fish control is available while practicing.
+- **Owned tackle.** Begin with the player's equipped line and hook, the basic lures and any bought bait. Let players change lures underwater between bites. Gear offers only their owned line, hook and bait choices. Gear changes stay in Practice.
+- **No progress credit.** Use Campaign's bite and reel behavior and the existing landing animation. No practice catch writes a collection record, points, XP, rewards or other progress. Repeat the selected species with the current practice rig. Preserve older saved catches and leave Campaign and the sound lesson available.
+- **Check.** Enter through Play and follow the picker, lure swap underwater, gear swap, hook, landing, retry and Change fish. Confirm the selected species and compare the full saved profile before and after. Check on a desktop with keyboard and a narrow phone with touch. The v78 archive is the rollback anchor.
+
 ## Next Campaign systems · December 3
 
 <!-- kal:section

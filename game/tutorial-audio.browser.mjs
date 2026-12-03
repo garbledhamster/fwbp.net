@@ -49,7 +49,7 @@ async function exercise(browser, { mobile = false, silent = false } = {}) {
   await button('Start Game').waitFor({ timeout: 25000 });
   await activate(button('Start Game'));
   await activate(page.locator('[data-open-tutorial]'));
-  assert.match(await page.locator('#practice-description').textContent(), /Set the hook.*tap Reel/i);
+  assert.match(await page.locator('#practice-description').textContent(), /Pick a fish.*try your own tackle.*don’t count toward progress/i);
   await activate(button('Learn the sounds'));
   const lesson = page.getByRole('dialog', { name: 'Learn the fishing sounds' });
   await lesson.waitFor();

@@ -131,6 +131,10 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     if (training) await press(picker.getByRole('button', { name: 'Tutorial', exact: true }), 'Enter');
     const menu = training ? page.getByRole('dialog', { name: 'Tutorial', exact: true }) : picker;
     await press(menu.getByRole('button', { name, exact: true }), 'Enter');
+    if (name === 'Practice') {
+      const fish = page.getByRole('dialog', { name: 'Choose a fish' });
+      await press(fish.getByRole('button', { name: spot ?? 'Yellow perch', exact: true }), 'Enter');
+    }
     if (name === 'Campaign') {
       const map = page.locator('.fishing-map');
       const permit = page.locator('.fishing-permit');

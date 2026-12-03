@@ -22,7 +22,7 @@ A species from Your Lake that is present in the hole's current roster.
 
 **Recognized species**
 
-A fish species the player has caught in Campaign or Practice and added to Your Lake. The player can recognize it at a Campaign hole they open in the future.
+A fish species in the player’s saved Your Lake collection. Campaign catches can add species. Older Practice catches remain in the collection, and new Solo Practice catches stay in their session. The player can recognize a saved species at a Campaign hole they open in the future.
 
 **Catch record**
 
