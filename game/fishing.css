@@ -2172,6 +2172,10 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 .fishing-map-guest-mark { color: #ffd271; }
 .fishing-guest-card { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .fishing-guest-card h2 { margin-top: 0; }
+.fishing-guest-heading { display: grid; grid-template-columns: 66px 1fr; align-items: center; gap: 12px; }
+.fishing-guest-heading img { width: 66px; height: 66px; object-fit: cover; border-radius: 50%; border: 2px solid #d6b474; }
+.fishing-guest-heading h2 { margin: 0; line-height: 1.02; }
+.fishing-guest-dialogue { color: #f8db9b; }
 .fishing-guest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .fishing-guest-actions button { flex: 1 1 150px; min-height: 44px; }
 .fishing-guest-actions [data-guest-try] { background: #f2bd63; color: #1d2025; border-color: #f2bd63; }

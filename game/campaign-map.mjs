@@ -89,7 +89,11 @@ confirm.innerHTML =
 const guestCard = document.createElement('dialog');
 guestCard.className = 'fishing-picker fishing-frame fishing-guest-card';
 guestCard.setAttribute('aria-labelledby', 'guest-card-title');
-guestCard.innerHTML = `<h2 id="guest-card-title">Visiting angler</h2>
+guestCard.innerHTML = `<header class="fishing-guest-heading">
+    <img src="./assets/fishing/visiting-angler.webp" width="320" height="320" alt="">
+    <h2 id="guest-card-title">Visiting angler</h2>
+  </header>
+  <p class="fishing-guest-dialogue" data-guest-dialogue></p>
   <p data-guest-message></p><p data-guest-alternative></p>
   <div class="fishing-guest-actions"><button type="button" data-guest-back>Back to map</button>
   <button type="button" data-guest-try>Try another spot</button></div>`;
@@ -220,6 +224,9 @@ function showGuest() {
   const cell = mapCells.find(c => c.id === context.day.guest?.cellId);
   if (!cell || context.day.opened.includes(cell.id)) return;
   const alternative = guestAlternative(context.day, context.hasAccess);
+  guestCard.querySelector('[data-guest-dialogue]').textContent = alternative
+    ? `“I’m set up here for today. You’ve got some room over at ${alternative.id}.”`
+    : '“I’m set up here for today. I’ll be off the ice by tonight.”';
   guestCard.querySelector('[data-guest-message]').textContent = `${cell.id} is occupied today.`;
   guestCard.querySelector('[data-guest-alternative]').textContent = alternative
     ? `${alternative.id} is available: ${alternative.depthFt} ft at the ${alternative.habitat.toLowerCase()}.`
