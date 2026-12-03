@@ -148,10 +148,9 @@ async function checkTutorial(browser, input) {
   await meter.waitFor();
   await reelToHole({ keyboard: true });
   const catchDialog = page.locator('.fishing-catch-popup[open]');
-  if (!await catchDialog.isVisible()) {
-    await page.locator('[data-landing-beat]').waitFor({ state: 'visible' });
-    await tick(1500);
-  }
+  const landing = page.locator('[data-landing-beat][open]');
+  await landing.or(catchDialog).first().waitFor();
+  if (await landing.isVisible()) await tick(1500);
   await catchDialog.waitFor();
   assert.match(await catchDialog.locator('[data-reward-goal]').textContent(), /goal complete.*pike/i);
   await press(catchDialog.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');

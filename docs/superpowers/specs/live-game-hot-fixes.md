@@ -3,6 +3,8 @@
 <!-- kal:overview
 Open the game on Bryan’s site and choose Start Game. The outing board should fill the screen. Bryan and the lake introduce the choices at the top, and short painted signs lead into the game below.
 
+On a slow connection the lake loading screen shows completed game assets before Start appears. The lettering carries through the return and settings buttons as well as the larger painted signs.
+
 This spec also follows the next two interactions Joe called out. Turning the auger should look like cutting into ice. When a saved fish earns coins, its reward should look ready to collect and clearly show when it has been paid. Once the line drops, the painted ice opening, weed beds and rocky reef should put the player in the same Mille Lacs shown in the design proof. Follow a yellow perch into the catch card and My Lake to see its matching full illustration. At the title screen Bryan should already look like he’s out fishing. The lake and its fishing areas need their own recognizable artwork. At Choose an outing, the angler pulls his sled toward the tent on Mille Lacs. Campaign opens from a painted lake map. The active game fills the available device screen from the title through fishing. Four painted scenes show what opens behind each sign. The brass corner studs should stay round as the signs change size.
 -->
 
@@ -326,6 +328,16 @@ Joe replied “I like it” and asked to build the Roundtable’s feedback-first
 **Roundtable.** Reused independent Ask Schell, Input and Audiovisual Feedback, and Builder Debt & Fact-Checking seats with the non-voting Ask de Bono facilitator. Deep Thinking considered state-driven one-shots and bounded pose changes, a continuous motor and particle loop, and prerecorded sounds or a new pressure mechanic. The approved state-driven approach reuses the native dialog, portrait/landscape layouts and existing Game sound. The other approaches would add audio lifecycle, asset or timing complexity. Schell flagged the previous short payoff and the need for persistent contact on hold. Feedback flagged stale unlock and one-shot interruptions. Debt flagged counting a canceled press, midpoint audio duplication and foreground timing. Their independent notes and closing votes inform B1–B3.
 
 **v68 release.** [Game 1.0 v68](https://fwbp.net/v68/play/) went live at `828686834a4786ba43525d55c7fea98291e32602`. The public Chromium route passed repeat chip bursts, canceled input, early audio stop, the visible 420 ms payoff, both phone orientations, Game sound off, reduced motion, assistance, saved credit and reload. An iPhone-sized WebKit run with Web Audio unavailable reached fishing in 3.36 seconds. 81 rule tests and the tutorial sound regression passed. Root and numbered runtime and CSS matched. The matched human playtest remains open. [Pages deployment](https://github.com/garbledhamster/fwbp.net/actions/runs/46802460235).
+
+## Game loading and lettering · December 3
+
+<!-- kal:section
+Tap Play. Bryan shows three short tips while the game refreshes its artwork, lettering and runtime. You see each tip for just over three seconds, enough time to read it before the next one. If something fails, try again or go back to Bryan’s site. The return and settings buttons should look like they belong on the same outing board as Campaign and Tutorial.
+-->
+
+Joe asked for a proper game loading screen and called out the regular font on “Back to the site.” He asked for loading on every entry, about ten seconds each time, and three one-line tips with Bryan’s avatar, each given 3.25 seconds. [Owner feedback](codex://threads/01a23894-c1be-73a2-a63f-159e8fe89024). The loading screen uses the existing Mille Lacs art, displays completed game assets, and refreshes the game files on every entry. The browser fetches the current build and refreshes the game file cache while retaining the player’s settings and saves. After 9.75 seconds the title opens when the runtime, fonts, map, scenery, fish, tackle and interface artwork are ready. If files take longer, the final tip stays visible. YouTube loads when a player opens a video. Failed loads offer Retry and a return to the site. [Loading #85](https://github.com/garbledhamster/fwbp.net/issues/85).
+
+Use Carter One for game controls on the painted surfaces, and keep Barlow Condensed for supporting labels. Verify font delivery and that the full labels fit at 320 px, in landscape and on desktop. Check that the loading screen keeps Start out of reach until the assets finish, that retry still works after a failed image, and that the homepage, ice-hole entry and numbered Play link open the same game. [Lettering #84](https://github.com/garbledhamster/fwbp.net/issues/84).
 
 ## Further Notes
 

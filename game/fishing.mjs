@@ -11,6 +11,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=catch-flow';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
+import { prepareGame } from './game-loading.mjs';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
@@ -2464,25 +2465,24 @@ async function enter(event) {
   launch.focus({ preventScroll: true });
   const fromIce = launch.hasAttribute('data-enter-through-ice');
   titleScreen.toggleAttribute('data-from-ice', fromIce);
-  if (!fromIce || reduceFishingMotion.matches || document.body.hasAttribute('data-reduced')) {
-    titleScreen.showModal();
-    return;
-  }
-
-  const surface = launch.closest('.surface');
-  const art = surface.querySelector('.tent-art');
   openingTitle = true;
-  surface.setAttribute('data-game-descent', '');
-  const descent = art.animate(
-    [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(4)', opacity: .23 }],
-    { duration: 590, easing: 'cubic-bezier(.48, .03, .78, .32)', fill: 'forwards' }
-  );
   try {
-    await descent.finished;
-    titleScreen.showModal();
+    if (fromIce && !reduceFishingMotion.matches && !document.body.hasAttribute('data-reduced')) {
+      const surface = launch.closest('.surface');
+      const art = surface.querySelector('.tent-art');
+      surface.setAttribute('data-game-descent', '');
+      const descent = art.animate(
+        [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(4)', opacity: .23 }],
+        { duration: 590, easing: 'cubic-bezier(.48, .03, .78, .32)', fill: 'forwards' }
+      );
+      try { await descent.finished; } finally {
+        surface.removeAttribute('data-game-descent');
+        descent.cancel();
+      }
+    }
+    if (await prepareGame()) titleScreen.showModal();
+    else launch.focus({ preventScroll: true });
   } finally {
-    surface.removeAttribute('data-game-descent');
-    descent.cancel();
     openingTitle = false;
   }
 }
@@ -3988,7 +3988,7 @@ catchPopup.addEventListener('click', event => {
   }
 });
 
-if (directGameLaunch) {
+if (directGameLaunch && !document.querySelector('.fishing-loader[data-dismissed]')) {
   document.title = 'Ice Fishing with Bryan';
   document.querySelector('.mast-game').click();
 }

@@ -161,6 +161,11 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   }
 
   async function startGame() {
+    const loader = page.locator('.fishing-loader[open]');
+    if (await loader.count()) {
+      await loader.locator('progress[value]').waitFor();
+      await page.clock.fastForward(9750);
+    }
     const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
     await press(title.getByRole('button', { name: 'Start Game' }), 'Enter');
   }

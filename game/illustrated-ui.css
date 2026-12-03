@@ -18,6 +18,8 @@
   --plate-hover: url('../assets/fishing/ui/plate-hover.webp');
   --plate-held: url('../assets/fishing/ui/plate-held.webp');
   --fishing-gold: #ffd18a;
+  --sign-lettering: "Carter One", Georgia, serif;
+  --sign-caption: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 
 dialog:is(.fishing-picker, .fishing-frame) {
@@ -40,6 +42,9 @@ dialog:is(.fishing-picker, .fishing-frame) button:not([data-map-cell], [data-vid
   background: transparent;
   color: #fff0ce;
   min-height: 44px;
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+  line-height: 1.15;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -203,10 +208,6 @@ dialog.fishing-outing-picker button.fishing-outing-card:not([data-map-cell], [da
   .fishing-outing-cover { padding: 5px 3.5vw; }
 }
 /* Painted captions from the shop, backed by the original brass-edged plates. */
-.fishing-outing-picker, .fishing-title {
-  --sign-lettering: "Carter One", Georgia, serif;
-  --sign-caption: "Barlow Condensed", "Arial Narrow", sans-serif;
-}
 dialog.fishing-title h2,
 .fishing-outing-picker .fishing-outing-cover h2 {
   font-family: var(--sign-lettering);
@@ -519,3 +520,97 @@ dialog.fishing-frame button:is([data-collect-fish], [data-collect-quest], [data-
   background: #ffe5a4;
   color: #172c24;
 }
+
+.fishing-tray button {
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+}
+
+dialog.fishing-loader[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  border-image: none;
+  background: linear-gradient(0deg, #071e20ec 5%, #071e20ba 50%, #071e2045),
+    #0a2424 url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
+  text-align: center;
+}
+
+dialog.fishing-loader::backdrop { background: #0a2424; }
+.fishing-loader > div { width: min(100%, 28rem); padding: clamp(12px, 3vmin, 26px); }
+.fishing-loader h2 {
+  margin: 0 0 .4em;
+  font: 400 clamp(2.05rem, min(8vw, 13dvh), 4.65rem)/1.03 var(--sign-lettering);
+  text-shadow: 0 3px 12px #081d1b;
+}
+.fishing-loader [data-load-message] {
+  margin: 0 0 .45em;
+  font: 600 clamp(1.15rem, 3.8vmin, 1.5rem)/1.2 var(--sign-caption);
+}
+.fishing-loader-progress:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: .6rem;
+  margin-bottom: .75rem;
+  font: 600 1.05rem/1 var(--sign-caption);
+  font-variant-numeric: tabular-nums;
+  color: #ffe2a5;
+  text-align: end;
+}
+.fishing-loader progress {
+  width: 100%;
+  height: .65rem;
+  accent-color: var(--fishing-gold);
+  appearance: none;
+  border: 1px solid #bea575;
+  border-radius: 3px;
+  background: #0a2424;
+  overflow: hidden;
+}
+.fishing-loader progress::-webkit-progress-bar { background: #0a2424; }
+.fishing-loader progress::-webkit-progress-value { background: #ffd18a; }
+.fishing-loader progress::-moz-progress-bar { background: #ffd18a; }
+.fishing-loader-guide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto .75rem;
+  min-height: 48px;
+  font: 600 clamp(.95rem, 3.65vmin, 1.22rem)/1.15 var(--sign-caption);
+}
+.fishing-loader-guide img {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #c8a773;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  background: #0a2424;
+  flex: 0 0 auto;
+}
+.fishing-loader-guide p { margin: 0; text-align: start; }
+.fishing-loader-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.fishing-loader-actions a:not([hidden]), .fishing-loader-actions button:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  padding: .4em .85em;
+  min-height: 44px;
+  font: 400 1rem/1.2 var(--sign-lettering);
+  color: #fff0ce;
+  border-image: var(--plate-rest) 75 80 fill / 12px stretch;
+  text-decoration: none;
+}
+.fishing-loader-actions :is(a, button):is(:hover, :focus-visible) {
+  border-image-source: var(--plate-hover);
+}
+.fishing-loader-actions :is(a, button):focus-visible { outline: 2px solid var(--fishing-gold); }

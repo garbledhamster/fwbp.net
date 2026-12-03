@@ -25,12 +25,10 @@
   <script type="module" src="./brands.js?v=painted-fish"></script>
   <script type="module" src="./site.js?v=camera-clips"></script>
   <link rel="stylesheet" href="./game/fishing.css?v=catch-flow">
-  <link rel="preload" href="./assets/fishing/ui/plate-hover.webp" as="image">
-  <link rel="preload" href="./assets/fishing/ui/plate-held.webp" as="image">
-  <link rel="stylesheet" href="./game/illustrated-ui.css?v=sled-hero">
+  <link rel="stylesheet" href="./game/illustrated-ui.css?v=game-loading">
   <link rel="stylesheet" href="./game/responsive-stage.css?v=catch-flow">
   <link rel="stylesheet" href="./game/drilling.css?v=bite">
-  <script type="module" src="./game/fishing.mjs?v=landing-expiry"></script>
+  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=game-loading"></script>
   <script type="module" src="./assets/live-counters.mjs"></script>
   <script type="module" src="./assets/analytics.mjs"></script>
   <script type="application/ld+json">
@@ -45,6 +43,41 @@
   <title>Fishing with Bryan Prokuski</title>
 </head>
 <body>
+  <dialog class="fishing-loader fishing-frame" aria-labelledby="fishing-load-title">
+    <div>
+      <h2 id="fishing-load-title">Ice Fishing<br>with Bryan</h2>
+      <p data-load-message role="status">Loading game…</p>
+      <div class="fishing-loader-progress">
+        <progress aria-label="Game assets loaded"></progress>
+        <span data-load-percent aria-hidden="true"></span>
+      </div>
+      <div class="fishing-loader-guide">
+        <img src="./assets/branding/bryan-front-facing.webp" alt="Bryan" width="48" height="48" loading="lazy">
+        <p data-load-tip aria-live="polite">Try a new depth if it’s quiet.</p>
+      </div>
+      <div class="fishing-loader-actions">
+        <button type="button" data-load-retry hidden>Retry</button>
+        <a data-load-reload href="?play=1" hidden>Reload game</a>
+        <a data-load-back href="./" autofocus>Back to the site</a>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    {
+      const loader = document.querySelector('.fishing-loader');
+      const direct = new URLSearchParams(location.search).get('play') === '1' ||
+        navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      if (direct) loader.showModal();
+      loader.addEventListener('cancel', () => {
+        if (!loader.hasAttribute('data-wired')) loader.setAttribute('data-dismissed', '');
+      });
+      document.querySelector('#fishing-runtime').addEventListener('error', () => {
+        loader.querySelector('[data-load-message]').textContent = 'The game couldn’t load.';
+        loader.querySelector('.fishing-loader-progress').hidden = true;
+        loader.querySelector('[data-load-reload]').hidden = false;
+      });
+    }
+  </script>
   <a class="skip" href="#main">Skip to content</a>
   <form id="launch-fishing" action="./" method="get" hidden><input type="hidden" name="play" value="1"></form>
   <header class="mast">
