@@ -18,7 +18,7 @@ import { prepareGame } from './game-loading.mjs?v=landing-ice';
 const landingRecovery = recoverPendingLandings().then(() => true, () => false);
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
-const anglerOuting = () => mode === 'campaign' && !audioTutorial();
+const anglerOuting = () => (mode === 'campaign' && !audioTutorial()) || mode === 'practice';
 // Keep the previous Campaign controls available while trying the bait-only tray.
 const launchParams = new URLSearchParams(location.search);
 const restoreCampaignLiveButtons = launchParams.get('campaign-live-buttons') === '1';
@@ -174,7 +174,7 @@ picker.innerHTML = `
         <div class="fishing-practice-art" aria-hidden="true">${illustratedFish('perch', 'sprite')}</div>
         <div class="fishing-practice-copy">
           <h3 id="fishing-practice-title">Fish on your own</h3>
-          <p id="practice-description">Fish with starter tackle. Loosen when the line is tight, then Pull up at the hole. Land two fish to unlock an outing skill.</p>
+          <p id="practice-description">Fish with starter tackle. Set the hook, then tap Reel to bring in the fish. Land two fish to choose a practice skill.</p>
         </div>
         <button type="button" data-mode="practice" aria-describedby="practice-description">Practice <span aria-hidden="true">→</span></button>
       </section>
@@ -327,7 +327,7 @@ tray.innerHTML = `
       <p>Choose a skill before the next fish or you’ll lose this point.</p>
       <div class="fishing-row">
         ${Object.entries(practiceSkills).map(([id, description]) =>
-          `<button type="button" data-skill="${id}"><span>${icon(id)} ${skills[id]}</span><small>${description}</small></button>`).join('')}
+          `<button type="button" data-skill="${id}"><span>${icon(id)} ${id === 'control' ? 'Hook timing' : 'Reel rhythm'}</span><small>${description}</small></button>`).join('')}
       </div>
     </div>
     <div class="fishing-catch-actions" hidden><button type="button" data-catch-lake>${icon('your-lake')}<span>My Lake</span></button><div data-catch-video></div></div>
@@ -588,6 +588,7 @@ const shortLandscape = window.matchMedia('(min-width: 480px) and (max-height: 42
 const scrollKeys = { ArrowUp: -1, ArrowDown: 1, PageUp: -1, PageDown: 1, Home: -1, End: 1 };
 
 const usesLinePhysics = () => mode === 'campaign' || mode === 'practice';
+const usesTapFight = () => anglerOuting() || mode === 'practice';
 const expiredCampaignCatch = () => mode === 'campaign' && !tutorial && state?.stage === 'landed'
   && !catchSaveFailed && outingTime.dateNow() >= run.expires;
 
@@ -1372,7 +1373,7 @@ function searchRig(water, hole, start = iceHole(hole)) {
   const bounce = elapsed < 1 ? anglerOuting()
     ? (reducedMotion() ? 12 : 23) * Math.sin(Math.PI * elapsed ** .56)
     : 12 * Math.sin(Math.PI * elapsed) : 0;
-  if (mode === 'campaign') {
+  if (anglerOuting() || mode === 'campaign') {
     const iceDepth = start.y - water.top;
     depthPosition ??= anglerOuting() ? minimumHookDepth : Math.max(minimumHookDepth, cameraCenter().y - iceDepth);
     return { x: start.x - water.left, y: iceDepth + Math.max(7, depthPosition - bounce) };
@@ -1460,7 +1461,7 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
   const x0 = start.x - water.left;
   const y0 = start.y - water.top;
   const { x, y } = eye ? { x: eye.x - water.left, y: eye.y - water.top } : search ?? searchRig(water, hole, start);
-  if (mode === 'campaign') {
+  if (anglerOuting() || mode === 'campaign') {
     if (eye) depthPosition = Math.max(minimumHookDepth, y - y0);
     const center = cameraCenter();
     const lead = state.stage === 'seek' && !anglerOuting() ? cameraLag : 0;
@@ -1490,7 +1491,7 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
   lineRig.setAttribute('transform', `translate(${x} ${y})`);
   paintLineCue(cue);
   positionLineGestureMarker(water, x, y);
-  const showHint = mode !== 'campaign' && fight && !fight.pullUp && eye.y >= 25 && eye.y < tray.getBoundingClientRect().top;
+  const showHint = !usesTapFight() && mode !== 'campaign' && fight && !fight.pullUp && eye.y >= 25 && eye.y < tray.getBoundingClientRect().top;
   lineCallout.toggleAttribute('hidden', !showHint);
   if (showHint) {
     lineCallout.setAttribute('transform', `translate(${x} ${y})`);
@@ -1504,14 +1505,14 @@ function positionFishingLine(search, water = lake.getBoundingClientRect()) {
   const stage = state?.stage;
   const attached = usesLinePhysics() && target && ['bite', 'fight', 'landed'].includes(stage);
   const fight = attached && state.fight;
-  const cue = anglerOuting() && stage === 'fight' ? {} : campaignLineCue();
+  const cue = usesTapFight() && stage === 'fight' ? {} : campaignLineCue();
   let eye, curve = 0;
   if (attached) {
     const hole = iceHole();
     const scene = target.parentElement.getBoundingClientRect();
     const fish = target.getBoundingClientRect();
     let [mouthX, mouthY] = mouthOffset(state.fish.id, target.hasAttribute('data-facing-right'));
-    if (anglerOuting() && fight) {
+    if (usesTapFight() && fight) {
       const facing = fight.facing ?? (fight.x < 0 ? 1 : -1);
       target.style.setProperty('--fight-facing', facing);
       mouthX = .5 + (fishMouths[state.fish.id][0] - .5) * facing;
@@ -1534,7 +1535,7 @@ function positionFishingLine(search, water = lake.getBoundingClientRect()) {
     const x = campaignBiteAnchor ? lineX + (water.left + water.width * campaignBiteAnchor.x - hole.x + drift) * closing : lineX;
     const y = stage === 'landed'
       ? Math.max(hole.y + 12, water.top + fish.height * mouthY + 8)
-      : hole.y + (biteY - hole.y) * depth + pullY * 16 - (anglerOuting() ? 0 : cue.offset ?? 0);
+      : hole.y + (biteY - hole.y) * depth + pullY * 16 - (usesTapFight() ? 0 : cue.offset ?? 0);
     target.style.setProperty('--bite-x', `${x - scene.left + fish.width * (.5 - mouthX)}px`);
     target.style.setProperty('--bite-y', `${y - scene.top + fish.height * (.5 - mouthY)}px`);
     if (fight) target.classList.add('is-hooked');
@@ -1562,7 +1563,7 @@ function fightCue(fight) {
   if (tutorial && !audioTutorial()) return coarsePointer.matches
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
-  if (anglerOuting()) {
+  if (usesTapFight()) {
     if (canHoldReel()) return coarsePointer.matches ? 'Hold to reel.' : 'Hold the mouse or R to reel.';
     return coarsePointer.matches ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
   }
@@ -1581,7 +1582,7 @@ function setAction(actionIcon, label) {
 }
 
 function renderLineLoad() {
-  const anglerFight = anglerOuting() && state?.fight;
+  const anglerFight = usesTapFight() && state?.fight;
   anglerMeter.hidden = !anglerFight;
   if (anglerFight) {
     const { feedback, lineMotion, lastTap, remaining } = anglerFight;
@@ -1613,7 +1614,7 @@ function animateLineFight() {
   if (advanced) {
     state = publicRun(run);
     if (!state.fight) {
-      if (anglerOuting() && state.stage === 'landed') {
+      if (usesTapFight() && state.stage === 'landed') {
         if (tutorial) {
           finishTutorialLanding();
           render();
@@ -1635,7 +1636,7 @@ function animateLineFight() {
     }
     renderLineLoad();
     setStatus(fightCue(fight));
-    setAction(fight.pullUp ? 'lift' : 'reel', fight.pullUp ? 'Pull up' : 'Reel');
+    setAction(usesTapFight() ? 'reel' : fight.pullUp ? 'lift' : 'reel', usesTapFight() ? 'Reel' : fight.pullUp ? 'Pull up' : 'Reel');
     action.classList.toggle('fishing-action-quiet', fight.tight);
     loosen.classList.toggle('fishing-recommended', fight.tight);
   }
@@ -1827,7 +1828,7 @@ function resetDepth() {
   stopDepthMotion();
   depthPosition = reelMotion = lineKick = undefined;
   cameraLag = 0;
-  if (mode !== 'campaign') window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!anglerOuting() && mode !== 'campaign') window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function rigSubmerged() {
@@ -1884,7 +1885,7 @@ function nudgeDepth(delta) {
 }
 
 function retractAtHole() {
-  if (mode === 'campaign' || tray.hidden || outingTime.suspended || !usesLinePhysics() || state?.stage !== 'seek' || window.scrollY > 2
+  if (anglerOuting() || mode === 'campaign' || tray.hidden || outingTime.suspended || !usesLinePhysics() || state?.stage !== 'seek' || window.scrollY > 2
     || retractAt !== undefined) return;
   outingTime.cancel(retractTimer);
   retractTimer = outingTime.timeout(() => {
@@ -1983,7 +1984,7 @@ function showPracticeBite(elapsed) {
   const wait = elapsed < state.window.from;
   const passed = elapsed > state.window.until;
   const campaign = mode === 'campaign';
-  if (anglerOuting()) {
+  if (usesTapFight()) {
     setAction('reel', wait ? 'Wait' : 'Set hook');
     if (tutorial) {
       const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
@@ -2034,13 +2035,13 @@ function animateBite() {
     render();
     return;
   }
-  if (anglerOuting() && advanceCampaignBite(run, outingTime.dateNow(), { depthPx: anglerDepth() })) {
+  if (usesTapFight() && advanceCampaignBite(run, outingTime.dateNow(), { depthPx: anglerDepth() })) {
     const next = publicRun(run);
     if (next.stage === 'seek' && elapsed > state.window.until) hookWindowMissed = true;
     if (next.stage !== 'bite') {
       state = next;
       clearBite();
-      if (state.stage === 'seek') releaseCampaignSwimmer();
+      if (state.stage === 'seek' && state.hole) releaseCampaignSwimmer();
       if (state.stage === 'fight') {
         if (run.campaign?.assists?.instant) void perform('reel');
         else fightFrame = outingTime.frame(animateLineFight);
@@ -2057,7 +2058,7 @@ function animateBite() {
   const checkNextFrame = Number.isFinite(state.window.until)
     ? elapsed < state.window.until || (!token && elapsed === state.window.until)
     : elapsed < state.window.from;
-  if (anglerOuting() || checkNextFrame) {
+  if (usesTapFight() || checkNextFrame) {
     frame = outingTime.frame(animateBite);
   }
 }
@@ -2188,7 +2189,7 @@ function quietHole() {
 }
 
 function lastFishAtHole() {
-  return Boolean(state?.hole && state.candidates.length === 1 && state.index + 1 < state.count);
+  return Boolean(mode === 'campaign' && state?.hole && state.candidates.length === 1 && state.index + 1 < state.count);
 }
 
 function renderHoleReport() {
@@ -2209,7 +2210,7 @@ function render() {
   renderSavedCatch();
   renderHoleReport();
   const campaign = mode === 'campaign';
-  const baitOnly = campaign && !tutorial && !restoreCampaignLiveButtons;
+  const baitOnly = anglerOuting() && !tutorial && !restoreCampaignLiveButtons && !(mode === 'practice' && quietHole());
   const linePhysics = usesLinePhysics();
   const modeName = { campaign: 'Campaign', practice: 'Practice', ranked: 'Ranked' }[mode];
   const areaName = state?.hole ? ` · ${state.hole.id} · ${state.hole.depthFt} ft · ${state.hole.habitat}` : state?.area ? ` · ${state.area}` : '';
@@ -2228,8 +2229,8 @@ function render() {
   waterName.textContent = tutorial ? 'Bryan’s practice hole' : state ? `${state.lake}${areaName}` : 'Fishing beneath the ice';
   gearButton.hidden = !linePhysics || tutorial;
   gearButton.disabled = busy || !state || catchSaveFailed || !profile;
-  skillStats.hidden = !anglerOuting() || !profile;
-  devBadge.hidden = !anglerOuting() || !profile?.cheats?.enabled;
+  skillStats.hidden = mode !== 'campaign' || !anglerOuting() || !profile;
+  devBadge.hidden = mode !== 'campaign' || !anglerOuting() || !profile?.cheats?.enabled;
   const ranks = run?.campaign?.anglerRanks;
   if (ranks) for (const rank of skillRanks) rank.textContent = ranks[rank.dataset.rank];
   scoreProgress.hidden = !state;
@@ -2263,7 +2264,7 @@ function render() {
     if (campaign && campaignMilestoneNotice) cue += '. Lake Regular! Two Campaign catches saved.';
     if (state.practice?.xp === practiceLevelXp) {
       if (state.skillPoints) cue += '. Level 2! Choose a skill.';
-      else cue += `. ${state.skills.control ? skills.control : skills.lift} selected.`;
+      else cue += `. ${state.skills.control ? 'Hook timing' : 'Reel rhythm'} selected.`;
     }
     if (linePhysics) {
       detail = cue;
@@ -2305,7 +2306,7 @@ function render() {
   if (spokenLine.hidden) spokenLine.textContent = '';
   reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
-    seek: quietHole() ? ['next', 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? (!tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure') : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
+    seek: quietHole() ? ['next', mode === 'practice' ? 'Fish again' : 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? (mode === 'campaign' && !tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure') : 'Jig'], bite: ['reel', usesTapFight() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: !usesTapFight() && pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', expiredCampaignCatch() ? 'Day Recap' : lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
@@ -2323,9 +2324,9 @@ function render() {
     bobber.dataset.lure = lure;
     bobber.innerHTML = icon(lure);
   }
-  pressure.hidden = anglerOuting() || !(state?.fight || state?.snap) || failed;
-  loosen.hidden = anglerOuting() || baitOnly || (!linePhysics && pressure.hidden);
-  loosen.disabled = anglerOuting() || busy || !state?.fight;
+  pressure.hidden = usesTapFight() || !(state?.fight || state?.snap) || failed;
+  loosen.hidden = usesTapFight() || baitOnly || (!linePhysics && pressure.hidden);
+  loosen.disabled = usesTapFight() || busy || !state?.fight;
   if (linePhysics) {
     renderLineLoad();
   } else if (state?.fight) {
@@ -2403,7 +2404,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   tutorial = selectedMode === 'tutorial';
   tutorialAudioMode = tutorial ? (previewLesson ?? (audioPreview ? 'untimed' : undefined)) : undefined;
   mode = tutorial ? 'campaign' : selectedMode;
-  document.body.toggleAttribute('data-campaign-camera', mode === 'campaign');
+  document.body.toggleAttribute('data-campaign-camera', anglerOuting() || mode === 'campaign');
   document.body.toggleAttribute('data-campaign-angler', anglerOuting());
   campaignScene?.destroy();
   campaignScene = undefined;
@@ -2456,11 +2457,11 @@ async function begin(selectedMode = mode, hole, savedProfile) {
     const now = outingTime.dateNow();
     run = tutorial ? startTutorial(now, tutorialAudioMode) : start(now, () => Math.random(), undefined, {
       practice: mode === 'practice',
-      campaign: mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
+      campaign: mode === 'practice' ? { hole: { id: 'practice', area: starterArea, depthFt: 10, habitat: 'Weed edge' }, anglerRanks: { line: 0, rhythm: 0, hook: 0 } } : mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs,
         assists: equipment.cheats?.enabled ? { ...equipment.cheats } : undefined } : undefined,
     });
-    if (anglerOuting() && !tutorial) {
+    if (mode === 'campaign' && anglerOuting() && !tutorial) {
       run.index = Math.min(6, profile.day.attempts?.length ?? 0);
       if (run.index === 6) { run.stage = 'done'; run.cue = 'Outing complete.'; }
     }
@@ -2472,7 +2473,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   placeFish();
   render();
   syncCountdown(serverNow);
-  if (mode === 'campaign' && !openingSoundLesson) { void tutorialAudio.unlock(); if (audioTutorial()) resumeTutorialAudio(); }
+  if ((mode === 'campaign' || mode === 'practice') && !openingSoundLesson) { void tutorialAudio.unlock(); if (audioTutorial()) resumeTutorialAudio(); }
   if (!token && (tutorial || (fromAction && document.activeElement === document.body))) action.focus({ preventScroll: true });
 }
 
@@ -2669,7 +2670,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     if (scrollKeys[event.key] < 0) retractAtHole();
     const delta = step * scrollKeys[event.key];
-    if (mode === 'campaign') nudgeDepth(delta);
+    if (anglerOuting() || mode === 'campaign') nudgeDepth(delta);
     else window.scrollBy({ top: delta, behavior: 'instant' });
     updateSearch();
   }
@@ -2714,7 +2715,7 @@ function workLine(phase, direction, effort) {
 }
 
 window.addEventListener('wheel', event => {
-  if (mode !== 'campaign' || tray.hidden || event.defaultPrevented) return;
+  if ((!anglerOuting() && mode !== 'campaign') || tray.hidden || event.defaultPrevented) return;
   const phase = campaignInputPhase(event.target);
   const deltaMode = event.deltaMode;
   const scale = deltaMode === 1 ? wheelLinePx : deltaMode === 2 ? innerHeight : 1;
@@ -2809,7 +2810,7 @@ window.addEventListener('touchend', event => {
 window.addEventListener('touchcancel', () => { lineTouch = lurePress = undefined; }, { capture: true });
 
 campaignViewport.addEventListener('pointerdown', event => {
-  if (!anglerOuting() || gameBlocked()) return;
+  if ((!anglerOuting() && !(mode === 'practice' && ['bite', 'fight'].includes(state?.stage))) || gameBlocked()) return;
   if (!event.isPrimary) {
     if (event.pointerType === 'touch') campaignPointer = undefined;
     return;
@@ -2863,15 +2864,15 @@ for (const eventName of ['pointercancel', 'lostpointercapture']) {
 }
 
 window.addEventListener('wheel', event => {
-  if (mode === 'campaign' || event.defaultPrevented || outingTime.suspended || dialogOpen()) return;
+  if (anglerOuting() || mode === 'campaign' || event.defaultPrevented || outingTime.suspended || dialogOpen()) return;
   if (event.deltaY < 0 && !event.target.closest('.fishing-tray')) retractAtHole();
 }, { passive: false });
 campaignViewport.addEventListener('touchstart', event => {
-  if (mode === 'campaign' || outingTime.suspended || dialogOpen()) return;
+  if (anglerOuting() || mode === 'campaign' || outingTime.suspended || dialogOpen()) return;
   lastTouchY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
 }, { passive: true });
 campaignViewport.addEventListener('touchmove', event => {
-  if (mode === 'campaign' || event.defaultPrevented || outingTime.suspended || dialogOpen()) {
+  if (anglerOuting() || mode === 'campaign' || event.defaultPrevented || outingTime.suspended || dialogOpen()) {
     lastTouchY = undefined;
     return;
   }
@@ -3022,12 +3023,12 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
     campaignMilestoneNotice = false;
     settledCatch = undefined;
     if (anglerOuting() && run?.campaign) {
-      run.campaign.anglerRanks = anglerSkillRanks(profile);
+      if (mode === 'campaign') run.campaign.anglerRanks = anglerSkillRanks(profile);
       resetDepth();
     }
   }
   const prior = state;
-  if (anglerOuting() && move === 'reel' && state.stage === 'bite') {
+  if (usesTapFight() && move === 'reel' && state.stage === 'bite') {
     const elapsed = outingTime.dateNow() - biteAt;
     if (elapsed > state.window.until) hookWindowMissed = true;
     if (elapsed < state.window.from) earlyHookFeedback = elapsed >= state.window.from - state.window.buffer
@@ -3058,7 +3059,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
   let serverNow;
   try {
     let result;
-    if (!token && anglerOuting() && !tutorial && move === 'jig' && !run.committed) {
+    if (!token && mode === 'campaign' && anglerOuting() && !tutorial && move === 'jig' && !run.committed) {
       // Apply to a copy first: rejected input never consumes a receipt.
       const random = run.campaignReelRandom;
       delete run.campaignReelRandom;
@@ -3079,7 +3080,7 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
     } else {
       result = token
         ? await api(move, { ...input, version: state.version })
-        : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: anglerOuting() ? anglerDepth() : undefined }) };
+        : { state: apply(run, { action: move, ...input }, appliedAt, { campaignElapsedMs: outingElapsed(), reelEffort, depthPx: usesTapFight() ? anglerDepth() : undefined }) };
     }
     if (current !== generation) return;
     ({ state, serverNow } = result);
@@ -3169,9 +3170,9 @@ async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
   busy = false;
   render();
   syncCountdown(serverNow);
-  if (move === 'next' && state.stage === 'seek' && quietHole()) return showLakeMap(true);
+  if (move === 'next' && state.stage === 'seek' && quietHole()) return mode === 'practice' ? begin('practice') : showLakeMap(true);
   const reeledIn = move === 'reel' && state.fight && state.fight.remaining < prior.fight?.remaining;
-  if (mode !== 'campaign' && usesLinePhysics() && target && prior.fight && (reeledIn || state.stage === 'landed')) {
+  if (!anglerOuting() && mode !== 'campaign' && usesLinePhysics() && target && prior.fight && (reeledIn || state.stage === 'landed')) {
     if (state.stage === 'landed' || state.fight?.pullUp) {
       resetDepth();
       updateSearch();
@@ -3227,9 +3228,9 @@ async function activatePrimary(reelEffort) {
     return begin(failed ? 'practice' : mode);
   }
   if (usesLinePhysics() && state.stage === 'landed' && catchSaveFailed) return persistLanding();
-  if (state.stage === 'seek' && quietHole()) return showLakeMap(true);
+  if (state.stage === 'seek' && quietHole()) return mode === 'practice' ? begin('practice') : showLakeMap(true);
   if (state.stage === 'seek' && !state.hole && !fishInView()) return updateSearch();
-  const fightMove = anglerOuting() || (usesLinePhysics() && !state.fight?.pullUp) ? 'reel' : 'lift';
+  const fightMove = usesTapFight() || (usesLinePhysics() && !state.fight?.pullUp) ? 'reel' : 'lift';
   const move = { seek: 'jig', bite: 'reel', fight: fightMove, landed: 'next', missed: 'next' }[state.stage];
   return perform(move, move === 'jig' ? { lure } : {}, { reelEffort });
 }
@@ -3762,7 +3763,7 @@ function startCampaignSwimmers() {
 
 function renderCampaignSearch(eye) {
   eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());
-  if (quietHole()) return setStatus('This hole is quiet. Try another spot.');
+  if (quietHole()) return setStatus(mode === 'practice' ? 'This hole is quiet. Choose Fish again to start a new practice.' : 'This hole is quiet. Try another spot.');
   const fish = swimPositions?.fish ?? [];
   if (anglerOuting()) {
     const visible = fish.filter(swimmer => fishInView(campaignSwimmers.get(swimmer.slot)));

@@ -46,9 +46,10 @@ async function exercise(browser, { mobile = false, silent = false } = {}) {
   const action = page.locator('.fishing-action');
   const evidence = () => page.evaluate(() => window.audioEvidence);
   await activate(button('Go ice fishing with Bryan', page.getByRole('navigation', { name: 'Main', exact: true })));
+  await button('Start Game').waitFor({ timeout: 25000 });
   await activate(button('Start Game'));
   await activate(page.locator('[data-open-tutorial]'));
-  assert.match(await page.locator('#practice-description').textContent(), /Loosen.*Pull up/i);
+  assert.match(await page.locator('#practice-description').textContent(), /Set the hook.*tap Reel/i);
   await activate(button('Learn the sounds'));
   const lesson = page.getByRole('dialog', { name: 'Learn the fishing sounds' });
   await lesson.waitFor();

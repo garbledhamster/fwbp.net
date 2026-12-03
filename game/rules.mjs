@@ -17,8 +17,8 @@ export function catchQuality(speciesId, length) {
 }
 export const skills = { quick: 'Quick Bite', control: 'Line Control', lift: 'Lift' };
 export const practiceSkills = {
-  control: '350 ms more to set the hook',
-  lift: 'Reel in extra line on the first clear pull',
+  control: 'More time to set the hook',
+  lift: 'A more forgiving reel rhythm',
 };
 const searchDepths = [1, 3, 2, 5, 4, 0];
 const searchLaneCenters = [27, 50, 73];
@@ -63,6 +63,8 @@ function chooseOutingSpecies(run, elapsedMs) {
   const pool = encounterPool(run.lake, campaignPhase(elapsedMs), run.campaign?.area ?? starterArea);
   encounter.species = pool[Math.floor(encounter.speciesRoll * pool.length)];
 }
+const fightConfig = run => run.practice ? { anglerRanks: { line: 0, rhythm: run.skills.lift, hook: run.skills.control }, lineStrength: starterLineStrength } : run.campaign;
+const tapFight = run => Boolean(run.practice || run.campaign?.anglerRanks);
 const practiceLevelCatches = 2;
 const practiceCatchXp = 10;
 export const practiceLevelXp = practiceLevelCatches * practiceCatchXp;
@@ -72,13 +74,14 @@ export function reelWindow(levels) {
 }
 
 function hookWindow(run, fish) {
-  if (!run.campaign) return reelWindow(run.skills);
-  const { hook, line, lineControlRank = 0 } = run.campaign;
-  if (run.campaign.anglerRanks) {
-    const ranks = run.biteRanks ?? run.campaign.anglerRanks;
-    const window = { from: 520, until: 2920 + 180 * ranks.hook + (run.campaign.paidHookTimingMs ?? 0), buffer: 220 };
-    if (run.campaign.tutorial) window.until += 3000;
-    for (const item of [hook, line, ...(run.campaign.baits ?? [])]) {
+  if (!run.campaign && !run.practice) return reelWindow(run.skills);
+  const config = fightConfig(run);
+  const { hook, line, lineControlRank = 0 } = config;
+  if (config.anglerRanks) {
+    const ranks = run.biteRanks ?? config.anglerRanks;
+    const window = { from: 520, until: 2920 + 180 * ranks.hook + (config.paidHookTimingMs ?? 0), buffer: 220 };
+    if (config.tutorial) window.until += 3000;
+    for (const item of [hook, line, ...(config.baits ?? [])]) {
       if (fish && item?.lure === fish.lure) window.until += item.windowMs ?? 0;
     }
     return window;
@@ -149,12 +152,12 @@ export function advanceLineFight(run, now) {
   let changed = false;
   while (run.fight === fight && fight.elapsed < elapsed) {
     fight.elapsed += fightStepMs;
-    if (run.campaign?.anglerRanks) {
-      if (stepCampaignFight(fight, fightStepMs, run.campaign.assists?.fast)) {
+    if (tapFight(run)) {
+      if (stepCampaignFight(fight, fightStepMs, run.campaign?.assists?.fast)) {
         const encounter = run.encounters[run.index];
         land(run, lakes[run.lake].fish[encounter.species]);
       } else if (campaignFishEscapes(fight, run.campaignReelRandom)) {
-        const saved = run.holes?.[run.campaign.holeId];
+        const saved = run.holes?.[run.campaign?.holeId];
         const hooked = saved?.candidates[saved.active];
         if (hooked?.motion) hooked.motion.fled = true;
         miss(run, 'escaped');
@@ -251,7 +254,7 @@ export function start(now, random = Math.random, lake = 'mille-lacs', { practice
     version: 0, submitted: false,
     ...(practice && { practice: true, landed: 0 }),
     ...(usesLineFight && { snap: null, wrongLures: 0, reaction: null }),
-    ...(campaign?.anglerRanks && { campaignReelRandom: random }),
+    ...((campaign?.anglerRanks || practice) && { campaignReelRandom: random }),
     ...(campaign && {
       campaign: { ...campaign, area, line: campaign.line && { ...campaign.line }, hook: campaign.hook && { ...campaign.hook }, baits: campaign.baits?.map(item => ({ ...item })), lineStrength: campaign.lineStrength ?? starterLineStrength },
     }),
@@ -338,7 +341,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
     advanceLineFight(run, now);
     if (run.stage !== 'fight') return publicRun(run);
   }
-  const tapCampaign = Boolean(run.campaign?.anglerRanks);
+  const tapCampaign = tapFight(run);
   const paced = input.action === 'jig' || (!tapCampaign && (['lift', 'loosen'].includes(input.action) || (lineFight && input.action === 'reel')));
   if (paced && now - run.last < moveIntervalMs) throw Error('Give the line a moment.');
   const encounter = run.encounters[run.index];
@@ -375,7 +378,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
   } else if (input.action === 'reel' && tapCampaign && run.stage === 'bite') {
     const elapsed = now - run.biteAt;
     const { from, until, buffer } = hookWindow(run, target);
-    if (elapsed >= from && elapsed <= until) hookCampaignFish(run, target, encounter, now, depthPx, run.campaign.assists?.instant);
+    if (elapsed >= from && elapsed <= until) hookCampaignFish(run, target, encounter, now, depthPx, run.campaign?.assists?.instant);
     else if (elapsed >= from - buffer && elapsed < from) run.hookPending = true;
     else if (elapsed > until) missCampaignHook(run, now);
   } else if (input.action === 'reel' && run.stage === 'bite') {
@@ -409,7 +412,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
       run.cue = 'It slipped the hook. Jig again to bring it back.';
     }
   } else if (lineFight && tapCampaign && input.action === 'reel') {
-    const assists = run.campaign.assists;
+    const assists = run.campaign?.assists;
     if (assists?.instant) land(run, target);
     else tapCampaignReel(run.fight, now, assists?.easy ? 1 : run.campaignReelRandom(), assists?.fast);
   } else if (lineFight && tapCampaign) {
@@ -439,6 +442,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
     && run.skillPoints > 0 && Object.hasOwn(run.practice ? practiceSkills : skills, input.skill)
     && run.skills[input.skill] < 2) {
     run.skills[input.skill]++;
+    if (run.practice) delete run.biteRanks;
     run.skillPoints--;
     if (!run.practice) run.cue = `${skills[input.skill]} improved.`;
   } else if (input.action === 'next' && ['landed', 'missed'].includes(run.stage)) {
@@ -476,7 +480,7 @@ function hookCampaignFish(run, target, encounter, now, depthPx, instant = false)
   const specimen = encounter.specimen ?? campaignSpecimen(target, encounter);
   const gilded = encounter.colorRoll >= .97;
   const points = target.points + (specimen.grade === 'Record' ? 60 : specimen.grade === 'Trophy' ? 20 : 0) + (gilded ? 30 : 0);
-  const { hook, line, lineStrength } = run.campaign;
+  const { hook, line, lineStrength } = fightConfig(run);
   run.catch = {
     ...specimen, speciesId: target.id, name: target.name, rarity: target.rarity, points, lure: target.lure, gilded,
     hook: { id: hook?.id ?? 'starter-hook', name: hook?.name ?? 'Standard hooks' },
@@ -505,7 +509,7 @@ function missCampaignHook(run, now) {
 }
 
 export function advanceCampaignBite(run, now, { depthPx } = {}) {
-  if (!run.campaign?.anglerRanks || run.stage !== 'bite') return false;
+  if (!tapFight(run) || run.stage !== 'bite') return false;
   const encounter = run.encounters[run.index];
   const target = lakes[run.lake].fish[encounter.species];
   const elapsed = now - run.biteAt;
@@ -527,9 +531,9 @@ function startBite(run, now) {
   if (run.campaign || run.practice) run.reaction = null;
   run.stage = 'bite';
   run.biteAt = now;
-  if (run.campaign?.anglerRanks) {
+  if (tapFight(run)) {
     run.hookPending = false;
-    run.biteRanks = { ...run.campaign.anglerRanks };
+    run.biteRanks = { ...fightConfig(run).anglerRanks };
     run.cue = 'Watch for the hook cue.';
   } else run.cue = 'Yeah, reel it! Wait for the marker to reach the gold band.';
 }
@@ -553,7 +557,7 @@ function land(run, target) {
   run.fight = null;
   run.score += points;
   if (run.practice) run.landed = (run.landed ?? run.index) + 1;
-  if (!run.campaign && (!run.practice || run.landed === practiceLevelCatches)) run.skillPoints++;
+  if (run.practice ? run.landed === practiceLevelCatches : !run.campaign) run.skillPoints++;
   if (!run.discoveries.some(entry => entry.fish === target.name)) {
     run.discoveries.push({ fish: target.name, lure: target.lure });
   }
@@ -770,7 +774,7 @@ function campaignFishEscapes(fight, random) {
   return random() < .35;
 }
 
-// Ranges for Campaign specimens. Ranked and Practice keep their own size and score rules.
+// Ranges shared by Campaign and Practice specimens; Ranked retains its own size rules.
 const specimenRanges = {
   perch: { length: [7.5, 12], age: [3, 8], offense: [8, 18], rating: 1 },
   'rock-bass': { length: [8, 11], age: [4, 7], offense: [12, 23], rating: 1.15 },

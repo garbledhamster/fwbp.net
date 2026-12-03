@@ -90,13 +90,14 @@ test('pulling against a surge breaks the line without awarding a catch', () => {
 });
 
 function landPracticePerch(run, hookAt) {
-  let state = apply(run, { action: 'reel' }, hookAt);
+  run.campaignReelRandom = () => .99;
+  let state = apply(run, { action: 'reel' }, hookAt, { depthPx: 100 });
   let now = hookAt;
-  for (let pull = 0; pull < 6 && state.stage === 'fight' && !state.fight.pullUp; pull++) {
-    state = apply(run, { action: 'reel' }, now += 300);
+  for (let tap = 0; tap < 100 && state.stage === 'fight'; tap++) {
+    state = apply(run, { action: 'reel' }, now += 200);
   }
-  assert.equal(state.fight?.pullUp, true, 'the perch reached the ice hole');
-  return { state: apply(run, { action: 'lift' }, now + 300), at: now + 300 };
+  assert.equal(state.stage, 'landed', 'reeling lands the perch');
+  return { state, at: now };
 }
 
 test('Practice earns one Level 2 choice from landed catches', () => {
@@ -105,10 +106,10 @@ test('Practice earns one Level 2 choice from landed catches', () => {
   move('jig', 1100, { lure: 'spoon' });
   assert.deepEqual(publicRun(run).practice, { xp: 0, level: 1 });
   move('jig', 1400, { lure: 'jig' });
-  move('reel', 1500);
+  move('reel', 4400);
   assert.equal(publicRun(run).practice.xp, 0);
-  move('jig', 1700, { lure: 'jig' });
-  const { state: first, at: firstAt } = landPracticePerch(run, 2300);
+  move('jig', 4700, { lure: 'jig' });
+  const { state: first, at: firstAt } = landPracticePerch(run, 5300);
   assert.deepEqual(first.practice, { xp: 10, level: 1 });
   assert.equal(first.skillPoints, 0);
   assert.throws(() => move('reel', firstAt + 1), /unavailable/);
@@ -121,20 +122,21 @@ test('Practice earns one Level 2 choice from landed catches', () => {
   assert.throws(() => move('upgrade', secondAt + 100, { skill: 'quick' }), /unavailable/);
   move('upgrade', secondAt + 200, { skill: 'control' });
   assert.throws(() => move('upgrade', secondAt + 300, { skill: 'lift' }), /unavailable/);
-  assert.deepEqual(publicRun(run).window, { from: 550, until: 2450 });
+  assert.deepEqual(publicRun(run).window, { from: 520, until: 3100, buffer: 220 });
 });
 
 test('skipping Level 2 leaves later Practice catches without a choice', () => {
   const run = start(1000, () => 0, 'mille-lacs', { practice: true });
+  let now = 1100;
   for (let i = 0; i < 2; i++) {
-    const now = 1100 + i * 4000;
     apply(run, { action: 'jig', lure: 'jig' }, now);
     const { at } = landPracticePerch(run, now + 600);
     apply(run, { action: 'next' }, at + 50);
+    now = at + 300;
   }
   assert.equal(publicRun(run).skillPoints, 0);
-  apply(run, { action: 'jig', lure: 'jig' }, 9100);
-  const { state: third, at } = landPracticePerch(run, 9700);
+  apply(run, { action: 'jig', lure: 'jig' }, now);
+  const { state: third, at } = landPracticePerch(run, now + 600);
   assert.deepEqual(third.practice, { xp: 30, level: 2 });
   assert.deepEqual(third.skills, { quick: 0, control: 0, lift: 0 });
   assert.throws(() => apply(run, { action: 'upgrade', skill: 'lift' }, at + 100), /unavailable/);
@@ -218,10 +220,13 @@ test('two landed fish still unlock Level 2 after a miss', () => {
   const run = start(1000, () => 0, 'mille-lacs', { practice: true });
   apply(run, { action: 'expire' }, 31000);
   let caught;
-  for (const now of [32000, 36000]) {
+  let now = 32000;
+  for (let i = 0; i < 2; i++) {
     apply(run, { action: 'next' }, now);
     apply(run, { action: 'jig', lure: 'jig' }, now + 50);
-    caught = landPracticePerch(run, now + 600).state;
+    const result = landPracticePerch(run, now + 650);
+    caught = result.state;
+    now = result.at + 300;
   }
   assert.deepEqual(caught.practice, { xp: 20, level: 2 });
   assert.equal(caught.skillPoints, 1);
