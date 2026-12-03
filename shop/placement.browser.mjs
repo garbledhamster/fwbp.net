@@ -12,6 +12,18 @@ try {
   const guide = label => page.locator('[data-placement="' + label + '"]');
   const back = guide('Back');
   const mark = back.locator('.guide-area .print');
+  const backInk = page.locator('#back + .ink-field select');
+  const productColor = page.locator('#product-color');
+  for (const shirt of ['Cool Blue', 'Black', 'White']) {
+    await productColor.selectOption(shirt);
+    const backing = back.locator('.guide-area');
+    const background = () => backing.evaluate(area => getComputedStyle(area).backgroundColor);
+    for (const ink of ['White', 'Cream', 'Black']) {
+      await backInk.selectOption(ink);
+      assert.equal(await mark.getAttribute('aria-label'), ink + ' BP');
+      assert.equal(await background(), 'rgba(0, 0, 0, 0)', shirt + ' shirt / ' + ink + ' ink');
+    }
+  }
   await mark.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => positions(state)[1].geometry);
   assert.deepEqual(before, { x: 50, y: 50, size: 70 });
@@ -37,9 +49,8 @@ try {
   await page.locator('#swap').click();
   assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), { x: 62.5, y: 62.5, size: 75 });
 
-  const color = page.locator('#product-color');
   for (const selection of ['Black', 'Cool Blue', 'White']) {
-    await color.selectOption(selection);
+    await productColor.selectOption(selection);
     const result = await page.evaluate(() => {
       const color = catalog[state.model].colors[state.color];
       const expected = document.createElement('div');
