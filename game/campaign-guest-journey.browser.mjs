@@ -56,12 +56,15 @@ await withBrowser(async browser => {
 
     await press(map.locator('[data-map-scout]'), 'Enter');
     const scout = page.locator('.scouting-dialog[open]');
-    await scout.locator('canvas').waitFor();
+    await scout.waitFor();
+    await page.clock.resume();
+    await scout.locator('[data-scout-ready] canvas').waitFor();
     await scout.locator('[data-scout-summary]').filter({ hasText: /3 fish/ }).waitFor();
     await capture('sonar');
     await press(scout.getByRole('button', { name: 'Underwater camera' }), 'Enter');
-    await scout.locator('canvas').waitFor();
+    await scout.locator('[data-scout-ready] canvas').waitFor();
     await capture('camera');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
     assert.deepEqual((await profile(page)).day.rosters.C1, roster);
     assert.equal((await profile(page)).day.attempts?.length ?? 0, 0);
     await press(scout.getByRole('button', { name: 'Fish this hole' }), 'Enter');
@@ -79,6 +82,7 @@ await withBrowser(async browser => {
     await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
     await reelToHole({ keyboard: !mobile });
     await closeSavedCatch();
+    await press(tray.locator('.fishing-action'), 'Enter');
 
     await press(tray.getByRole('button', { name: 'Move hole', exact: true }), 'Enter');
     await map.waitFor();

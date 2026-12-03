@@ -24,13 +24,13 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
   document.body.append(dialog);
   const screen = dialog.querySelector('.scouting-screen');
   const summary = dialog.querySelector('[data-scout-summary]');
-  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = './game/scouting.css'; document.head.append(style);
   let game;
   let camera;
   let pan = 120;
   function show(tool) {
     game?.destroy(true);
     screen.replaceChildren();
+    screen.removeAttribute('data-scout-ready');
     camera = undefined; pan = 120;
     dialog.querySelector('.scouting-pan').hidden = tool !== 'camera';
     dialog.querySelectorAll('[data-tool]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.tool === tool)));
@@ -45,7 +45,7 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
         create() {
           camera = this.cameras.main;
           if (tool === 'camera') {
-            this.add.image(420, 160, 'habitat').setDisplaySize(840, 320);
+            this.add.image(420, 320, 'habitat').setOrigin(.5, 1).setDisplaySize(840, 455);
             camera.setScroll(pan, 0);
           }
           const g = this.add.graphics();
@@ -67,15 +67,16 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
               this.add.image(x, y, fish.speciesId).setDisplaySize(70 + fish.size * 55, 35 + fish.size * 28);
             }
           }
-          if (tool === 'sonar' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (tool === 'sonar' && !document.body.hasAttribute('data-reduced') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const sweep = this.add.rectangle(0, 160, 5, 276, 0x8bffcc, .3);
             this.tweens.add({ targets: sweep, x: 600, duration: 4000, repeat: -1 });
           }
+          screen.setAttribute('data-scout-ready', '');
 
         } },
     });
   }
-  function close(next) { dialog.close(); game?.destroy(true); dialog.remove(); style.remove(); next(); }
+  function close(next) { dialog.close(); game?.destroy(true); dialog.remove(); next(); }
   dialog.querySelectorAll('[data-tool]').forEach(button => button.onclick = () => show(button.dataset.tool));
   dialog.querySelectorAll('[data-pan]').forEach(button => button.onclick = () => {
     pan = Math.max(0, Math.min(240, pan + Number(button.dataset.pan) * 100));

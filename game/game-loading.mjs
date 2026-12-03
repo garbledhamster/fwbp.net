@@ -49,6 +49,7 @@ function gameAssets() {
     ...performance.getEntriesByType('resource').map(entry => entry.name)
       .filter(url => url.startsWith(gameFolder) && /\.mjs(?:\?|$)/.test(url)),
     new URL('./campaign-scene.mjs?v=equipped-rig', import.meta.url).href,
+    new URL('./scouting.mjs?v=campaign-scouting', import.meta.url).href,
     new URL('../assets/vendor/phaser-4.2.1.esm.js', import.meta.url).href,
     new URL('../assets/fish-profiles.js', import.meta.url).href,
   ]);

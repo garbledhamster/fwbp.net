@@ -1,4 +1,3 @@
-import { openScouting } from './scouting.mjs';
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=catch-flow';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
@@ -3693,6 +3692,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     onClaimDailyQuest: async () => {
       const result = await applyProfile({ type: 'collect-quest' });
       profile = result.profile;
+      if (active) render();
       return result;
     },
     get canScout() { return Boolean(profile.equipped.sonar || profile.equipped.camera); },
@@ -3713,17 +3713,25 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       if (active) leave({ next: 'recap' });
       showCampaignRecap(profile);
     },
-    onScout: cell => {
-      openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped,
-        onFish: () => fishHole(cell), onMap: () => showLakeMap(active, day.id) });
-    },
+    onScout: scoutHole,
     onFish: cell => {
-      if (profile.equipped.sonar || profile.equipped.camera) {
-        openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped,
-          onFish: () => fishHole(cell), onMap: () => showLakeMap(active, day.id) });
-      } else fishHole(cell);
+      if (profile.equipped.sonar || profile.equipped.camera) void scoutHole(cell);
+      else fishHole(cell);
     },
   });
+  async function scoutHole(cell) {
+    const onMap = () => showLakeMap(active, day.id);
+    async function fishAfterScan() {
+      try { profile = await loadProfile(); } catch { return onMap(); }
+      if (profile.day?.id !== day.id) return staleDay();
+      if (!eligibleRoster(cell).length) return onMap();
+      fishHole(cell);
+    }
+    try {
+      const { openScouting } = await import('./scouting.mjs?v=campaign-scouting');
+      openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped, onFish: fishAfterScan, onMap });
+    } catch { return onMap(); }
+  }
   function fishHole(cell) {
       selectedHole = cell.id;
       releaseMap();
