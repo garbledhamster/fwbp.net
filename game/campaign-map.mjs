@@ -1,6 +1,7 @@
 import { createDrillingDialog } from './drilling-dialog.mjs?v=bite';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
+import { guestAlternative } from './guest-anglers.mjs';
 export const mapCells = lakeMap.cells;
 export const firstShoreHole = mapCells.find((cell) => cell.area === 'starter-shore').id;
 const map = document.createElement('dialog');
@@ -17,6 +18,7 @@ map.innerHTML = `<header class="fishing-map-heading">
   </header>
   <div class="fishing-map-scroll">
   <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
+    <span class="fishing-map-guest-label" data-map-guest-label hidden><span aria-hidden="true">●</span> Visiting angler</span>
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
     <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
     <div class="fishing-map-side"><section class="fishing-map-inspector" aria-labelledby="map-hole-title"><div class="fishing-map-hole-heading"><h3 id="map-hole-title"></h3><strong data-selected-depth></strong></div>
@@ -24,6 +26,7 @@ map.innerHTML = `<header class="fishing-map-heading">
       <p data-map-history hidden>Past catch here. See My Lake for your catch history.</p><p data-map-water-choice></p><p data-map-budget></p>
       <ul class="fishing-map-markers" aria-label="Map markers">
         <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
+        <li><span class="fishing-map-guest-mark" aria-hidden="true">●</span>Visiting angler</li>
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
       </ul>
       <p data-map-goal></p>
@@ -83,7 +86,14 @@ confirm.className = 'fishing-picker fishing-end-attempt';
 confirm.setAttribute('aria-labelledby', 'end-attempt-title');
 confirm.innerHTML =
   '<h2 id="end-attempt-title">End this attempt?</h2><p data-end-message></p><button type="button" data-end-confirm>End attempt</button> <button type="button" data-end-cancel>Keep fishing</button>';
-document.body.append(map, help, drill, confirm);
+const guestCard = document.createElement('dialog');
+guestCard.className = 'fishing-picker fishing-frame fishing-guest-card';
+guestCard.setAttribute('aria-labelledby', 'guest-card-title');
+guestCard.innerHTML = `<h2 id="guest-card-title">Visiting angler</h2>
+  <p data-guest-message></p><p data-guest-alternative></p>
+  <div class="fishing-guest-actions"><button type="button" data-guest-back>Back to map</button>
+  <button type="button" data-guest-try>Try another spot</button></div>`;
+document.body.append(map, help, drill, confirm, guestCard);
 const firstChoice = document.createElement('section');
 firstChoice.className = 'fishing-first-choice';
 firstChoice.hidden = true;
@@ -135,9 +145,10 @@ function drawMap() {
     const owned = context.hasAccess(c.area);
     const open = opened.includes(c.id);
     const pastCatch = pastCatches.has(c.id);
+    const guest = context.day.guest?.cellId === c.id && !open;
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${pastCatch ? ', past catch' : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
     button.dataset.spotAccess = owned ? 'unlocked' : 'locked';
@@ -145,8 +156,10 @@ function drawMap() {
     button.dataset.depth = temperature ? 'off' : depthBand;
     button.dataset.temperature = temperature ? String(c.temperatureF) : 'off';
     button.toggleAttribute('data-hole-open', open);
+    button.toggleAttribute('data-guest', guest);
     button.toggleAttribute('data-past-catch', pastCatch);
   }
+  map.querySelector('[data-map-guest-label]').hidden = !context.day.guest || opened.includes(context.day.guest.cellId);
   map.querySelector('[data-depth-legend]').hidden = temperature;
   map.querySelector('[data-temperature-legend]').hidden = !temperature;
   map.querySelector('[data-selected-depth]').textContent = `${cell.depthFt} ft`;
@@ -183,7 +196,7 @@ function drawMap() {
   const open = map.querySelector('[data-map-drill]');
   const outOfHoles = accessible && !alreadyOpen && !remaining;
   open.disabled = accessible && (quiet || outOfHoles);
-  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole' : 'Drill hole';
+  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole' : context.day.guest?.cellId === cell.id ? 'Meet angler' : 'Drill hole';
   map.querySelector('[data-map-message]').textContent = outOfHoles
     ? 'You’ve opened all your new holes for today. Return to an open hole or end the day.'
     : '';
@@ -203,6 +216,30 @@ helpButton.onclick = () => {
 };
 helpClose.onclick = () => help.close();
 help.addEventListener('close', () => helpButton.focus());
+function showGuest() {
+  const cell = mapCells.find(c => c.id === context.day.guest?.cellId);
+  if (!cell || context.day.opened.includes(cell.id)) return;
+  const alternative = guestAlternative(context.day, context.hasAccess);
+  guestCard.querySelector('[data-guest-message]').textContent = `${cell.id} is occupied today.`;
+  guestCard.querySelector('[data-guest-alternative]').textContent = alternative
+    ? `${alternative.id} is available: ${alternative.depthFt} ft at the ${alternative.habitat.toLowerCase()}.`
+    : 'No other fishing spot is available today. Return to the map or end the day.';
+  const tryButton = guestCard.querySelector('[data-guest-try]');
+  tryButton.hidden = !alternative;
+  tryButton.textContent = alternative ? `Try ${alternative.id}` : '';
+  tryButton.onclick = () => {
+    selected = alternative.id;
+    context.onSelect?.(selected);
+    guestCard.close();
+    drawMap();
+    focusSelectedCell();
+  };
+  guestCard.showModal();
+  (alternative ? tryButton : guestCard.querySelector('[data-guest-back]')).focus();
+}
+guestCard.querySelector('[data-guest-back]').onclick = () => guestCard.close();
+guestCard.addEventListener('close', () => focusSelectedCell());
+
 function focusSelectedCell() {
   const cell = map.querySelector(`[data-map-cell="${selected}"]`);
   cell.focus({ preventScroll: true });
@@ -228,6 +265,7 @@ map.addEventListener('click', (e) => {
   selected = b.dataset.mapCell;
   context.onSelect?.(selected);
   drawMap();
+  if (context.day.guest?.cellId === selected && !context.day.opened.includes(selected)) showGuest();
 });
 map.addEventListener('keydown', (e) => {
   if (
@@ -269,6 +307,7 @@ map.querySelector('[data-map-end]').onclick = () => void save(map, { type: 'end-
 map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || map.querySelector('[data-map-drill]').disabled) return;
   const cell = mapCells.find((c) => c.id === selected);
+  if (context.day.guest?.cellId === cell.id && !context.day.opened.includes(cell.id)) return showGuest();
   if (!context.hasAccess(cell.area)) {
     map.close();
     return context.onPermit(cell);
@@ -302,6 +341,8 @@ async function save(surface, command, next) {
       if (status === 'hole-quiet') {
         mapMessage.textContent = quietMessage;
         focusSelectedCell();
+      } else if (status === 'guest-occupied') {
+        showGuest();
       } else if (status === 'recovery-pending') {
         mapMessage.textContent = 'A catch is pending recovery. Reload to retry it before ending the day.';
       } else if (status !== 'daily-limit') {

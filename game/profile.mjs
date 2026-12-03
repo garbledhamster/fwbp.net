@@ -2,6 +2,7 @@ import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from '.
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
+import { chooseGuest } from './guest-anglers.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=dev-mode';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
@@ -511,8 +512,10 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
     }
     if (day) return { profile, status: 'day-current' };
     if (type === 'begin-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
+    const id = createSaveId();
+    const guest = chooseGuest(id, campaignGoal(profile)?.speciesId, hasAreaAccess(profile) && drillingPractice(profile).holes >= 2);
     const next = { ...profile, revision: profile.revision + 1,
-      day: { id: createSaveId(), allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {} } };
+      day: { id, allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {}, guest } };
     delete next.dayRecap;
     return { profile: next, status: 'day-started' };
   }
@@ -536,6 +539,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
   if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
   const roster = day.rosters[cellId];
+  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
   if (alreadyOpen && Array.isArray(roster)) return { profile, status: roster.length ? 'hole-current' : 'hole-quiet' };
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   const currentElapsed = Number.isSafeInteger(elapsedMs) && elapsedMs >= 0 ? elapsedMs : profile.elapsedMs;
