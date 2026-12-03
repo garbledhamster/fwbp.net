@@ -42,8 +42,12 @@ async function checkTips(page, started) {
   for (const [index, text] of tips.entries()) {
     await line.getByText(text, { exact: true }).waitFor();
     assert.ok(Date.now() - started >= index * 3250 - 150, `tip ${index + 1} did not advance early`);
-    assert.equal(await line.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1), true);
-    assert.equal(await loader.getByRole('img', { name: 'Bryan' }).isVisible(), true);
+    assert.equal(await line.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1), true, `one-line tip: ${text}`);
+    const portrait = loader.getByRole('img', { name: 'Bryan' });
+    assert.equal(await portrait.isVisible(), true);
+    assert.match(await portrait.getAttribute('src'), /bryan-headshot\.webp$/);
+    await portrait.evaluate(img => img.decode());
+    assert.equal(await line.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
   }
   assert.equal(await page.getByRole('button', { name: 'Start Game' }).isVisible(), false);
   await loader.waitFor({ state: 'hidden' });
@@ -51,7 +55,7 @@ async function checkTips(page, started) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   const loader = page.locator('.fishing-loader');
   let releaseArt;
   const holdArt = new Promise(resolve => { releaseArt = resolve; });
@@ -69,16 +73,47 @@ try {
       return bar.value > 1 && bar.value < bar.max;
     });
     assert.equal(await page.getByRole('button', { name: 'Start Game' }).isVisible(), false);
+    const jig = loader.locator('.fishing-loader-jig span');
+    await jig.locator('img').evaluate(img => img.decode());
+    await page.waitForFunction(() => {
+      const pose = getComputedStyle(document.querySelector('.fishing-loader-jig span')).transform;
+      return pose !== 'none' && new DOMMatrixReadOnly(pose).m42 < -4;
+    });
     await record(page, 'loading-desktop');
     await page.setViewportSize({ width: 320, height: 660 });
     await record(page, 'loading-phone');
+    await page.setViewportSize({ width: 568, height: 320 });
+    const back = loader.getByRole('link', { name: 'Back to the site' });
+    const bounds = await back.boundingBox();
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 320);
+    await record(page, 'loading-landscape');
+    await page.setViewportSize({ width: 320, height: 660 });
   } finally { releaseArt(); }
   await loader.getByText('Some game assets couldn’t load.').waitFor();
+  assert.equal(await loader.locator('.fishing-loader-jig span').evaluate(el => getComputedStyle(el).animationName), 'none');
   const retry = loader.getByRole('button', { name: 'Retry', exact: true });
   assert.equal(await retry.evaluate(el => el === document.activeElement), true);
   const retried = Date.now();
   await page.keyboard.press('Enter');
-  await checkTips(page, retried);
+  await Promise.all([
+    checkTips(page, retried),
+    (async () => {
+      await loader.getByText('Getting ready to fish…').waitFor();
+      const samples = await loader.locator('progress').evaluate(async bar => {
+        const samples = [];
+        for (let i = 0; i < 5; i++) {
+          samples.push({ time: performance.now(), value: bar.value });
+          await new Promise(resolve => setTimeout(resolve, 240));
+        }
+        return samples;
+      });
+      const rates = samples.slice(1).map((point, index) =>
+        (point.value - samples[index].value) / (point.time - samples[index].time));
+      assert.ok(rates.every(rate => rate > 0), 'the bar continues filling after the files finish');
+      assert.ok(Math.max(...rates) - Math.min(...rates) < .002, 'the rest of the bar fills at a steady rate');
+      assert.ok(samples.at(-1).value < 100, 'the progress bar keeps time for the remaining tips');
+    })(),
+  ]);
   assert.ok(requests >= 2, 'Retry requested the failed game art again');
   const outings = await openMenu(page);
   await record(page, 'outings-phone');
@@ -106,6 +141,8 @@ try {
   assert.equal(await home.locator('.fishing-loader').isVisible(), false);
   await home.evaluate(() => localStorage.setItem('game-load-keep', 'keep'));
   await home.getByRole('button', { name: 'Enter Ice Fishing with Bryan through the ice hole' }).click();
+  await home.locator('.fishing-loader').waitFor();
+  assert.equal(await home.locator('.fishing-loader-jig span').evaluate(el => getComputedStyle(el).animationName), 'none');
   const menu = await openMenu(home);
   await record(home, 'outings-desktop');
   await menu.getByRole('button', { name: 'Back to the site', exact: true }).click();
@@ -119,6 +156,25 @@ try {
   }
   await home.close();
 
+  const slow = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let releaseSlow;
+  const slowArt = new Promise(resolve => { releaseSlow = resolve; });
+  await slow.route('**/mille-lacs-deep-basin.webp', async route => {
+    await slowArt;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    const start = Date.now();
+    await slow.goto(new URL('play/', origin).href, { waitUntil: 'domcontentloaded' });
+    await slow.locator('[data-load-tip]').getByText('The first jig costs one attempt.').waitFor();
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, 10_200 - (Date.now() - start))));
+    assert.equal(await slow.locator('.fishing-loader').isVisible(), true);
+    assert.equal(await slow.getByRole('button', { name: 'Start Game' }).isVisible(), false);
+    assert.ok(await slow.locator('.fishing-loader progress').evaluate(el => el.value < 100));
+  } finally { releaseSlow(); }
+  await slow.getByRole('button', { name: 'Start Game' }).waitFor();
+  await slow.close();
+
   const stale = await browser.newPage();
   await stale.route('**/index.html', async route => {
     const response = await route.fetch();
@@ -130,7 +186,7 @@ try {
   await stale.waitForURL(url => url.searchParams.get('build') === 'v999999');
   assert.equal(new URL(stale.url()).searchParams.get('play'), '1');
   await stale.close();
-  console.log(`PASS ${engine}: timed tips, retry, warm-cache refresh, current-release navigation and game lettering`);
+  console.log(`PASS ${engine}: timed tips, smooth progress, animated jig, slow load, retry, warm-cache refresh, current-release navigation and game lettering`);
 } finally {
   await browser.close();
 }

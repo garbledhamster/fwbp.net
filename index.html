@@ -25,10 +25,10 @@
   <script type="module" src="./brands.js?v=painted-fish"></script>
   <script type="module" src="./site.js?v=camera-clips"></script>
   <link rel="stylesheet" href="./game/fishing.css?v=catch-flow">
-  <link rel="stylesheet" href="./game/illustrated-ui.css?v=game-loading">
+  <link rel="stylesheet" href="./game/illustrated-ui.css?v=loading-jig">
   <link rel="stylesheet" href="./game/responsive-stage.css?v=catch-flow">
   <link rel="stylesheet" href="./game/drilling.css?v=bite">
-  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=game-loading"></script>
+  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=loading-jig"></script>
   <script type="module" src="./assets/live-counters.mjs"></script>
   <script type="module" src="./assets/analytics.mjs"></script>
   <script type="application/ld+json">
@@ -45,15 +45,21 @@
 <body>
   <dialog class="fishing-loader fishing-frame" aria-labelledby="fishing-load-title">
     <div>
-      <h2 id="fishing-load-title">Ice Fishing<br>with Bryan</h2>
+      <h2 id="fishing-load-title">Ice Fishing<br> with Bryan</h2>
       <p data-load-message role="status">Loading game…</p>
       <div class="fishing-loader-progress">
-        <progress aria-label="Game assets loaded"></progress>
+        <div class="fishing-loader-jig" aria-hidden="true">
+          <span><img src="./assets/fishing/tackle/jig.webp" alt="" width="40" height="25" loading="lazy"></span>
+        </div>
+        <progress aria-label="Game loading progress"></progress>
         <span data-load-percent aria-hidden="true"></span>
       </div>
       <div class="fishing-loader-guide">
-        <img src="./assets/branding/bryan-front-facing.webp" alt="Bryan" width="48" height="48" loading="lazy">
-        <p data-load-tip aria-live="polite">Try a new depth if it’s quiet.</p>
+        <img src="./assets/branding/bryan-headshot.webp" alt="Bryan" width="58" height="58" loading="lazy">
+        <div>
+          <p class="fishing-loader-guide-label">Bryan’s tip</p>
+          <p data-load-tip aria-live="polite">Try a new depth if it’s quiet.</p>
+        </div>
       </div>
       <div class="fishing-loader-actions">
         <button type="button" data-load-retry hidden>Retry</button>

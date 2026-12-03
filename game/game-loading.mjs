@@ -1,6 +1,8 @@
 const species = ['muskie', 'perch', 'pike', 'rock-bass', 'smallmouth', 'walleye'];
 const tipDuration = 3250;
 const tips = ['Try a new depth if it’s quiet.', 'Wait for “Set hook.”', 'The first jig costs one attempt.'];
+const minimumDuration = tips.length * tipDuration;
+const assetProgressLimit = 94;
 const augers = ['brushless-auger', 'cordless-auger', 'hand-auger'];
 const tackle = [...augers, 'finesse-hook', 'jig', 'line-control', 'minnow', 'octopus-hook', 'pro-hook',
   'pro-line', 'spoon', 'starter-hook', 'starter-license', 'starter-line', 'stronger-line', 'waxworm-bait'];
@@ -88,9 +90,10 @@ export async function prepareGame() {
   let failures = 0;
   dialog.setAttribute('data-wired', '');
 
-  function updateProgress() {
-    gauge.value = loaded.size;
-    percent.textContent = `${Math.floor(loaded.size * 100 / assets.length)}%`;
+  function updateProgress(value) {
+    gauge.value = value;
+    const label = `${Math.floor(value)}%`;
+    if (percent.textContent !== label) percent.textContent = label;
   }
 
   return new Promise(resolve => {
@@ -115,19 +118,46 @@ export async function prepareGame() {
     async function load() {
       const current = attempt = Symbol();
       const request = new AbortController();
-      const abortRequest = () => request.abort();
-      signal.addEventListener('abort', abortRequest, { once: true });
+      let frame;
+      const stop = () => {
+        request.abort();
+        cancelAnimationFrame(frame);
+      };
+      signal.addEventListener('abort', stop, { once: true });
       retry.hidden = true;
       reload.hidden = true;
       progress.hidden = false;
       status.textContent = 'Loading game…';
       tip.textContent = tips[0];
-      gauge.max = assets.length;
-      updateProgress();
+      dialog.removeAttribute('data-load-failed');
+      gauge.max = 100;
+      updateProgress(0);
+
+      const startedAt = performance.now();
+      const finishAt = startedAt + minimumDuration;
+      let previousFrame = startedAt;
+      let readyAt;
+      let readyValue;
+      function paintProgress(now) {
+        if (readyAt === undefined) {
+          const target = Math.min(loaded.size * assetProgressLimit / assets.length,
+            Math.max(0, now - startedAt) * 100 / minimumDuration);
+          // Spread batches of finished files across frames instead of jumping.
+          const next = gauge.value + Math.max(0, now - previousFrame) * .06;
+          updateProgress(Math.min(target, next));
+        } else if (readyAt < finishAt) {
+          const fraction = Math.max(0, Math.min(1, (now - readyAt) / (finishAt - readyAt)));
+          updateProgress(readyValue + (100 - readyValue) * fraction);
+        }
+        previousFrame = now;
+        frame = requestAnimationFrame(paintProgress);
+      }
+      frame = requestAnimationFrame(paintProgress);
+
       const timers = tips.slice(1).map((text, index) => window.setTimeout(() => {
         if (!signal.aborted && attempt === current) tip.textContent = text;
       }, (index + 1) * tipDuration));
-      const minimum = new Promise(resolve => timers.push(window.setTimeout(resolve, tips.length * tipDuration)));
+      const minimum = new Promise(resolve => timers.push(window.setTimeout(resolve, Math.max(0, finishAt - performance.now()))));
       const todo = assets.filter(asset => !loaded.has(asset));
       let failed = false;
       const worker = async () => {
@@ -136,7 +166,6 @@ export async function prepareGame() {
           try {
             await asset(request.signal);
             loaded.add(asset);
-            if (!signal.aborted && attempt === current) updateProgress();
           } catch { failed = true; }
         }
       };
@@ -147,20 +176,27 @@ export async function prepareGame() {
           await Promise.all(Array.from({ length: 8 }, worker));
           if (failed || loaded.size !== assets.length) return false;
           await import('./campaign-scene.mjs?v=equipped-rig');
-          if (!signal.aborted && attempt === current) status.textContent = 'Ready to fish';
-          await minimum;
+          if (request.signal.aborted) return false;
+          readyAt = performance.now();
+          readyValue = gauge.value;
+          if (readyAt < finishAt) {
+            status.textContent = 'Getting ready to fish…';
+            await minimum;
+          }
+          updateProgress(100);
           return true;
         })().catch(() => false),
         new Promise(resolve => { timeout = window.setTimeout(() => resolve(false), 25_000); }),
       ]);
       window.clearTimeout(timeout);
       timers.forEach(id => window.clearTimeout(id));
-      signal.removeEventListener('abort', abortRequest);
-      abortRequest();
+      signal.removeEventListener('abort', stop);
+      stop();
       if (signal.aborted) return;
       if (completed === 'navigating') return;
       if (completed) return close(true);
       attempt = undefined;
+      dialog.setAttribute('data-load-failed', '');
       status.textContent = 'Some game assets couldn’t load.';
       retry.hidden = false;
       reload.hidden = ++failures < 2;

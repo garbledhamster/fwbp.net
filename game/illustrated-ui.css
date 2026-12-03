@@ -545,7 +545,7 @@ dialog.fishing-loader[open] {
 }
 
 dialog.fishing-loader::backdrop { background: #0a2424; }
-.fishing-loader > div { width: min(100%, 28rem); padding: clamp(12px, 3vmin, 26px); }
+.fishing-loader > div { width: min(100%, 28rem); padding: clamp(12px, 3vmin, 26px) clamp(6px, 2vmin, 26px); }
 .fishing-loader h2 {
   margin: 0 0 .4em;
   font: 400 clamp(2.05rem, min(8vw, 13dvh), 4.65rem)/1.03 var(--sign-lettering);
@@ -557,15 +557,50 @@ dialog.fishing-loader::backdrop { background: #0a2424; }
 }
 .fishing-loader-progress:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3ch;
+  grid-template-columns: minmax(0, 1fr) 4ch;
   align-items: center;
-  gap: .6rem;
+  gap: 0 .5rem;
   margin-bottom: .75rem;
   font: 600 1.05rem/1 var(--sign-caption);
   font-variant-numeric: tabular-nums;
   color: #ffe2a5;
   text-align: end;
 }
+/* A long line moves with the tackle. The window hides its upper end. */
+.fishing-loader-jig {
+  grid-column: 1 / -1;
+  position: relative;
+  height: clamp(34px, 8dvh, 58px);
+  overflow: hidden;
+}
+.fishing-loader-jig span {
+  position: absolute;
+  top: 48%;
+  left: calc(50% - 18px);
+  width: clamp(31px, 6vmin, 40px);
+  animation: fishing-loader-jigging 1.85s ease-in-out infinite;
+}
+.fishing-loader-jig span::before {
+  position: absolute;
+  bottom: 94%;
+  left: 8%;
+  width: 1px;
+  height: 64px;
+  background: #f6e2b3;
+  content: "";
+}
+.fishing-loader-jig img { display: block; width: 100%; height: auto; }
+@keyframes fishing-loader-jigging {
+  0%, 100% { transform: translateY(0); }
+  34% { transform: translateY(-10px); }
+  51% { transform: translateY(-7px); }
+}
+.fishing-loader[data-load-failed] .fishing-loader-jig span,
+body[data-reduced] .fishing-loader-jig span { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fishing-loader .fishing-loader-jig span { animation: none; }
+}
+
 .fishing-loader progress {
   width: 100%;
   height: .65rem;
@@ -581,24 +616,37 @@ dialog.fishing-loader::backdrop { background: #0a2424; }
 .fishing-loader progress::-moz-progress-bar { background: #ffd18a; }
 .fishing-loader-guide {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: clamp(8px, 2.2vw, 14px);
   margin: 0 auto .75rem;
-  min-height: 48px;
-  font: 600 clamp(.95rem, 3.65vmin, 1.22rem)/1.15 var(--sign-caption);
+  padding: clamp(5px, 1.15vmin, 9px) clamp(8px, 2vmin, 14px);
+  border: 1px solid #efc786;
+  border-radius: 5px 14px 14px 5px;
+  background: #102625;
+  box-shadow: 0 4px 14px #05141066;
+  color: #fff2d5;
+  text-align: start;
 }
 .fishing-loader-guide img {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #c8a773;
+  width: clamp(46px, 9vmin, 60px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #bd9965;
   border-radius: 50%;
   object-fit: cover;
-  object-position: center 22%;
-  background: #0a2424;
+  object-position: center top;
+  background: #26463f;
   flex: 0 0 auto;
 }
-.fishing-loader-guide p { margin: 0; text-align: start; }
+.fishing-loader-guide > div { flex: 1; min-width: 0; }
+.fishing-loader-guide p { margin: 0; }
+.fishing-loader-guide-label {
+  font: 400 clamp(.76rem, 1.8vmin, .9rem)/1.2 var(--sign-lettering);
+  color: #ffd18a;
+}
+.fishing-loader-guide [data-load-tip] {
+  font: 600 clamp(1.16rem, 4vmin, 1.42rem)/1.16 var(--sign-caption);
+}
 .fishing-loader-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .fishing-loader-actions a:not([hidden]), .fishing-loader-actions button:not([hidden]) {
   display: inline-grid;
@@ -614,3 +662,8 @@ dialog.fishing-loader::backdrop { background: #0a2424; }
   border-image-source: var(--plate-hover);
 }
 .fishing-loader-actions :is(a, button):focus-visible { outline: 2px solid var(--fishing-gold); }
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .fishing-loader h2 { font-size: clamp(1.65rem, 5.4vw, 2.2rem); }
+  .fishing-loader h2 br { display: none; }
+}
