@@ -36,7 +36,9 @@ test('a supported full front holds independently editable artwork and saves sepa
   const page = await open(t);
   await product(page, async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('L'); });
   await side(page,'Front');
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByLabel('Front grid').selectOption('1x1');
+  await page.getByRole('tab',{name:'Artwork'}).click();
   const front=guide(page,'Front');
   assert.match(await front.locator('figcaption').innerText(),/Full front/);
   for (const key of ['bp','fwbp','walleye-catch']) await add(page,key);
@@ -116,6 +118,7 @@ test('the full printable front remains available on Bella sizes M and L',async(t
   const page=await open(t);
   await product(page,async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('M'); });
   await side(page,'Front');
+  await page.getByRole('tab',{name:'Grid'}).click();
   await page.getByLabel('Front grid').selectOption('1x1');
   assert.match(await guide(page,'Front').locator('figcaption').innerText(), /Full front · 11.5 × 13.8 in/);
   await product(page,()=>page.locator('#size').selectOption('L'));
