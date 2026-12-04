@@ -1,5 +1,6 @@
 import {pruneOrphanReservations} from './orphan-retention.mjs';
 import { deliverPendingReviewNotices, handleReviews } from './reviews.mjs';
+import { createConfiguredReviewMail } from './review-mail.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
 import { handleCustomerArt } from './customer-art-route.mjs';
@@ -182,6 +183,7 @@ async function processPending(env,fetcher,customDraft) {
 export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint,customDraft,sendReviewMail}={}) {
   return {
     async fetch(request,env,ctx) {
+      const reviewSender=sendReviewMail ?? createConfiguredReviewMail(env,{fetcher});
       const url=new URL(request.url);
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
       const draftHandler='FULFILLMENT_SERVICE' in env ? createConfiguredCustomDraft(env,{runtime,fetcher}) : (customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher}));
@@ -191,7 +193,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         if (response.ok) ctx?.waitUntil(processPending(env,fetcher,draftHandler));
         return response;
       }
-      if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env,{sendMail:sendReviewMail});
+      if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env,{sendMail:reviewSender});
       if (url.pathname.startsWith('/private/render-transfer/')) {
         return await handleRenderTransfer(request,{db:env.CHECKOUT_DB,renders:runtime?.renders,secret:env.CUSTOMER_ART_TRANSFER_SECRET}) ?? new Response('Not found',{status:404});
       }
@@ -214,17 +216,18 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         const controls=await store?.getControls();
         handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false',...('FULFILLMENT_SERVICE' in env && env.BOUND_SEASONAL_DRAFTS_ENABLED!=='true' ? {CHRISTMAS_CHECKOUT_ENABLED:'false'} : {})};
       }
-      const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint:printHandler}) ?? (url.pathname.startsWith('/api/')
+      const response=await handleReviews(request,handlerEnv,{sendMail:reviewSender}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint:printHandler}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
       const privateResponse=new Response(response.body,response);
       for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
       return privateResponse;
     },
     scheduled(_event,env,ctx) {
+      const reviewSender=sendReviewMail ?? createConfiguredReviewMail(env,{fetcher});
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
       const draftHandler='FULFILLMENT_SERVICE' in env ? createConfiguredCustomDraft(env,{runtime,fetcher}) : (customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher}));
       ctx.waitUntil(processPending(env,fetcher,draftHandler));
-      if (sendReviewMail) ctx.waitUntil(deliverPendingReviewNotices(env,sendReviewMail));
+      if (reviewSender) ctx.waitUntil(deliverPendingReviewNotices(env,reviewSender));
       if (runtime?.retention) ctx.waitUntil(pruneOrphanReservations(env.CHECKOUT_DB).then(()=>runtime.retention.cleanup()));
     }
   };

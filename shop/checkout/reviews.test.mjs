@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {deliverPendingReviewNotices,handleReviews} from './reviews.mjs';
+import {createStage} from './stage.mjs';
 
 function db(t) {
  const sql=new DatabaseSync(':memory:');
- for(const file of ['001-checkout.sql','002-fulfillment.sql','004-reviews.sql','006-review-notices.sql']) sql.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+ for(const file of ['001-checkout.sql','002-fulfillment.sql','004-reviews.sql','006-review-notices.sql','009-review-mail-idempotency.sql']) sql.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
  t.after(()=>sql.close());
  return {sql,prepare(q){return {bind(...a){const s=sql.prepare(q);return {first:async()=>s.get(...a),all:async()=>({results:s.all(...a)}),run:async()=>({meta:{changes:Number(s.run(...a).changes)}})}}}},batch:async(stmts)=>{sql.exec('BEGIN');try {const results=[];for(const s of stmts) results.push(await s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 }
@@ -14,6 +15,36 @@ const op='operator-token-which-is-over-32-characters';
 const auth={authorization:`Bearer ${op}`,'content-type':'application/json'};
 const req=(path,method='GET',body,headers={})=>new Request('https://stage.test'+path,{method,headers:{'content-type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
 const call=(env,path,method,body,headers)=>handleReviews(req(path,method,body,headers),env);
+
+test('Resend retries an identical request inside its window and holds expired notices',async t=>{
+ const d=db(t), sent=[]; let mode='timeout';
+ const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',
+  REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough',
+  REVIEW_MAIL_FROM:'reviews@example.test',REVIEW_MAIL_TEST_RECIPIENT:'buyer@example.test',RESEND_API_KEY:'fixture-key'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o','[{\"product\":\"tee\"}]',1,100,'usd','draft')").run();
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const {token}=await (await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'buyer@example.test'},auth)).json();
+ const {id}=await (await call(env,'/api/reviews','POST',{rating:5,body:'Good',displayName:'A'},{authorization:`Bearer ${token}`})).json();
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'approved',reason:'Reviewed'},auth);
+ const notice=d.sql.prepare('SELECT id FROM review_notifications').get();
+ const fetcher=async (url,options)=>{sent.push({url,options});if(mode==='timeout')throw Error('timeout');return Response.json({id:'accepted'});};
+ const retry=()=>createStage({fetcher}).fetch(req(`/private/reviews/notifications/${notice.id}/retry`,'POST',{},auth),env,{});
+ env.REVIEW_MAIL_TEST_RECIPIENT='other@example.test';assert.equal((await retry()).status,502);assert.equal(sent.length,0);
+ env.REVIEW_MAIL_TEST_RECIPIENT='buyer@example.test';
+ assert.equal((await retry()).status,502);assert.equal(d.sql.prepare('SELECT state FROM review_notifications').get().state,'failed');
+ env.REVIEW_MAIL_FROM='changed@example.test';assert.equal((await retry()).status,502);assert.equal(sent.length,1);
+ env.REVIEW_MAIL_FROM='reviews@example.test';
+ const buyer={authorization:`Bearer ${token}`};
+ await call(env,'/api/reviews/preferences','POST',{emailEnabled:false},buyer);
+ assert.equal((await retry()).status,409);assert.equal(sent.length,1);
+ await call(env,'/api/reviews/preferences','POST',{emailEnabled:true},buyer);
+ mode='success';assert.equal((await retry()).status,200);
+ assert.equal(sent.length,2);assert.equal(sent[0].url,'https://api.resend.com/emails');assert.equal(sent[0].options.body,sent[1].options.body);
+ assert.equal(sent[0].options.headers['Idempotency-Key'],notice.id);
+ const body=JSON.parse(sent[0].options.body);assert.equal(body.to[0],'buyer@example.test');assert.equal(body.from,'reviews@example.test');assert.match(body.text,/https:\/\/stage\.test\/reviews\.html/);
+ d.sql.exec("UPDATE review_notifications SET state='failed',mail_started_at=1");
+ assert.equal((await retry()).status,409);assert.equal(sent.length,2);
+});
 
 test('delivered purchaser review, moderation and replies keep order data private',async t=>{
  const d=db(t); const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEWS_PUBLIC_ENABLED:'true'};

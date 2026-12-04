@@ -62,8 +62,9 @@ async function sendReviewNotice(env,nid,sendMail){
  const claimed=await db.prepare(`
   UPDATE review_notifications SET state='sending',attempts=attempts+1,claim_until=?,claim_token=?
   WHERE id=? AND (state IN ('pending','failed') OR (state='sending' AND COALESCE(claim_until,0)<?))
+   AND (mail_started_at IS NULL OR mail_started_at>?)
    AND EXISTS(SELECT 1 ${eligibleReviewNotice} AND n.id=?)
- `).bind(now()+300,claim,nid,now(),nid).run();
+ `).bind(now()+300,claim,nid,now(),now()-23*60*60,nid).run();
  if(!claimed.meta.changes) return error('Notification is no longer eligible or is already claimed',409);
  const finish=(state,reason)=>db.prepare(`
   UPDATE review_notifications SET state=?,last_error=?,claim_until=NULL,claim_token=NULL
@@ -96,10 +97,24 @@ async function sendReviewNotice(env,nid,sendMail){
   }
   if(current.expires_at<=now()) throw Error('Link expired');
   const threadUrl=`${env.REVIEW_PUBLIC_ORIGIN}/reviews.html?product=${encodeURIComponent(current.product)}#token=${secret}&review=${current.review_id}`;
-  await sendMail({
+  const message={
    to:current.recipient,reviewId:current.review_id,replyId:current.reply_id,
    kind:current.kind,outcome:current.outcome,idempotencyKey:nid,product:current.product,threadUrl
-  });
+  };
+  if(sendMail.prepare){
+   const prepared=sendMail.prepare(message),hash=await digest(prepared),started=now();
+   const locked=await db.prepare(`UPDATE review_notifications SET mail_started_at=COALESCE(mail_started_at,?),mail_payload_hash=COALESCE(mail_payload_hash,?)
+    WHERE id=? AND claim_token=? AND (mail_payload_hash IS NULL OR mail_payload_hash=?)
+     AND (mail_started_at IS NULL OR mail_started_at>?)
+     AND EXISTS(SELECT 1 ${eligibleReviewNotice} AND n.id=? AND n.claim_token=?)`).bind(started,hash,nid,claim,hash,started-23*60*60,nid,claim).run();
+   if(!locked.meta.changes) throw Error('Mail payload changed or retry window expired');
+   const saved=await db.prepare('SELECT mail_started_at FROM review_notifications WHERE id=? AND claim_token=?').bind(nid,claim).first();
+   if(!saved) throw Error('Notification no longer claimed');
+   await sendMail(message,prepared,saved.mail_started_at);
+  }else{
+   if(current.mail_started_at!==null) throw Error('Configured provider required for retry');
+   await sendMail(message);
+  }
   await finish('sent',null);
   return json({ok:true});
  }catch{
@@ -113,8 +128,9 @@ export async function deliverPendingReviewNotices(env,sendMail){
  const queue=await all(env.CHECKOUT_DB.prepare(`
   SELECT n.id ${eligibleReviewNotice}
    AND (n.state='pending' OR (n.state='sending' AND COALESCE(n.claim_until,0)<?))
+   AND (n.mail_started_at IS NULL OR n.mail_started_at>?)
   ORDER BY n.rowid LIMIT 5
- `).bind(now()));
+ `).bind(now(),now()-23*60*60));
  await Promise.all(queue.map(({id})=>sendReviewNotice(env,id,sendMail)));
 }
 
