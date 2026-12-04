@@ -190,8 +190,6 @@ $("size").onchange = event => run({type:"size",value:event.target.value});
 const frontGuides = {
   100:[50,47,29], 206:[50,44,26], 252:[50,44,27], 99:[50,45,27],
   266:[50,68,21], 81:[50,66,22], 637:[50,69,20],
-  1320:[57,54,29], 4830:[55,38,24], 16586:[55,52,29],
-  9323:[55,49,28], 9324:[55,50,28],
   15004:[50,56,21], 15005:[50,56,21], 20175:[50,59,23]
 };
 function artworkMark(print, x, y, size) {
@@ -224,27 +222,46 @@ function guideScene(className, x, y, width, height) {
   scene.append(area);
   return scene;
 }
-function darkGarment(hex) {
-  const [red,green,blue] = hex.slice(1).match(/../g).map(value => parseInt(value,16));
-  return .2126 * red + .7152 * green + .0722 * blue < 120;
-}
-
 function placementFigure(print, index, garment) {
   const front = index === 0;
-  const slot = printLocations(state)[index].slot;
+  const {slot, name} = printLocations(state)[index];
   const context = layerContext(state,print.label,slot);
-  const photoGuide = !garment && (frontGuides[variant(state)] ?? frontGuides[state.model]);
+  const mugWrap = state.product === "mug";
+  const hatPanel = state.product === "hat" && slot !== "primary";
+  const photoGuide = !garment && !mugWrap && !hatPanel && (frontGuides[variant(state)] ?? frontGuides[state.model]);
   const [x,y,size] = garment
     ? front ? [50,hasLargeBellaFront(state) ? 52 : 49,hasLargeBellaFront(state) ? 47 : state.model === 71 ? 36 : 40] : [50,45,45]
-    : photoGuide || [50,50,62];
+    : mugWrap ? [50,50,100] : hatPanel ? [50,55,26] : photoGuide || [50,50,62];
   const wideSticker = state.product === "sticker" && state.size.startsWith("15");
   const figure = document.createElement("figure");
   figure.dataset.placement = print.label;
+  if (name) figure.dataset.panelName = name;
+  figure.toggleAttribute("data-mug-wrap",mugWrap);
   figure.toggleAttribute("data-embroidery",isEmbroidery(state));
   const scene = guideScene(state.product === "sticker" ? "sticker-guide" : "",x,y,wideSticker ? 80 : size,wideSticker ? 20 : size * context.ratio);
   const {hex} = catalog[state.model].colors[state.color];
   scene.toggleAttribute("data-dark-product", darkGarment(hex));
   scene.style.transformOrigin = x + "% " + y + "%";
+  if (mugWrap) {
+    scene.style.setProperty("--wrap-ratio",context.ratio);
+    scene.style.setProperty("--wrap-color",hex);
+    const edges = document.createElement("div");
+    edges.className = "wrap-edges";
+    for (const endpoint of ["Start of wrap","End of wrap"]) {
+      const edge = document.createElement("span");
+      edge.textContent = endpoint;
+      edges.append(edge);
+    }
+    scene.append(edges);
+  }
+  if (hatPanel) {
+    const profile = document.createElement("canvas");
+    profile.className = "canvas-blank hat-panel-profile";
+    profile.width = profile.height = 500;
+    profile.setAttribute("aria-hidden","true");
+    TackleProductView.drawHatPanel(profile,slot,hex);
+    scene.prepend(profile);
+  }
   if (garment) {
     const silhouette = document.createElement("span");
     silhouette.className = "garment-guide";
@@ -291,7 +308,8 @@ function placementFigure(print, index, garment) {
   const crop = document.createElement("span");
   crop.className = "canvas-clip-status";
   crop.hidden = true;
-  caption.append(mode,dimensions + " · Approximate placement");
+  const detail = mugWrap ? "Approximate wrap · Handle stays blank" : dimensions + " · Approximate placement";
+  caption.append(mode, mugWrap ? " · " + detail : detail);
   const sceneWindow = document.createElement("div");
   sceneWindow.className = "canvas-scene-window";
   sceneWindow.append(scene,crop);
@@ -310,7 +328,7 @@ function placementFigure(print, index, garment) {
     read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
     defaults:id => layerGeometry(state,context,id),
     getCell:() => canvasEditor.getCell(context.label),
-    getClip:geometry => canvasEditor.getClip(state.product,context.label,geometry),
+    getClip:geometry => canvasEditor.getClip(layoutKey(state),context.label,geometry),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;
       state = editLayerRecord(state,context,edit,remember);
@@ -327,14 +345,14 @@ function placementFigure(print, index, garment) {
 function refreshPhotoArtwork() {
   const scene = $("product-photo").querySelector(".scene");
   const image = scene?.querySelector("img.catalog-photo");
-  if (!image || image.hidden) return;
+  if (!image || image.hidden || state.product === "mug") return;
   const print = positions(state)[0];
   scene.querySelectorAll(".print, .grid-photo-fill").forEach(mark => mark.remove());
   const box = frontGuides[variant(state)] ?? frontGuides[state.model];
   if (!box) return;
   const [x,y,extent] = box;
   const ratio = layerContext(state,print.label,"primary")?.ratio ?? 1;
-  const {backgrounds = []} = canvasEditor.getFormatting(state.product,print.label) ?? {};
+  const {backgrounds = []} = canvasEditor.getFormatting(layoutKey(state),print.label) ?? {};
   for (const fill of backgrounds) {
     const tile = document.createElement("span");
     tile.className = "grid-photo-fill";
@@ -351,15 +369,15 @@ function refreshPhotoArtwork() {
     const {geometry} = layer;
     const mark = artworkMark(layer,x+(geometry.x-50)*extent/100,
       y+(geometry.y-50)*extent*ratio/100,extent*geometry.size/100);
-    mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,canvasEditor.getClip(state.product,print.label,geometry));
+    mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,canvasEditor.getClip(layoutKey(state),print.label,geometry));
     mark.hidden = !image.complete || !image.naturalWidth;
     scene.append(mark);
   }
 }
 const receiptLocation = print => print.label;
 function updateLayerPhotoCaption(print) {
-  const containsArt = renderedLayers(print).length > 0
-    || canvasEditor.getFormatting(state.product,print.label)?.backgrounds.length > 0;
+  const containsArt = state.product !== "mug" && (renderedLayers(print).length > 0
+    || canvasEditor.getFormatting(layoutKey(state),print.label)?.backgrounds.length > 0);
   $("photo-note").hidden = !containsArt;
   $("product-photo-caption").textContent = state.color + " · " + state.size
     + (containsArt ? " · placement preview" : " · Printful catalog photo");
@@ -495,15 +513,17 @@ function render() {
   $("swap").hidden=!apparel;
   renderPhotos(product, prints);
   renderSummary(product,prints);
+  updateMugView();
   canvasEditor.render({
     productKey: state.product,
-    title: catalog[state.model].title.split(" | ").at(-1),
+    layoutProduct: layoutKey(state),
+    title: state.product === "hat" ? catalog[state.model].name : catalog[state.model].title.split(" | ").at(-1),
     variantLabel: state.color + " · " + state.size,
     prints,
   });
 }
 function renderArtworkOptions(locations, prints, apparel) {
-  locations.forEach(({label: location, slot}, index) => {
+  locations.slice(0,apparel ? 2 : 1).forEach(({label: location, slot}, index) => {
     const {label,trigger,name,options,inkField,inkSelect,chip,colorLabel} = artworkFields[index];
     const embroidery = isEmbroidery(state);
     label.textContent = apparel ? location : "Primary · " + location;
@@ -541,11 +561,12 @@ function renderSummary(product, prints) {
 $("swap").onclick=()=>run({type:"swap"});
 function formattedPrints(prints = positions(state)) {
   return prints.map(print => {
-    const gridSettings = canvasEditor.getFormatting(state.product,print.label);
+    const gridSettings = canvasEditor.getFormatting(layoutKey(state),print.label);
     return gridSettings ? {...print,gridSettings} : print;
   });
 }
 function layoutChanged() {
+  updateMugView();
   const product = products[state.product];
   const prints = positions(state);
   if (!product.back && state.product !== "sticker") {
@@ -566,10 +587,11 @@ function useIdea(idea) {
   const fields = Object.fromEntries(ideaFields.map(field => [field,state[field]]));
   const records = Object.fromEntries(ideaKeys().map(key => [key,state.layerRecords[key]]));
   const sides = printLocations(state).map(({label})=>label);
-  const layouts = canvasEditor.captureLayouts(state.product,sides);
+  const layouts = canvasEditor.captureLayouts(layoutKey(state),sides);
   previousIdeaDrafts.set(ideaKey(),{fields,records,layouts});
-  canvasEditor.applyIdeaLayouts(state.product,sides,idea.layouts);
+  canvasEditor.applyIdeaLayouts(layoutKey(state),sides,ideaLayoutsFor(state,idea));
   state = ideaState(state,idea);
+  spinningMug = false;
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
   $("canvas-layer-feedback").textContent = idea.name + " applied.";
@@ -586,7 +608,8 @@ $("canvas-restore-design").addEventListener("click", () => {
   }
   previousIdeaDrafts.delete(key);
   state = {...state,...draft.fields,layerRecords:records};
-  canvasEditor.restoreLayouts(state.product,draft.layouts);
+  spinningMug = false;
+  canvasEditor.restoreLayouts(layoutKey(state),draft.layouts);
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
   $("canvas-layer-feedback").textContent = "Previous design restored.";
@@ -594,6 +617,7 @@ $("canvas-restore-design").addEventListener("click", () => {
 
 function ideaPreview(idea) {
   const next = ideaState(state,idea);
+  const layouts = ideaLayoutsFor(next,idea);
   const group = document.createElement("span");
   group.className = "design-idea-preview";
   group.setAttribute("aria-hidden","true");
@@ -607,7 +631,7 @@ function ideaPreview(idea) {
     const stage = document.createElement("span");
     stage.className = "design-idea-stage";
     stage.style.setProperty("--idea-ratio",context.ratio);
-    const getClip = TackleCanvas.ideaClip(label,idea.layouts?.[label] ?? idea.layouts?.main);
+    const getClip = TackleCanvas.ideaClip(label,layouts[label]);
     for (const layer of art) {
       const {x,y,size} = layer.geometry;
       const mark = artworkMark(layer,x,y,size);
@@ -647,5 +671,44 @@ function renderIdeas() {
   });
   $("canvas-idea-list").replaceChildren(...cards);
 }
-const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged});
+let spinningMug = false;
+const mugView = $("mug-view");
+const mugPreview = TackleProductView.createMug($("mug-spin-canvas"),$("mug-rotation"));
+function updateMugView() {
+  const mug = state.product === "mug";
+  if (!mug) spinningMug = false;
+  $("mug-view-switch").hidden = !mug;
+  $("mug-spin").hidden = !spinningMug;
+  $("figures").hidden = spinningMug;
+  $("canvas-editor-bar").hidden = spinningMug;
+  mugView.setAttribute("aria-expanded",String(spinningMug));
+  $("mug-view-label").textContent = spinningMug ? "Edit wrap" : "Spin mug";
+  if (!spinningMug) return;
+  const print = positions(state)[0];
+  const grid = canvasEditor.getFormatting(layoutKey(state),print.label);
+  mugPreview.refresh({
+    area:mugSizes[variant(state)],color:state.color,backgrounds:grid?.backgrounds ?? [],
+    layers:renderedLayers(print).map(layer => ({
+      src:artwork[layer.art].src,geometry:layer.geometry,ink:inkColors[layer.ink],
+      clip:canvasEditor.getClip(layoutKey(state),print.label,layer.geometry)
+    }))
+  });
+}
+mugView.addEventListener("click",() => {
+  spinningMug = !spinningMug;
+  if (spinningMug) canvasEditor.closePanel();
+  updateMugView();
+});
+
+function sideThread(label) {
+  const location = printLocations(state).find(location => location.label === label);
+  if (!location || !extraHatPanels[location.slot]) return null;
+  return {
+    current:threadFor(state,location.slot),
+    options:Object.keys(threadColors),
+    set:value => run({type:"ink",slot:location.slot,value})
+  };
+}
+
+const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread});
 render();

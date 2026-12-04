@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=editing-dock-4">
-<link rel="stylesheet" href="canvas-first.css?v=editing-dock-4">
+<link rel="stylesheet" href="customizer.css?v=product-wrap-1">
+<link rel="stylesheet" href="canvas-first.css?v=product-wrap-1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -39,9 +39,17 @@
       <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span><span>Design ideas</span></button>
     </div>
     <div id="canvas-sides" role="group" aria-label="Print side"></div>
+    <div id="mug-view-switch" hidden>
+      <button id="mug-view" type="button" aria-controls="mug-spin"><span data-shop-icon="rotate-cw"></span><span id="mug-view-label">Spin mug</span></button>
+    </div>
     <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
       <h2 class="visually-hidden" id="placement-title">Placement guide</h2>
       <div id="figures" class="figures" aria-label="Artwork placement"></div>
+      <figure id="mug-spin" hidden>
+        <div class="mug-spin-stage"><canvas id="mug-spin-canvas" width="640" height="480" role="img" aria-label="Rotating mug preview"></canvas></div>
+        <label class="mug-spin-controls"><span>Rotate mug</span><input id="mug-rotation" type="range" min="0" max="360" step="5" value="70" aria-label="Mug rotation"></label>
+        <figcaption>Approximate preview · Handle stays blank</figcaption>
+      </figure>
       <button id="canvas-zoom" type="button" aria-label="Zoom print area" aria-pressed="false" hidden>
         <span data-shop-icon="maximize-2"></span> Zoom
       </button>
@@ -190,12 +198,13 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=editing-dock-4"></script>
-<script src="shop-icons.js?v=editing-dock-4"></script>
-<script src="placement-layout.js?v=editing-dock-4"></script>
-<script src="layered-editor.js?v=editing-dock-4"></script>
-<script src="canvas-first.js?v=editing-dock-4"></script>
+<script src="customizer-state.js?v=product-wrap-1"></script>
+<script src="shop-icons.js?v=product-wrap-1"></script>
+<script src="placement-layout.js?v=product-wrap-1"></script>
+<script src="layered-editor.js?v=product-wrap-1"></script>
+<script src="canvas-first.js?v=product-wrap-1"></script>
 <script src="design-ideas.js?v=2"></script>
-<script src="customizer.js?v=editing-dock-4"></script>
+<script src="product-view.js?v=1"></script>
+<script src="customizer.js?v=product-wrap-1"></script>
 </body>
 </html>

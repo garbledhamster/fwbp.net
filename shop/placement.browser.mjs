@@ -77,12 +77,12 @@ try {
   }
   await page.locator('#product-picker').selectOption('mug');
   await page.locator('#mug-scale').selectOption('Small');
-  assert.equal(await page.evaluate(() => positions(state)[0].geometry.size), 65);
+  assert.equal(await page.evaluate(() => positions(state)[0].geometry.size), 25.3);
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await selectAdjustment(page,'Move');
   await page.getByRole('button', { name: 'Move Mug print artwork down' }).tap();
   assert.equal(await page.evaluate(() => positions(state)[0].geometry.y), 55);
-  assert.equal(await page.locator('#product-photo .print').count(), 1);
+  assert.equal(await page.locator('#product-photo .print').count(), 0, 'catalog photo remains separate from the editable wrap');
   await page.locator('#canvas-product').click();
   await page.locator('#product-picker').selectOption('tee');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();

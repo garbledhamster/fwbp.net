@@ -50,7 +50,7 @@ const designIdeas = (() => {
     ],
     mug:[
       panel("First Pour",[centered("bp",76)]),
-      panel("Mugshot",stacked("bryan-portrait","fwbp")),
+      panel("Ice Fishing Stories",[["on-the-jig",25,50,85],["bp",75,50,68]]),
       panel("Two at the Counter",pair("bp","fwbp-classic")),
       panel("Morning Walleye",[centered("walleye-portrait",80)]),
       columnPanel("Coffee Crew","bryan-thumbs-up","bryan-portrait","welcome-bryan"),
@@ -60,7 +60,7 @@ const designIdeas = (() => {
       panel("BP Classic",[centered("bp",76)]),
       panel("Minnesota Cap",[centered("original-fwbp-06",78)]),
       panel("FWBP Heritage",[centered("fwbp-classic",82)]),
-      panel("Jigging Club",[centered("original-fwbp-08",86)]),
+      {name:"Jigging Club",panels:{main:[centered("bp",80)],"Left side":[centered("jig",86)]}},
       panel("Two Badges",pair("bp","original-fwbp-06")),
       panel("Original Camp",[centered("original-fwbp-05",86)])
     ],
@@ -99,13 +99,23 @@ const designIdeas = (() => {
   };
 })();
 
+function ideaPanel(idea, label, slot) {
+  return idea.panels[label] ?? (slot === "primary" ? idea.panels.main : null) ?? [];
+}
+
+function ideaLayoutsFor(current, idea) {
+  return Object.fromEntries(printLocations(current).map(({label,slot}) => [label,
+    idea.layouts?.[label] ?? (slot === "primary" ? idea.layouts?.main : undefined)
+  ]));
+}
+
 function ideaState(current, idea) {
   const {hex} = catalog[current.model].colors[current.color];
   const ink = darkGarment(hex) ? "White" : "Black";
   let next = {...current,primaryInk:ink,secondaryInk:ink,thread:ink};
   for (const {label,slot} of printLocations(current)) {
     const context = layerContext(current,label,slot);
-    const layers = (idea.panels[label] ?? idea.panels.main ?? [])
+    const layers = ideaPanel(idea,label,slot)
       .filter(([id]) => Object.hasOwn(artwork,id) && (!isEmbroidery(current) || artwork[id].logo))
       .map(([art,x,y,size],index) => ({
         art, id:index === 0 ? "base" : "added-" + index,
@@ -114,6 +124,7 @@ function ideaState(current, idea) {
     const [base,...extras] = layers;
     next = editLayerRecord(next,context,() => ({...blankLayers,
       baseArt:base?.art ?? "", baseGeometry:base?.geometry ?? null,
+      thread:extraHatPanels[slot] ? ink : undefined,
       selected:base?.id ?? null, next:Math.max(1,layers.length), extras
     }),false);
   }

@@ -49,7 +49,7 @@
     return cellBox(side,rule.grid,rule.row,column,gapFor(view,rule.grid));
   }
 
-  function create({name, layers, renderIdeas, layoutChanged}) {
+  function create({name, layers, renderIdeas, layoutChanged, sideThread}) {
     const element = id => document.getElementById(id);
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
@@ -94,7 +94,14 @@
     const artConfirm = document.createElement("button");
     artConfirm.type = "button";
     artConfirm.append(ShopIcons.create("plus"),"Add artwork");
-    element("canvas-art-controls").append(artConfirm);
+    const threadLabel = document.createElement("label");
+    threadLabel.textContent = "Thread";
+    threadLabel.hidden = true;
+    const threadSelect = document.createElement("select");
+    threadSelect.setAttribute("aria-label","Panel thread color");
+    threadSelect.addEventListener("change",() => sideThread(activeSide)?.set(threadSelect.value));
+    threadLabel.append(threadSelect);
+    element("canvas-art-controls").append(threadLabel,artConfirm);
     const panels = {artwork:artPanel, grid:gridSettings, layers:layerStrip, move:tools, size:tools, align:tools};
     const cartDialog = element("canvas-cart-dialog");
     const cartLink = document.querySelector(".cart-toggle");
@@ -103,6 +110,7 @@
     const gridViews = new Map();
     const productIcons = {mug:"coffee", tumbler:"cup-soda", bottle:"droplet", sticker:"sticker", hat:"tag", beanie:"tag"};
     let productKey;
+    let layoutProduct;
     let activeSide;
     let editor;
     let activePanel = null;
@@ -463,6 +471,12 @@
     function syncGallery() {
       const full = editor && editor.current().layers.length >= editor.limit;
       artConfirm.disabled = !candidate || full;
+      const thread = sideThread(activeSide);
+      threadLabel.hidden = !thread;
+      if (thread) {
+        if (!threadSelect.options.length) threadSelect.replaceChildren(...thread.options.map(value => new Option(value,value)));
+        threadSelect.value = thread.current;
+      }
       artFeedback.textContent = full
         ? "This side is full. Remove a layer to add artwork."
         : artGallery.childElementCount ? "" : "No matching artwork. Try another search or filter.";
@@ -530,7 +544,7 @@
         if (!figure.hidden) visible = figure;
       }
       editor = visible?.editorControls;
-      const gridKey = productKey + ":" + activeSide;
+      const gridKey = layoutProduct + ":" + activeSide;
       if (!gridViews.has(gridKey)) gridViews.set(gridKey,makeView(activeSide));
       gridView = gridViews.get(gridKey);
       paintGrid(visible);
@@ -629,7 +643,7 @@
       if (event.target.dataset.placement === activeSide) updateSelection();
     });
 
-    function render({productKey: nextKey, title, variantLabel, prints}) {
+    function render({productKey: nextKey, layoutProduct: nextLayout, title, variantLabel, prints}) {
       element("canvas-product-name").textContent = title;
       element("canvas-product-variant").textContent = variantLabel;
       if (productKey !== nextKey) productButton.querySelector("svg").replaceWith(ShopIcons.create(productIcons[nextKey] ?? "shirt"));
@@ -637,6 +651,7 @@
         activeSide = prints.find(print => layers(print).length)?.label ?? prints[0]?.label;
       }
       productKey = nextKey;
+      layoutProduct = nextLayout;
       const buttons = new Map([...sideGroup.children].map(button => [button.dataset.side, button]));
       for (const [label, button] of buttons) {
         if (!prints.some(print => print.label === label)) button.remove();
@@ -645,16 +660,18 @@
         const button = buttons.get(print.label) ?? document.createElement("button");
         button.type = "button";
         button.dataset.side = print.label;
-        button.textContent = print.label;
+        const figure = [...figures.children].find(figure => figure.dataset.placement === print.label);
+        button.textContent = figure?.dataset.panelName ?? print.label;
         describeSide(button, layers(print).length);
         if (!button.isConnected) sideGroup.append(button);
       }
       sideGroup.hidden = prints.length < 2;
+      sideGroup.toggleAttribute("data-hat-panels", nextKey === "hat" && prints.length > 1);
       attachSide();
     }
 
     syncCart();
-    return {render, getCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
+    return {render, closePanel:() => changePanel(null), getCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
   }
 
   function ideaClip(side, preset) {
