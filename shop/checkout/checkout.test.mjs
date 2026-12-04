@@ -219,6 +219,7 @@ function christmasCart(fixture) {
   fixture.env.CHRISTMAS_FRONT_FILES=JSON.stringify({'bryan-christmas-hat-2026':{digest,url:'https://assets.example/'+digest+'.png'}});
   const cart=structuredClone(fixture.cart);
   cart[0].prints[0].art='bryan-christmas-hat-2026';
+  cart[0].prints[0].artworkVersion='1';
   cart[0].prints[0].ink=null;
   return cart;
 }

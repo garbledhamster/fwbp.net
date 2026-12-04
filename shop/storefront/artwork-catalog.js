@@ -14,6 +14,9 @@
       category:asset.logo ? 'Logos' : ['walleye-catch','northern-pike','walleye-portrait'].includes(id) ? 'Fish' : 'Bryan',
       techniques:asset.logo ? ['print','embroidery'] : ['print'], products:null, archived:false}));
     entries.push(...old,...[...additions,...(window.TackleChristmasArtwork ?? [])].map(entry => ({version:1,techniques:['print'],products:null,archived:false,thumbnail:entry.printAsset,...entry})));
+    // An artwork ID is a versioned key. Append future versions under new IDs
+    // so persisted drafts can always resolve the exact original asset.
+    if (new Set(entries.map(entry=>entry.id)).size!==entries.length) throw Error('Artwork IDs must be immutable');
     for (const entry of entries) if (!legacy[entry.id]) legacy[entry.id] = {name:entry.name,src:entry.printAsset,logo:entry.techniques.includes('embroidery')};
   }
   function get(id,version) { return entries.find(entry => entry.id === id && entry.version === version); }

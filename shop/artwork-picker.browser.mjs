@@ -63,3 +63,20 @@ for (const [utc, visible] of [
     assert.match(await page.locator('#season-link-notice').textContent(),/artwork is unavailable/);
   }
 });
+
+test('at 320px the Christmas filter remains reachable with a populated upload mount',async t=>{
+  const page=await browser.newPage({viewport:{width:320,height:568}});
+  t.after(()=>page.close());
+  await page.clock.setFixedTime(new Date('2026-12-04T18:00:00Z'));
+  await page.goto(target,{waitUntil:'domcontentloaded'});
+  await page.locator('#canvas-upload-mount').evaluate(element=>{
+    const button=document.createElement('button');
+    button.textContent='Upload my design';
+    element.append(button);
+  });
+  await page.getByRole('group',{name:'Editing dock'}).getByRole('button',{name:'Add Artwork',exact:true}).click();
+  const christmas=page.getByRole('button',{name:'Christmas Bryan',exact:true});
+  assert.ok(await page.locator('#canvas-art-filters').evaluate(e=>e.getBoundingClientRect().height)>=44);
+  await christmas.click();
+  assert.equal(await page.locator('[data-artwork^="bryan-christmas-"]').count(),2);
+});

@@ -45,3 +45,20 @@ test('render pixel dimensions are included in the immutable template snapshot',a
  assert.notEqual(first.layoutDigest,second.layoutDigest);
  assert.equal(first.snapshot.template.widthPixels,3600);
 });
+
+test('custom and approved stock layers keep their order, while quote never writes a render',async()=>{
+  const input=cart();
+  input.layers.push({art:'river-stripe-spoon-v1',artworkVersion:1,geometry:{x:65,y:55,size:20,rotation:0,opacity:100}});
+  const d=deps();
+  const stock=async id=>id==='river-stripe-spoon-v1'?{version:1,bytes:new Uint8Array([5]),width:1800,height:3600,contentType:'image/png'}:null;
+  let renders=0;
+  const composite=async ({layers})=>{renders++;return new Uint8Array(layers.map(layer=>layer.bytes[0]));};
+  assert.deepEqual(await prepareCustomerPrint({owner,line:input,...d,stock,composite,validateOnly:true}),{quoteReady:true});
+  assert.equal(d.saved.size,0);
+  assert.equal(renders,0);
+  const paid=await prepareCustomerPrint({owner,line:input,...d,stock,composite});
+  assert.deepEqual(paid.snapshot.layers.map(layer=>layer.art),['upload:'+id,'river-stripe-spoon-v1']);
+  assert.deepEqual(d.saved.get(paid.renderDigest),new Uint8Array([1,5]));
+  input.layers[1].artworkVersion=2;
+  await assert.rejects(prepareCustomerPrint({owner,line:input,...d,stock,composite}),/Artwork unavailable/);
+});

@@ -16,7 +16,7 @@ export function cartChristmasDrop(cart) {
         const art = layer?.art;
         if (typeof art !== 'string' || !art.startsWith('bryan-christmas-')) continue;
         const entry = christmasArtwork.get(art);
-        if (!entry || (layer.artworkVersion != null && String(layer.artworkVersion) !== entry.version)) {
+        if (!entry || String(layer.artworkVersion) !== entry.version) {
           throw new Error('Unknown Christmas artwork');
         }
         if (!selected.includes(entry)) selected.push(entry);

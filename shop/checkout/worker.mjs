@@ -47,15 +47,15 @@ async function customQuote(cart,request,runtime,orderRef) {
   if (!Array.isArray(cart) || cart.length!==1 || !line || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
   const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
   if (!front || !back || front.gridSettings || back.gridSettings || back.art || back.geometry || back.ink || back.layers?.length || front.placement || back.placement) throw Error('Unsupported cart');
-  const layers=front.layers || (front.art ? [{art:front.art,geometry:front.geometry}] : []);
-  if (layers.length!==1) throw Error('Unsupported cart');
-  const upload=typeof layers[0]?.art==='string' && layers[0].art.match(/^upload:([a-f0-9]{32})$/);
-  if (!upload) throw Error('Unsupported cart');
-  if (new URL(request.url).pathname.endsWith('/start') && (typeof runtime.reserve!=='function' || !await runtime.reserve(customerArtOwner(request),upload[1],orderRef))) throw Error('Artwork reservation unavailable');
-  const geometry=layers[0]?.geometry;
-  if (!geometry) throw Error('Unsupported cart');
-  const prepared=await runtime.prepare({owner:customerArtOwner(request),line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:[{art:layers[0].art,geometry:{x:geometry.x,y:geometry.y,size:geometry.size,rotation:geometry.rotation??0,opacity:geometry.opacity??100}}]}});
-  if (!prepared || !/^[a-f0-9]{64}$/.test(prepared.layoutDigest||'') || !/^[a-f0-9]{64}$/.test(prepared.renderDigest||'') || prepared.snapshot?.variantId!==4874 || prepared.snapshot?.placement!=='front' || prepared.snapshot?.quantity!==line.quantity) throw Error('Invalid custom print');
+  const layers=front.layers || (front.art ? [{art:front.art,geometry:front.geometry,ink:front.ink,artworkVersion:front.artworkVersion}] : []);
+  if (layers.length<1 || layers.length>3 || layers.some(layer=>!layer?.geometry || typeof layer.art!=='string')) throw Error('Unsupported cart');
+  const uploads=layers.filter(layer=>/^upload:[a-f0-9]{32}$/.test(layer.art));
+  if (uploads.length!==1) throw Error('Unsupported cart');
+  const owner=customerArtOwner(request);
+  if (orderRef && (typeof runtime.reserve!=='function' || !await runtime.reserve(owner,uploads[0].art.slice(7),orderRef))) throw Error('Artwork reservation unavailable');
+  const artwork=layers.map(({art,ink,artworkVersion,geometry:g})=>({art,ink,artworkVersion,geometry:{x:g.x,y:g.y,size:g.size,rotation:g.rotation??0,opacity:g.opacity??100}}));
+  const prepared=await runtime.prepare({owner,validateOnly:!orderRef,line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:artwork}});
+  if (orderRef && (!prepared || !/^[a-f0-9]{64}$/.test(prepared.layoutDigest||'') || !/^[a-f0-9]{64}$/.test(prepared.renderDigest||'') || prepared.snapshot?.variantId!==4874 || prepared.snapshot?.placement!=='front' || prepared.snapshot?.quantity!==line.quantity)) throw Error('Invalid custom print');
   return {prepared,q:{...offer,name:'Custom Tee',artwork:'Custom artwork · Front',quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents}};
 }
 async function checkout(request,env,fetcher,now,customPrint) {

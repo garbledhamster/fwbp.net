@@ -46,10 +46,15 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
     }
   };
   const composite=async({template,layers})=>{
-    if (layers.length!==1 || !Number.isSafeInteger(template.widthPixels) || !Number.isSafeInteger(template.heightPixels)) throw Error('Verified render template required');
-    const bytes=layers[0].bytes; let encoded='';
-    for (let offset=0;offset<bytes.length;offset+=24576) encoded+=btoa(String.fromCharCode(...bytes.subarray(offset,offset+24576)));
-    const response=await fetcher(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/json'},body:JSON.stringify({image:encoded,canvas:{width:template.widthPixels,height:template.heightPixels},geometry:layers[0].geometry})});
+    if (layers.length<1 || layers.length>3 || !Number.isSafeInteger(template.widthPixels) || !Number.isSafeInteger(template.heightPixels)) throw Error('Verified render template required');
+    const encoded=layers.map(layer=>{
+      let image='';
+      for (let offset=0;offset<layer.bytes.length;offset+=24576) image+=btoa(String.fromCharCode(...layer.bytes.subarray(offset,offset+24576)));
+      return {image,geometry:layer.geometry};
+    });
+    const canvas={width:template.widthPixels,height:template.heightPixels};
+    const body=encoded.length===1 ? {...encoded[0],canvas} : {layers:encoded,canvas};
+    const response=await fetcher(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/json'},body:JSON.stringify(body)});
     if (!response.ok || response.headers.get('content-type')?.split(';')[0]!=='image/png') throw Error('Image rendering unavailable');
     const result=new Uint8Array(await response.arrayBuffer());
     if (!result.length || result.length>40*1024*1024) throw Error('Invalid render');

@@ -604,7 +604,7 @@ body.canvas-first {
     "gallery gallery"
     "feedback feedback"
     "controls controls";
-  grid-template-rows: auto auto auto auto minmax(64px,1fr) auto auto;
+  grid-template-rows: auto minmax(44px,auto) auto auto minmax(64px,1fr) auto auto;
 }
 #canvas-art-dialog > .canvas-popout-header { grid-area: header; }
 #canvas-art-dialog .canvas-popout-header h2 {
@@ -621,5 +621,5 @@ body.canvas-first {
   .canvas-first .canvas-workspace[data-panel="artwork"] { --editor-menu-height: min(46dvh,340px); }
 }
 @media (max-height: 650px) {
-  #canvas-art-dialog { gap: 4px; grid-template-rows: auto auto auto auto minmax(44px,1fr) auto auto; }
+  #canvas-art-dialog { gap: 4px; grid-template-rows: auto minmax(44px,auto) auto auto minmax(44px,1fr) auto auto; }
 }
