@@ -429,6 +429,11 @@ export function openCampaignMap(options) {
   firstChoice.hidden = !options.firstChoice;
   map.toggleAttribute('data-first-choice', Boolean(options.firstChoice));
   showMap(options.focusShortcut);
+  if (options.travelNotice) map.querySelector('[data-map-message]').textContent = options.travelNotice;
+  if (options.pendingTravel) {
+    const cell = mapCells.find(item => item.id === selected);
+    void beginTrip(cell, options.pendingTravel.scout, options.pendingTravel);
+  }
 }
 function showMap(focusShortcut) {
   drawMap();
@@ -499,12 +504,12 @@ map.querySelector('[data-map-drill]').onclick = () => {
   void beginTrip(cell, false);
 };
 
-async function beginTrip(cell, scout) {
-  const mode = map.querySelector('[data-travel-mode]').value;
+async function beginTrip(cell, scout, pending) {
+  const mode = pending?.modeId ?? map.querySelector('[data-travel-mode]').value;
   saving = true;
   map.close();
   let result;
-  try { result = await context.onTravel(cell, mode); }
+  try { result = await context.onTravel(cell, mode, { scout, pending }); }
   catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
   saving = false;
   if (result.stale) return context.onStale();

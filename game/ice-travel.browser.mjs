@@ -63,9 +63,9 @@ await withBrowser(async browser => {
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.releaseArrival());
     await dialog.getByRole('button', { name: 'Retry arrival' }).waitFor();
-    assert.equal(await dialog.getByRole('button', { name: 'Back to map' }).isVisible(), false);
+    assert.equal(await dialog.getByRole('button', { name: 'Back to map' }).isVisible(), true);
     await page.keyboard.press('Tab');
-    assert.equal(await page.locator(':focus').textContent(), 'Retry arrival');
+    assert.equal(await page.locator(':focus').textContent(), 'Back to map');
     await page.keyboard.press('Shift+Tab');
     assert.equal(await page.locator(':focus').textContent(), 'Retry arrival');
     await dialog.getByRole('button', { name: 'Retry arrival' }).click();

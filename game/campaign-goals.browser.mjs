@@ -150,7 +150,9 @@ async function assertCatchCredit(reward, saved, species, xp, discovery) {
   assert.equal(saved.awards[key], xp);
   assert.deepEqual(saved.fishRewards[species], { coins: pending, discovery });
   assert.equal(await reward.locator('.fishing-catch-credit').textContent(),
-    `${fish.points} outing points · +${xp} Campaign XP · +1 practice point · ${pending} coins to collect`);
+    `${fish.points} outing points · +${xp} Campaign XP · +1 practice point`);
+  assert.equal(await reward.locator('.fishing-catch-reward').textContent(),
+    `${pending} coins available to collect in My Lake`);
   return pending;
 }
 
@@ -259,6 +261,12 @@ async function verifyOuting(browser) {
   const complete = await profileCommand(page);
   assert.equal(complete.goalCatches.length, 3);
   assert.deepEqual(complete.caughtSpecies, ['pike', 'perch', 'walleye']);
+  const repeat = await nextDay(qa);
+  await press(repeat.locator('[data-map-cell="A3"]'), 'Enter');
+  await drillSelected(qa, repeat);
+  await catchFish(qa, 'perch', 'jig');
+  assert.deepEqual((await profileCommand(page)).goalCatches, complete.goalCatches,
+    'an actual catch on a repeat outing keeps the three completed goals');
   assert.deepEqual(errors, []);
   await page.close();
 }

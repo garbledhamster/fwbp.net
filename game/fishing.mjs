@@ -19,6 +19,7 @@ import { prepareGame } from './game-loading.mjs?v=campaign-scouting';
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
 const landingRecovery = recoverPendingLandings().then(() => true, () => false);
+const pendingTravelKey = 'fwbp:pending-travel';
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
 const anglerOuting = () => (mode === 'campaign' && !audioTutorial()) || mode === 'practice';
@@ -3788,6 +3789,23 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   } finally { mapOpening = false; }
   if (current !== generation) { releaseMap(); return; }
   profile = loaded;
+  let pendingTravel, travelNotice;
+  if (!active && !dayId) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(pendingTravelKey));
+      if (saved && saved.dayId === profile.day?.id && saved.saveEpoch === (profile.saveEpoch ?? null)
+        && mapCells.some(cell => cell.id === saved.cellId)
+        && travelVehicles.some(vehicle => vehicle.id === saved.modeId)
+        && typeof saved.tripId === 'string' && Number.isSafeInteger(saved.coins) && saved.coins >= 0) {
+        pendingTravel = saved;
+      } else if (saved) {
+        sessionStorage.removeItem(pendingTravelKey);
+        if (saved.dayId !== profile.day?.id || saved.saveEpoch !== (profile.saveEpoch ?? null)) {
+          travelNotice = 'That trip was for an earlier fishing day or a different save. Choose a spot to start a new trip.';
+        }
+      }
+    } catch { /* The Campaign can still open if the tab cannot read its journal. */ }
+  }
   if (!active && profile.dayRecap) { releaseMap(); return showCampaignRecap(profile); }
   function staleDay() {
     releaseMap();
@@ -3804,7 +3822,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     const candidates = active && run?.holes?.[cell.id]?.candidates;
     return candidates ? roster.filter(fish => candidates.some(candidate => candidate.key === fish.key && !candidate.motion?.fled)) : roster;
   };
-  openCampaignMap({ selected: selectedHole, hasAccess: () => hasAreaAccess(profile),
+  if (pendingTravel) selectedHole = pendingTravel.cellId;
+  openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice, hasAccess: () => hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
@@ -3815,20 +3834,23 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return result;
     },
     travelRoute: routeFor, formatTravelTime,
-    onTravel: async (cell, modeId) => {
+    onTravel: async (cell, modeId, { scout, pending }) => {
       const capturedDay = day.id;
       const saveEpoch = profile.saveEpoch ?? null;
-      const tripId = randomId();
+      const tripId = pending?.tripId ?? randomId();
       let stale = false;
       const arrived = () => ({
         status: 'arrived',
         creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0,
         balance: profile.coins,
       });
-      const trip = await runIceTravel({ cell, modeId, applyArrival: async ({ coins }) => {
+      const trip = await runIceTravel({ cell, modeId, arrivalCoins: pending?.coins, applyArrival: async ({ coins }) => {
+        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch };
+        // Keep an unacknowledged arrival in its own tab across a reload.
+        try { sessionStorage.setItem(pendingTravelKey, JSON.stringify({ ...command, scout })); }
+        catch { /* The current crossing can still retry through the saved profile. */ }
         try {
-          const result = await applyProfile({ type: 'complete-travel', dayId: capturedDay,
-            cellId: cell.id, tripId, modeId, coins, saveEpoch });
+          const result = await applyProfile(command);
           profile = result.profile;
           if (result.status === 'travel-arrived') return arrived();
           if (result.status === 'stale-day' || result.status === 'stale-save') stale = true;
@@ -3851,9 +3873,11 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
               return arrived();
             }
           } catch { /* Retry with the same receipt when storage is available. */ }
-          return { status: 'retry', message: 'Couldn’t confirm the trip. Retry to check the same arrival.' };
+          return { status: 'retry', message: 'Couldn’t confirm the trip.' };
         }
       } });
+      try { sessionStorage.removeItem(pendingTravelKey); }
+      catch { /* Receipt retries remain idempotent if the journal outlives the tab's access to storage. */ }
       if (stale) return { ...trip, stale: true };
       if (profile.day?.id === capturedDay) Object.assign(day, profile.day);
       return trip;

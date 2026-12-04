@@ -28,7 +28,7 @@ function loadTravelArt(route, modeId) {
 }
 
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
-export function runIceTravel({ cell, modeId, applyArrival }) {
+export function runIceTravel({ cell, modeId, arrivalCoins, applyArrival }) {
   const route = routeFor(cell, modeId);
   const vehicle = vehicleById(modeId);
   if (!route || !vehicle || !Number.isFinite(route.durationMs) || route.durationMs <= 0) {
@@ -194,7 +194,7 @@ export function runIceTravel({ cell, modeId, applyArrival }) {
         blockedMessage = result.message || 'This fishing spot is no longer available.';
         showOverlay('blocked', `${cell.id} is unavailable`, blockedMessage, [back]);
       } else {
-        showOverlay('retry', `Couldn’t reach ${cell.id}`, `${result?.message || 'The arrival could not be confirmed.'} Retry the same trip, or reload to return to your saved Campaign.`, [retry]);
+        showOverlay('retry', `Couldn’t reach ${cell.id}`, `${result?.message || 'The arrival could not be confirmed.'} Retry this arrival or go back to the map.`, [retry, back]);
       }
     }
 
@@ -204,7 +204,7 @@ export function runIceTravel({ cell, modeId, applyArrival }) {
     resume.addEventListener('click', unpause);
     retry.addEventListener('click', arrive);
     back.addEventListener('click', () => {
-      if (phase === 'paused') finish('back');
+      if (phase === 'paused' || phase === 'retry') finish('back');
       if (phase === 'blocked') finish('rejected', blockedMessage);
     });
     onward.addEventListener('click', () => { if (phase === 'success') finish('arrived'); });
@@ -212,8 +212,16 @@ export function runIceTravel({ cell, modeId, applyArrival }) {
     dialog.addEventListener('keydown', keys);
     document.addEventListener('visibilitychange', visibility);
     dialog.showModal();
-    left.focus();
-    if (document.hidden) pause(true);
+    if (arrivalCoins !== undefined) {
+      state.elapsed = route.durationMs;
+      state.coins = arrivalCoins;
+      state.arrived = true;
+      updateDisplay(performance.now());
+      void arrive();
+    } else {
+      left.focus();
+      if (document.hidden) pause(true);
+    }
 
     function showFeedback(text, now, recover = false) {
       cue.hidden = true;
