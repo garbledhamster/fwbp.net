@@ -20,8 +20,15 @@ export function createD1UploadLimiter(db,{now=Date.now,perSession=5,perDay=200,t
 
 export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch}={}) {
   if (env?.CUSTOMER_ART_ENABLED!=='true' || !env.CHECKOUT_DB?.prepare || !env.CUSTOMER_ART_BUCKET?.get || !env.CUSTOMER_ART_BUCKET?.put || !env.CUSTOMER_ART_BUCKET?.delete || typeof env.CUSTOMER_ART_SERVICE_SECRET!=='string' || env.CUSTOMER_ART_SERVICE_SECRET.length<32) return null;
-  let endpoint;
-  try {endpoint=new URL(env.CUSTOMER_ART_INSPECT_URL);if(endpoint.protocol!=='https:' || endpoint.username || endpoint.password || endpoint.hash || endpoint.search) return null;} catch {return null;}
+  let endpoint, imageFetch;
+  if (env.CUSTOMER_ART_IMAGE !== undefined) {
+    if (typeof env.CUSTOMER_ART_IMAGE?.fetch !== 'function') return null;
+    endpoint=new URL('http://customer-art.internal/');
+    imageFetch=(...args)=>env.CUSTOMER_ART_IMAGE.fetch(...args);
+  } else {
+    try {endpoint=new URL(env.CUSTOMER_ART_INSPECT_URL);if(endpoint.protocol!=='https:' || endpoint.username || endpoint.password || endpoint.hash || endpoint.search) return null;} catch {return null;}
+    imageFetch=fetcher;
+  }
   const retention=createD1ArtRetention(env.CHECKOUT_DB,env.CUSTOMER_ART_BUCKET);
   const bucketStorage=createR2CustomerArtStorage(env.CUSTOMER_ART_BUCKET);
   const privateStorage={
@@ -29,7 +36,7 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
     async get(key) { if (!await retention.readable(key)) return null; return bucketStorage.get(key); }
   };
   const inspect=async bytes=>{
-    const response=await fetcher(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/octet-stream'},body:bytes});
+    const response=await imageFetch(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/octet-stream'},body:bytes});
     if (!response.ok) throw Error('Image inspection unavailable');
     return response.json();
   };
@@ -59,7 +66,7 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
     });
     const canvas={width:template.widthPixels,height:template.heightPixels};
     const body=encoded.length===1 ? {...encoded[0],canvas} : {layers:encoded,canvas};
-    const response=await fetcher(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const response=await imageFetch(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/json'},body:JSON.stringify(body)});
     if (!response.ok || response.headers.get('content-type')?.split(';')[0]!=='image/png') throw Error('Image rendering unavailable');
     const result=new Uint8Array(await response.arrayBuffer());
     if (!result.length || result.length>40*1024*1024) throw Error('Invalid render');

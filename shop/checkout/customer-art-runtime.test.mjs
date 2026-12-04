@@ -115,3 +115,31 @@ test('render attempts have a separate atomic budget from uploads',async t=>{
  assert.equal(attempts.filter(result=>result===true).length,2);
  assert.equal(await render(owner),false);
 });
+
+test('optional VPC binding is preferred and malformed binding fails closed',async t=>{
+ const {db}=database(t);const bucket={put:async()=>({}),get:async()=>null,delete:async()=>{}};
+ const base={CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_INSPECT_URL:'https://inspect.fixture/',CUSTOMER_ART_SERVICE_SECRET:'a'.repeat(32)};
+ assert.equal(createConfiguredCustomerArtRuntime({...base,CUSTOMER_ART_IMAGE:{}}),null);
+ let calls=0;
+ const runtime=createConfiguredCustomerArtRuntime({...base,CUSTOMER_ART_IMAGE:{async fetch(url,options){calls++;assert.equal(url,'http://customer-art.internal/');assert.equal(options.headers.Authorization,'Bearer '+base.CUSTOMER_ART_SERVICE_SECRET);return Response.json({format:'png',width:3000,height:3600});}}},{fetcher:()=>{throw Error('HTTPS should not be used')}});
+ await runtime.service.upload({owner:'a'.repeat(64),bytes:new Uint8Array([137]),contentType:'image/png',permission:true});
+ assert.equal(calls,1);
+});
+
+test('VPC adapter reaches a real loopback service for inspection and composition',async t=>{
+ const {createArtworkServer,listenArtworkServer}=await import('../../functions/customer-art-server.mjs');
+ const secret='a'.repeat(32),server=createArtworkServer({secret});
+ await new Promise(resolve=>listenArtworkServer(server,0).once('listening',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const url=`http://127.0.0.1:${server.address().port}/`;
+ const {db}=database(t),objects=new Map();
+ const bucket={async delete(k){objects.delete(k)},async put(k,v,o){objects.set(k,{v:new Uint8Array(v),o});return {etag:'fixture'}},async get(k){const x=objects.get(k);return x?{customMetadata:x.o.customMetadata,arrayBuffer:async()=>x.v.buffer}:null}};
+ const binding={fetch(_url,options){return fetch(url,options)}};
+ const runtime=createConfiguredCustomerArtRuntime({CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_IMAGE:binding,CUSTOMER_ART_SERVICE_SECRET:secret});
+ const sharp=createRequire(new URL('../../functions/package.json',import.meta.url))('sharp');
+ const png=await sharp({create:{width:600,height:600,channels:4,background:'#446633'}}).png().toBuffer();
+ const upload=await runtime.service.upload({owner:'b'.repeat(64),bytes:png,contentType:'image/png',permission:true});
+ assert.deepEqual([upload.width,upload.height],[600,600]);
+ const render=await runtime.composite({template:{widthPixels:300,heightPixels:300},layers:[{bytes:png,geometry:{x:50,y:50,size:50,rotation:37,opacity:80}}]});
+ assert.deepEqual([(await sharp(render).metadata()).width,(await sharp(render).metadata()).height],[300,300]);
+});
