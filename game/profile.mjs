@@ -3,6 +3,8 @@ import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 import { chooseGuest } from './guest-anglers.mjs';
+import { vehicleById, routeFor } from './ice-travel-catalog.mjs';
+import { applyCampChange } from './ice-camp-model.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
@@ -500,6 +502,64 @@ function saveClock(profile, { elapsedMs, dayId }) {
   return { profile: { ...profile, elapsedMs }, status: 'clock-saved' };
 }
 
+// This reducer runs inside the profile's read/write transaction. A receipt and
+// wallet credit are stored together, so retrying after a lost reply is safe.
+export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch }) {
+  if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
+  const day = profile.day;
+  if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
+  const cell = lakeMap.cells.find(item => item.id === cellId);
+  const vehicle = vehicleById(modeId);
+  const travel = profile.travel ?? { owned: ['walk'], equipped: 'walk', receipts: {} };
+  const receipts = travel.receipts ?? {};
+  if (!cell || !vehicle || typeof tripId !== 'string' || !tripId.trim() || tripId.length > 128
+    || !Number.isSafeInteger(coins) || coins < 0 || !Number.isSafeInteger(profile.coins)
+    || !Number.isSafeInteger(profile.coins + coins)) return { profile, status: 'invalid-travel' };
+  const receipt = Object.hasOwn(receipts, tripId) ? receipts[tripId] : undefined;
+  if (receipt) {
+    return { profile, status: receipt.dayId === dayId && receipt.cellId === cellId
+      && receipt.modeId === modeId && receipt.coins === coins && receipt.saveEpoch === (saveEpoch ?? null)
+      ? 'travel-arrived' : 'invalid-travel' };
+  }
+  if (!(modeId === 'walk' || travel.owned?.includes(modeId))) return { profile, status: 'invalid-travel' };
+  const route = routeFor(cell, modeId);
+  if (!route || !Number.isSafeInteger(route.maxCoins) || coins > route.maxCoins) return { profile, status: 'invalid-travel' };
+  if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
+  const alreadyOpen = day.opened.includes(cellId);
+  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
+  if (alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
+  if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
+  return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
+    coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
+      [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null } } } } };
+}
+
+export function changeVehicle(profile, { type, vehicleId, saveEpoch }) {
+  if (saveEpoch !== undefined && (profile.saveEpoch ?? null) !== saveEpoch) return { profile, status: 'stale-save' };
+  const vehicle = vehicleById(vehicleId);
+  if (!vehicle) return { profile, status: 'invalid-vehicle' };
+  const travel = profile.travel ?? { owned: ['walk'], equipped: 'walk', receipts: {} };
+  const owned = vehicleId === 'walk' || travel.owned?.includes(vehicleId);
+  if (type === 'buy-vehicle') {
+    if (owned) return { profile, status: 'already-owned' };
+    if (vehicleId !== 'snowdog' && !travel.owned?.includes('snowdog')) {
+      return { profile, status: 'vehicle-locked', reason: 'snowdog-required' };
+    }
+    if (!Number.isSafeInteger(profile.coins) || profile.coins < 0) return { profile, status: 'invalid-vehicle' };
+    const cost = profile.cheats?.unlimited ? 0 : vehicle.cost;
+    if (profile.coins < cost) return { profile, status: 'unaffordable' };
+    return { status: 'vehicle-bought', profile: { ...profile, revision: profile.revision + 1,
+      coins: profile.coins - cost, travel: { ...travel, owned: [...new Set(['walk', ...(travel.owned ?? []), vehicleId])] } } };
+  }
+  if (type === 'equip-vehicle') {
+    if (!owned) return { profile, status: 'not-owned' };
+    if (travel.equipped === vehicleId) return { profile, status: 'already-equipped' };
+    return { status: 'vehicle-equipped', profile: { ...profile, revision: profile.revision + 1,
+      travel: { ...travel, equipped: vehicleId } } };
+  }
+  return { profile, status: 'invalid-vehicle' };
+}
+
 export function drillingPractice(profile) {
   const raw = profile?.drilledHoles;
   const holes = Number.isSafeInteger(raw) && raw > 0 ? raw : 0;
@@ -614,6 +674,9 @@ export function applyProfile(command) {
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
     if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
     if (command?.type === 'clock') return saveClock(profile, command);
+    if (command?.type === 'complete-travel') return completeTravel(profile, command);
+    if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
+    if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
     if (['begin-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);
     if (command?.type === 'award') {
