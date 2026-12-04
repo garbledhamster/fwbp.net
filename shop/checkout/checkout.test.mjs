@@ -19,6 +19,7 @@ import { createHmac } from 'node:crypto';
 function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('./001-checkout.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./010-invoices.sql', import.meta.url), 'utf8'));
   t.after(() => sqlite.close());
   let queue = Promise.resolve();
   const db = { prepare(sql) { return { bind(...args) { return {
@@ -41,7 +42,7 @@ function setup(t) {
       if (created.has('expires_at')) session.expires_at=Number(created.get('expires_at'))+(clock.expiryOffset || 0);
       return Response.json({...session,url:'https://checkout.stripe.com/c/pay/test'});
     }
-    if (String(url).endsWith('/checkout/sessions/cs_test_123')) return Response.json(session);
+    if (String(url).endsWith('/checkout/sessions/'+session.id)) return Response.json(session);
     if (String(url).endsWith('/payment_intents/pi_test_123')) return Response.json(paymentIntent);
     if (String(url).endsWith('/charges/ch_test_123')) return Response.json(charge);
     if (String(url).endsWith('/refunds')) {
@@ -55,7 +56,7 @@ function setup(t) {
   };
   t.after(()=>{globalThis.fetch=oldFetch});
   const cart=[{product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,prints:[{label:'Front',art:'fwbp-classic',geometry:{x:83.333,y:16.667,size:16},ink:'Black'},{label:'Back',art:'',geometry:null,ink:null}]}];
-  const start=async (value=cart)=>module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example'},body:JSON.stringify({cart:value})}),env,{now:()=>clock.now});
+  const start=async (value=cart,{shipping,customPrint,path='start',headers={}}={})=>module.handleCheckout(new Request('https://private.example/api/checkout/'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example',...headers},body:JSON.stringify({cart:value,shipping})}),env,{now:()=>clock.now,customPrint});
   const event=async (id,type='checkout.session.completed',extra={})=>{
     const body=JSON.stringify({id,type,livemode:false,created:charge.created,data:{object:{id:session.id}},...extra});
     const ts=Math.floor(Date.now()/1000);
@@ -64,6 +65,54 @@ function setup(t) {
   };
   return {env,session,paymentIntent,charge,cart,start,event,created:()=>created,sqlite,clock,refundKeys};
 }
+
+test('private live pilot only accepts one verified custom front and its validated Minnesota shipment',async t=>{
+ const f=setup(t);
+ Object.assign(f.env,{CHECKOUT_MODE:'owner-pilot',OWNER_PILOT_POSTAL_CODE:'55113',STAGE_ACCESS_PASSWORD:'fixture-password-more-than-32-characters',STRIPE_SECRET_KEY:'rk_live_fixture'});
+ Object.assign(f.session,{id:'cs_live_123',livemode:true});
+ f.paymentIntent.livemode=true;
+ f.charge.livemode=true;
+ const upload='a'.repeat(32);
+ const options={headers:{Cookie:'__Host-customer_art='+'b'.repeat(64)}};
+ const custom=structuredClone(f.cart);
+ Object.assign(custom[0].prints[0],{art:'upload:'+upload,ink:null});
+ const shipping={name:'Pilot buyer',line1:'123 Fixture Road',city:'Roseville',postalCode:'55113'};
+ options.shipping=shipping;
+ options.customPrint={reserve:async()=>true,consumeRender:async()=>true,reserveRender:async()=>true,prepare:async()=>({layoutDigest:'c'.repeat(64),renderDigest:'d'.repeat(64),snapshot:{variantId:4874,placement:'front',quantity:1,layers:[{art:'upload:'+upload}]}}),
+  insertOrder:async order=>Number(f.sqlite.prepare("INSERT INTO checkout_orders(ref,cart_json,address_json,quantity,amount,currency,status) VALUES(?,?,?,?,?,?,'awaiting_payment')").run(order.ref,JSON.stringify(order.cart),JSON.stringify(order.shipping),order.quantity,order.amount,order.currency).changes)===1};
+ assert.equal((await f.start(f.cart,options)).status,400);
+ assert.equal((await f.start(custom,{...options,shipping:{...shipping,postalCode:'78701'}})).status,400);
+ const started=await f.start(custom,options);
+ assert.equal(started.status,200);
+ const {orderRef}=await started.json();
+ assert.equal(f.sqlite.prepare("SELECT count(*) AS count FROM checkout_invoices").get().count,0);
+ assert.equal(f.created().get('line_items[1][price_data][unit_amount]'),'495');
+ assert.equal(f.created().has('shipping_address_collection[allowed_countries][0]'),false);
+ assert.equal(f.created().toString().includes('Fixture'),false);
+ f.session.payment_status='paid';
+ assert.equal((await f.event('evt_sandbox_pilot')).status,400);
+ assert.equal((await f.event('evt_live_pilot','checkout.session.completed',{livemode:true})).status,200);
+ const order=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+ assert.equal(order.status,'paid_pending_draft');
+ assert.equal(order.address.address.postal_code,'55113');
+ assert.equal(order.address.name,'Pilot buyer');
+ const invoice=f.sqlite.prepare('SELECT * FROM checkout_invoices WHERE order_ref=?').get(orderRef);
+ assert.equal(invoice.number,'FWBP-'+orderRef.toUpperCase());
+ assert.equal(invoice.subtotal_cents,2800);
+ assert.equal(invoice.shipping_cents,495);
+ assert.equal(invoice.tax_cents,0);
+ assert.equal(invoice.total_cents,3295);
+ assert.equal(invoice.stripe_payment_intent,'pi_test_123');
+ assert.equal((await f.event('evt_live_pilot_duplicate','checkout.session.completed',{livemode:true})).status,200);
+ assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM checkout_invoices').get().count,1);
+ f.charge.amount_refunded=100;
+ const refund={livemode:true,data:{object:{id:f.charge.id}}};
+ assert.equal((await f.event('evt_live_pilot_refund','charge.refunded',refund)).status,200);
+ assert.equal((await f.event('evt_live_pilot_refund','charge.refunded',refund)).status,200);
+ assert.equal(f.sqlite.prepare('SELECT count(*) AS count FROM checkout_invoice_adjustments').get().count,1);
+ assert.equal(f.sqlite.prepare('SELECT refunded_cents FROM checkout_invoice_adjustments').get().refunded_cents,100);
+ assert.equal(f.sqlite.prepare('SELECT total_cents FROM checkout_invoices').get().total_cents,3295);
+});
 
 test('fixed cart starts a server-priced test checkout and public lookup excludes private data',async t=>{
  const f=setup(t); const res=await f.start(); assert.equal(res.status,200); const {orderRef,checkoutUrl}=await res.json();

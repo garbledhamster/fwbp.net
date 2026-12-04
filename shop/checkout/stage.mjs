@@ -8,6 +8,7 @@ import { createConfiguredCustomerArtRuntime } from './customer-art-runtime.mjs';
 import { handleRenderTransfer } from './render-transfer.mjs';
 import { createConfiguredCustomDraft } from './custom-draft.mjs';
 import { createConfiguredCustomPrint } from './custom-template.mjs';
+import { getInvoice } from './invoices.mjs';
 
 const draftTimeout = 20_000;
 const stageHeaders = {
@@ -56,6 +57,7 @@ export function operationsStore(db,readFulfillment) {
   return {
     getControls,
     getOrder:getOrderView,
+    getInvoice:id=>getInvoice(db,id),
     async setOrderIntakeOpen(open) {
       await db.prepare('UPDATE checkout_controls SET order_intake_open = ? WHERE id = ?').bind(Number(open),1).run();
       return getControls();

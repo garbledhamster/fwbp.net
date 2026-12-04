@@ -1,5 +1,6 @@
 import { customerArtOwner } from './customer-art-route.mjs';
 import { cartChristmasDrop, christmasCheckoutWindow, christmasPaymentStatus, christmasProductionFile } from './christmas-art.mjs';
+import { invoiceLedgerAvailable, recordInvoice, recordInvoiceAdjustment, snapshotInvoicePrice } from './invoices.mjs';
 
 const json = (value, status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const failure = (message,status=400) => json({error:message},status);
@@ -28,9 +29,20 @@ function quote(cart, seasonal = null) {
   return {...detail,quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents};
 }
 function ref() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join(''); }
+function isOwnerPilot(env) { return env.CHECKOUT_MODE==='owner-pilot'; }
 function config(env) {
-  if (!env.CHECKOUT_DB || !/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(env.STRIPE_SECRET_KEY || '') || !env.STRIPE_WEBHOOK_SECRET) return false;
+  if (!env.CHECKOUT_DB || !env.STRIPE_WEBHOOK_SECRET) return false;
+  const key=env.STRIPE_SECRET_KEY || '';
+  if (isOwnerPilot(env)) {
+    if (!/^rk_live_[A-Za-z0-9_]+$/.test(key) || (env.STAGE_ACCESS_PASSWORD?.length ?? 0)<32 || !/^\d{5}$/.test(env.OWNER_PILOT_POSTAL_CODE || '')) return false;
+  } else if (env.CHECKOUT_MODE || !/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key)) return false;
   try { const u=new URL(env.CHECKOUT_ORIGIN); return u.protocol==='https:' && u.origin===env.CHECKOUT_ORIGIN; } catch { return false; }
+}
+function pilotShipping(value,postalCode) {
+  const field=(key,max=100)=>typeof value?.[key]==='string' && value[key].length<=max && !/[\u0000-\u001f\u007f]/u.test(value[key]) ? value[key].trim() : '';
+  const name=field('name'),line1=field('line1'),line2=field('line2'),city=field('city'),zip=field('postalCode',5);
+  if (!name || !line1 || !city || zip!==postalCode || (value.line2 && !line2)) return null;
+  return {name,address:{line1,...(line2?{line2}:{}),city,state:'MN',postal_code:zip,country:'US'}};
 }
 async function stripe(env,fetcher,path,options={}) {
   const response=await fetcher(`https://api.stripe.com/v1/${path}`,{...options,headers:{Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`,...options.headers}});
@@ -62,13 +74,24 @@ async function customQuote(cart,request,runtime,orderRef) {
 }
 async function checkout(request,env,fetcher,now,customPrint) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
-  if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
-  let cart, q, seasonal, window, seasonalFile, prepared;
+  const live=isOwnerPilot(env);
+  const origin=request.headers.get('Origin');
+  if ((origin || live) && origin!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
+  if (live && !await invoiceLedgerAvailable(env.CHECKOUT_DB)) return failure('Checkout records are unavailable',503);
+  let cart, q, seasonal, window, seasonalFile, prepared, shipping;
   const isQuote=new URL(request.url).pathname.endsWith('/quote');
   const id=ref();
   try {
-    ({cart}=await request.json());
-    seasonal=cartChristmasDrop(cart);
+    const input=await request.json();
+    cart=input.cart;
+    if (live) {
+      if (cart?.[0]?.quantity!==1 || typeof customPrint?.insertOrder!=='function') return failure('This checkout is for one tee with your uploaded artwork.');
+      if (!isQuote) {
+        shipping=pilotShipping(input.shipping,env.OWNER_PILOT_POSTAL_CODE);
+        if (!shipping) return failure('Enter a complete Minnesota shipping address in ZIP '+env.OWNER_PILOT_POSTAL_CODE+'.');
+      }
+      ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id));
+    } else seasonal=cartChristmasDrop(cart);
     if (seasonal) {
       window=christmasCheckoutWindow(seasonal, now());
       if (window.state !== 'active') return failure(window.state === 'checkout_closed'
@@ -80,34 +103,46 @@ async function checkout(request,env,fetcher,now,customPrint) {
       if (unresolved) return failure('Christmas Bryan checkout is paused. The shop is reconciling a prior session.',409);
     }
     if (seasonal) q=quote(cart,seasonal);
-    else {
+    else if (!live) {
       try { q=quote(cart); } catch { ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id)); }
     }
     delete cart[0].seasonalPrint;
     if (seasonal) cart[0].seasonalPrint={...seasonal,frontFile:seasonalFile};
     delete cart[0].customPrint;
+    delete cart[0].invoicePrice;
     if (prepared) cart[0].customPrint=prepared;
-  } catch { return failure('Unsupported cart'); }
+    if (live) cart[0].invoicePrice=snapshotInvoicePrice(q);
+  } catch { return failure(live?'Use one white medium tee with your uploaded design entirely within the front print area. Check that the image is sharp enough to print.':'Unsupported cart'); }
   if (isQuote) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   if (prepared && customPrint.insertOrder) {
     const upload=prepared.snapshot.layers.find(layer=>layer.art.startsWith('upload:'))?.art.slice(7);
     const inserted=await customPrint.insertOrder({ref:id,owner:customerArtOwner(request),upload,digest:prepared.renderDigest,
-      cart,quantity:q.quantity,amount:q.amount,currency:q.currency});
-    if (!inserted) return failure('The printable design needs to be prepared again. Your preview is still in your cart.',409);
+      cart,quantity:q.quantity,amount:q.amount,currency:q.currency,shipping});
+    if (!inserted) return failure(live ? 'This checkout could not start. If you already opened Stripe, return to that session before trying again.' : 'The printable design needs to be prepared again. Your preview is still in your cart.',409);
   } else {
     await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')")
       .bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
   }
   const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
-    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity),
-    'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd','shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'});
+    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity)});
+  const shippingParams=live ? {
+    'line_items[1][price_data][currency]':'usd','line_items[1][price_data][unit_amount]':String(q.shippingCents),
+    'line_items[1][price_data][product_data][name]':'Standard shipping','line_items[1][quantity]':'1'
+  } : {
+    'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount',
+    'shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd',
+    'shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'
+  };
+  for (const [key,value] of Object.entries(shippingParams)) body.set(key,value);
+  if (live) body.set('expires_at',String(Math.floor(now()/1000)+45*60));
   if (window) {
     body.set('expires_at', String(window.expiresAt));
     body.set('payment_method_types[0]', 'card');
   }
   try {
     const session=await stripe(env,fetcher,'checkout/sessions',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':id},body});
-    if (session.livemode!==false || !/^cs_test_/.test(session.id || '') || session.client_reference_id!==id || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw Error('Invalid session');
+    const sessionPattern=live?/^cs_live_[A-Za-z0-9_]+$/:/^cs_test_[A-Za-z0-9_]+$/;
+    if (session.livemode!==live || !sessionPattern.test(session.id || '') || session.client_reference_id!==id || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw Error('Invalid session');
     const unsafeExpiry=window && (!Number.isInteger(session.expires_at) || session.expires_at > window.expiresAt);
     await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?')
       .bind(session.id,unsafeExpiry ? 'review_seasonal_session' : 'awaiting_payment',id).run();
@@ -120,6 +155,7 @@ async function checkout(request,env,fetcher,now,customPrint) {
       } catch { /* Keep seasonal intake paused while the recorded session is unresolved. */ }
       return failure('Christmas checkout could not verify its expiry. Your cart is still available.',502);
     }
+    if (live && (session.amount_total!==q.amount || session.currency!==q.currency)) throw Error('Incorrect pilot total');
     return json({orderRef:id,checkoutUrl:session.url});
   } catch { return failure('Checkout could not start',502); }
 }
@@ -137,34 +173,41 @@ async function signature(raw, header, secret) {
 }
 async function webhook(request,env,fetcher) {
   if (!config(env)) return failure('Checkout unavailable',503);
+  const live=isOwnerPilot(env);
   const raw=await request.text();
   if (!(await signature(raw,request.headers.get('Stripe-Signature'),env.STRIPE_WEBHOOK_SECRET))) return failure('Invalid event');
   let event; try { event=JSON.parse(raw); } catch { return failure('Invalid event'); }
-  if (event.livemode!==false || typeof event.id!=='string' || !/^evt_[A-Za-z0-9_]+$/.test(event.id)) return failure('Invalid event');
+  if (event.livemode!==live || typeof event.id!=='string' || !/^evt_[A-Za-z0-9_]+$/.test(event.id)) return failure('Invalid event');
   if (!sessionTypes.has(event.type) && !holdTypes.has(event.type)) return json({received:true});
   try {
-    let order, status, lateCharge, address=null, payment=null;
+    let order, status, lateCharge, invoice, adjustment, address=null, payment=null;
     if (sessionTypes.has(event.type)) {
       const sid=event.data?.object?.id;
-      if (!/^cs_test_[A-Za-z0-9_]+$/.test(sid || '')) throw Error('Invalid session');
+      if (!/^cs_(test|live)_[A-Za-z0-9_]+$/.test(sid || '') || !sid.startsWith(live?'cs_live_':'cs_test_')) throw Error('Invalid session');
       const session=await stripe(env,fetcher,`checkout/sessions/${encodeURIComponent(sid)}`);
-      if (session.id!==sid || session.livemode!==false || session.mode!=='payment' || !/^[a-f0-9]{32}$/.test(session.client_reference_id || '')) throw Error('Invalid session');
+      if (session.id!==sid || session.livemode!==live || session.mode!=='payment' || !/^[a-f0-9]{32}$/.test(session.client_reference_id || '')) throw Error('Invalid session');
       order=await getOrder(env.CHECKOUT_DB,session.client_reference_id);
       if (!order || session.amount_total!==order.amount || session.currency!==order.currency) throw Error('Mismatched order');
       const seasonal=order.cart?.[0]?.seasonalPrint;
+      if (live && (seasonal || !order.cart?.[0]?.customPrint || order.quantity!==1)) throw Error('Invalid pilot order');
       if (!order.sessionId && seasonal && order.status==='awaiting_payment') {
         await env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET session_id = ? WHERE ref = ? AND session_id IS NULL AND status = 'awaiting_payment'").bind(sid,order.ref).run();
         order=await getOrder(env.CHECKOUT_DB,order.ref);
       }
       if (order.sessionId!==sid) throw Error('Mismatched order');
       if (paidTypes.has(event.type) && session.payment_status==='paid') {
-        const shipping=session.collected_information?.shipping_details || session.shipping_details;
+        const shipping=live ? order.address : session.collected_information?.shipping_details || session.shipping_details;
         if (!shipping?.name || !shipping.address?.line1 || !shipping.address?.city || !shipping.address?.state || !shipping.address?.postal_code || shipping.address?.country!=='US' || !/^pi_[A-Za-z0-9_]+$/.test(session.payment_intent || '')) throw Error('Missing shipping or payment');
+        if (live && (shipping.address.state!=='MN' || shipping.address.postal_code!==env.OWNER_PILOT_POSTAL_CODE)) throw Error('Invalid pilot shipping');
         payment=session.payment_intent;
         const intent=await stripe(env,fetcher,`payment_intents/${encodeURIComponent(payment)}`);
-        if (intent.id!==payment || intent.livemode!==false || intent.status!=='succeeded' || intent.amount!==order.amount || intent.amount_received!==order.amount || intent.currency!==order.currency || !/^ch_[A-Za-z0-9_]+$/.test(intent.latest_charge || '')) throw Error('Invalid payment');
+        if (intent.id!==payment || intent.livemode!==live || intent.status!=='succeeded' || intent.amount!==order.amount || intent.amount_received!==order.amount || intent.currency!==order.currency || !/^ch_[A-Za-z0-9_]+$/.test(intent.latest_charge || '')) throw Error('Invalid payment');
         const charge=await stripe(env,fetcher,`charges/${encodeURIComponent(intent.latest_charge)}`);
-        if (charge.id!==intent.latest_charge || charge.livemode!==false || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
+        if (charge.id!==intent.latest_charge || charge.livemode!==live || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || charge.amount_refunded>charge.amount || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
+        if (live) {
+          invoice=recordInvoice(env.CHECKOUT_DB,{order,session,charge,event});
+          if (charge.amount_refunded>0 || charge.disputed) adjustment=recordInvoiceAdjustment(env.CHECKOUT_DB,{order,event,charge,disputed:charge.disputed});
+        }
         address=JSON.stringify(shipping);
         // For the card-only seasonal offer use the Stripe completion event time, not when the webhook arrives.
         const paymentStatus=seasonal ? christmasPaymentStatus(seasonal,event.created) : 'paid_pending_draft';
@@ -172,7 +215,7 @@ async function webhook(request,env,fetcher) {
           : seasonal && paymentStatus==='review_seasonal_cutoff' ? paymentStatus
           : charge.amount_refunded>0 ? 'review_refund' : 'paid_pending_draft';
         if (status==='review_seasonal_cutoff') lateCharge=charge;
-      } else if (event.type==='checkout.session.expired' && session.payment_status!=='paid') status='expired';
+      } else if (event.type==='checkout.session.expired' && session.payment_status!=='paid' && (!live || session.status==='expired')) status='expired';
       else if (event.type==='checkout.session.async_payment_failed' && session.payment_status!=='paid') status='payment_failed';
     } else {
       const object=event.data?.object;
@@ -180,17 +223,25 @@ async function webhook(request,env,fetcher) {
       const prefix=kind==='charges'?'ch_':'du_';
       if (typeof object?.id!=='string' || !object.id.startsWith(prefix) || !/^[A-Za-z0-9_]+$/.test(object.id)) throw Error('Invalid event object');
       const verified=await stripe(env,fetcher,`${kind}/${encodeURIComponent(object.id)}`);
-      if (verified.id!==object.id || verified.livemode!==false) throw Error('Invalid event object');
+      if (verified.id!==object.id || verified.livemode!==live) throw Error('Invalid event object');
       let charge=verified;
       if (kind==='disputes') { if (!/^ch_[A-Za-z0-9_]+$/.test(verified.charge || '')) throw Error('Invalid charge'); charge=await stripe(env,fetcher,`charges/${encodeURIComponent(verified.charge)}`); }
-      if (charge.livemode!==false || !/^pi_[A-Za-z0-9_]+$/.test(charge.payment_intent || '') || (kind==='charges' && !(charge.amount_refunded>0))) throw Error('Invalid charge');
+      if (charge.livemode!==live || !/^pi_[A-Za-z0-9_]+$/.test(charge.payment_intent || '') || (kind==='charges' && !(charge.amount_refunded>0))) throw Error('Invalid charge');
       const row=await env.CHECKOUT_DB.prepare('SELECT ref FROM checkout_orders WHERE payment_intent = ?').bind(charge.payment_intent).first();
       if (!row) throw Error('Unknown payment');
       order=await getOrder(env.CHECKOUT_DB,row.ref);
       if (charge.amount!==order.amount || charge.currency!==order.currency) throw Error('Mismatched charge');
+      if (live) {
+        if (!Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || charge.amount_refunded>charge.amount) throw Error('Invalid adjustment');
+        const invoiceMatch=await env.CHECKOUT_DB.prepare('SELECT order_ref FROM checkout_invoices WHERE order_ref=? AND stripe_charge=?').bind(order.ref,charge.id).first();
+        if (!invoiceMatch) throw Error('Mismatched invoice charge');
+        adjustment=recordInvoiceAdjustment(env.CHECKOUT_DB,{order,event,charge,disputed:kind==='disputes' || charge.disputed===true});
+      }
       status=holdTypes.get(event.type);
     }
     const statements=[env.CHECKOUT_DB.prepare('INSERT OR IGNORE INTO checkout_events (id) VALUES (?)').bind(event.id)];
+    if (invoice) statements.push(invoice);
+    if (adjustment) statements.push(adjustment);
     if (status==='paid_pending_draft') statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = 'paid_pending_draft', payment_intent = ?, address_json = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','expired','payment_failed','review_seasonal_session')").bind(payment,address,order.ref));
     else if (status?.startsWith('review_')) statements.push(env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET status = ?, payment_intent = COALESCE(?, payment_intent), address_json = COALESCE(?, address_json), updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(status,payment,address,order.ref));
     else if (status) statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','payment_failed','expired','review_seasonal_session')").bind(status,order.ref));

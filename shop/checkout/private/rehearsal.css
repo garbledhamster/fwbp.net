@@ -5,6 +5,10 @@
 .rehearsal-cart button { min-height: 44px; }
 .rehearsal-cart dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; }
 .rehearsal-cart dd { margin: 0; text-align: right; }
+.rehearsal-cart #pilot-address { margin-block: 1rem; }
+.rehearsal-cart #pilot-address fieldset { display: grid; gap: .65rem; min-inline-size: 0; border: 1px solid #bcb7ae; border-radius: 8px; }
+.rehearsal-cart #pilot-address label { display: grid; gap: .25rem; }
+.rehearsal-cart #pilot-address input { width: 100%; min-height: 44px; box-sizing: border-box; font: inherit; }
 .rehearsal-return { margin: 0; background: #f7f3ed; color: #102b29; font: 1rem/1.5 system-ui,sans-serif; }
 .rehearsal-return header { padding: 1rem; background: #003a38; }
 .rehearsal-return header a { color: white; }

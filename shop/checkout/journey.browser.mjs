@@ -25,21 +25,21 @@ const operatorAuth={Authorization:'Bearer fixture-operator-secret-over-32-charac
 const contentTypes={'.png':'image/png','.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg'};
 const fulfillmentConfig={secret,token:'fixture-only',storeId:'123',frontFileUrl:'https://files.example/classic.png'};
 
-function stripeFixture(sessions, url, init) {
+function stripeFixture(sessions, url, init, live) {
   if (url.pathname==='/v1/checkout/sessions' && init.method==='POST') {
     const form=new URLSearchParams(init.body);
-    const id='cs_test_fixture_'+(sessions.size+1);
-    const row={id,mode:'payment',livemode:false,client_reference_id:form.get('client_reference_id'),payment_status:'unpaid',
+    const id=`cs_${live?'live':'test'}_fixture_${sessions.size+1}`;
+    const row={id,mode:'payment',livemode:live,client_reference_id:form.get('client_reference_id'),payment_status:'unpaid',
       amount_total:Number(form.get('line_items[0][quantity]'))*2800+495,currency:'usd',success:form.get('success_url'),cancel:form.get('cancel_url'),
       url:'https://checkout.stripe.com/c/pay/'+id};
     sessions.set(id,row);
     return Response.json(row);
   }
   if (url.pathname==='/v1/payment_intents/pi_fixture_paid') return Response.json({
-    id:'pi_fixture_paid',livemode:false,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_fixture_paid'
+    id:'pi_fixture_paid',livemode:live,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_fixture_paid'
   });
   if (url.pathname==='/v1/charges/ch_fixture_paid') return Response.json({
-    id:'ch_fixture_paid',livemode:false,payment_intent:'pi_fixture_paid',amount:3295,currency:'usd',paid:true,captured:true,amount_refunded:0,disputed:false
+    id:'ch_fixture_paid',livemode:live,payment_intent:'pi_fixture_paid',amount:3295,currency:'usd',paid:true,captured:true,amount_refunded:0,disputed:false
   });
   const session=sessions.get(url.pathname.split('/').at(-1));
   if (session) return Response.json(session);
@@ -61,13 +61,14 @@ function printFixture(drafts,url,init={}) {
   return Response.json({result:draft});
 }
 
-async function setup(t,{custom=false}={}) {
+async function setup(t,{custom=false,live=false}={}) {
   const root=mkdtempSync(join(tmpdir(),'fwbp-checkout-journey-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
-  await buildAssets(root);
+  await buildAssets(root,{ownerPilot:live});
   const sql=new DatabaseSync(join(root,'private-orders.sqlite'));
   t.after(()=>sql.close());
   for (const migration of ['001-checkout.sql','002-fulfillment.sql',...(custom ? ['003-customer-art.sql','007-customer-render-rate.sql','008-customer-orphan-retention.sql'] : [])]) sql.exec(readFileSync(new URL(migration,import.meta.url),'utf8'));
+  if (live) sql.exec(readFileSync(new URL('./010-invoices.sql',import.meta.url),'utf8'));
   const db={
     prepare(source) { return {bind(...params) {
       const stmt=sql.prepare(source);
@@ -83,7 +84,7 @@ async function setup(t,{custom=false}={}) {
   const sessions=new Map(),drafts=new Map(),pending=[];
   const fetcher=async (address,init={})=>{
     const url=new URL(address);
-    if (url.hostname==='api.stripe.com') return stripeFixture(sessions,url,init);
+    if (url.hostname==='api.stripe.com') return stripeFixture(sessions,url,init,live);
     if (url.origin==='https://fulfillment.test' && url.pathname==='/draft') {
       const result=await handleFulfillment({method:init.method,authorization:init.headers.Authorization,
         query:Object.fromEntries(url.searchParams),body:init.body?JSON.parse(init.body):undefined},
@@ -104,6 +105,7 @@ async function setup(t,{custom=false}={}) {
       catch {return new Response(null,{status:404});}
     }}
   };
+  if (live) Object.assign(env,{CHECKOUT_MODE:'owner-pilot',OWNER_PILOT_POSTAL_CODE:'55113',STRIPE_SECRET_KEY:'rk_live_fixture_only'});
   const store=operationsStore(db);
   await store.setOrderIntakeOpen(true);
   await store.setDraftsPaused(false);
@@ -135,7 +137,7 @@ async function setup(t,{custom=false}={}) {
   const stage=createStage(options);
   const dispatch=(request)=>stage.fetch(request,env,{waitUntil(work){pending.push(work);}});
   async function signedPayment(session) {
-    const body=JSON.stringify({id:'evt_paid_'+session.id,type:'checkout.session.completed',livemode:false,data:{object:{id:session.id}}});
+    const body=JSON.stringify({id:'evt_paid_'+session.id,type:'checkout.session.completed',livemode:live,data:{object:{id:session.id}}});
     const timestamp=Math.floor(Date.now()/1000);
     const sig=createHmac('sha256',webhookSecret).update(timestamp+'.'+body).digest('hex');
     const res=await dispatch(new Request(target+'/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':'t='+timestamp+',v1='+sig},body}));
@@ -218,8 +220,8 @@ test('editor, canceled checkout, signed payment and one draft use the same durab
   assert.ok(!JSON.stringify(order).includes('123 Test'));
 });
 
-test('shopper uploads and pairs private art with a shop spoon through sandbox draft rehearsal',async t=>{
-  const {dispatch,sessions,drafts,signedPayment,renders}=await setup(t,{custom:true});
+for (const live of [false,true]) test(`shopper uploads art and places it with a shop spoon through ${live?'owner':'sandbox'} checkout`,async t=>{
+  const {dispatch,sessions,drafts,signedPayment,renders}=await setup(t,{custom:true,live});
   const playwright=await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
   const browser=await playwright.chromium.launch({executablePath:process.env.CHROME_PATH});
   t.after(()=>browser.close());
@@ -255,21 +257,44 @@ test('shopper uploads and pairs private art with a shop spoon through sandbox dr
   await page.getByRole('button',{name:'Add artwork',exact:true}).tap();
   await page.getByRole('button',{name:'Add to preview cart'}).tap();
   await page.getByRole('link',{name:/Preview cart 1/}).tap();
-  await page.getByRole('button',{name:'Review test total'}).tap();
+  await page.getByRole('button',{name:live?'Review order total':'Review test total'}).tap();
   await page.getByText('$32.95',{exact:true}).waitFor();
   assert.equal(renders.size,0);
-  await page.getByRole('button',{name:'Continue to Stripe Sandbox'}).tap();
+  if (live) {
+    assert.equal((await dispatch(new Request(target+'/customizer.html'))).status,401);
+    await page.getByLabel('Full name').fill('Pilot Buyer');
+    await page.getByLabel('Street address').fill('123 Fixture Road');
+    await page.getByLabel('City',{exact:true}).fill('Roseville');
+    await page.getByLabel('ZIP code').fill('78701');
+    await page.getByRole('button',{name:'Continue to payment'}).tap();
+    await page.getByRole('status').filter({hasText:'Enter a complete Minnesota shipping address'}).waitFor();
+    assert.equal(sessions.size,0);
+    await page.getByLabel('ZIP code').fill('55113');
+  }
+  await page.getByRole('button',{name:live?'Continue to payment':'Continue to Stripe Sandbox'}).tap();
   await page.getByRole('link',{name:'Return after test payment'}).waitFor();
   const session=[...sessions.values()].at(-1);
   await page.getByRole('link',{name:'Return after test payment'}).tap();
-  await page.getByText('Awaiting a signed Stripe Sandbox payment update.').waitFor();
+  await page.getByText(live?'Waiting for Stripe to confirm your payment.':'Awaiting a signed Stripe Sandbox payment update.').waitFor();
   Object.assign(session,{payment_status:'paid',payment_intent:'pi_fixture_paid',collected_information:{shipping_details:{name:'Test Buyer',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}});
   await signedPayment(session);
   await signedPayment(session);
-  await page.getByText('Test payment verified. The Printful draft is unconfirmed.').waitFor();
+  await page.getByText(live?'Payment received. Your shirt is awaiting print approval.':'Test payment verified. The Printful draft is unconfirmed.').waitFor();
   assert.equal(drafts.size,1);
   assert.equal(renders.size,1);
   const accepted=[...drafts.values()][0];
   assert.match(accepted.layers[0].art,/^upload:/);
   assert.equal(accepted.layers[1].art,'river-stripe-spoon-v1');
+  if (live) {
+    assert.equal(accepted.recipient.zip,'55113');
+    const endpoint=target+'/private/operations/orders/'+session.client_reference_id+'/invoice';
+    assert.equal((await dispatch(new Request(endpoint,{headers:browserAuth}))).status,401);
+    const response=await dispatch(new Request(endpoint,{headers:operatorAuth}));
+    assert.equal(response.status,200);
+    const billing=await response.json();
+    assert.equal(billing.invoice.total_cents,3295);
+    assert.equal(billing.invoice.stripe_session,session.id);
+    assert.deepEqual(billing.adjustments,[]);
+    assert.equal(JSON.stringify(billing).includes('Fixture Road'),false);
+  }
 });

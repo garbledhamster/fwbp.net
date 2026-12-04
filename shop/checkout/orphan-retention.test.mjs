@@ -15,3 +15,16 @@ test('an inserted order keeps both references through orphan pruning',async t=>{
  await pruneOrphanReservations(db,{now:()=>100000000,graceMs:86400000});
  assert.equal(sql.prepare('SELECT count(*) n FROM customer_art_order_sources').get().n,2);
 });
+test('only one concurrent or paid pilot order can reserve the shop checkout',async t=>{
+ const {sql,db}=dbFixture(t);
+ const refs=['1','2','3'].map(value=>value.repeat(32));
+ const {source,render}=await seed(sql,refs[0]);
+ for (const orderRef of refs.slice(1)) for (const key of [source,render]) sql.prepare('INSERT INTO customer_art_order_sources(order_ref,object_key,reserved_at) VALUES (?,?,?)').run(orderRef,key,1000);
+ const shipping={name:'Pilot buyer',address:{line1:'123 Fixture Road',city:'Roseville',state:'MN',postal_code:'55113',country:'US'}};
+ const insert=orderRef=>insertReservedOrder(db,{ref:orderRef,owner,upload,digest,cart:[],quantity:1,amount:3295,currency:'usd',shipping});
+ const results=await Promise.all(refs.slice(0,2).map(insert));
+ assert.equal(results.filter(Boolean).length,1);
+ assert.equal(JSON.parse(sql.prepare('SELECT address_json FROM checkout_orders').get().address_json).name,shipping.name);
+ sql.prepare("UPDATE checkout_orders SET status='paid_pending_draft'").run();
+ assert.equal(await insert(refs[2]),false);
+});

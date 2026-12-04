@@ -1,5 +1,6 @@
 (() => {
-  const selectionKey='tackle-counter-sandbox-cart';
+  const shippingForm=document.getElementById('pilot-address');
+  const selectionKey=shippingForm?'tackle-counter-owner-cart':'tackle-counter-sandbox-cart';
   const pack=(_key,value)=>value instanceof Map ? {merchMap:[...value]} : value;
   const unpack=(_key,value)=>Array.isArray(value?.merchMap) ? new Map(value.merchMap) : value;
   const cartList=document.getElementById('cart');
@@ -20,12 +21,15 @@
   }
   async function send(action,body) {
     const response=await fetch('/api/checkout/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body});
-    if (response.status===400) throw new Error('This design is not eligible for the rehearsal. Check the shirt, front placement and image size.');
+    if (response.status===400) {
+      const result=shippingForm ? await response.json() : null;
+      throw new Error(result?.error || 'This design is not eligible for the rehearsal. Check the shirt, front placement and image size.');
+    }
     if (response.status===409) {
       const result=await response.json();
       throw new Error(result.error || 'This design is unavailable. Review your artwork and try again.');
     }
-    if (!response.ok) throw new Error('Test checkout is unavailable. Your selection is still in the cart.');
+    if (!response.ok) throw new Error(shippingForm?'Checkout is unavailable. Your selection is still in the cart.':'Test checkout is unavailable. Your selection is still in the cart.');
     return response.json();
   }
   if (new URLSearchParams(location.search).get('checkout')==='return') {
@@ -44,6 +48,10 @@
   }
   new MutationObserver(resetReview).observe(cartList,{childList:true});
   resetReview();
+  shippingForm?.addEventListener('submit',event=>{
+    event.preventDefault();
+    startButton.click();
+  });
   reviewButton.addEventListener('click',async()=>{
     resetReview();
     reviewButton.disabled=true;
@@ -60,18 +68,20 @@
       details.hidden=false;
       if (quote.checkoutDeadline) notice.textContent='Christmas Bryan checkout closes '+
         new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Chicago'}).format(quote.checkoutDeadline)+' Central time.';
-      startButton.focus();
+      (shippingForm?.elements.namedItem('name') || startButton).focus();
     } catch (error) { notice.textContent=error.message; }
     finally { reviewButton.disabled=!state.cart.length; }
   });
   startButton.addEventListener('click',async()=>{
     if (!approvedCart || approvedCart!==cartPayload()) { resetReview(); return; }
+    if (shippingForm && !shippingForm.reportValidity()) return;
     startButton.disabled=true;
     try {
       sessionStorage.setItem(selectionKey,JSON.stringify({cart:state.cart,nextCartId:state.nextCartId},pack));
-      const result=await send('start',approvedCart);
+      const payload=shippingForm ? JSON.stringify({...JSON.parse(approvedCart),shipping:Object.fromEntries(new FormData(shippingForm))}) : approvedCart;
+      const result=await send('start',payload);
       const destination=new URL(result.checkoutUrl);
-      if (destination.origin!=='https://checkout.stripe.com') throw new Error('Test checkout destination could not be verified.');
+      if (destination.origin!=='https://checkout.stripe.com') throw new Error('Checkout destination could not be verified.');
       location.assign(destination.href);
     } catch (error) {
       notice.textContent=error.message;

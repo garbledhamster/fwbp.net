@@ -1,0 +1,38 @@
+name = "fwbp-merch-owner-pilot"
+main = "stage.mjs"
+compatibility_date = "2026-11-12"
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./.owner-pilot-assets"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "none"
+
+[vars]
+CHECKOUT_MODE = "owner-pilot"
+CHECKOUT_ENABLED = "false"
+CUSTOMER_ART_ENABLED = "false"
+CUSTOMER_ART_CHECKOUT_ENABLED = "false"
+CUSTOMER_ART_DRAFTS_ENABLED = "false"
+BOUND_CUSTOM_DRAFTS_ENABLED = "false"
+CHRISTMAS_CHECKOUT_ENABLED = "false"
+REVIEWS_ENABLED = "false"
+REVIEW_MAIL_ENABLED = "false"
+CUSTOMER_ART_TEMPLATE_JSON = '{"variantId":4874,"placement":"front","technique":"dtg","widthInches":12,"heightInches":16,"widthPixels":1800,"heightPixels":2400,"minDpi":150,"zipSha256":"998bb55b9bd741ed4d62630d1415386a3f58010e311b2ba7c6554616c5b47a3e","pngSha256":"28f834b13177b509a06604b8efb16dc11fb5a17011084dbd84816867d7ad8ea1"}'
+
+[[d1_databases]]
+binding = "CHECKOUT_DB"
+database_name = "fwbp-merch-orders"
+database_id = "0d694706-e60a-4199-bc88-b6b290404d4c"
+migrations_dir = "."
+
+[[r2_buckets]]
+binding = "CUSTOMER_ART_BUCKET"
+bucket_name = "fwbp-merch-order-art"
+
+[[vpc_services]]
+binding = "CUSTOMER_ART_IMAGE"
+service_id = "01a24271-3cb7-7cc0-aae0-f2fe165d2912"

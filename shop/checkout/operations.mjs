@@ -52,6 +52,11 @@ export async function handleOperations(request, env, {store, retryDraft, readSou
   if (!store) return json(503, {error:'Operations storage unavailable'});
   const path = url.pathname.slice(prefix.length);
   try {
+    const invoiceMatch=path.match(/^\/orders\/([a-f0-9]{32})\/invoice$/);
+    if (invoiceMatch && request.method==='GET') {
+      const invoice=await store.getInvoice?.(invoiceMatch[1]);
+      return invoice ? json(200,invoice) : json(404,{error:'Invoice not found'});
+    }
     const sourceMatch=path.match(/^\/orders\/([a-f0-9]{32})\/source$/);
     if (sourceMatch && request.method==='GET') {
       const source=await readSource?.(sourceMatch[1]);

@@ -4,6 +4,7 @@
   const total=document.getElementById('payment-total');
   const back=document.getElementById('payment-return');
   const params=new URLSearchParams(location.search);
+  const ownerPilot=document.body.hasAttribute('data-owner-pilot');
   const id=params.get('order') || '';
   const canceled=params.get('return')==='cancel';
   const labels={
@@ -17,27 +18,37 @@
     review_refund:'The shop operator is reviewing the test refund.',
     review_dispute:'The shop operator is reviewing the test dispute.'
   };
+  if (ownerPilot) Object.assign(labels,{
+    awaiting_payment:'Waiting for Stripe to confirm your payment.',
+    expired:'The checkout session expired. You can start again from your cart.',
+    payment_failed:'The payment did not go through. Contact the shop before trying again.',
+    paid_pending_draft:'Payment received. Preparing your shirt for print review.',
+    draft:'Payment received. Your shirt is awaiting print approval.',
+    fulfillment_exception:'Payment received. The shop needs to review your order.',
+    review_refund:'The shop is reviewing the refund.',
+    review_dispute:'The shop is reviewing the payment dispute.'
+  });
   async function read(attempt) {
     try {
       const response=await fetch('/api/checkout/orders/'+id,{cache:'no-store'});
       if (!response.ok) throw new Error('Order status unavailable');
       const order=await response.json();
-      total.textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:order.currency}).format(order.totalCents/100)+' test total';
+      total.textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:order.currency}).format(order.totalCents/100)+(ownerPilot?' total':' test total');
       total.hidden=false;
       ref.textContent='Order '+id;
       ref.hidden=false;
       const paid=['paid_pending_draft','draft','fulfillment_exception','review_refund','review_dispute'].includes(order.status);
       if (paid) {
-        try {sessionStorage.removeItem('tackle-counter-sandbox-cart');} catch {}
+        try {sessionStorage.removeItem(ownerPilot?'tackle-counter-owner-cart':'tackle-counter-sandbox-cart');} catch {}
         back.href='index.html#merch';
         back.textContent='Back to Merch';
       }
-      status.textContent=canceled && order.status==='awaiting_payment'?'You left test checkout. Your cart is ready when you return.':labels[order.status] || 'Check with the shop operator for the latest status.';
+      status.textContent=canceled && order.status==='awaiting_payment'?(ownerPilot?'You left Stripe before paying. Your cart is saved. Contact the shop if you need to reopen checkout.':'You left test checkout. Your cart is ready when you return.'):labels[order.status] || 'Check with the shop operator for the latest status.';
       if (!canceled && attempt<20 && ['awaiting_payment','paid_pending_draft'].includes(order.status)) setTimeout(()=>read(attempt+1),1600);
     } catch {
-      status.textContent='The test order status is unavailable. Try refreshing this page.';
+      status.textContent='Order status is unavailable. Try refreshing this page.';
     }
   }
   if (/^[a-f0-9]{32}$/.test(id)) read(1);
-  else status.textContent='Open payment status from an existing test order.';
+  else status.textContent='Open payment status from an existing order.';
 })();

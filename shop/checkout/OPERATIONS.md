@@ -22,6 +22,17 @@ CURL
 
 The output omits recipient and cart details. `nextAction` gives a recovery direction; confirm the state in Stripe and Printful before making a provider-side change. An order already in production or transit needs separate review of its payment and fulfillment status. The API does not cancel, refund or confirm a provider order.
 
+For a paid owner order, read the invoice and its adjustments after `010-invoices.sql` has been applied to the order database:
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/orders/$ORDER_REF/invoice"
+header = "Authorization: Bearer $OPS_TOKEN"
+CURL
+```
+
+Cloudflare D1 holds the shop invoice. It preserves the item description, quantity, item price, shipping, tax, amount collected, currency and Stripe references at payment. A verified Stripe event saves the invoice and paid order in the same database transaction. The invoice endpoint omits the address and payment instrument. Adjustment rows hold the cumulative refunded amount observed at each Stripe event. Use the greatest observed amount, never the sum of those entries. Reviews, Stripe settlement and Printful tracking each retain their own provider records. Stripe invoice creation and automated receipt delivery are separate provider settings.
+
 To record a refund or dispute that needs review, choose the actual reason and substitute it below:
 
 ```sh
