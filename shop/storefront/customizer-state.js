@@ -72,7 +72,7 @@ function activeArtwork(state, slot) {
 const mugScales = {Small:.65, Medium:.82, Large:1};
 const defaults = {product:"tee",model:108,color:"White",size:"M",primary:"",secondary:"",primarySide:"back",primaryInk:"Black",secondaryInk:"Black",embroideryArt:null,thread:"Black",mugScale:"Medium"};
 const settings = {allowRepeats:true, allowBlank:false};
-const initial = () => ({...defaults,artworkGeometry:{},layerRecords:{},productDrafts:{},cart:[]});
+const initial = () => ({...defaults,artworkGeometry:{},layerRecords:{},productDrafts:{},cart:[],nextCartId:1});
 const defaultGeometry = { x:50, y:50, size:70 };
 function defaultPlacement(state) {
   return state.product === "mug"
@@ -90,22 +90,28 @@ function layerContext(state, label, slot) {
     ratio = spec.height / spec.width;
   } else if (extraHatPanels[slot] && hasExtraHatPanels(state)) {
     ratio = 1 / 2;
-  } else if (state.product === "hat" && state.model === 100) {
-    ratio = 2.56 / 6.3;
+  } else if (state.product === "hat") {
+    const dimensions = {100:[6.3,2.56],206:[5.5,2],252:[5.9,2],99:[6.3,2.56]};
+    const [width,height] = dimensions[state.model];
+    ratio = height / width;
   } else if (state.product === "sticker" && state.size.startsWith("15")) {
     ratio = .25;
   }
   return {key:state.model + ":" + slot, label, ratio, front, minimum:Math.min(2, 2 * ratio), limit:20};
 }
 const chestGeometry = {x:250/3, y:50/3, size:22};
-const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[]};
+const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[], future:[]};
 const layerRecord = (state, context) => state.layerRecords[context.key] ?? blankLayers;
+function layerSnapshot(record) {
+  const {selected, next, baseArt, baseGeometry, extras, order, thread, colors} = record;
+  return {selected, next, baseArt, baseGeometry, extras, order, thread, colors};
+}
 function editLayerRecord(state, context, edit, remember) {
   const current = layerRecord(state, context);
   const next = edit(current);
   if (remember) {
-    const {selected, next:sequence, baseArt, baseGeometry, extras, order, thread} = current;
-    next.history = [...current.history.slice(-24), {selected, next:sequence, baseArt, baseGeometry, extras, order, thread}];
+    next.history = [...current.history.slice(-24), layerSnapshot(current)];
+    next.future = [];
   }
   return {...state, layerRecords:{...state.layerRecords, [context.key]:next}};
 }
@@ -141,19 +147,21 @@ function printAt(state,label,slot) {
     ?? (context.front ? chestGeometry : layerGeometry(state, context, "base"));
   const geometry = art ? TacklePlacement.bound(rawGeometry, context.ratio, context.minimum, true) : null;
   const embroidery = isEmbroidery(state);
-  const thread = embroidery ? threadFor(state,slot) : null;
+  const defaultColor = embroidery ? threadFor(state,slot) : state[slot+"Ink"];
+  const layerColor = (id,artKey) => artwork[artKey]?.logo ? record.colors?.[id] ?? defaultColor : null;
+  const color = layerColor("base",art);
   const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:extraHatPanels[slot]?.placement ?? "embroidery_front",
-    thread:art ? thread : null, threadNumber:art ? threadColors[thread][0] : null
-  } : {label,art,geometry,ink:artwork[art]?.logo ? state[slot+"Ink"] : null};
+    thread:color, threadNumber:color ? threadColors[color][0] : null
+  } : {label,art,geometry,ink:color};
   if (context.front && hasLargeBellaFront(state)) print.placement = "large_front";
   if (record?.extras.length) print.layers = [
     ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread}] : []),
     ...record.extras.map(layer => ({
       ...layer,
       geometry:TacklePlacement.bound(layer.geometry,context.ratio,context.minimum,true),
-      ink:!embroidery && artwork[layer.art]?.logo ? state[slot+"Ink"] : null,
-      thread
+      ink:embroidery ? null : layerColor(layer.id,layer.art),
+      thread:embroidery ? layerColor(layer.id,layer.art) : null
     }))
   ];
   if (print.layers && record.order) {
@@ -276,12 +284,23 @@ function change(state, action) {
       return {...state,[action.slot]:action.value,[other]:!settings.allowRepeats && state[other]===action.value?"":state[other]};
     }
     case "swap": return swapPrints(state);
-    case "add": {
+    case "add":
+    case "update-cart-item": {
       const prints = action.prints ?? positions(state);
       if (!canAdd(state,prints)) return state;
-      return {...state,cart:[...state.cart,{product:state.product,color:state.color,size:state.size,variantId:variant(state),
-        model:state.model,mugScale:state.product==="mug"?state.mugScale:null,prints}]};
+      const existing = action.type === "update-cart-item" ? state.cart.find(item => item.id === action.id) : null;
+      if (action.type === "update-cart-item" && !existing) return state;
+      const item = {id:existing?.id ?? state.nextCartId, quantity:existing?.quantity ?? 1,
+        product:state.product,color:state.color,size:state.size,variantId:variant(state),model:state.model,
+        mugScale:state.product === "mug" ? state.mugScale : null,prints:structuredClone(prints),editor:action.editor};
+      return existing ? {...state,cart:state.cart.map(line => line.id === item.id ? item : line)}
+        : {...state,cart:[...state.cart,item],nextCartId:state.nextCartId + 1};
     }
+    case "cart-quantity":
+      return {...state,cart:state.cart.map(item => item.id === action.id
+        ? {...item,quantity:Math.min(99,Math.max(1,item.quantity + action.delta))} : item)};
+    case "cart-remove":
+      return {...state,cart:state.cart.filter(item => item.id !== action.id)};
     default: return state;
   }
 }

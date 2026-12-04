@@ -98,12 +98,11 @@ document.addEventListener("click", event => {
   for (const {menu} of artworkFields) if (!menu.contains(event.target)) menu.open = false;
 });
 let state=initial();
+let cartEdit;
 function run(action) {
   const previous = state;
-  const previousCount = state.cart.length;
   state=change(state,action);
   render();
-  if (state.cart.length > previousCount) appendCartReceipt(state.cart.at(-1));
   if (action.type === "swap") $("picker-status").textContent = state === previous
     ? "These layouts do not both fit on the opposite side. Your artwork stayed in place."
     : "Front and back artwork swapped.";
@@ -113,19 +112,109 @@ function percentLabel(value) {
   return Math.round(value * 10) / 10 + "%";
 }
 
-function appendCartReceipt(item) {
+function makeCartButton(label,action,description) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.dataset.cartAction = action;
+  button.setAttribute("aria-label",description);
+  return button;
+}
+
+function cartArtworkProof(item, print) {
+  const figure = document.createElement("figure");
+  const pane = document.createElement("div");
+  pane.className = "cart-proof-area";
+  const location = printLocations(item.editor.draft).find(location=>location.label === print.label);
+  const context = layerContext(item,print.label,location.slot);
+  const color = catalog[item.model].colors[item.color];
+  pane.style.aspectRatio = 1 + " / " + context.ratio;
+  pane.style.background = color.hex;
+  const view = item.editor.canvas.layouts.get(layoutKey(item) + ":" + print.label);
+  for (const fill of print.gridSettings?.backgrounds ?? []) {
+    const mark = document.createElement("span");
+    mark.className = "cart-proof-fill";
+    for (const [key,value] of Object.entries({left:fill.x,top:fill.y,width:fill.width,height:fill.height})) {
+      mark.style[key] = value + "%";
+    }
+    mark.style.background = fill.color;
+    pane.append(mark);
+  }
+  for (const layer of renderedLayers(print)) {
+    const {x,y,size} = layer.geometry;
+    const mark = artworkMark(layer,x,y,size);
+    mark.style.height = size / context.ratio + "%";
+    mark.style.clipPath = TacklePlacement.clipPath(layer.geometry,context.ratio,TackleCanvas.clipInView(print.label,view,layer.geometry));
+    pane.append(mark);
+  }
+  const caption = document.createElement("figcaption");
+  caption.textContent = print.label + " · Approximate placement";
+  figure.append(pane,caption);
+  return figure;
+}
+
+function cartReceipt(item) {
   const productName = products[item.product].name;
   const receipt = document.createElement("li");
   receipt.className = "cart-receipt";
+  receipt.dataset.cartItem = item.id;
+  const media = document.createElement("div");
+  media.className = "cart-item-media";
+  const photo = document.createElement("figure");
+  photo.className = "cart-item-photo";
+  const variantColor = catalog[item.model].colors[item.color];
+  const image = new Image();
+  image.src = variantColor.sizeImages?.[item.size] ?? variantColor.image;
+  image.alt = catalog[item.model].title + " in " + item.color + ", " + item.size;
+  const photoCaption = document.createElement("figcaption");
+  photoCaption.textContent = "Printful catalog photo";
+  image.addEventListener("error",() => {
+    image.hidden = true;
+    photoCaption.textContent = "Catalog photo unavailable";
+  });
+  photo.append(image,photoCaption);
+  media.append(photo);
+  const editing = item.prints.filter(print => renderedLayers(print).length || print.gridSettings?.backgrounds.length);
+  const proof = document.createElement("div");
+  proof.className = "cart-proof-grid";
+  if (item.editor) proof.append(...editing.map(print=>cartArtworkProof(item,print)));
+  const copy = document.createElement("div");
+  copy.className = "cart-item-copy";
 
   const heading = document.createElement("h3");
-  heading.textContent = productName;
+  heading.textContent = productName + " · " + catalog[item.model].name;
   const details = document.createElement("p");
   details.className = "receipt-details muted";
-  const variantDetails = [catalog[item.model].name, item.color, item.size];
+  const variantDetails = [item.color, item.size];
   if (item.mugScale) variantDetails.push(item.mugScale + " artwork");
   details.textContent = variantDetails.filter(Boolean).join(" · ");
 
+  const artSummary = document.createElement("p");
+  artSummary.className = "cart-art-summary";
+  artSummary.textContent = editing.map(print => print.label + " · " + (printSummary(print) === "None" ? "Cell background" : printSummary(print))).join(" / ");
+  const actions = document.createElement("div");
+  actions.className = "cart-item-actions";
+  const lineLabel = productName + " in " + item.color + ", " + item.size + ", item " + item.id;
+  const quantity = document.createElement("div");
+  quantity.className = "cart-quantity";
+  quantity.setAttribute("role","group");
+  quantity.setAttribute("aria-label","Quantity for " + lineLabel);
+  const decrement = makeCartButton("−","decrease","Decrease quantity for " + lineLabel);
+  decrement.disabled = item.quantity <= 1;
+  const increment = makeCartButton("+","increase","Increase quantity for " + lineLabel);
+  increment.disabled = item.quantity >= 99;
+  const value = document.createElement("span");
+  value.textContent = item.quantity;
+  quantity.append(decrement,value,increment);
+  const edit = makeCartButton("Edit","edit","Edit design for " + lineLabel);
+  edit.prepend(ShopIcons.create("pencil"));
+  const remove = makeCartButton("Remove","remove","Remove " + lineLabel);
+  remove.prepend(ShopIcons.create("trash-2"));
+  actions.append(quantity,edit,remove);
+  const breakdown = document.createElement("details");
+  breakdown.className = "cart-item-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "Placement details";
   const placements = document.createElement("dl");
   for (const print of item.prints) {
     const location = document.createElement("dt");
@@ -170,17 +259,71 @@ function appendCartReceipt(item) {
     placements.append(location, art);
   }
 
-  receipt.append(heading, details, placements);
-  $("cart").append(receipt);
-  $("cart-empty").hidden = true;
-  $("cart-count").textContent = state.cart.length;
-
-  const designNames = item.prints.flatMap(print => renderedLayers(print).map(layer => artName(layer.art)));
-  const designs = [...new Set(designNames)].join(" and ") || "Cell background";
-  const countLabel = state.cart.length === 1 ? "1 item" : state.cart.length + " items";
-  $("notice").textContent = "Added to the preview cart. " + designs
-    + " on " + productName + ". " + countLabel + " in the cart.";
+  breakdown.append(summary,placements);
+  copy.append(heading, details, artSummary, actions, breakdown);
+  if (proof.childNodes.length) media.append(proof);
+  receipt.append(media,copy);
+  return receipt;
 }
+function cartCount() { return state.cart.reduce((total,item)=>total + item.quantity,0); }
+function renderCart() {
+  const expanded = new Set([...$("cart").querySelectorAll("details[open]")].map(details=>details.closest("li").dataset.cartItem));
+  const count = cartCount();
+  $("cart").replaceChildren(...state.cart.map(cartReceipt));
+  for (const receipt of $("cart").children) receipt.querySelector("details").open = expanded.has(receipt.dataset.cartItem);
+  $("cart-empty").hidden = count > 0;
+  $("cart-count").textContent = count;
+  $("cart-summary").textContent = count ? count + (count === 1 ? " item" : " items") : "";
+}
+function cartEditorSnapshot() {
+  const {cart, nextCartId, ...draft} = state;
+  return {draft:structuredClone(draft),canvas:canvasEditor.getDraft()};
+}
+function restoreCartEditor(snapshot) {
+  state = {...structuredClone(snapshot.draft),cart:state.cart,nextCartId:state.nextCartId};
+  spinningMug = false;
+  canvasEditor.setDraft(snapshot.canvas);
+  render();
+}
+function focusCartLine(id, action = "edit") {
+  const line = [...$("cart").children].find(receipt=>Number(receipt.dataset.cartItem) === id);
+  const next = line?.querySelector('[data-cart-action="' + action + '"]:not(:disabled)')
+    ?? line?.querySelector('[data-cart-action="edit"]') ?? document.querySelector("#canvas-cart-dialog [data-close-dialog]");
+  next?.focus({preventScroll:true});
+}
+function startCartEdit(item) {
+  if (!item.editor) return;
+  if (!cartEdit) cartEdit = {previous:cartEditorSnapshot()};
+  cartEdit.id = item.id;
+  cartEdit.returnToEntry = canvasEditor.leaveCart();
+  restoreCartEditor(item.editor);
+  $("customizer").focus({preventScroll:true});
+}
+function finishCartEdit() {
+  const {id,previous,returnToEntry} = cartEdit;
+  cartEdit = null;
+  restoreCartEditor(previous);
+  renderCart();
+  canvasEditor.openCart(returnToEntry);
+  focusCartLine(id);
+}
+$("cart").addEventListener("click",event => {
+  const button = event.target.closest("[data-cart-action]");
+  if (!button) return;
+  const id = Number(button.closest("li").dataset.cartItem);
+  const index = state.cart.findIndex(item=>item.id === id);
+  const item = state.cart[index];
+  if (!item) return;
+  const action = button.dataset.cartAction;
+  if (action === "edit") { startCartEdit(item); return; }
+  state = change(state, action === "remove" ? {type:"cart-remove",id}
+    : {type:"cart-quantity",id,delta:action === "increase" ? 1 : -1});
+  renderCart();
+  if (action === "remove") focusCartLine(state.cart[index]?.id ?? state.cart.at(-1)?.id);
+  else focusCartLine(id,action);
+});
+$("cancel-cart-edit").addEventListener("click",finishCartEdit);
+
 // Coordinates for the labeled placement guides. Printful photos are kept separate
 // when their camera angle or the missing reverse view would misrepresent placement.
 $("model").onchange = event => run({type:"model",value:Number(event.target.value)});
@@ -188,7 +331,7 @@ $("mug-scale").onchange = event => run({type:"mug-scale",value:event.target.valu
 $("product-color").onchange = event => run({type:"color",value:event.target.value});
 $("size").onchange = event => run({type:"size",value:event.target.value});
 const frontGuides = {
-  100:[50,47,29], 206:[50,44,26], 252:[50,44,27], 99:[50,45,27],
+  100:[50,47,42], 206:[50,44,36], 252:[50,44,39], 99:[50,45,42],
   266:[50,68,21], 81:[50,66,22], 637:[50,69,20],
   15004:[50,56,21], 15005:[50,56,21], 20175:[50,59,23]
 };
@@ -303,8 +446,12 @@ function placementFigure(print, index, garment) {
   const mode = document.createElement("span");
   mode.className = "canvas-guide-mode";
   mode.textContent = print.label;
-  const dimensions = context.front && state.model === 71
+  let dimensions = context.front && state.model === 71
     ? hasLargeBellaFront(state) ? " · 15 × 18 in" : " · 11.5 × 13.8 in" : "";
+  if (state.product === "hat") {
+    const fronts = {100:"6.3 × 2.56",206:"5.5 × 2",252:"5.9 × 2",99:"6.3 × 2.56"};
+    dimensions = " · " + (hatPanel ? "2 × 1" : fronts[state.model]) + " in";
+  }
   const crop = document.createElement("span");
   crop.className = "canvas-clip-status";
   crop.hidden = true;
@@ -329,6 +476,9 @@ function placementFigure(print, index, garment) {
     defaults:id => layerGeometry(state,context,id),
     getCell:() => canvasEditor.getCell(context.label),
     getArtworkCell:geometry => canvasEditor.getArtworkCell(context.label,geometry),
+    getPalette:key => artwork[key]?.logo ? isEmbroidery(state)
+      ? {label:"Thread color",options:Object.keys(threadColors)}
+      : {label:"Logo color",options:Object.keys(inkColors)} : null,
     getClip:geometry => canvasEditor.getClip(layoutKey(state),context.label,geometry),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;
@@ -478,7 +628,7 @@ function renderVariants() {
       button.dataset.color = name;
       button.title = name;
       const chip = document.createElement("span");
-      chip.style.background = color.hex2 ? `linear-gradient(135deg,${color.hex} 50%,${color.hex2} 50%)` : color.hex;
+      TackleProductPicker.applySwatch(chip,color,name);
       button.append(chip);
       button.onclick = () => run({type:"color",value:name});
       return button;
@@ -508,6 +658,7 @@ function render() {
   productPicker.value = state.product;
   $("customizer-layout").dataset.single = String(!apparel);
   $("artwork-fields").dataset.single = String(!apparel);
+  productSelector.update(state);
   $("back-field").hidden = !apparel;
   if (!apparel) $("back").open = false;
   renderArtworkOptions(locations,prints,apparel);
@@ -557,6 +708,9 @@ function renderSummary(product, prints) {
   }));
   const enabled = canAdd(state,formattedPrints(prints));
   $("add").disabled = !enabled;
+  $("cart-edit-bar").hidden = !cartEdit;
+  document.querySelector(".cart-toggle").setAttribute("aria-disabled",String(Boolean(cartEdit)));
+  $("cart-add-label").textContent = cartEdit ? "Save to preview cart" : "Add to preview cart";
   $("notice").textContent = enabled ? "" : "Add artwork or a background to preview this item.";
 }
 $("swap").onclick=()=>run({type:"swap"});
@@ -576,7 +730,19 @@ function layoutChanged() {
   }
   renderSummary(product,prints);
 }
-$("add").onclick=()=>run({type:"add",prints:formattedPrints()});
+$("add").onclick = () => {
+  const previous = state;
+  state = change(state,{type:cartEdit ? "update-cart-item" : "add",id:cartEdit?.id,prints:formattedPrints(),editor:cartEditorSnapshot()});
+  if (state === previous) return;
+  if (cartEdit) { finishCartEdit(); return; }
+  renderCart();
+  const item = state.cart.at(-1);
+  const designNames = item.prints.flatMap(print=>renderedLayers(print).map(layer=>artName(layer.art)));
+  const designs = [...new Set(designNames)].join(" and ") || "Cell background";
+  const count = cartCount();
+  $("notice").textContent = "Added to the preview cart. " + designs + " on " + products[item.product].name
+    + ". " + count + (count === 1 ? " item" : " items") + " in the cart.";
+};
 const design = new URLSearchParams(location.search).get("design");
 if (Object.hasOwn(artwork, design)) state = change(state,{type:"art",slot:"primary",value:design});
 const previousIdeaDrafts = new Map();
@@ -712,4 +878,6 @@ function sideThread(label) {
 }
 
 const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread});
+const productSelector = TackleProductPicker.mount({productSelect:productPicker,modelSelect:$("model"),catalog,models});
 render();
+renderCart();

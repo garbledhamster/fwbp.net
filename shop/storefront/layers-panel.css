@@ -1,0 +1,37 @@
+/* Only Layers gets a height control; the art, grid and edit popouts stay unchanged. */
+.canvas-first .canvas-workspace[data-panel="layers"][data-layers-expanded] #canvas-edit-panel { align-self: end; }
+.canvas-first .canvas-workspace[data-panel="layers"] #canvas-editor-scroll {
+  height: var(--layers-panel-height, min(260px, 35dvh));
+  max-height: none;
+}
+.canvas-first .canvas-workspace[data-panel="layers"] #canvas-artwork-settings {
+  box-sizing: border-box;
+  height: 100%;
+  max-height: none;
+  grid-template-rows: auto auto minmax(48px, 1fr) auto auto;
+}
+.canvas-first #canvas-artwork-settings .layers-height-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--canvas-ink);
+  background: transparent;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.canvas-first #canvas-artwork-settings .layers-height-toggle::before {
+  content: "";
+  width: 30px;
+  height: 4px;
+  border-radius: 4px;
+  background: #7c9088;
+}
+.canvas-first #canvas-artwork-settings .layers-height-toggle:hover { background: #f0ece4; }

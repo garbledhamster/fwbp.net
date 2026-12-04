@@ -74,6 +74,7 @@
     const clearColor = element("canvas-grid-clear-color");
     const defaultColor = color.value;
     const undo = element("canvas-undo");
+    const redo = element("canvas-redo");
     const layerLimit = element("canvas-layer-limit");
     const tools = element("canvas-tools");
     const toolButtons = [...tools.querySelectorAll("[data-canvas-tool]")];
@@ -384,6 +385,8 @@
       if (returnFocus) opener?.focus({preventScroll:true});
     }
 
+    TackleLayersPanel.mount({workspace,panel:layerStrip,scroller:element("canvas-editor-scroll"),dock:editorBar,figures,dismiss:() => changePanel(null)});
+
     const focusPanel = {
       artwork: () => artSearch,
       grid: () => gridPicker.querySelector('[aria-pressed="true"]'),
@@ -520,6 +523,8 @@
       addArtwork.disabled = !editor;
       undo.disabled = !editor || editor.undo.disabled;
       undo.setAttribute("aria-label", activeSide ? "Undo · " + activeSide : "Undo");
+      redo.disabled = !editor || editor.redo.disabled;
+      redo.setAttribute("aria-label", activeSide ? "Redo · " + activeSide : "Redo");
       const activeButton = [...sideGroup.children].find(button => button.dataset.side === activeSide);
       if (activeButton) describeSide(activeButton, count);
       if (!selected && panels[activePanel] === tools) activePanel = null;
@@ -541,6 +546,7 @@
       editor.cellSize.hidden = activePanel !== "size";
       editor.rotationControls.hidden = activePanel !== "size";
       editor.opacityControls.hidden = activePanel !== "size";
+      editor.inkControls.hidden = activePanel !== "size" || editor.inkControls.dataset.available !== "true";
       editor.arrangement.hidden = activePanel !== "align";
       secondaryActions.hidden = activePanel !== "move";
       if (activePanel === "artwork") syncGallery();
@@ -571,7 +577,7 @@
       layerItems.replaceChildren(editor.list);
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
-      controls.replaceChildren(editor.directions, editor.cellSize, editor.scale, editor.rotationControls, editor.opacityControls, editor.arrangement, secondaryActions);
+      controls.replaceChildren(editor.directions, editor.cellSize, editor.scale, editor.rotationControls, editor.opacityControls, editor.inkControls, editor.arrangement, secondaryActions);
       element("canvas-layer-order").replaceChildren(editor.orderControls);
       if (activePanel === "artwork") {
         artCategory = "All";
@@ -612,10 +618,23 @@
       }
     }
 
+    function openCart(returnToEntry = null) {
+      if (location.hash !== cartHash) {
+        if (returnToEntry === null) history.pushState({canvasCart:true}, "", cartHash);
+        else history.replaceState({canvasCart:returnToEntry}, "", cartHash);
+      }
+      syncCart();
+    }
+    function leaveCart() {
+      dialogReturns.delete(cartDialog);
+      const hadHistory = Boolean(history.state?.canvasCart);
+      if (location.hash === cartHash) history.replaceState(null, "", location.pathname + location.search);
+      cartDialog.close();
+      return hadHistory;
+    }
     cartLink.addEventListener("click", event => {
       event.preventDefault();
-      if (location.hash !== cartHash) history.pushState({canvasCart:true}, "", cartHash);
-      syncCart();
+      if (cartLink.getAttribute("aria-disabled") !== "true") openCart();
     });
     window.addEventListener("popstate", syncCart);
     cartDialog.addEventListener("close", () => {
@@ -637,6 +656,22 @@
     undo.addEventListener("click", () => {
       editor?.undo.click();
       if (undo.disabled) element("canvas-view-layers").focus({preventScroll:true});
+    });
+    redo.addEventListener("click", () => {
+      editor?.redo.click();
+      if (redo.disabled) element("canvas-view-layers").focus({preventScroll:true});
+    });
+    document.addEventListener("keydown",event => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented
+        || document.querySelector("dialog[open]") || event.target.closest?.("textarea, [contenteditable]:not([contenteditable=false]), select, input:not([type=range]):not([type=checkbox])")) return;
+      const key=event.key.toLowerCase();
+      const isUndo=key === "z" && !event.shiftKey;
+      const isRedo=key === "y" || key === "z" && event.shiftKey;
+      if (!isUndo && !isRedo) return;
+      const action = isUndo ? editor?.undo : editor?.redo;
+      if (!action || action.disabled || element("figures").hidden) return;
+      event.preventDefault();
+      action.click();
     });
     removeLayer.addEventListener("click", () => {
       if (editor?.remove.disabled && activePanel === "layers") element("canvas-view-layers").focus({preventScroll:true});
@@ -683,7 +718,16 @@
     }
 
     syncCart();
-    return {render, closePanel:() => changePanel(null), getCell, getArtworkCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
+    return {render, openCart, leaveCart,
+      getDraft:() => ({layouts:structuredClone(gridViews),side:activeSide,productKey}),
+      setDraft:draft => {
+        gridViews.clear();
+        for (const [key,view] of structuredClone(draft.layouts)) gridViews.set(key,view);
+        activeSide = draft.side;
+        productKey = draft.productKey;
+        activePanel = null;
+      },
+      closePanel:() => changePanel(null), getCell, getArtworkCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
   }
 
   function ideaClip(side, preset) {
@@ -691,5 +735,5 @@
     return geometry => layoutClip(side,view,geometry);
   }
 
-  globalThis.TackleCanvas = {create, ideaClip};
+  globalThis.TackleCanvas = {create, ideaClip, clipInView:layoutClip};
 })();

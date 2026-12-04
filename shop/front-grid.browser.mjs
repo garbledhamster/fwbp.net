@@ -292,6 +292,7 @@ test('cell fills and gutters stay on their grid and are saved in the preview rec
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'20');
   await page.locator('.cart-toggle').tap();
   const receipt = page.locator('.cart-receipt');
+  await receipt.getByText('Placement details',{exact:true}).click();
   assert.match(await receipt.innerText(),/20% cell gap/);
   assert.match(await receipt.innerText(),/Row 1, column 2.*#E2AF60/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);

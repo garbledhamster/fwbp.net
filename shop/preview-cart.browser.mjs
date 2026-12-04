@@ -124,10 +124,11 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
     await add(page).tap();
     assert.match(await status.innerText(), /3 items\b/i);
     await product(page, ()=>page.locator('#product-picker').selectOption('mug'));
-    assert.deepEqual(await page.evaluate(() => state.cart), [first, second, third]);
+    assert.deepEqual(await page.evaluate(() => state.cart.map(({id,quantity,editor,...line})=>line)), [first, second, third]);
     await page.getByRole('link',{name:/^Preview cart/}).click();
     const receipts = cart(page).getByRole('listitem');
     assert.equal(await receipts.count(), 3);
+    for (const details of await receipts.getByText('Placement details',{exact:true}).all()) await details.click();
     const [walleye, bp, hat] = await receipts.allInnerTexts();
     for (const value of ["T-shirt", "Men’s fitted", "Cool Blue", "Back", "Walleye Catch"]) {
       assert.match(walleye.replaceAll("'", "’"), new RegExp(value));
@@ -183,6 +184,7 @@ test('each receipt keeps the position and size saved from the guide', async () =
     await page.getByRole('link',{name:/^Preview cart/}).click();
     const stored = await page.evaluate(() => state.cart.map(item => item.prints.find(print => print.label === 'Back').geometry));
     assert.deepEqual(stored, [first, second]);
+    for (const details of await cart(page).getByText('Placement details',{exact:true}).all()) await details.click();
     const receipts = await cart(page).locator('.receipt-geometry').allInnerTexts();
     const percent = value => Math.round(value * 10) / 10 + '%';
     assert.deepEqual(receipts, [first, second].map(({ x, y, size }) =>

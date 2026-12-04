@@ -320,6 +320,7 @@ test('rotation applies to the selected piece and is saved separately in each pre
   await page.getByRole('button',{name:'Add to preview cart'}).tap();
   await page.getByRole('link',{name:'Preview cart 2'}).tap();
   const receipts = page.getByRole('dialog',{name:'Preview cart'}).locator('.cart-receipt');
+  for (const details of await receipts.getByText('Placement details',{exact:true}).all()) await details.click();
   assert.match(await receipts.first().innerText(),/Rotation 16°/);
   assert.doesNotMatch(await receipts.last().innerText(),/Rotation 16°/);
 });
@@ -414,6 +415,7 @@ test('Edit exposes layer opacity and the top portrait paints normally', async t 
   assert.equal(await opacity.inputValue(),'100');
   await page.getByRole('link',{name:'Preview cart 1'}).click();
   const cart = page.getByRole('dialog',{name:'Preview cart'});
+  await cart.getByText('Placement details',{exact:true}).click();
   assert.match(await cart.innerText(),/Over the Shoulder[^\n]*[\s\S]*Opacity 40%/);
 });
 

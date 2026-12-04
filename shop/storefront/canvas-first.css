@@ -572,3 +572,9 @@ body.canvas-first {
   .canvas-first #canvas-controls .placement-cell-size select { padding-inline: 5px 20px; }
   .placement-cell-size svg { right: 5px; width: 12px; }
 }
+#canvas-controls .placement-ink { grid-column: 1 / -1; }
+#canvas-controls .placement-ink label { display: flex; align-items: center; gap: 8px; padding-inline: 4px; font-size: .8rem; font-weight: 700; }
+#canvas-controls .placement-ink select { appearance: auto; flex: 1; min-width: 0; height: 44px; min-height: 44px; padding: 4px 7px; color: var(--canvas-ink); background: var(--popout); border: 1px solid var(--canvas-line); border-radius: 6px; }
+@media (min-height: 651px) and (max-width: 800px) {
+  .canvas-first .canvas-workspace[data-panel="size"] { --editor-menu-height: min(38dvh,270px); }
+}

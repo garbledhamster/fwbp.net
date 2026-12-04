@@ -1,0 +1,14 @@
+/* Keep the native controls visible; photos make the choices easier to recognize. */
+.customizer .product-picker .tackle-choice > label { display:grid; }
+.tackle-choice { min-width:0; position:relative; }
+.tackle-choice-current { display:flex; align-items:center; gap:.45rem; min-width:0; }
+.tackle-choice-current select { min-width:0; flex:1; }
+.tackle-choice-photo { flex:none; width:44px; height:44px; object-fit:contain; border:1px solid var(--rule); border-radius:4px; background:#fff; }
+.tackle-choice-browse { position:relative; margin-top:.25rem; }
+.tackle-choice-browse > summary { min-height:44px; display:flex; align-items:center; gap:.35rem; color:var(--canvas-teal); cursor:pointer; font-size:.88rem; font-weight:650; }
+.tackle-choice-browse > summary svg { width:14px; height:14px; }
+.tackle-choice-browse[open] > summary svg { transform: rotate(180deg); }
+.tackle-choice-options { position:absolute; z-index:5; inset-inline:0; min-width:min(19rem, calc(100vw - 4rem)); max-height:min(45vh, 20rem); overflow:auto; padding:.3rem; background:var(--popout); border:1px solid var(--rule); border-radius:5px; box-shadow:0 5px 14px #071a2280; }
+.customizer .tackle-choice-option { display:flex; align-items:center; gap:.55rem; width:100%; text-align:left; border-color:transparent; line-height:1.2; margin:0; }
+.tackle-choice-option span { overflow-wrap:anywhere; }
+.tackle-choice-option:focus-visible { outline-offset:-2px; }

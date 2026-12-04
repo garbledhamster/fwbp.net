@@ -18,7 +18,7 @@
     element.style.height = size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getArtworkCell, getClip, crop}) {
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
@@ -80,7 +80,14 @@
     opacity.min = 0;
     opacity.max = 100;
     opacity.setAttribute("aria-label", "Artwork opacity");
-    controls.append(directions, cellSize, scale, rotationControls, opacityControls);
+    const inkControls = document.createElement("div");
+    inkControls.className = "placement-ink";
+    const inkLabel = document.createElement("label");
+    const inkName = document.createElement("span");
+    const inkSelect = document.createElement("select");
+    inkLabel.append(inkName,inkSelect);
+    inkControls.append(inkLabel);
+    controls.append(directions, cellSize, scale, rotationControls, opacityControls, inkControls);
 
     const marks = new Map();
     let ghost;
@@ -98,6 +105,17 @@
       const selected = layers.find(layer => layer.id === record.selected) ?? layers[0];
       return {layers, record, selected};
     };
+
+    inkSelect.addEventListener("change", () => {
+      const {selected} = current();
+      if (!selected) return;
+      const value = inkSelect.value;
+      const palette = getPalette(selected.art);
+      if (!palette || !palette.options.includes(value) || value === (selected.thread ?? selected.ink)) return;
+      commit(record => ({...record,colors:{...record.colors,[selected.id]:value}}));
+      paint();
+      status.textContent = name(selected.art) + ": " + value + ".";
+    });
 
     function setGeometry(changes, retainHistory = true) {
       const layers = current().layers;
@@ -240,19 +258,28 @@
       return true;
     }
 
-    const undo = makeButton("Undo", "Undo", () => {
-      if (!current().record.history.length) return;
-      commit(record => ({...record, ...record.history.at(-1), history:record.history.slice(0, -1)}), false);
+    function traverseHistory(undoing) {
+      const from = undoing ? "history" : "future";
+      const to = undoing ? "future" : "history";
+      const record = current().record;
+      if (!record[from].length) return;
+      commit(value => ({...value, ...value[from].at(-1),
+        [from]:value[from].slice(0,-1), [to]:[...value[to],layerSnapshot(value)]}),false);
       paint();
-      status.textContent = "Last " + label.toLowerCase() + " placement change undone.";
-    });
+      status.textContent = (undoing ? "Undid " : "Redid ") + "the last " + label.toLowerCase() + " artwork change.";
+    }
+    const undo = makeButton("Undo", "Undo", () => traverseHistory(true));
+    const redo = makeButton("Redo", "Redo", () => traverseHistory(false));
 
     const remove = makeButton("", "Remove selected layer", () => {
       const {selected} = current();
       if (!selected) return;
-      commit(record => selected.id === "base"
-        ? {...record, selected:null, baseArt:"", baseGeometry:null}
-        : {...record, selected:null, extras:record.extras.filter(layer => layer.id !== selected.id)});
+      commit(record => {
+        const colors = {...record.colors};
+        delete colors[selected.id];
+        return selected.id === "base" ? {...record,colors,selected:null,baseArt:"",baseGeometry:null}
+          : {...record,colors,selected:null,extras:record.extras.filter(layer=>layer.id !== selected.id)};
+      });
       paint();
       status.textContent = "Removed " + name(selected.art) + ".";
     }, "trash-2");
@@ -499,6 +526,7 @@
       list.hidden = !selected;
       remove.disabled = !selected;
       undo.disabled = !record.history.length;
+      redo.disabled = !record.future.length;
       updateScope();
       figure.dispatchEvent(new CustomEvent("tackle-layer-change", {bubbles:true}));
     }
@@ -507,6 +535,16 @@
       const {layers, selected} = current();
       const cell = getCell?.();
       fillPicker.disabled = !selected || !getArtworkCell(selected.geometry);
+      const palette = selected && getPalette(selected.art);
+      inkControls.dataset.available = String(Boolean(palette));
+      if (palette) {
+        inkName.textContent = palette.label;
+        if (inkSelect.dataset.palette !== palette.label) {
+          inkSelect.dataset.palette = palette.label;
+          inkSelect.replaceChildren(...palette.options.map(value=>new Option(value,value)));
+        }
+        inkSelect.value = selected.thread ?? selected.ink;
+      }
       let clippedSelection;
       let clippedCell = null;
       for (const {id,geometry} of layers) {
@@ -561,7 +599,7 @@
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
     figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
-      opacityControls, arrangement, undo, reset, remove, status, current, limit, updateScope};
+      opacityControls, inkControls, arrangement, undo, redo, reset, remove, status, current, limit, updateScope};
     paint();
   }
 

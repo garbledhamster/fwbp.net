@@ -9,8 +9,11 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=product-wrap-2">
-<link rel="stylesheet" href="canvas-first.css?v=product-wrap-2">
+<link rel="stylesheet" href="customizer.css?v=cart-review-1">
+<link rel="stylesheet" href="canvas-first.css?v=cart-review-1">
+<link rel="stylesheet" href="cart-preview.css?v=1">
+<link rel="stylesheet" href="product-picker.css?v=1">
+<link rel="stylesheet" href="layers-panel.css?v=1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -23,6 +26,10 @@
     <button id="canvas-undo" type="button" aria-label="Undo" disabled>
       <span data-shop-icon="undo-2"></span>
       <span class="canvas-undo-text">Undo</span>
+    </button>
+    <button id="canvas-redo" type="button" aria-label="Redo" title="Redo" disabled>
+      <span data-shop-icon="redo-2"></span>
+      <span class="canvas-undo-text">Redo</span>
     </button>
       <a class="cart-toggle" href="#preview-cart">
         <span data-shop-icon="shopping-cart"></span> <span class="canvas-cart-label">Preview cart</span> <span id="cart-count">0</span>
@@ -122,9 +129,10 @@
   <p id="canvas-layer-feedback" class="visually-hidden" role="status"></p>
 </main>
 <footer class="canvas-footer">
+  <div id="cart-edit-bar" hidden><span>Editing a cart item</span><button id="cancel-cart-edit" type="button" aria-label="Cancel editing cart item">Cancel</button></div>
   <p id="notice" role="status" aria-atomic="true"></p>
   <button id="add" class="button" type="button">
-    <span data-shop-icon="shopping-cart"></span> Add to preview cart
+    <span data-shop-icon="shopping-cart"></span> <span id="cart-add-label">Add to preview cart</span>
   </button>
 </footer>
 <dialog id="canvas-product-dialog" aria-labelledby="options-title">
@@ -193,18 +201,21 @@
 <dialog id="canvas-cart-dialog" aria-labelledby="cart-title">
 <section id="preview-cart" aria-labelledby="cart-title" tabindex="-1">
 <div class="canvas-dialog-title"><h2 id="cart-title">Preview cart</h2><button type="button" data-close-dialog>Continue editing</button></div>
-<p class="muted">Ordering is closed. Reloading clears your preview cart.</p>
-<p id="cart-empty">Your cart is empty.</p>
+<div class="cart-intro"><span data-shop-icon="info"></span><p>Ordering is closed. Reloading clears your preview cart.</p></div>
+<p id="cart-summary" class="cart-summary" aria-live="polite" aria-atomic="true"></p>
+<p id="cart-empty">Your cart is empty. Add a design to review it here.</p>
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=product-wrap-2"></script>
-<script src="shop-icons.js?v=product-wrap-2"></script>
-<script src="placement-layout.js?v=product-wrap-2"></script>
-<script src="layered-editor.js?v=product-wrap-2"></script>
-<script src="canvas-first.js?v=product-wrap-2"></script>
+<script src="customizer-state.js?v=cart-review-1"></script>
+<script src="shop-icons.js?v=cart-review-1"></script>
+<script src="placement-layout.js?v=cart-review-1"></script>
+<script src="layered-editor.js?v=cart-review-1"></script>
+<script src="layers-panel.js?v=1"></script>
+<script src="canvas-first.js?v=cart-review-1"></script>
 <script src="design-ideas.js?v=2"></script>
 <script src="product-view.js?v=1"></script>
-<script src="customizer.js?v=product-wrap-2"></script>
+<script src="product-picker.js?v=1"></script>
+<script src="customizer.js?v=cart-review-1"></script>
 </body>
 </html>
