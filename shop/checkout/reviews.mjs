@@ -39,6 +39,7 @@ export async function handleReviews(request,env,{sendMail}={}){
   const nid=p.split('/')[4];const n=await db.prepare('SELECT * FROM review_notifications WHERE id = ?').bind(nid).first();
   if(!n || !['pending','failed'].includes(n.state))return error('Notification not retryable',409);
   if(typeof sendMail!=='function' || env.REVIEW_MAIL_ENABLED!=='true')return error('Mail unavailable',503);
+  try{const origin=new URL(env.REVIEW_PUBLIC_ORIGIN);if(origin.protocol!=='https:' || origin.origin!==env.REVIEW_PUBLIC_ORIGIN)throw Error();}catch{return error('Mail link unavailable',503);}
   const review=await db.prepare('SELECT * FROM reviews WHERE id = ?').bind(n.review_id).first();
   const reply=await db.prepare('SELECT * FROM review_replies WHERE id = ?').bind(n.reply_id).first();
   const enabled=await db.prepare('SELECT email_enabled FROM review_preferences WHERE order_ref = ? AND line_key = ?').bind(review.order_ref,review.line_key).first();

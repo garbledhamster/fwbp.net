@@ -165,7 +165,7 @@ async function processPending(env,fetcher,customDraft) {
   await Promise.all(results.map(({ref})=>dispatchDraft(env,ref,fetcher,{customDraft})));
 }
 
-export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint,customDraft}={}) {
+export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint,customDraft,sendReviewMail}={}) {
   return {
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
@@ -174,7 +174,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         if (response.ok) ctx?.waitUntil(processPending(env,fetcher,customDraft));
         return response;
       }
-      if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env);
+      if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env,{sendMail:sendReviewMail});
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
@@ -194,7 +194,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         const controls=await store?.getControls();
         handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false'};
       }
-      const response=await handleReviews(request,handlerEnv) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
+      const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
       const privateResponse=new Response(response.body,response);
       for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);

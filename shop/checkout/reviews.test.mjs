@@ -33,7 +33,7 @@ test('delivered purchaser review, moderation and replies keep order data private
 });
 
 test('expired capability and disabled publication fail closed',async t=>{
- const d=db(t); const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true'};
+ const d=db(t); const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test'};
  d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
  await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
  const issue=await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'a@example.test',expiresInSeconds:1},auth);const {token}=await issue.json();
@@ -44,7 +44,7 @@ test('expired capability and disabled publication fail closed',async t=>{
 
 
 test('reply notifications respect preference and retry with a stable idempotency key',async t=>{
- const d=db(t);const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true'};
+ const d=db(t);const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test'};
  d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o','[{\"product\":\"tee\"}]',1,100,'usd','paid_pending_draft')").run();
  await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
  const issue=await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'a@example.test'},auth);const {token}=await issue.json(); const buyer={authorization:`Bearer ${token}`};
