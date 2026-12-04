@@ -7,7 +7,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {buildAssets} from './build-assets.mjs';
 import {createStage,operationsStore} from './stage.mjs';
-import {createCustomerArtService} from './customer-art.mjs';
+import {createCustomerArtService,keyFor} from './customer-art.mjs';
+import {createD1ArtRetention} from './customer-art-runtime.mjs';
+import {insertReservedOrder} from './orphan-retention.mjs';
 import {prepareCustomerPrint,readVerifiedRender} from './customer-print.mjs';
 import {approvedTemplate} from './custom-template.mjs';
 import {readStockPrint} from './print-stock.mjs';
@@ -65,7 +67,7 @@ async function setup(t,{custom=false}={}) {
   await buildAssets(root);
   const sql=new DatabaseSync(join(root,'private-orders.sqlite'));
   t.after(()=>sql.close());
-  for (const migration of ['001-checkout.sql','002-fulfillment.sql']) sql.exec(readFileSync(new URL(migration,import.meta.url),'utf8'));
+  for (const migration of ['001-checkout.sql','002-fulfillment.sql',...(custom ? ['003-customer-art.sql','007-customer-render-rate.sql','008-customer-orphan-retention.sql'] : [])]) sql.exec(readFileSync(new URL(migration,import.meta.url),'utf8'));
   const db={
     prepare(source) { return {bind(...params) {
       const stmt=sql.prepare(source);
@@ -108,10 +110,15 @@ async function setup(t,{custom=false}={}) {
   const options={fetcher};
   const documents=new Map(),renders=new Map(),reservations=new Set();
   if (custom) {
-    const service=createCustomerArtService({storage:{async put(key,value,metadata){documents.set(key,{value,metadata});},async get(key){return documents.get(key);}},inspect:bytes=>inspectImage(Buffer.from(bytes))});
-    const artifacts={async put(key,value){renders.set(key,value);},async get(key){return renders.get(key);}};
+    const retention=createD1ArtRetention(db,{async delete(key){documents.delete(key);renders.delete(key.replace('private-renders/',''));}});
+    const service=createCustomerArtService({storage:{async put(key,value,metadata){await retention.register(key,metadata.expiresAt);documents.set(key,{value,metadata});await retention.ready(key);},async get(key){return documents.get(key);}},inspect:bytes=>inspectImage(Buffer.from(bytes))});
+    const artifacts={async put(digest,value){const key='private-renders/'+digest;await retention.register(key,Date.now()+86400000);renders.set(digest,value);await retention.ready(key);},async get(key){return renders.get(key);}};
     options.customerArtRuntime={service,consume:async()=>true};
-    options.customPrint={reserve:async()=>true,consumeRender:async()=>true,reserveRender:async(digest)=>{reservations.add(digest);return true;},
+    options.customPrint={insertOrder:data=>insertReservedOrder(db,data),reserve:async(owner,id,ref)=>retention.reserve(await keyFor(owner,id),ref),consumeRender:async()=>true,reserveRender:async(digest,ref)=>{
+      const allowed=await retention.reserve('private-renders/'+digest,ref);
+      if (allowed) reservations.add(digest);
+      return allowed;
+    },
       prepare:input=>prepareCustomerPrint({...input,art:service,stock:id=>readStockPrint(id,env),template:{...approvedTemplate,version:'fixture-verified'},
         composite:({template,layers})=>composeImage({canvas:{width:template.widthPixels,height:template.heightPixels},layers:layers.map(layer=>({bytes:Buffer.from(layer.bytes),geometry:layer.geometry}))}),renders:artifacts})};
     options.customDraft=async({id,quantity,recipient,customPrint})=>{
