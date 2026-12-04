@@ -4,6 +4,7 @@ compatibility_date = "2026-11-12"
 compatibility_flags = ["fetch_redirect_error"]
 workers_dev = false
 preview_urls = false
+routes = [{ pattern = "order.fwbp.net", custom_domain = true }]
 
 [assets]
 directory = "./.owner-pilot-assets"
@@ -13,6 +14,8 @@ not_found_handling = "none"
 
 [vars]
 CHECKOUT_MODE = "owner-pilot"
+CHECKOUT_ORIGIN = "https://order.fwbp.net"
+OWNER_PILOT_POSTAL_CODE = "55113"
 CHECKOUT_ENABLED = "false"
 CUSTOMER_ART_ENABLED = "false"
 CUSTOMER_ART_CHECKOUT_ENABLED = "false"
@@ -36,3 +39,7 @@ bucket_name = "fwbp-merch-order-art"
 [[vpc_services]]
 binding = "CUSTOMER_ART_IMAGE"
 service_id = "01a24271-3cb7-7cc0-aae0-f2fe165d2912"
+
+[[services]]
+binding = "FULFILLMENT_SERVICE"
+service = "fwbp-merch-owner-printful"
