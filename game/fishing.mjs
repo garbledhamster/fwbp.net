@@ -1,11 +1,11 @@
-import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs';
-import { runIceTravel } from './ice-travel.mjs';
+import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
+import { runIceTravel } from './ice-travel.mjs?v=hole-travel';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=ice-travel';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=hole-travel';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId } from './profile.mjs?v=ice-travel';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot } from './profile.mjs?v=hole-travel';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=ice-travel';
@@ -3823,10 +3823,12 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     return candidates ? roster.filter(fish => candidates.some(candidate => candidate.key === fish.key && !candidate.motion?.fled)) : roster;
   };
   if (pendingTravel) selectedHole = pendingTravel.cellId;
+  else if (!active && !dayId) selectedHole = currentCampaignSpot(profile)?.id ?? selectedHole;
   openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice, hasAccess: () => hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
+    get currentSpot() { return currentCampaignSpot(profile); },
     allTravelModes: travelVehicles, get travelCoins() { return profile.coins; },
     onTravelChange: async (type, vehicleId) => {
       const result = await applyProfile({ type, vehicleId, saveEpoch: profile.saveEpoch ?? null });
@@ -3834,7 +3836,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return result;
     },
     travelRoute: routeFor, formatTravelTime,
-    onTravel: async (cell, modeId, { scout, pending }) => {
+    onTravel: async (cell, modeId, { from, scout, pending }) => {
       const capturedDay = day.id;
       const saveEpoch = profile.saveEpoch ?? null;
       const tripId = pending?.tripId ?? randomId();
@@ -3844,10 +3846,10 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0,
         balance: profile.coins,
       });
-      const trip = await runIceTravel({ cell, modeId, arrivalCoins: pending?.coins, applyArrival: async ({ coins }) => {
-        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch };
+      const trip = await runIceTravel({ cell, from, modeId, arrivalCoins: pending?.coins, applyArrival: async ({ coins }) => {
+        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch, scout };
         // Keep an unacknowledged arrival in its own tab across a reload.
-        try { sessionStorage.setItem(pendingTravelKey, JSON.stringify({ ...command, scout })); }
+        try { sessionStorage.setItem(pendingTravelKey, JSON.stringify(command)); }
         catch { /* The current crossing can still retry through the saved profile. */ }
         try {
           const result = await applyProfile(command);

@@ -61,7 +61,9 @@ await withBrowser(async browser => {
 
       await page.clock.runFor(1300);
       await shot('walking');
-      await page.clock.runFor(spot === 'A3' ? 2200 : 36300);
+      for (let tick = 0; tick < 200 && Number(await progress.getAttribute('value')) < 29; tick++) {
+        await page.clock.runFor(100);
+      }
       await shot('approaching');
       if (baseline) {
         await open(pause);
@@ -98,11 +100,8 @@ await withBrowser(async browser => {
 
       const frames = await page.evaluate(() => [...window.walkFrames].sort((a, b) => a - b));
       assert.deepEqual(frames, reducedMotion ? [] : Array.from({ length: 16 }, (_, index) => index));
-      const duration = spot === 'A3' ? 12826 : 120000;
-      const transitSoFar = spot === 'A3' ? 5300 : 38750;
-      await page.clock.runFor(duration - transitSoFar - 900);
-      for (let n = 0; n < 32 && !(await crossing.locator('[data-continue]').isVisible()); n++) {
-        await page.clock.runFor(250);
+      for (let n = 0; n < 150 && !(await crossing.locator('[data-continue]').isVisible()); n++) {
+        await page.clock.runFor(500);
       }
       await crossing.getByRole('heading', { name: 'Arrived at ' + spot }).waitFor();
       await shot('arrived');
@@ -118,9 +117,9 @@ await withBrowser(async browser => {
       assert.equal(receipts[0].modeId, 'walk');
       assert.equal(receipts[0].coins, 0);
       assert.equal(after.coins, before.coins);
-      assert.deepEqual(after.day, before.day);
+      assert.deepEqual(after.day, { ...before.day, currentSpot: spot });
       assert.deepEqual(qa.errors, []);
-      console.log(`${spot}, ${mobile ? 'touch' : 'keyboard'}, ${reducedMotion ? 'reduced' : 'normal'} motion: ${frames.length} poses, same spot, one Walk receipt, unchanged day and wallet`);
+      console.log(`${spot}, ${mobile ? 'touch' : 'keyboard'}, ${reducedMotion ? 'reduced' : 'normal'} motion: ${frames.length} poses, same spot, one Walk receipt, current spot saved, unchanged wallet`);
     } catch (error) {
       try { await shot('failed'); } catch { /* Keep the assertion or input failure. */ }
       console.error({ spot, mobile, reducedMotion, dialogs: await page.locator('dialog[open]').allTextContents() });

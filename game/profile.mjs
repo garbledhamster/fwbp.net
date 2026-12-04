@@ -3,7 +3,7 @@ import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 import { chooseGuest } from './guest-anglers.mjs';
-import { vehicleById, routeFor } from './ice-travel-catalog.mjs';
+import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
 import { applyCampChange } from './ice-camp-model.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
 
@@ -502,9 +502,18 @@ function saveClock(profile, { elapsedMs, dayId }) {
   return { profile: { ...profile, elapsedMs }, status: 'clock-saved' };
 }
 
-// This reducer runs inside the profile's read/write transaction. A receipt and
-// wallet credit are stored together, so retrying after a lost reply is safe.
-export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch }) {
+export function currentCampaignSpot(profile) {
+  const day = profile.day;
+  if (!day) return;
+  // Recover the last known location for days saved before arrivals stored it directly.
+  const spotId = day.currentSpot ?? Object.values(profile.travel?.receipts ?? {})
+    .findLast(receipt => receipt.dayId === day.id && (receipt.saveEpoch ?? null) === (profile.saveEpoch ?? null))?.cellId
+    ?? day.opened.at(-1);
+  return lakeMap.cells.find(cell => cell.id === spotId);
+}
+
+// Store the location, receipt and wallet credit together in the same transaction.
+export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout }) {
   if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
   const day = profile.day;
   if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
@@ -527,10 +536,10 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
   if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
   if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
-  if (alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
+  if (scout !== true && alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
-    coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
+    day: { ...day, currentSpot: cellId }, coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
       [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null } } } } };
 }
 

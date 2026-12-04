@@ -10,12 +10,12 @@ test('a new profile walks and Snowdog is the first powered purchase', () => {
     ['walk', 'snowdog', 'truck']);
 });
 
-test('the same ramp route gives 120 seconds walking and 40 in the truck at its farthest spot', () => {
+test('the same ramp route gives 60 seconds walking and 10 in the truck at its farthest spot', () => {
   const routes = lake.cells.map(cell => ({ cell, route: routeFor(cell, 'walk') }));
   const farthest = routes.reduce((longest, next) => next.route.distance > longest.route.distance ? next : longest);
   const closest = routes.reduce((nearest, next) => next.route.distance < nearest.route.distance ? next : nearest);
-  assert.equal(farthest.route.durationMs, 120_000);
-  assert.equal(routeFor(farthest.cell, 'truck').durationMs, 40_000);
+  assert.equal(farthest.route.durationMs, 60_000);
+  assert.equal(routeFor(farthest.cell, 'truck').durationMs, 10_000);
   assert.ok(closest.route.durationMs < farthest.route.durationMs);
   assert.ok(routeFor(farthest.cell, 'snowdog').durationMs > routeFor(farthest.cell, 'truck').durationMs);
   assert.ok(routeFor(farthest.cell, 'snowdog').durationMs < farthest.route.durationMs);
@@ -39,4 +39,13 @@ test('different fishing spots approach painted Mille Lacs shores from different 
   assert.equal(new Set(views.map(route => route.bearing)).size, lake.cells.length);
   assert.equal(new Set(views.map(route => route.backdrop)).size, 3);
   assert.ok(views.every(route => Math.abs(route.viewOffset) < 1));
+});
+
+test('walking from a neighboring hole gives the shorter route without changing the gait speed', () => {
+  const rampTrip = routeFor({ x: 373, y: 287 }, 'walk');
+  const shortTrip = routeFor({ x: 373, y: 287 }, 'walk', { x: 243, y: 287 });
+  assert.ok(shortTrip.durationMs < rampTrip.durationMs);
+  assert.equal(shortTrip.distance, 130);
+  assert.ok(Math.abs(shortTrip.courseDistance / shortTrip.durationMs -
+    rampTrip.courseDistance / rampTrip.durationMs) < 1e-10);
 });

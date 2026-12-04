@@ -49,6 +49,7 @@ async function checkArrival(browser, scenario) {
     await useProfile(page, { type: 'equip-vehicle', vehicleId: 'snowdog' });
     const { profile: outing } = await useProfile(page, { type: 'begin-day' });
     assert.equal((await useProfile(page, { type: 'open-hole', dayId: outing.day.id, cellId: spot, drilled: true })).status, 'hole-opened');
+    assert.equal((await useProfile(page, { type: 'open-hole', dayId: outing.day.id, cellId: 'A3', drilled: true })).status, 'hole-opened');
     await useProfile(page, { type: 'commit-attempt', dayId: outing.day.id, index: 0, key: 'earlier-attempt:0' });
     await useProfile(page, { type: 'clock', dayId: outing.day.id, elapsedMs: 14_000 });
 
@@ -106,10 +107,10 @@ async function checkArrival(browser, scenario) {
     assert.equal(receipts.length, 1);
     const [id, receipt] = receipts[0];
     assert.equal(id, interruptedId);
-    assert.deepEqual(receipt, { dayId: before.day.id, cellId: spot, modeId: 'snowdog', coins: 2, saveEpoch: before.saveEpoch ?? null });
+    assert.deepEqual(receipt, { dayId: before.day.id, cellId: spot, modeId: 'walk', coins: 0, saveEpoch: before.saveEpoch ?? null });
     assert.equal(after.coins, before.coins + receipt.coins);
     assert.equal(after.elapsedMs, before.elapsedMs);
-    assert.deepEqual(after.day, before.day);
+    assert.deepEqual(after.day, { ...before.day, currentSpot: spot });
     await press(trip.getByRole('button', { name: 'Continue', exact: true }));
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.deepEqual((await load()).travel.receipts, after.travel.receipts);

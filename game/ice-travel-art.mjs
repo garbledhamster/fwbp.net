@@ -204,8 +204,8 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
 
   const progress = travelProgress(state);
   const distance = travelDistance(state);
-  // Four seconds of ground at cruise speed, measured in the map's units.
-  const viewDistance = Math.max(1, 4000 / route.durationMs * route.distance);
+  // Four seconds of ground at the established cruise speed.
+  const viewDistance = Math.max(1, 4000 / state.durationMs * state.distance);
   const spriteScale = Math.min(h * .27, w * .43, 190) / atlas.height;
   const project = projectGround(w, h, viewDistance, spriteScale);
   if (!reduced) paintGround(ctx, project, distance, viewDistance, w, h);
@@ -237,7 +237,7 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
   for (let i = state.objects.length - 1; i >= 0; i--) {
     const object = state.objects[i];
     if (object.resolved) continue;
-    const ahead = (object.at - progress) * route.distance;
+    const ahead = (object.at - progress) * state.distance;
     if (ahead < 0 || ahead > viewDistance) continue;
     const { x, y, depth } = project(ahead, object.lane);
     if (object.kind === 'thin-ice') {

@@ -8,6 +8,7 @@ const map = document.createElement('dialog');
 map.className = 'fishing-picker fishing-map';
 map.setAttribute('aria-labelledby', 'lake-map-title');
 const starterSpots = mapCells.filter(cell => cell.area === 'starter-shore');
+const currentSpotMark = '<svg class="fishing-map-current-mark" viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M8 19 2.4 10.8A6.5 6.5 0 1 1 13.6 10.8Z" fill="#fff5a3" stroke="#112831" stroke-width="1.5"/><circle cx="8" cy="7" r="2.5" fill="#112831"/></svg>';
 const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>';
 map.innerHTML = `<header class="fishing-map-heading">
     <button type="button" data-map-back class="fishing-back">Back</button>
@@ -35,17 +36,18 @@ map.innerHTML = `<header class="fishing-map-heading">
   <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
     <span class="fishing-map-guest-label" data-map-guest-label hidden><span aria-hidden="true">●</span> Visiting angler</span>
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
-    <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}</button>`).join('')}</div></div>
+    <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}${currentSpotMark}</button>`).join('')}</div></div>
     <div class="fishing-map-side"><section class="fishing-map-inspector" aria-labelledby="map-hole-title"><div class="fishing-map-hole-heading"><h3 id="map-hole-title"></h3><strong data-selected-depth></strong></div>
       <p data-map-permit><strong data-map-access-label></strong> <span data-map-permit-name></span></p><p data-map-fish></p>
       <p data-map-history hidden>Past catch here. See My Lake for your catch history.</p><p data-map-water-choice></p><p data-map-budget></p>
       <ul class="fishing-map-markers" aria-label="Map markers">
+        <li>${currentSpotMark}Your location</li>
         <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
         <li><span class="fishing-map-guest-mark" aria-hidden="true">●</span>Visiting angler</li>
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
       </ul>
       <p data-map-goal></p>
-      <label for="map-travel-mode">Travel for this trip</label>
+      <label for="map-travel-mode">Ride from the ramp</label>
       <select id="map-travel-mode" data-travel-mode></select>
       <p data-travel-estimate aria-live="polite"></p>
       <p data-travel-default></p><button type="button" data-travel-equip>Set as default</button>
@@ -234,6 +236,8 @@ function drawMap() {
   const recognized = new Set(context.recognizedSpecies);
   const pastCatches = new Set(context.pastCatchSpots);
   const temperature = map.querySelector('[data-map-temperature]').checked;
+  const from = context.currentSpot;
+  const alreadyHere = from?.id === cell.id;
 
   for (const button of map.querySelectorAll('[data-map-cell]')) {
     const c = mapCells.find((c) => c.id === button.dataset.mapCell);
@@ -243,9 +247,11 @@ function drawMap() {
     const guest = context.day.guest?.cellId === c.id && !open;
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
+    if (c.id === from?.id) button.setAttribute('aria-current', 'location');
+    else button.removeAttribute('aria-current');
     button.dataset.spotAccess = owned ? 'unlocked' : 'locked';
     const depthBand = c.depthFt <= 15 ? 'shallow' : c.depthFt <= 25 ? 'middle' : 'deep';
     button.dataset.depth = temperature ? 'off' : depthBand;
@@ -287,13 +293,14 @@ function drawMap() {
   map.querySelector('[data-map-budget]').textContent =
     `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map. Returning to an open hole uses no drilling allowance.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
-  const mode = map.querySelector('[data-travel-mode]').value;
-  const route = context.travelRoute?.(cell, mode);
+  const mode = from ? 'walk' : map.querySelector('[data-travel-mode]').value;
+  const route = alreadyHere ? null : context.travelRoute?.(cell, mode, from);
   updateBuyEstimate();
   const estimate = route ? context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec` : '';
-  map.querySelector('[data-travel-estimate]').textContent = estimate ? `From the ramp · about ${estimate}` : '';
+  map.querySelector('[data-travel-estimate]').textContent = alreadyHere ? 'You’re here.'
+    : from ? `Walk from ${from.id} · about ${estimate}` : estimate ? `From the ramp · about ${estimate}` : '';
   map.querySelector('[data-map-trip-summary]').textContent =
-    [cell.id, `${cell.depthFt} ft`, cell.habitat, estimate].filter(Boolean).join(' · ');
+    [cell.id, `${cell.depthFt} ft`, cell.habitat, alreadyHere ? 'You’re here' : from ? `Walk · ${estimate}` : estimate].filter(Boolean).join(' · ');
 
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today.`;
   const scout = map.querySelector('[data-map-scout]');
@@ -329,14 +336,14 @@ function fillTravelOptions(selectedMode) {
   map.querySelector('[data-travel-wallet]').textContent = `Wallet: ${context.travelCoins ?? 0} coins`;
   updateBuyEstimate();
   const current = modes.find(item => item.id === context.equippedTravel) ?? modes[0];
-  map.querySelector('[data-travel-default]').textContent = `Default: ${current?.label ?? current?.name ?? 'Walk'}. This trip can use a different option.`;
+  map.querySelector('[data-travel-default]').textContent = `Ramp default: ${current?.label ?? current?.name ?? 'Walk'}.`;
 }
 function updateBuyEstimate() {
   const id = map.querySelector('[data-travel-buy]').value;
   const cell = mapCells.find(item => item.id === selected);
   const route = context.travelRoute?.(cell, id);
   map.querySelector('[data-travel-buy-estimate]').textContent = route
-    ? `Trip preview · about ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`}` : '';
+    ? `From the ramp · about ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`}` : '';
 }
 map.querySelector('[data-travel-buy]').addEventListener('change', updateBuyEstimate);
 async function changeTravel(type, vehicleId) {
@@ -505,11 +512,20 @@ map.querySelector('[data-map-drill]').onclick = () => {
 };
 
 async function beginTrip(cell, scout, pending) {
-  const mode = pending?.modeId ?? map.querySelector('[data-travel-mode]').value;
+  const from = context.currentSpot;
+  if (!pending && from?.id === cell.id) {
+    if (scout) {
+      map.close();
+      return context.onScout(cell);
+    }
+    if (context.day.opened.includes(cell.id)) return openHole(map, cell);
+    return openDrill(cell);
+  }
+  const mode = pending?.modeId ?? (from ? 'walk' : map.querySelector('[data-travel-mode]').value);
   saving = true;
   map.close();
   let result;
-  try { result = await context.onTravel(cell, mode, { scout, pending }); }
+  try { result = await context.onTravel(cell, mode, { from, scout, pending }); }
   catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
   saving = false;
   if (result.stale) return context.onStale();
@@ -523,6 +539,11 @@ async function beginTrip(cell, scout, pending) {
     showMap();
     return void openHole(map, cell);
   }
+  openDrill(cell);
+}
+
+function openDrill(cell) {
+  if (map.open) map.close();
   drillCell = cell;
   drilling.open(cell, context.auger, context.drillAudio);
 }

@@ -1,6 +1,6 @@
-import { routeFor, vehicleById } from './ice-travel-catalog.mjs';
+import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
 import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs';
-import { paintIceTravel } from './ice-travel-art.mjs';
+import { paintIceTravel } from './ice-travel-art.mjs?v=hole-travel';
 
 const stylesheet = new URL('./ice-travel.css', import.meta.url).href;
 function ensureStyles() {
@@ -28,14 +28,14 @@ function loadTravelArt(route, modeId) {
 }
 
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
-export function runIceTravel({ cell, modeId, arrivalCoins, applyArrival }) {
-  const route = routeFor(cell, modeId);
+export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival }) {
+  const route = routeFor(cell, modeId, from);
   const vehicle = vehicleById(modeId);
   if (!route || !vehicle || !Number.isFinite(route.durationMs) || route.durationMs <= 0) {
     return Promise.resolve({ result: 'rejected', message: 'This trip is unavailable.' });
   }
   ensureStyles();
-  const state = createTravelState({ ...route, cellId: cell.id, modeId });
+  const state = createTravelState({ ...route, distance: route.courseDistance, cellId: cell.id, modeId });
   const dialog = document.createElement('dialog');
   dialog.className = 'ice-travel';
   dialog.setAttribute('aria-label', 'Crossing the ice');
