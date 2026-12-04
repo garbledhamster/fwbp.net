@@ -24,5 +24,6 @@
       && (!product || !entry.products || entry.products.includes(product))
       && (!technique || entry.techniques.includes(technique)));
   }
-  window.TackleArtworkCatalog = {initialize,get,list};
+  function versionFor(id) { return entries.find(entry => entry.id === id)?.version; }
+  window.TackleArtworkCatalog = {initialize,get,list,versionFor};
 })();

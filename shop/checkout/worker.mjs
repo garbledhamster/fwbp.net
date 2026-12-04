@@ -69,6 +69,8 @@ async function checkout(request,env,fetcher,now,customPrint) {
         : 'Christmas Bryan artwork is unavailable. Replace it in your cart or select another artwork.', 409);
       seasonalFile=christmasProductionFile(seasonal.artwork[0].id,env.CHRISTMAS_FRONT_FILES);
       if (env.CHRISTMAS_CHECKOUT_ENABLED !== 'true' || !seasonalFile) return failure('Christmas Bryan is currently available for design previews.', 409);
+      const unresolved=await env.CHECKOUT_DB.prepare("SELECT ref FROM checkout_orders WHERE status = 'review_seasonal_session' LIMIT 1").bind().first();
+      if (unresolved) return failure('Christmas Bryan checkout is paused. The shop is reconciling a prior session.',409);
     }
     if (seasonal) q=quote(cart,seasonal);
     else {
@@ -96,8 +98,12 @@ async function checkout(request,env,fetcher,now,customPrint) {
     await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?')
       .bind(session.id,unsafeExpiry ? 'review_seasonal_session' : 'awaiting_payment',id).run();
     if (unsafeExpiry) {
-      try { await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST'}); }
-      catch { /* The recorded session remains available for webhook and operator reconciliation. */ }
+      try {
+        const expired=await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST'});
+        if (expired.id===session.id && expired.status==='expired') {
+          await env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = 'expired' WHERE ref = ? AND status = 'review_seasonal_session'").bind(id).run();
+        }
+      } catch { /* Keep seasonal intake paused while the recorded session is unresolved. */ }
       return failure('Christmas checkout could not verify its expiry. Your cart is still available.',502);
     }
     return json({orderRef:id,checkoutUrl:session.url});
@@ -130,7 +136,13 @@ async function webhook(request,env,fetcher) {
       const session=await stripe(env,fetcher,`checkout/sessions/${encodeURIComponent(sid)}`);
       if (session.id!==sid || session.livemode!==false || session.mode!=='payment' || !/^[a-f0-9]{32}$/.test(session.client_reference_id || '')) throw Error('Invalid session');
       order=await getOrder(env.CHECKOUT_DB,session.client_reference_id);
-      if (!order || order.sessionId!==sid || session.amount_total!==order.amount || session.currency!==order.currency) throw Error('Mismatched order');
+      if (!order || session.amount_total!==order.amount || session.currency!==order.currency) throw Error('Mismatched order');
+      const seasonal=order.cart?.[0]?.seasonalPrint;
+      if (!order.sessionId && seasonal && order.status==='awaiting_payment') {
+        await env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET session_id = ? WHERE ref = ? AND session_id IS NULL AND status = 'awaiting_payment'").bind(sid,order.ref).run();
+        order=await getOrder(env.CHECKOUT_DB,order.ref);
+      }
+      if (order.sessionId!==sid) throw Error('Mismatched order');
       if (paidTypes.has(event.type) && session.payment_status==='paid') {
         const shipping=session.collected_information?.shipping_details || session.shipping_details;
         if (!shipping?.name || !shipping.address?.line1 || !shipping.address?.city || !shipping.address?.state || !shipping.address?.postal_code || shipping.address?.country!=='US' || !/^pi_[A-Za-z0-9_]+$/.test(session.payment_intent || '')) throw Error('Missing shipping or payment');
@@ -140,8 +152,8 @@ async function webhook(request,env,fetcher) {
         const charge=await stripe(env,fetcher,`charges/${encodeURIComponent(intent.latest_charge)}`);
         if (charge.id!==intent.latest_charge || charge.livemode!==false || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
         address=JSON.stringify(shipping);
-        const seasonal=order.cart?.[0]?.seasonalPrint;
-        const paymentStatus=seasonal ? christmasPaymentStatus(seasonal,charge.created) : 'paid_pending_draft';
+        // For the card-only seasonal offer use the Stripe completion event time, not when the webhook arrives.
+        const paymentStatus=seasonal ? christmasPaymentStatus(seasonal,event.created) : 'paid_pending_draft';
         status=charge.disputed ? 'review_dispute' : charge.amount_refunded>=charge.amount ? 'review_refund'
           : seasonal && paymentStatus==='review_seasonal_cutoff' ? paymentStatus
           : charge.amount_refunded>0 ? 'review_refund' : 'paid_pending_draft';

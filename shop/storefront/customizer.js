@@ -719,7 +719,11 @@ $("swap").onclick=()=>run({type:"swap"});
 function formattedPrints(prints = positions(state)) {
   return prints.map(print => {
     const gridSettings = canvasEditor.getFormatting(layoutKey(state),print.label);
-    return gridSettings ? {...print,gridSettings} : print;
+    const copyVersion = layer => {
+      const artworkVersion = TackleArtworkCatalog.versionFor(layer.art);
+      return artworkVersion == null ? layer : {...layer,artworkVersion};
+    };
+    return {...copyVersion(print),...(print.layers ? {layers:print.layers.map(copyVersion)} : {}),...(gridSettings ? {gridSettings} : {})};
   });
 }
 function layoutChanged() {

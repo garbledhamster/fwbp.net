@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { fulfill } from './merch-fulfillment.mjs';
 
@@ -92,4 +93,29 @@ test('status lookup rejects unauthenticated, mismatched references and unsafe tr
   const unsafe={id:456,external_id:order.id,status:'fulfilled',shipments:[{id:73,tracking_number:'123',tracking_url:'http://carrier.example',shipped_at:1}]};
   const result=await handleFulfillment(get(),config,async () => response(200,unsafe));
   assert.equal(result.body.shipments[0].trackingUrl,null);
+});
+
+
+test('seasonal fulfillment uses the immutable saved render and rejects changed bytes',async ()=>{
+  const original=Buffer.from('production fixture');
+  const digest=createHash('sha256').update(original).digest('hex');
+  const url='https://season.example/immutable/'+digest+'.png';
+  const seasonal={...order,offerId:'bryan-christmas-hat-2026',seasonalFrontFile:{url,digest}};
+  const seasonConfig={...config,seasonalAssetOrigin:'https://season.example'};
+  let posts=0;
+  let bytes=Buffer.from('changed');
+  const fetcher=async (address,options)=>{
+    if (address===url) return new Response(bytes,{headers:{'Content-Type':'image/png'}});
+    if (options.method!=='POST') return response(404);
+    posts++;
+    const copy=draft();
+    copy.items[0].files[0].url=url;
+    assert.equal(JSON.parse(options.body).items[0].files[0].url,url);
+    return response(200,copy);
+  };
+  await assert.rejects(fulfill(seasonal,seasonConfig,fetcher),{code:'artwork_rejected'});
+  assert.equal(posts,0);
+  bytes=original;
+  assert.equal((await fulfill(seasonal,seasonConfig,fetcher)).id,456);
+  assert.equal(posts,1);
 });

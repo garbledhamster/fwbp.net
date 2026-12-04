@@ -57,7 +57,7 @@ function setup(t) {
   const cart=[{product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,prints:[{label:'Front',art:'fwbp-classic',geometry:{x:83.333,y:16.667,size:16},ink:'Black'},{label:'Back',art:'',geometry:null,ink:null}]}];
   const start=async (value=cart)=>module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example'},body:JSON.stringify({cart:value})}),env,{now:()=>clock.now});
   const event=async (id,type='checkout.session.completed',extra={})=>{
-    const body=JSON.stringify({id,type,livemode:false,data:{object:{id:session.id}},...extra});
+    const body=JSON.stringify({id,type,livemode:false,created:charge.created,data:{object:{id:session.id}},...extra});
     const ts=Math.floor(Date.now()/1000);
     const sig=createHmac('sha256',env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
     return module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),env);
@@ -294,6 +294,7 @@ test('a seasonal session whose expiry cannot be confirmed stays reconcilable',as
   const held=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
   assert.equal(held.status,'review_seasonal_session');
   assert.equal(held.sessionId,f.session.id);
+  assert.match((await (await f.start(christmasCart(f))).json()).error,/checkout is paused/);
   f.env.CHRISTMAS_FRONT_FILES='{}';
   f.charge.created=christmasEnd/1000-1;
   f.session.payment_status='paid';

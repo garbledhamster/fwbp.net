@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export class FulfillmentError extends Error {
   constructor(code, retryable = false, status = 409) { super(code); this.code = code; this.retryable = retryable; this.status = status; }
@@ -33,6 +33,30 @@ function verifyDraft(draft, order, frontFileUrl) {
   return { id:draft.id, status:'draft', externalId:order.id };
 }
 
+async function verifySeasonalFile(file, fetcher) {
+  let response;
+  try { response=await fetcher(file.url,{redirect:'error',signal:AbortSignal.timeout(8000)}); }
+  catch { fail('provider_unavailable', true, 503); }
+  if (!response.ok || !response.body) fail('provider_unavailable', true, 503);
+  if (!/^image\/png(?:;|$)/i.test(response.headers.get('Content-Type') || '')) fail('artwork_rejected');
+  const hash=createHash('sha256');
+  const reader=response.body.getReader();
+  let length=0;
+  try {
+    for (;;) {
+      const {done,value}=await reader.read();
+      if (done) break;
+      length+=value.byteLength;
+      if (length>20*1024*1024) { await reader.cancel(); fail('artwork_rejected'); }
+      hash.update(value);
+    }
+  } catch (error) {
+    if (error instanceof FulfillmentError) throw error;
+    fail('provider_unavailable', true, 503);
+  } finally { reader.releaseLock(); }
+  if (length===0 || hash.digest('hex')!==file.digest) fail('artwork_rejected');
+}
+
 export async function fulfill(order, config, fetcher = fetch) {
   const frontFileUrl = validate(order, config);
   const headers = { Authorization:`Bearer ${config.token}`, 'X-PF-Store-Id':config.storeId, 'Content-Type':'application/json' };
@@ -49,6 +73,7 @@ export async function fulfill(order, config, fetcher = fetch) {
   };
   const existing = await lookup();
   if (existing) return verifyDraft(existing, order, frontFileUrl);
+  if (order.seasonalFrontFile) await verifySeasonalFile(order.seasonalFrontFile,fetcher);
   let response;
   try {
     response = await fetcher('https://api.printful.com/orders?confirm=false', {method:'POST',headers,signal:AbortSignal.timeout(10000),body:JSON.stringify({external_id:order.id,recipient:order.recipient,items:[{variant_id:4874,quantity:order.quantity,files:[{type:'front',url:frontFileUrl}]}]})});
