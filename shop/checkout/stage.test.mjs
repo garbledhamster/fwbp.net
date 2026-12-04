@@ -193,3 +193,29 @@ test('paid fixed order dispatches through the binding without touching the endpo
  let calls=0;const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://fallback.test/draft',MERCH_FULFILLMENT_SECRET:'x'.repeat(32),FULFILLMENT_SERVICE:{async fetch(request){calls++;assert.equal(new URL(request.url).host,'fulfillment.internal');assert.equal(request.headers.get('authorization'),'Bearer '+env.MERCH_FULFILLMENT_SECRET);assert.equal((await request.json()).offerId,'classic-white-m');return Response.json({id:17,status:'draft',externalId:id});}}};
  await stage.operationsStore(db).setDraftsPaused(false);const result=await stage.dispatchDraft(env,id,async()=>{throw Error('fallback invoked');});assert.equal(result.id,'17');assert.equal(calls,1);assert.equal((await stage.operationsStore(db).getOrder(id)).status,'draft');
 });
+
+test('paid custom render reaches one draft through the internal binding, without legacy network fallback',async t=>{
+ const {db,sql}=database(t), bytes=new Uint8Array([1,2,3]);
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ const print={renderDigest:digest,snapshot:{variantId:4874,placement:'front'}};
+ sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:print}]),JSON.stringify(fakeShipping));
+ const runtime={renders:{get:async()=>bytes}}, secret='x'.repeat(32);let drafts=0,fileCreates=0, savedDraft;
+ const env={CHECKOUT_DB:db,CUSTOMER_ART_DRAFTS_ENABLED:'true',BOUND_CUSTOM_DRAFTS_ENABLED:'true',CHECKOUT_ORIGIN:'https://stage.test',CUSTOMER_ART_TRANSFER_SECRET:'s'.repeat(32),MERCH_FULFILLMENT_SECRET:secret,FULFILLMENT_URL:'https://never.fixture/',CUSTOMER_ART_FILES_URL:'https://never.fixture/files'};
+ const {handleRenderTransfer}=await import('./render-transfer.mjs');
+ const provider=async(url,opts={})=>{
+  const value=String(url);
+  if(value==='https://api.printful.com/files' && opts.method==='POST') {fileCreates++;const body=JSON.parse(opts.body);const file=await handleRenderTransfer(new Request(body.url),{db,renders:runtime.renders,secret:env.CUSTOMER_ART_TRANSFER_SECRET});assert.equal(file.status,200);assert.deepEqual(new Uint8Array(await file.arrayBuffer()),bytes);return Response.json({result:{id:77,status:'ok',url:body.url}});}
+  if(value==='https://api.printful.com/orders?confirm=false' && opts.method==='POST'){drafts++;const body=JSON.parse(opts.body);assert.equal(body.items[0].files[0].id,77);savedDraft={...body,id:10,status:'draft'};return Response.json({result:savedDraft});}
+  if(value==='https://api.printful.com/orders/@'+id) return savedDraft?Response.json({result:savedDraft}):new Response('',{status:404});
+  throw Error('unexpected provider URL');
+ };
+ const {createFixedDraftService}=await import('./fixed-draft-service.mjs');const service=createFixedDraftService({fetcher:provider});
+ const serviceEnv={FIXED_DRAFT_ENABLED:'true',CUSTOM_FILES_ENABLED:'true',CUSTOM_DRAFT_ENABLED:'true',MERCH_FULFILLMENT_SECRET:secret,PRINTFUL_TOKEN:'fixture',PRINTFUL_STORE_ID:'1',PRINTFUL_FRONT_FILE:'123',CUSTOMER_ART_TRANSFER_ORIGIN:env.CHECKOUT_ORIGIN};
+ env.FULFILLMENT_SERVICE={fetch:req=>service.fetch(req,serviceEnv)};
+ const {createConfiguredCustomDraft}=await import('./custom-draft.mjs');const handler=createConfiguredCustomDraft(env,{runtime,fetcher:()=>{throw Error('legacy network called');}});
+ await stage.operationsStore(db).setDraftsPaused(false);
+ assert.equal((await stage.dispatchDraft(env,id,()=>{throw Error('legacy network called');},{customDraft:handler})).id,'10');
+ assert.equal(sql.prepare('SELECT custom_file_id FROM checkout_orders WHERE ref=?').get(id).custom_file_id,'77');
+ assert.equal(await stage.dispatchDraft(env,id,()=>{throw Error('legacy network called');},{customDraft:handler}),null);
+ assert.equal(fileCreates,1);assert.equal(drafts,1);
+});

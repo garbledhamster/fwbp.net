@@ -129,12 +129,13 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
     if (controls.draftsPaused) return null;
     let draft,ok;
     if (order.cart?.[0]?.customPrint) {
-      if ('FULFILLMENT_SERVICE' in env || typeof customDraft!=='function') { reason='custom_render_unavailable'; return null; }
+      if (('FULFILLMENT_SERVICE' in env && env.BOUND_CUSTOM_DRAFTS_ENABLED!=='true') || typeof customDraft!=='function') { reason='custom_render_unavailable'; return null; }
       // Only a trusted injected handler may transfer the immutable render.
       draft=await customDraft({id,quantity:order.quantity,recipient:recipientDetails(order.address),customPrint:order.cart[0].customPrint});
       ok=true;
     } else {
       const seasonal=order.cart?.[0]?.seasonalPrint;
+      if (seasonal && 'FULFILLMENT_SERVICE' in env && env.BOUND_SEASONAL_DRAFTS_ENABLED!=='true') {reason='configuration_error';return null;}
       const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
       const response=await fulfillmentFetch(env,fetcher,target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
         headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
@@ -182,8 +183,8 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
-      const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
-      const printHandler='FULFILLMENT_SERVICE' in env ? null : (customPrint ?? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null));
+      const draftHandler='FULFILLMENT_SERVICE' in env ? createConfiguredCustomDraft(env,{runtime,fetcher}) : (customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher}));
+      const printHandler='FULFILLMENT_SERVICE' in env ? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null) : (customPrint ?? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null));
       if (url.pathname === '/api/checkout/stripe-webhook' && request.method === 'POST') {
         const response=await handleCheckout(request,env,{fetcher});
         if (response.ok) ctx?.waitUntil(processPending(env,fetcher,draftHandler));
@@ -210,7 +211,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       let handlerEnv=env;
       if (['/api/checkout/quote','/api/checkout/start'].includes(url.pathname)) {
         const controls=await store?.getControls();
-        handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false',...('FULFILLMENT_SERVICE' in env ? {CHRISTMAS_CHECKOUT_ENABLED:'false'} : {})};
+        handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false',...('FULFILLMENT_SERVICE' in env && env.BOUND_SEASONAL_DRAFTS_ENABLED!=='true' ? {CHRISTMAS_CHECKOUT_ENABLED:'false'} : {})};
       }
       const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint:printHandler}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
@@ -220,7 +221,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
     },
     scheduled(_event,env,ctx) {
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
-      const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
+      const draftHandler='FULFILLMENT_SERVICE' in env ? createConfiguredCustomDraft(env,{runtime,fetcher}) : (customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher}));
       ctx.waitUntil(processPending(env,fetcher,draftHandler));
       if (sendReviewMail) ctx.waitUntil(deliverPendingReviewNotices(env,sendReviewMail));
       if (runtime?.retention) ctx.waitUntil(pruneOrphanReservations(env.CHECKOUT_DB).then(()=>runtime.retention.cleanup()));

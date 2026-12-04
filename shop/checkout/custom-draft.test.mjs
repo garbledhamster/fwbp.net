@@ -54,3 +54,12 @@ test('a failed file cannot rotate while order lookup is ambiguous or finds a dra
  }
  assert.equal(updates,0);
 });
+
+test('bound custom transfer is opt-in and never falls back to legacy provider URLs',async()=>{
+ let fallback=0,bound=0;const db={prepare(){return{bind(){return{first:async()=>({custom_transfer_url:'https://stage.test/private/render-transfer/fixture',custom_file_id:null}),run:async()=>({meta:{changes:1}})}}}}};
+ const env={CUSTOMER_ART_DRAFTS_ENABLED:'true',CHECKOUT_DB:db,CHECKOUT_ORIGIN:'https://stage.test',CUSTOMER_ART_TRANSFER_SECRET:'s'.repeat(32),CUSTOMER_ART_FILES_URL:'https://legacy.test/files',FULFILLMENT_URL:'https://legacy.test/draft',MERCH_FULFILLMENT_SECRET:'x'.repeat(32),FULFILLMENT_SERVICE:{fetch:async()=>{bound++;throw Error('unavailable');}}};
+ const runtime={renders:{get:async()=>bytes}}, fetcher=()=>{fallback++;throw Error('legacy called');};
+ assert.equal(createConfiguredCustomDraft(env,{runtime,fetcher}),null);
+ env.BOUND_CUSTOM_DRAFTS_ENABLED='true';const handler=createConfiguredCustomDraft(env,{runtime,fetcher});
+ await assert.rejects(handler({id:ref,quantity:1,recipient:{},customPrint:{renderDigest:digest}}));assert.equal(bound,1);assert.equal(fallback,0);
+});

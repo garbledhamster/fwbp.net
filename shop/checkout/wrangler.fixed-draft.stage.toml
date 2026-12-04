@@ -7,3 +7,6 @@ preview_urls = false
 
 [vars]
 FIXED_DRAFT_ENABLED = "false"
+CUSTOM_FILES_ENABLED = "false"
+CUSTOM_DRAFT_ENABLED = "false"
+SEASONAL_DRAFT_ENABLED = "false"
