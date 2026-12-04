@@ -247,7 +247,8 @@ async function verifyOuting(browser) {
   await openMap(qa);
   const reefMap = await nextDay(qa);
   await assertGoalClue(reefMap.locator('[data-map-goal]'), /walleye.*reef edges.*25 ft.*minnow/i);
-  await press(reefMap.getByRole('button', { name: /B1, Reef edge/ }), 'Enter');
+  const reef = reefMap.locator(':is([data-map-cell="B1"], [data-map-cell="D4"]):not([data-guest])').first();
+  await press(reef, 'Enter');
   await drillSelected(qa, reefMap);
   assert.match(await tray.locator('[data-fishing-goal]').textContent(), /Goal.*walleye/i);
   const walleye = await catchFish(qa, 'walleye', 'minnow');

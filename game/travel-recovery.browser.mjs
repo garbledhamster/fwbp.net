@@ -94,7 +94,7 @@ async function checkArrival(browser, scenario) {
     }
 
     if (scenario.startsWith('reload-')) {
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 15_000 });
       await openGame();
       await campaign();
     } else if (scenario === 'retry') {

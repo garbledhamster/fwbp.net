@@ -1363,8 +1363,12 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 }
 .fishing-map-markers { margin-block: 8px 0; }
 .fishing-map-cells button[aria-pressed="true"] { outline: 3px solid #78f5ff; z-index: 1; }
-.fishing-map button:focus-visible { outline: 3px solid #fff5a3; outline-offset: 4px; }
+.fishing-map :is(button, select):focus-visible { outline: 3px solid #fff5a3; outline-offset: 4px; }
 .fishing-map-inspector { padding: 16px; background: #10212b; border: 1px solid #7fabb7; border-radius: 8px; }
+.fishing-map-inspector :is([data-travel-mode], [data-travel-buy]) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+}
 .fishing-daily-lead:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
