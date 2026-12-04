@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { practicePage, finishDrilling } from './browser-qa.mjs';
+
+const library = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const useWebKit = process.env.CAMP_BROWSER === 'webkit';
+const browser = await (useWebKit ? library.webkit.launch() : library.chromium.launch({ channel: 'chrome' }));
+const size = useWebKit ? { width: 375, height: 812 } : { width: 390, height: 844 };
+const { page, openGame, press, errors } = await practicePage(browser, { viewport: size, mobile: useWebKit });
+const map = page.locator('.fishing-map[open]');
+const camp = page.getByRole('dialog', { name: 'Fishing camp' });
+const travel = page.getByRole('dialog', { name: 'Crossing the ice' });
+const output = process.env.ICE_QA_OUTPUT;
+const load = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+const chooseCampaign = async () => {
+  await press(page.getByRole('dialog', { name: 'Choose an outing' }).getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+  await map.waitFor();
+};
+const openCamp = async () => {
+  await press(map.locator('[data-map-camp]'), 'Enter');
+  await camp.waitFor();
+};
+const action = async (name, message) => {
+  await press(camp.getByRole('button', { name }), 'Enter');
+  await camp.getByRole('status').filter({ hasText: message }).waitFor();
+};
+const setSlot = async (name, value, message) => {
+  await camp.getByLabel(name, { exact: true }).selectOption(value);
+  await camp.getByRole('status').filter({ hasText: message }).waitFor();
+};
+const waitForAssets = async () => {
+  const img = camp.locator('[data-camp-preview] img');
+  await img.evaluate(image => image.decode());
+  assert.ok(await img.evaluate(image => image.naturalWidth > 5));
+};
+try {
+  // Fixture funds and permit. All camp purchases and placements below use actual UI transactions.
+  await load();
+  await page.evaluate(async () => {
+    const open = indexedDB.open('fwbp-campaign', 1);
+    const db = await new Promise((resolve, reject) => {
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('profile', 'readwrite');
+        const store = tx.objectStore('profile');
+        const get = store.get('campaign');
+        get.onsuccess = () => {
+          const profile = get.result;
+          store.put({ ...profile, coins: 250, owned: [...new Set([...profile.owned, 'starter-license'])] }, 'campaign');
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
+  const title = page.locator('.fishing-title[open]');
+  if (new URL(process.env.FISHING_QA_URL ?? page.url()).searchParams.get('play') === '1') {
+    await page.locator('.fishing-loader[open], .fishing-title[open]').first().waitFor({ timeout: 12000 });
+    await page.clock.runFor(12000);
+    for (let n = 0; n < 45 && !(await title.count()); n++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(100);
+    }
+    await title.waitFor({ timeout: 15000 });
+    await press(title.getByRole('button', { name: 'Start Game' }), 'Enter');
+  } else {
+    await openGame();
+  }
+  await chooseCampaign();
+  await press(map.locator('[data-map-cell="A3"]'), 'Enter');
+  await openCamp();
+  await action(/^Buy Tent/, 'Shelter purchased.');
+  await action(/^Equip Tent$/, 'Shelter equipped.');
+  await action(/^Buy Perch print/, 'Decoration purchased.');
+  await setSlot('Wall', 'perch-print', 'Decoration placed.');
+  await action(/^Buy Thermos/, 'Decoration purchased.');
+  await setSlot('Shelf', 'thermos', 'Decoration placed.');
+  assert.equal(await camp.getByLabel('TV stand').count(), 0);
+  await waitForAssets();
+  if (output) await camp.locator('[data-camp-preview]').scrollIntoViewIfNeeded();
+  if (output) await page.screenshot({ path: output + '/camp-tent-phone.png' });
+
+  await action(/^Buy Ice castle/, 'Shelter purchased.');
+  await action(/^Equip Ice castle$/, 'Shelter equipped.');
+  await action(/^Buy TV/, 'Decoration purchased.');
+  await setSlot('TV stand', 'tv', 'Decoration placed.');
+  await setSlot('Shelf', 'thermos', 'Decoration placed.');
+  await setSlot('Bench', 'thermos', 'Decoration placed.');
+  assert.equal(await camp.getByLabel('Shelf', {exact: true}).inputValue(), '');
+  assert.equal(await camp.getByLabel('Bench', {exact: true}).inputValue(), 'thermos');
+  const rejected = await page.evaluate(async () => (await import('./game/profile.mjs')).applyProfile({
+    type: 'place-decor', itemId: 'tv', slotId: 'wall',
+  }));
+  assert.equal(rejected.status, 'incompatible-slot');
+  await setSlot('Bench', '', 'Decoration removed.');
+  await action(/^Equip Tent$/, 'Shelter equipped.');
+  assert.equal(await camp.getByLabel('Wall', {exact: true}).inputValue(), 'perch-print');
+  assert.equal(await camp.getByLabel('Shelf', {exact: true}).inputValue(), 'thermos');
+  await action(/^Equip Ice castle$/, 'Shelter equipped.');
+  assert.equal(await camp.getByLabel('TV stand', {exact: true}).inputValue(), 'tv');
+  await waitForAssets();
+  if (output) await camp.locator('[data-camp-preview]').scrollIntoViewIfNeeded();
+  if (output) await page.screenshot({ path: output + '/camp-castle-phone.png' });
+
+  await press(camp.getByRole('button', { name: 'Back to map' }), 'Enter');
+  await map.waitFor();
+  assert.match(await map.locator('#map-hole-title').innerText(), /A3/);
+  await press(map.locator('[data-map-drill]'), 'Enter');
+  const drill = page.locator('.fishing-drill[open]');
+  await travel.or(drill).first().waitFor({ timeout: 12000 });
+  if (await travel.isVisible()) await page.clock.runFor(45000);
+  await drill.waitFor({ timeout: 12000 });
+  await finishDrilling(page);
+  const actual = page.locator('.ice-camp-scene[data-spot=A3][data-shelter=ice-castle]');
+  await actual.waitFor({ state: 'visible' });
+  await actual.locator('img').evaluate(img => img.decode());
+  assert.equal(await actual.locator('[data-item=tv]').count(), 1);
+  assert.equal(await actual.locator('.ice-camp-angler').count(), 1);
+  if (output) await page.screenshot({ path: output + '/camp-above-a3-phone.png' });
+  const profile = await load();
+  assert.equal(profile.coins, 60);
+  assert.ok(Object.values(profile.travel?.receipts ?? {}).some(receipt => receipt.cellId === 'A3' && receipt.modeId === 'walk'));
+  assert.equal(profile.camp.shelterId, 'ice-castle');
+  assert.deepEqual(profile.camp.placements.tent, { wall: 'perch-print', shelf: 'thermos' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(async () => (await (await import('./game/profile.mjs')).loadProfile()).camp?.shelterId === 'ice-castle');
+  const restored = await load();
+  assert.deepEqual(restored.camp, profile.camp);
+  assert.deepEqual(errors, []);
+  console.log((useWebKit ? 'WebKit' : 'Chromium') + ': Campaign tent, castle, coin spending, incompatible slots, above-ice rendering and reload verified');
+} catch (error) {
+  console.error({ url: page.url(), errors, dialogs: await page.locator('dialog[open]').allTextContents() });
+  if (output) await page.screenshot({ path: output + '/camp-browser-failure.png' });
+  throw error;
+} finally { await browser.close(); }

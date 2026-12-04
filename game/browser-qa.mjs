@@ -12,6 +12,20 @@ export function lineDepth(page) {
 const outingSeed = [.05, .35, .55, .98, .05, .35].flatMap(species =>
   [species, .2, .5, .4, .1]);
 
+// Archived builds have no crossing. Advance only the real modal when a current
+// Campaign map action opens it; normal scene and arrival handlers still run.
+export async function finishIceTravel(page) {
+  const trip = page.locator('.ice-travel[open]');
+  if (!await trip.count()) return false;
+  // Stop advancing as soon as arrival closes the scene; extra virtual time
+  // would otherwise run the fishing clock after the map suspension releases.
+  for (let elapsed = 0; elapsed < 150000 && await trip.count(); elapsed += 250) {
+    await page.clock.runFor(250);
+  }
+  await trip.waitFor({ state: 'hidden', timeout: 15000 });
+  return true;
+}
+
 export async function finishDrilling(page) {
   const drill = page.locator('.fishing-drill[open]');
   const turn = drill.locator('[data-drill-turn]');
@@ -79,6 +93,8 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   async function press(locator, key = 'Space') {
     // Keyboard focus/touch dispatch do not auto-wait for enabled controls.
     await locator.and(page.locator(':not(:disabled)')).waitFor();
+    const selectedSpot = await locator.evaluate(el => el.matches('[data-map-drill], [data-map-scout]')
+      ? el.closest('.fishing-map')?.querySelector('[data-map-cell][aria-pressed="true"]')?.dataset.mapCell : null);
     if (mobile) {
       await locator.scrollIntoViewIfNeeded();
       const box = await locator.boundingBox();
@@ -87,6 +103,11 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     } else {
       await locator.focus();
       await page.keyboard.press(key);
+    }
+    if (selectedSpot) {
+      const trip = page.locator('.ice-travel[open]');
+      if (await trip.count()) assert.equal(await trip.locator('.ice-travel-destination').textContent(), `To ${selectedSpot}`);
+      await finishIceTravel(page);
     }
   }
 

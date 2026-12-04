@@ -111,7 +111,7 @@ await withBrowser(async browser => {
     await waitForBite();
     await tick(700);
     await page.keyboard.press('r');
-    assert.match(await status.textContent(), /tap to reel/i);
+    assert.match(await status.textContent(), /(?:tap|click or press r repeatedly) to reel/i);
     await press(moveHole, 'Enter');
     await confirm.waitFor();
     assert.match(await confirm.textContent(), /Release this fish/);
