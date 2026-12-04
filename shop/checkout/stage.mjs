@@ -94,7 +94,7 @@ async function lookupFulfillment(env,fetcher,order) {
   } catch { return null; }
 }
 
-export async function dispatchDraft(env,id,fetcher=fetch,{manual=false}={}) {
+export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDraft}={}) {
   const db=env.CHECKOUT_DB;
   const target=fulfillmentTarget(env);
   if (!db || !target) return null;
@@ -115,14 +115,21 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false}={}) {
     if (!['paid_pending_draft','fulfillment_exception'].includes(order?.status)) return null;
     const controls=await operationsStore(db).getControls();
     if (controls.draftsPaused) return null;
-    if (order.cart?.[0]?.customPrint) { reason='custom_render_unavailable'; return null; }
-    const seasonal=cartChristmasDrop(order.cart);
-    const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
-    const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
-      headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
-      body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address)})});
-    const draft=await response.json();
-    if (response.ok && draft?.status==='draft' && draft.externalId===id && /^\d+$/.test(String(draft.id))) {
+    let draft,ok;
+    if (order.cart?.[0]?.customPrint) {
+      if (typeof customDraft!=='function') { reason='custom_render_unavailable'; return null; }
+      // Only a trusted injected handler may transfer the immutable render.
+      draft=await customDraft({id,quantity:order.quantity,recipient:recipientDetails(order.address),customPrint:order.cart[0].customPrint});
+      ok=true;
+    } else {
+      const seasonal=cartChristmasDrop(order.cart);
+      const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
+      const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
+        headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
+        body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address)})});
+      draft=await response.json(); ok=response.ok;
+    }
+    if (ok && draft?.status==='draft' && draft.externalId===id && /^\d+$/.test(String(draft.id))) {
       draftId=String(draft.id);
     } else {
       reason=exceptions.has(draft?.code)?draft.code:'provider_unavailable';
@@ -145,7 +152,7 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false}={}) {
   return draftId ? {id:draftId,status:'draft',externalId:id} : null;
 }
 
-async function processPending(env,fetcher) {
+async function processPending(env,fetcher,customDraft) {
   if (!env.CHECKOUT_DB || !env.FULFILLMENT_URL) return;
   const controls=await operationsStore(env.CHECKOUT_DB).getControls();
   if (controls.draftsPaused) return;
@@ -154,22 +161,22 @@ async function processPending(env,fetcher) {
     WHERE status = 'paid_pending_draft' AND (draft_claim_until IS NULL OR draft_claim_until < ?)
     ORDER BY created_at LIMIT 5
   `).bind(Date.now()).all();
-  await Promise.all(results.map(({ref})=>dispatchDraft(env,ref,fetcher)));
+  await Promise.all(results.map(({ref})=>dispatchDraft(env,ref,fetcher,{customDraft})));
 }
 
-export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint}={}) {
+export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint,customDraft}={}) {
   return {
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
       if (url.pathname === '/api/checkout/stripe-webhook' && request.method === 'POST') {
         const response=await handleCheckout(request,env,{fetcher});
-        if (response.ok) ctx?.waitUntil(processPending(env,fetcher));
+        if (response.ok) ctx?.waitUntil(processPending(env,fetcher,customDraft));
         return response;
       }
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
-        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true})});
+        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft})});
       }
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});
@@ -192,7 +199,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       return privateResponse;
     },
     scheduled(_event,env,ctx) {
-      ctx.waitUntil(processPending(env,fetcher));
+      ctx.waitUntil(processPending(env,fetcher,customDraft));
     }
   };
 }

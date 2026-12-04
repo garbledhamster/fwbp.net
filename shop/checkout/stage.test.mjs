@@ -113,3 +113,28 @@ test('paid custom print is held before the fixed-art adapter can be called',asyn
  let calls=0; assert.equal(await stage.dispatchDraft(env,id,async()=>{calls++;return Response.json({});}),null);
  const result=await ops.getOrder(id); assert.equal(calls,0); assert.equal(result.status,'fulfillment_exception'); assert.equal(result.reason,'custom_render_unavailable');
 });
+
+test('trusted fixture transfer sends the locked custom render to one reconciled draft',async t=>{
+ const {db,sql}=database(t);
+ const render=new Uint8Array([1,2,3]); const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',render)),b=>b.toString(16).padStart(2,'0')).join('');
+ const print={renderDigest:digest,layoutDigest:'b'.repeat(64),snapshot:{variantId:4874,placement:'front'}};
+ sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:print}]),JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+ await stage.operationsStore(db).setDraftsPaused(false);
+ const {fulfill}=await import('../../functions/merch-fulfillment.mjs');
+ const {readVerifiedRender}=await import('./customer-print.mjs');
+ const drafts=new Map(); let created=0;
+ const provider=async(url,options)=>{
+  if (options.method==='POST') {created++; const order=JSON.parse(options.body); assert.equal(order.items[0].files[0].url,'https://render.fixture/'+digest); const draft={...order,id:123,status:'draft'};drafts.set(order.external_id,draft); return Response.json({result:draft});}
+  const found=drafts.get(String(url).split('@').pop());return found?Response.json({result:found}):new Response('',{status:404});
+ };
+ const customDraft=async ({id:ref,quantity,recipient,customPrint})=>{
+  await readVerifiedRender({get:async()=>render},customPrint.renderDigest);
+  return fulfill({id:ref,offerId:'classic-white-m',quantity,recipient},{token:'fixture',storeId:'1',secret:'a'.repeat(32),frontFileUrl:'https://render.fixture/'+customPrint.renderDigest},provider);
+ };
+ const result=await stage.dispatchDraft(env,id,async()=>{throw Error('fixed adapter called')},{customDraft});
+ assert.equal(result.id,'123'); assert.equal(created,1);
+ assert.equal((await stage.operationsStore(db).getOrder(id)).status,'draft');
+ assert.equal(await stage.dispatchDraft(env,id,async()=>{throw Error('fixed adapter called')},{customDraft}),null);
+ assert.equal(created,1);
+});
