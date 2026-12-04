@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
 <link rel="stylesheet" href="customizer.css?v=cart-review-2">
-<link rel="stylesheet" href="canvas-first.css?v=cart-review-2">
+<link rel="stylesheet" href="canvas-first.css?v=touch-surfaces">
 <link rel="stylesheet" href="cart-preview.css?v=1">
 <link rel="stylesheet" href="product-picker.css?v=1">
 <link rel="stylesheet" href="layers-panel.css?v=1">
@@ -51,9 +51,9 @@
     </div>
     <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
       <h2 class="visually-hidden" id="placement-title">Placement guide</h2>
-      <div id="figures" class="figures" aria-label="Artwork placement"></div>
+      <div id="figures" class="figures" aria-label="Artwork placement" data-direct-manipulation></div>
       <figure id="mug-spin" hidden>
-        <div class="mug-spin-stage"><canvas id="mug-spin-canvas" width="640" height="480" role="img" aria-label="Rotating mug preview"></canvas></div>
+        <div class="mug-spin-stage"><canvas id="mug-spin-canvas" width="640" height="480" role="img" aria-label="Rotating mug preview" data-direct-manipulation></canvas></div>
         <label class="mug-spin-controls"><span>Rotate mug</span><input id="mug-rotation" type="range" min="0" max="360" step="5" value="70" aria-label="Mug rotation"></label>
         <figcaption>Approximate preview · Handle stays blank</figcaption>
       </figure>
@@ -73,7 +73,7 @@
         <header class="canvas-popout-header"><h2 id="canvas-art-title">Artwork</h2><button type="button" data-close-panel aria-label="Close Artwork"><span data-shop-icon="x"></span></button></header>
         <div class="canvas-art-search"><span data-shop-icon="search"></span><input type="search" id="canvas-art-search" aria-label="Search artwork" placeholder="Search"></div>
         <div id="canvas-art-filters" role="group" aria-label="Artwork categories"></div>
-        <div id="canvas-art-gallery" role="group" aria-label="Available artwork"></div>
+        <div id="canvas-art-gallery" role="group" aria-label="Available artwork" data-direct-manipulation></div>
         <p id="canvas-art-feedback" role="status" hidden></p>
         <div id="canvas-art-controls"></div>
       </section>
@@ -103,7 +103,7 @@
         <p id="canvas-grid-embroidery" hidden>Background fills need an embroidery proof.</p>
       </div>
     </section>
-      <section id="canvas-artwork-settings" class="canvas-popout" aria-labelledby="canvas-layers-title" hidden>
+      <section id="canvas-artwork-settings" class="canvas-popout" aria-labelledby="canvas-layers-title" data-direct-manipulation hidden>
         <header class="canvas-popout-header"><h2 id="canvas-layers-title">Layers</h2><button type="button" data-close-panel aria-label="Close Layers"><span data-shop-icon="x"></span></button></header>
         <nav id="canvas-layer-list" aria-label="Artwork layers"><div id="canvas-layer-items"></div><p id="canvas-layer-empty" hidden>No artwork on this side.</p></nav>
         <div class="canvas-layers-footer"><div id="canvas-layer-order"></div><span id="canvas-remove-slot"></span></div>
@@ -212,7 +212,7 @@
 <script src="placement-layout.js?v=cart-review-2"></script>
 <script src="layered-editor.js?v=cart-review-2"></script>
 <script src="layers-panel.js?v=1"></script>
-<script src="canvas-first.js?v=cart-review-2"></script>
+<script src="canvas-first.js?v=touch-surfaces"></script>
 <script src="design-ideas.js?v=2"></script>
 <script src="product-view.js?v=1"></script>
 <script src="product-picker.js?v=1"></script>

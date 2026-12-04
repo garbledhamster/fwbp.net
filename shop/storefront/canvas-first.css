@@ -341,6 +341,12 @@ body.canvas-first {
 #canvas-art-search::placeholder { color: #52655f; opacity: 1; }
 #canvas-art-filters, #canvas-art-controls { display: flex; gap: 5px; }
 .canvas-first #canvas-art-filters button { flex: 1; padding: 3px 4px; font-size: .81rem; }
+/* Keep the browser's selection and image callouts off the editing surfaces. */
+:where([data-direct-manipulation], [data-direct-manipulation] *) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 #canvas-art-gallery, #canvas-layer-items {
   overflow: auto; min-height: 0; min-width: 0; overscroll-behavior: contain;
   padding: 3px; scroll-padding: 3px;

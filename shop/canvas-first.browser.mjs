@@ -443,3 +443,43 @@ test('the flat dock and Layers popout leave the garment in the same spot', async
     assert.deepEqual(await garment.boundingBox(),position);
   }
 });
+
+test('holding artwork first still lets a phone drag it', async t => {
+  const page = await open(t, { width: 390, height: 844 });
+  const mark = page.locator('figure:not([hidden]) .guide-area .print[data-art="bp"]');
+  await mark.waitFor();
+  const { x, y, width, height } = await mark.boundingBox();
+  const start = { x: Math.round(x + width * .4), y: Math.round(y + height * .4) };
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const position = () => mark.evaluate(node => parseFloat(node.style.getPropertyValue('--x')));
+  const before = await position();
+  await touch('touchStart', [start]);
+  await page.waitForTimeout(650); // Let a phone recognize the hold before moving.
+  assert.equal(await mark.evaluate(node => node.dispatchEvent(new MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true
+  }))), false, 'the browser context action is canceled on the placed artwork');
+  await touch('touchMove', [{ x: start.x + 32, y: start.y + 10 }]);
+  await touch('touchEnd');
+  assert.ok(await position() > before + 5, 'the artwork moves after the hold');
+});
+
+test('artwork controls suppress selection and callouts while Artwork search remains editable', async t => {
+  const page = await open(t, { width: 390, height: 844 });
+  const nativeInteraction = node => ({
+    selection: getComputedStyle(node).userSelect,
+    menu: node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  });
+  await page.getByRole('button', { name: 'Artwork', exact: true }).tap();
+  const tile = page.locator('#canvas-art-gallery [data-artwork="bp"]');
+  assert.deepEqual(await tile.locator('img').evaluate(nativeInteraction), { selection: 'none', menu: false });
+  assert.deepEqual(await tile.locator('span').first().evaluate(nativeInteraction), { selection: 'none', menu: false });
+  const search = page.getByRole('searchbox', { name: 'Search artwork' });
+  assert.deepEqual(await search.evaluate(nativeInteraction), { selection: 'auto', menu: true });
+  await search.fill('BP');
+  await tile.tap();
+  assert.equal(await tile.getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Layers', exact: true }).tap();
+  const layer = page.getByRole('button', { name: 'Select BP, layer 1' });
+  assert.deepEqual(await layer.locator('img').evaluate(nativeInteraction), { selection: 'none', menu: false });
+});

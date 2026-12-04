@@ -54,6 +54,11 @@
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
     const workspace = element("customizer");
+    for (const surface of workspace.querySelectorAll("[data-direct-manipulation]")) {
+      const preventNativeAction = event => event.preventDefault();
+      surface.addEventListener("contextmenu",preventNativeAction);
+      surface.addEventListener("dragstart",preventNativeAction);
+    }
     const layerStrip = element("canvas-artwork-settings");
     const editPanel = element("canvas-edit-panel");
     const editorBar = element("canvas-editor-bar");
