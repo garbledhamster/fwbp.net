@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {createD1UploadLimiter,createConfiguredCustomerArtRuntime} from './customer-art-runtime.mjs';
 
 function database(t){
- const sql=new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./003-customer-art.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./007-customer-render-rate.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
+ const sql=new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./003-customer-art.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./007-customer-render-rate.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./008-customer-orphan-retention.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
  return {sql,db:{prepare(query){return {bind(...args){return {run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}}),first:async()=>sql.prepare(query).get(...args),all:async()=>({results:sql.prepare(query).all(...args)})}}}}}};
 }
 test('atomic session and total limits reject concurrent overuse and reset next day',async t=>{

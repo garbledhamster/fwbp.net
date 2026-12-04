@@ -105,7 +105,7 @@ export function createD1ArtRetention(db,bucket,{now=Date.now}={}) {
     },
     async reserve(key,orderRef) {
       if (!valid(key) || typeof orderRef!=='string' || !/^[a-z0-9_-]{1,64}$/i.test(orderRef)) return false;
-      const result=await db.prepare("INSERT OR IGNORE INTO customer_art_order_sources(order_ref,object_key) SELECT ?,object_key FROM customer_art_objects WHERE object_key=? AND state='ready' AND expires_at>?").bind(orderRef,key,now()).run();
+      const result=await db.prepare("INSERT OR IGNORE INTO customer_art_order_sources(order_ref,object_key,reserved_at) SELECT ?,object_key,? FROM customer_art_objects WHERE object_key=? AND state='ready' AND expires_at>?").bind(orderRef,now(),key,now()).run();
       if(result.meta.changes===1) return true;
       return Boolean(await db.prepare('SELECT 1 FROM customer_art_order_sources WHERE order_ref=? AND object_key=?').bind(orderRef,key).first());
     },
