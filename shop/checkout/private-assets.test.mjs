@@ -17,6 +17,8 @@ test('checkout assets are built into the private copy while the public source st
   await mod.buildAssets(output);
   const privatePage=readFileSync(join(output,'customizer.html'),'utf8');
   assert.match(privatePage,/Sandbox checkout/);
+  assert.match(privatePage,/href="reviews\.html\?product=tee">Read tee reviews/);
+  assert.doesNotMatch(publicBefore,/href="reviews\.html/);
   assert.match(privatePage,/connect-src 'self'/);
   assert.match(readFileSync(join(output,'checkout.html'),'utf8'),/Payment status/);
   assert.doesNotMatch(publicBefore,/Sandbox checkout/);
