@@ -90,7 +90,8 @@
 }
 .ice-camp-angler[data-side=right] { left: 76%; transform: scaleX(-1); }
 @media (max-width: 610px) {
-  .ice-camp-body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .ice-camp-body { display: block; padding: 12px; }
+  .ice-camp-shop { margin-block-start: 12px; }
   .ice-camp-header { padding: 8px 10px; gap: 6px; }
   .ice-camp-header :is(button,p) { font-size: .8rem; }
   .ice-camp-preview-art { min-height: 150px; aspect-ratio: 2 / 1; }

@@ -71,6 +71,19 @@ try {
   await chooseCampaign();
   await press(map.locator('[data-map-cell="A3"]'), 'Enter');
   await openCamp();
+  if (output) await page.screenshot({ path: output + '/camp-first-open-phone.png' });
+  await press(camp.getByRole('button', { name: 'Preview Tent' }), 'Enter');
+  await camp.getByRole('heading', { name: 'Tent preview · Open ice equipped' }).waitFor();
+  await waitForAssets();
+  const previewLayout = await camp.evaluate(dialog => {
+    const preview = dialog.querySelector('.ice-camp-preview').getBoundingClientRect();
+    const shops = dialog.querySelector('.ice-camp-shop').getBoundingClientRect();
+    const art = dialog.querySelector('[data-camp-preview]').getBoundingClientRect();
+    const body = dialog.querySelector('.ice-camp-body').getBoundingClientRect();
+    return { stacked: shops.top >= preview.bottom, artVisible: art.top >= body.top && art.bottom <= body.bottom };
+  });
+  assert.deepEqual(previewLayout, { stacked: true, artVisible: true }, 'preview art and controls share the phone layout');
+  if (output) await page.screenshot({ path: output + '/camp-preview-tent-phone.png' });
   await action(/^Buy Tent/, 'Shelter purchased.');
   await action(/^Equip Tent$/, 'Shelter equipped.');
   await action(/^Buy Perch print/, 'Decoration purchased.');
