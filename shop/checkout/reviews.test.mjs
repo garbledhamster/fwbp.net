@@ -6,7 +6,7 @@ import {handleReviews} from './reviews.mjs';
 
 function db(t) {
  const sql=new DatabaseSync(':memory:');
- for(const file of ['001-checkout.sql','002-fulfillment.sql','004-reviews.sql']) sql.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+ for(const file of ['001-checkout.sql','002-fulfillment.sql','004-reviews.sql','006-review-notices.sql']) sql.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
  t.after(()=>sql.close());
  return {sql,prepare(q){return {bind(...a){const s=sql.prepare(q);return {first:async()=>s.get(...a),all:async()=>({results:s.all(...a)}),run:async()=>({meta:{changes:Number(s.run(...a).changes)}})}}}},batch:async(stmts)=>{sql.exec('BEGIN');try {const results=[];for(const s of stmts) results.push(await s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 }
@@ -33,7 +33,7 @@ test('delivered purchaser review, moderation and replies keep order data private
 });
 
 test('expired capability and disabled publication fail closed',async t=>{
- const d=db(t); const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test'};
+ const d=db(t); const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
  d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
  await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
  const issue=await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'a@example.test',expiresInSeconds:1},auth);const {token}=await issue.json();
@@ -44,18 +44,76 @@ test('expired capability and disabled publication fail closed',async t=>{
 
 
 test('reply notifications respect preference and retry with a stable idempotency key',async t=>{
- const d=db(t);const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test'};
+ const d=db(t);const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
  d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o','[{\"product\":\"tee\"}]',1,100,'usd','paid_pending_draft')").run();
  await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
  const issue=await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'a@example.test'},auth);const {token}=await issue.json(); const buyer={authorization:`Bearer ${token}`};
  const created=await call(env,'/api/reviews','POST',{rating:5,body:'Great',displayName:'A'},buyer);const {id}=await created.json();
  await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'approved',reason:'Reviewed'},auth);
  await call(env,`/private/reviews/${id}/reply`,'POST',{body:'Thanks'},auth);
- const queued=d.sql.prepare('SELECT * FROM review_notifications').get(); assert.equal(queued.state,'pending');
+ const queued=d.sql.prepare("SELECT * FROM review_notifications WHERE kind='reply'").get(); assert.equal(queued.state,'pending');
  const keys=[];let fail=true;const sender=async message=>{keys.push(message.idempotencyKey);if(fail)throw Error('temporary');};
  const retry=()=>handleReviews(req(`/private/reviews/notifications/${queued.id}/retry`,'POST',{},auth),env,{sendMail:sender});
  assert.equal((await retry()).status,502);fail=false;assert.equal((await retry()).status,200);assert.equal((await retry()).status,409);assert.deepEqual(keys,[queued.id,queued.id]);
  await call(env,'/api/reviews/preferences','POST',{emailEnabled:false},buyer);
  await call(env,`/private/reviews/${id}/reply`,'POST',{body:'Another reply'},auth);
- assert.equal(d.sql.prepare('SELECT count(*) AS n FROM review_notifications').get().n,1);
+ assert.equal(d.sql.prepare("SELECT count(*) AS n FROM review_notifications WHERE kind='reply'").get().n,1);
+});
+
+test('notification link opens the buyer thread and a stale sending claim is retried with one key',async t=>{
+ const d=db(t),env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const issue=await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'buyer@example.test'},auth);const {token}=await issue.json();const buyer={authorization:`Bearer ${token}`};
+ const {id}=await (await call(env,'/api/reviews','POST',{rating:4,body:'Nice',displayName:'A'},buyer)).json();
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'approved',reason:'Reviewed'},auth);
+ await call(env,`/private/reviews/${id}/reply`,'POST',{body:'Thanks'},auth);
+ const n=d.sql.prepare("SELECT * FROM review_notifications WHERE kind='reply'").get();const messages=[];const sendMail=async msg=>{messages.push(msg);};
+ d.sql.prepare("UPDATE review_notifications SET state='sending',claim_until=1 WHERE id=?").run(n.id);
+ const sent=await handleReviews(req(`/private/reviews/notifications/${n.id}/retry`,'POST',{},auth),env,{sendMail});assert.equal(sent.status,200);
+ const url=new URL(messages[0].threadUrl);assert.equal(url.origin,'https://stage.test');assert.equal(url.searchParams.get('product'),'tee');assert.ok(!url.href.includes('orderRef'));const secret=new URLSearchParams(url.hash.slice(1)).get('token');assert.match(secret,/^[a-f0-9]{64}$/);
+ const thread=await call(env,'/api/reviews/mine','GET',undefined,{'x-review-capability':secret});assert.equal(thread.status,200);assert.equal((await thread.json()).review.id,id);
+ assert.equal(messages[0].idempotencyKey,n.id);
+});
+
+test('moderation outcomes queue once, preserve audit and bound buyer actions',async t=>{
+ const d=db(t),env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const {token}=await (await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'buyer@example.test'},auth)).json();const buyer={authorization:`Bearer ${token}`};
+ const {id}=await (await call(env,'/api/reviews','POST',{rating:1,body:'Problem',displayName:'A'},buyer)).json();
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'hidden',reason:'Contains private information'},auth);
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'hidden',reason:'Repeat'},auth);
+ assert.equal(d.sql.prepare("SELECT count(*) n FROM review_notifications WHERE kind='moderation'").get().n,1);
+ const audit=await (await call(env,`/private/reviews/audit?review=${id}`,'GET',undefined,auth)).json();assert.ok(audit.audit.some(a=>a.reason==='Contains private information'));
+ let limited=false;for(let i=0;i<25;i++){const r=await call(env,'/api/reviews/preferences','POST',{emailEnabled:true},buyer);if(r.status===429){limited=true;break;}}assert.equal(limited,true);
+});
+
+test('stale send cannot overwrite a recovered send and moderation notice opens held review',async t=>{
+ const d=db(t),env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const {token}=await (await call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email:'buyer@example.test'},auth)).json();
+ const {id}=await (await call(env,'/api/reviews','POST',{rating:1,body:'Problem',displayName:'A'},{authorization:`Bearer ${token}`})).json();
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'hidden',reason:'Contains private information'},auth);
+ const n=d.sql.prepare("SELECT id FROM review_notifications WHERE kind='moderation'").get();let rejectFirst,started;const signal=new Promise(resolve=>started=resolve);
+ const reqRetry=()=>req(`/private/reviews/notifications/${n.id}/retry`,'POST',{},auth);
+ const first=handleReviews(reqRetry(),env,{sendMail:async()=>{started();return new Promise((_,reject)=>rejectFirst=reject);}});await signal;
+ d.sql.prepare('UPDATE review_notifications SET claim_until=0 WHERE id=?').run(n.id);let message;
+ const second=await handleReviews(reqRetry(),env,{sendMail:async value=>{message=value;}});assert.equal(second.status,200);rejectFirst(Error('timeout'));assert.equal((await first).status,502);
+ assert.equal(d.sql.prepare('SELECT state FROM review_notifications WHERE id=?').get(n.id).state,'sent');assert.equal(message.kind,'moderation');assert.equal(message.outcome,'hidden');
+ const capability=new URLSearchParams(new URL(message.threadUrl).hash.slice(1)).get('token');const mine=await call(env,'/api/reviews/mine','GET',undefined,{'x-review-capability':capability});assert.equal((await mine.json()).review.state,'hidden');
+});
+
+test('reissuing access revokes old capabilities and blocks an old recipient notice',async t=>{
+ const d=db(t),env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','paid_pending_draft')").run(JSON.stringify([{product:'tee'}]));
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const issue=email=>call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email},auth);
+ const {token}=await (await issue('old@example.test')).json();const created=await call(env,'/api/reviews','POST',{rating:4,body:'Good',displayName:'A'},{authorization:`Bearer ${token}`});const {id}=await created.json();
+ await call(env,`/private/reviews/${id}/moderate`,'POST',{state:'approved',reason:'Reviewed'},auth);
+ const notice=d.sql.prepare('SELECT id FROM review_notifications').get();const replacement=await issue('new@example.test');assert.equal(replacement.status,201);
+ assert.equal((await call(env,'/api/reviews/mine','GET',undefined,{authorization:`Bearer ${token}`})).status,401);
+ let sends=0;const response=await handleReviews(req(`/private/reviews/notifications/${notice.id}/retry`,'POST',{},auth),env,{sendMail:async()=>sends++});assert.equal(response.status,409);assert.equal(sends,0);
+ const large=await handleReviews(new Request('https://stage.test/api/reviews',{method:'POST',headers:{authorization:`Bearer ${(await replacement.json()).token}`},body:'x'.repeat(12001)}),env);assert.equal(large.status,413);
 });
