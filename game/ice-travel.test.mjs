@@ -113,3 +113,24 @@ test('walk frames use committed travel distance across slow frames, bumps and pa
   const indices = Array.from({ length: 17 }, (_, frame) => walkPose((frame + .5) * 2.9 / 16).index);
   assert.deepEqual(indices, [...Array.from({ length: 16 }, (_, index) => index), 0]);
 });
+
+test('a fishing obstacle is one undistorted angler anchored to its collision lane', async () => {
+  const { paintIceTravel } = await import('./ice-travel-art.mjs');
+  const calls = [];
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({ drawImage: (...args) => calls.push(args), createLinearGradient: () => gradient }, {
+    get: (target, key) => target[key] ?? (() => {}), set: (target, key, value) => (target[key] = value, true),
+  });
+  const image = (name, naturalWidth, naturalHeight) => ({ name, complete: true, naturalWidth, naturalHeight });
+  const angler = image('angler', 590, 460), hole = image('hole', 590, 460);
+  const state = createTravelState({ durationMs: 10000, distance: 30, maxCoins: 0, modeId: 'walk' });
+  state.objects = [{ kind: 'hole', lane: 1, at: .1, resolved: false }];
+  globalThis.window = { devicePixelRatio: 1 };
+  try {
+    paintIceTravel(ctx, { clientWidth: 1200, clientHeight: 720 }, { props: { angler, hole } }, state, 'walk', {}, true);
+  } finally { delete globalThis.window; }
+  assert.equal(calls.filter(call => call[0] === hole).length, 0, 'the angler sprite already contains its fishing hole');
+  const [, x, y, width, height] = calls.find(call => call[0] === angler);
+  assert.ok(Math.abs(width / height - 590 / 460) < 1e-9, 'the sprite keeps its native proportions');
+  assert.ok(Math.abs(x + width * .43 - 600) < 1e-9, 'the angler body is centered on its collision lane');
+});

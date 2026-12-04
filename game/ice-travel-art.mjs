@@ -184,10 +184,12 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
   ctx.fillRect(0, 0, w, h);
   if (drawable(background)) {
     const iceLine = h * .49;
-    const shoreWidth = Math.max(w * 1.06, iceLine * 1.58);
-    const shoreHeight = iceLine + Math.max(120, h * .24);
-    const shoreX = (w - shoreWidth) * (.5 + .44 * route.viewOffset);
-    ctx.drawImage(background, shoreX, 0, shoreWidth, shoreHeight);
+    const shoreScale = Math.max(w / background.naturalWidth, h * .94 / background.naturalHeight);
+    const shoreWidth = background.naturalWidth * shoreScale;
+    const shoreHeight = background.naturalHeight * shoreScale;
+    const focal = route.backdrop?.includes('shore-west') ? .25 : route.backdrop?.includes('shore-east') ? .68 : .5;
+    const shoreX = Math.max(w - shoreWidth, Math.min(0, w / 2 - shoreWidth * (focal + (route.viewOffset || 0) * .04)));
+    ctx.drawImage(background, shoreX, h * .47 - shoreHeight * .5, shoreWidth, shoreHeight);
     const ice = ctx.createLinearGradient(0, iceLine - 30, 0, h);
     ice.addColorStop(0, '#9eb2c000');
     ice.addColorStop(.38, '#9eb2c0d8');
@@ -195,11 +197,6 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
     ice.addColorStop(1, '#7f98a8');
     ctx.fillStyle = ice;
     ctx.fillRect(0, iceLine - 30, w, h - iceLine + 30);
-    const crop = Math.floor(background.naturalHeight * .19);
-    ctx.globalAlpha = .14;
-    ctx.drawImage(background, 0, background.naturalHeight - crop, background.naturalWidth,
-      crop, 0, iceLine, w, h - iceLine);
-    ctx.globalAlpha = 1;
   }
 
   const progress = travelProgress(state);
@@ -232,6 +229,11 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
   const drawProp = (image, x, y, width, height) => {
     if (drawable(image)) ctx.drawImage(image, x - width / 2, y - height, width, height);
   };
+  const drawGrounded = (image, x, y, height, anchor = .5) => {
+    if (!drawable(image)) return;
+    const width = height * image.naturalWidth / image.naturalHeight;
+    ctx.drawImage(image, x - width * anchor, y - height, width, height);
+  };
   const sizeAtContact = 7 + Math.min(w, h) * .065;
   // Draw distant objects first so a close patch sits in front of the shore props.
   for (let i = state.objects.length - 1; i >= 0; i--) {
@@ -249,11 +251,10 @@ export function paintIceTravel(ctx, canvas, { background, rider, cycle, props },
     const size = 7 + depth * (sizeAtContact - 7);
     if (object.kind === 'coin') drawProp(props.coin, x, y, size * 1.3, size * 1.3);
     else if (object.kind === 'hole') {
-      drawProp(props.hole, x, y, size * 2.8, size * .95);
-      drawProp(props.angler, x + size * 1.45, y - size * .06, size * 1.2, size * 1.1);
+      drawGrounded(props.angler, x, y, size * 1.6, .43);
     } else {
-      drawProp(props.tent, x, y, size * 2.8, size * 2.45);
-      drawProp(props.angler, x + size * 1.8, y, size * 1.1, size);
+      drawGrounded(props.tent, x, y, size * 2.45);
+      drawGrounded(props.angler, x + size * 1.8, y, size * 1.6, .43);
     }
     ctx.globalAlpha = 1;
   }

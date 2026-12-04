@@ -1,5 +1,5 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=hole-travel';
+import { runIceTravel } from './ice-travel.mjs?v=travel-perspective';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
 import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=hole-travel';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';

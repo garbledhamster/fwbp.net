@@ -1,6 +1,6 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
 import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs';
-import { paintIceTravel } from './ice-travel-art.mjs?v=hole-travel';
+import { paintIceTravel } from './ice-travel-art.mjs?v=travel-perspective';
 
 const stylesheet = new URL('./ice-travel.css', import.meta.url).href;
 function ensureStyles() {
@@ -22,7 +22,7 @@ function loadTravelArt(route, modeId) {
     background: load(route.backdrop),
     rider: load(`../assets/fishing/travel/${modeId}.webp`),
     cycle: modeId === 'walk' ? load('../assets/fishing/travel/walk-cycle.webp') : null,
-    props: Object.fromEntries(['tent', 'hole', 'angler', 'coin'].map(name =>
+    props: Object.fromEntries(['tent', 'angler', 'coin'].map(name =>
       [name, load(`../assets/fishing/travel/${name}.webp`)])),
   };
 }
@@ -85,7 +85,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
   const progressBar = $('progress');
   $('[data-destination]').textContent = `To ${cell.id}`;
   $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
-  cue.textContent = modeId === 'walk' ? 'Steer around holes, camps and pale cracks.' : 'Steer around camps and holes. Pick up coins on the way.';
+  cue.textContent = modeId === 'walk' ? 'Steer around anglers, camps and pale cracks.' : 'Steer around camps and anglers. Pick up coins on the way.';
   let phase = 'travel';
   let last = null, frame = 0, closeTimer = 0;
   let lastPercent = 0, lastCoins = 0, lastBump = 0, lastRecovery = null;
