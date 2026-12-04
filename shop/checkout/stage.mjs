@@ -3,6 +3,9 @@ import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
 import { handleCustomerArt } from './customer-art-route.mjs';
 import { createConfiguredCustomerArtRuntime } from './customer-art-runtime.mjs';
+import { handleRenderTransfer } from './render-transfer.mjs';
+import { createConfiguredCustomDraft } from './custom-draft.mjs';
+import { createConfiguredCustomPrint } from './custom-template.mjs';
 
 const draftTimeout = 20_000;
 const stageHeaders = {
@@ -15,7 +18,7 @@ const stageHeaders = {
 const exceptions = new Set([
   'artwork_rejected', 'configuration_error', 'draft_mismatch', 'provider_unavailable',
   'invalid_order', 'invalid_recipient', 'provider_rejected', 'provider_access_error', 'custom_render_unavailable',
-  'provider_invalid_response', 'submission_uncertain', 'variant_unavailable'
+  'provider_invalid_response', 'submission_uncertain', 'variant_unavailable', 'file_processing'
 ]);
 
 async function hasBrowserAccess(request,password) {
@@ -145,9 +148,10 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
       status = CASE
         WHEN status LIKE 'review_%' THEN status
         WHEN ? IS NOT NULL THEN 'draft'
+        WHEN ? = 'file_processing' THEN 'paid_pending_draft'
         WHEN ? IS NOT NULL THEN 'fulfillment_exception' ELSE status END
       WHERE ref = ? AND draft_claim = ?
-    `).bind(draftId,draftId,reason,draftId,reason,id,claim).run();
+    `).bind(draftId,draftId,reason,draftId,reason,reason,id,claim).run();
   }
   if (reason && manual) throw Error(reason);
   return draftId ? {id:draftId,status:'draft',externalId:id} : null;
@@ -169,22 +173,27 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
   return {
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
+      const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
+      const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
+      const printHandler=customPrint ?? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null);
       if (url.pathname === '/api/checkout/stripe-webhook' && request.method === 'POST') {
         const response=await handleCheckout(request,env,{fetcher});
-        if (response.ok) ctx?.waitUntil(processPending(env,fetcher,customDraft));
+        if (response.ok) ctx?.waitUntil(processPending(env,fetcher,draftHandler));
         return response;
       }
       if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env,{sendMail:sendReviewMail});
+      if (url.pathname.startsWith('/private/render-transfer/')) {
+        return await handleRenderTransfer(request,{db:env.CHECKOUT_DB,renders:runtime?.renders,secret:env.CUSTOMER_ART_TRANSFER_SECRET}) ?? new Response('Not found',{status:404});
+      }
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
-        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft})});
+        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft:draftHandler})});
       }
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});
       }
-      const uploadRuntime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
-      const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime:uploadRuntime});
+      const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime});
       if (uploadResponse) {
         const privateResponse=new Response(uploadResponse.body,uploadResponse);
         for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
@@ -195,16 +204,17 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         const controls=await store?.getControls();
         handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false'};
       }
-      const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
+      const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint:printHandler}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
       const privateResponse=new Response(response.body,response);
       for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
       return privateResponse;
     },
     scheduled(_event,env,ctx) {
-      ctx.waitUntil(processPending(env,fetcher,customDraft));
-      const uploadRuntime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
-      if (uploadRuntime?.retention) ctx.waitUntil(uploadRuntime.retention.cleanup());
+      const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
+      const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
+      ctx.waitUntil(processPending(env,fetcher,draftHandler));
+      if (runtime?.retention) ctx.waitUntil(runtime.retention.cleanup());
     }
   };
 }

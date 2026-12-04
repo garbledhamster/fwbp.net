@@ -119,3 +119,14 @@ test('seasonal fulfillment uses the immutable saved render and rejects changed b
   assert.equal((await fulfill(seasonal,seasonConfig,fetcher)).id,456);
   assert.equal(posts,1);
 });
+
+test('custom draft uses the saved provider file ID and reconciles by external order reference',async()=>{
+ const custom={...order,offerId:'custom-white-m',fileId:42};let created=0,prior;
+ const provider=async(_url,options={})=>{
+  if(options.method==='POST'){created++;const body=JSON.parse(options.body);assert.deepEqual(body.items[0].files,[{type:'front',id:42}]);prior={...body,id:456,status:'draft'};throw Error('lost response');}
+  return prior?response(200,prior):response(404);
+ };
+ await assert.rejects(fulfill(custom,{...config,allowCustom:true},provider),{code:'submission_uncertain'});
+ assert.equal((await fulfill(custom,{...config,allowCustom:true},provider)).id,456);assert.equal(created,1);
+ await assert.rejects(fulfill(custom,config,provider),{code:'invalid_order'});
+});

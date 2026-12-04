@@ -95,7 +95,7 @@ const printfulFrontFileUrl = defineSecret('PRINTFUL_FRONT_FILE_URL');
 export const merchFulfillment = onRequest({ region: 'us-central1', maxInstances: 3, timeoutSeconds: 30, secrets: [merchSecret, printfulToken, printfulStoreId, printfulFrontFileUrl] }, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if ((req.rawBody?.length ?? 0) > 4096 || (req.method === 'POST' && !req.is('application/json'))) return res.status(400).json({code:'invalid_request',retryable:false});
-  const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value(),seasonalAssetOrigin:process.env.PRINTFUL_SEASONAL_ASSET_ORIGIN});
+  const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value(),allowCustom:process.env.CUSTOMER_ART_DRAFTS_ENABLED==='true',seasonalAssetOrigin:process.env.PRINTFUL_SEASONAL_ASSET_ORIGIN});
   return res.status(result.status).json(result.body);
 });
 
@@ -109,5 +109,15 @@ export const customerArtwork = onRequest({region:'us-central1',maxInstances:2,co
   const type=req.is('application/octet-stream')?'application/octet-stream':req.is('application/json')?'application/json':'';
   const result=await handleArtworkImage({authorization:req.get('Authorization'),body:type==='application/octet-stream'?req.rawBody:req.body,contentType:type},customerArtServiceSecret.value());
   if (result.contentType) return res.status(result.status).type(result.contentType).send(result.body);
+  return res.status(result.status).json(result.body);
+});
+
+// Private Printful file-library bridge. It remains off unless explicitly enabled.
+export const merchCustomFiles = onRequest({region:'us-central1',maxInstances:2,timeoutSeconds:20,secrets:[merchSecret,printfulToken,printfulStoreId]},async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if (process.env.CUSTOMER_ART_DRAFTS_ENABLED!=='true') return res.status(503).json({code:'configuration_error'});
+  if (req.method!=='POST' || !req.is('application/json') || (req.rawBody?.length??0)>4096) return res.status(400).json({code:'invalid_request'});
+  const {handleCustomFiles}=await import('./merch-custom-files.mjs');
+  const result=await handleCustomFiles({authorization:req.get('Authorization'),body:req.body},{secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),transferOrigin:process.env.CUSTOMER_ART_TRANSFER_ORIGIN});
   return res.status(result.status).json(result.body);
 });

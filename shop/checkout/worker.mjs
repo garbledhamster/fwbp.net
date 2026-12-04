@@ -56,7 +56,7 @@ async function customQuote(cart,request,runtime,orderRef) {
   if (!geometry) throw Error('Unsupported cart');
   const prepared=await runtime.prepare({owner:customerArtOwner(request),line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:[{art:layers[0].art,geometry:{x:geometry.x,y:geometry.y,size:geometry.size,rotation:geometry.rotation??0,opacity:geometry.opacity??100}}]}});
   if (!prepared || !/^[a-f0-9]{64}$/.test(prepared.layoutDigest||'') || !/^[a-f0-9]{64}$/.test(prepared.renderDigest||'') || prepared.snapshot?.variantId!==4874 || prepared.snapshot?.placement!=='front' || prepared.snapshot?.quantity!==line.quantity) throw Error('Invalid custom print');
-  return {prepared,q:{...offer,artwork:'Custom artwork · Front',quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents}};
+  return {prepared,q:{...offer,name:'Custom Tee',artwork:'Custom artwork · Front',quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents}};
 }
 async function checkout(request,env,fetcher,now,customPrint) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);

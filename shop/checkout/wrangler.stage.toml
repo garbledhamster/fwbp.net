@@ -13,6 +13,8 @@ not_found_handling = "none"
 [vars]
 CHECKOUT_ENABLED = "false"
 CUSTOMER_ART_ENABLED = "false"
+CUSTOMER_ART_CHECKOUT_ENABLED = "false"
+CUSTOMER_ART_DRAFTS_ENABLED = "false"
 
 [[d1_databases]]
 binding = "CHECKOUT_DB"

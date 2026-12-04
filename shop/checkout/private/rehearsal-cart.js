@@ -20,7 +20,7 @@
   }
   async function send(action,body) {
     const response=await fetch('/api/checkout/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body});
-    if (response.status===400) throw new Error('This cart does not match an available rehearsal offer.');
+    if (response.status===400) throw new Error('This design is not eligible for the rehearsal. Check the shirt, front placement and image size.');
     if (response.status===409) {
       const result=await response.json();
       throw new Error(result.error || 'This design is unavailable. Review your artwork and try again.');

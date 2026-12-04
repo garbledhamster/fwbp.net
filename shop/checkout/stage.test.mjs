@@ -12,6 +12,7 @@ function database(t) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync(new URL('./001-checkout.sql', import.meta.url), 'utf8'));
   sql.exec(readFileSync(new URL('./002-fulfillment.sql', import.meta.url), 'utf8'));
+  sql.exec(readFileSync(new URL('./005-customer-file.sql', import.meta.url), 'utf8'));
   t.after(() => sql.close());
   const db = {prepare(statement) {
     return {bind(...values) {
@@ -137,4 +138,36 @@ test('trusted fixture transfer sends the locked custom render to one reconciled 
  assert.equal((await stage.operationsStore(db).getOrder(id)).status,'draft');
  assert.equal(await stage.dispatchDraft(env,id,async()=>{throw Error('fixed adapter called')},{customDraft}),null);
  assert.equal(created,1);
+});
+
+test('a provider file still processing remains queued for a later safe retry',async t=>{
+ const {db,sql}=database(t);
+ sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:{renderDigest:'a'.repeat(64)}}]),JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+ const ops=stage.operationsStore(db);await ops.setDraftsPaused(false);
+ await stage.dispatchDraft(env,id,async()=>{throw Error('fixed path')},{customDraft:async()=>({code:'file_processing'})});
+ const result=await ops.getOrder(id);assert.equal(result.status,'paid_pending_draft');assert.equal(result.reason,'file_processing');
+});
+
+test('configured fixture transfers the paid digest, saves Printful file ID and reconciles one draft',async t=>{
+ const {db,sql}=database(t),bytes=new Uint8Array([1,2,3]);
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ const print={renderDigest:digest,snapshot:{variantId:4874,placement:'front'}};
+ sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:print}]),JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,CUSTOMER_ART_DRAFTS_ENABLED:'true',CHECKOUT_ORIGIN:'https://stage.test',CUSTOMER_ART_TRANSFER_SECRET:'s'.repeat(32),CUSTOMER_ART_FILES_URL:'https://file.fixture/',FULFILLMENT_URL:'https://draft.fixture/',MERCH_FULFILLMENT_SECRET:'x'.repeat(32)};
+ const runtime={renders:{get:async()=>bytes}},providerDrafts=new Map();let count=0;
+ const {handleRenderTransfer}=await import('./render-transfer.mjs');
+ const {handleCustomFiles}=await import('../../functions/merch-custom-files.mjs');const {fulfill}=await import('../../functions/merch-fulfillment.mjs');
+ const fileProvider=async(_url,options)=>{const body=JSON.parse(options.body);const transfer=await handleRenderTransfer(new Request(body.url),{db,renders:runtime.renders,secret:env.CUSTOMER_ART_TRANSFER_SECRET});assert.equal(transfer.status,200);assert.deepEqual(new Uint8Array(await transfer.arrayBuffer()),bytes);return Response.json({result:{id:77,status:'ok',url:body.url}})};
+ const orderProvider=async(url,options={})=>{if(options.method==='POST'){count++;const body=JSON.parse(options.body);assert.equal(body.items[0].files[0].id,77);const draft={...body,id:10,status:'draft'};providerDrafts.set(id,draft);return Response.json({result:draft});}return providerDrafts.has(id)?Response.json({result:providerDrafts.get(id)}):new Response('',{status:404});};
+ const bridge=async(url,options)=>{
+  const body=JSON.parse(options.body);
+  if(String(url)==='https://file.fixture/'){const response=await handleCustomFiles({authorization:options.headers.Authorization,body},{secret:env.MERCH_FULFILLMENT_SECRET,token:'fixture',storeId:'1',transferOrigin:env.CHECKOUT_ORIGIN},fileProvider);return Response.json(response.body,{status:response.status});}
+  const draft=await fulfill(body,{secret:env.MERCH_FULFILLMENT_SECRET,token:'fixture',storeId:'1',frontFileUrl:'https://classic.fixture/',allowCustom:true},orderProvider);return Response.json(draft);
+ };
+ const {createConfiguredCustomDraft}=await import('./custom-draft.mjs');const customDraft=createConfiguredCustomDraft(env,{runtime,fetcher:bridge});
+ await stage.operationsStore(db).setDraftsPaused(false);
+ assert.equal((await stage.dispatchDraft(env,id,bridge,{customDraft})).id,'10');
+ assert.equal(sql.prepare('SELECT custom_file_id FROM checkout_orders WHERE ref=?').get(id).custom_file_id,'77');
+ assert.equal(await stage.dispatchDraft(env,id,bridge,{customDraft}),null);assert.equal(count,1);
 });

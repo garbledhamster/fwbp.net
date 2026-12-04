@@ -18,8 +18,10 @@ function validate(order, config) {
   if (!validString(config.token) || !/^\d+$/.test(config.storeId ?? '') || !validString(config.secret) || config.secret.length < 32 || url.protocol !== 'https:' || url.username || url.password || url.hash) fail('configuration_error', false, 503);
   if (seasonal && (url.origin !== config.seasonalAssetOrigin || !/^[a-f0-9]{64}$/.test(order.seasonalFrontFile?.digest || '') ||
     !url.pathname.endsWith('/'+order.seasonalFrontFile.digest+'.png'))) fail('configuration_error', false, 503);
-  const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : 'id,offerId,quantity,recipient';
-  if (!order || Object.keys(order).sort().join(',') !== keys || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) || (order.offerId !== 'classic-white-m' && !christmasOfferIds.has(order.offerId)) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5) fail('invalid_order', false, 400);
+  const operation=order?.offerId;
+  const custom=config.allowCustom===true && operation==='custom-white-m' && Number.isSafeInteger(order.fileId) && order.fileId>0;
+  const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : custom ? 'fileId,id,offerId,quantity,recipient' : 'id,offerId,quantity,recipient';
+  if (!order || Object.keys(order).sort().join(',') !== keys || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) || (operation !== 'classic-white-m' && !seasonal && !custom) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5) fail('invalid_order', false, 400);
   const address = order.recipient;
   if (!address || typeof address !== 'object' || Array.isArray(address) || Object.keys(address).some(k => !addressFields.includes(k)) || !requiredAddress.every(k => validString(address[k])) || Object.values(address).some(v => !validString(v)) || address.country_code !== 'US') fail('invalid_recipient', false, 400);
   return file;
@@ -27,7 +29,7 @@ function validate(order, config) {
 
 function verifyDraft(draft, order, frontFileUrl) {
   const item = draft?.items?.[0];
-  if (!draft?.id || draft.external_id !== order.id || draft.status !== 'draft' || draft.items?.length !== 1 || item.variant_id !== 4874 || item.quantity !== order.quantity || item.files?.length !== 1 || item.files[0].type !== 'front' || item.files[0].url !== frontFileUrl || Object.entries(order.recipient).some(([key,value]) => draft.recipient?.[key] !== value)) fail('draft_mismatch');
+  if (!draft?.id || draft.external_id !== order.id || draft.status !== 'draft' || draft.items?.length !== 1 || item.variant_id !== 4874 || item.quantity !== order.quantity || item.files?.length !== 1 || item.files[0].type !== 'front' || (order.offerId==='custom-white-m' ? item.files[0].id !== order.fileId : item.files[0].url !== frontFileUrl) || Object.entries(order.recipient).some(([key,value]) => draft.recipient?.[key] !== value)) fail('draft_mismatch');
   if (item.discontinued || item.out_of_stock) fail('variant_unavailable');
   if (item.files[0].status === 'failed') fail('artwork_rejected');
   return { id:draft.id, status:'draft', externalId:order.id };
@@ -76,7 +78,7 @@ export async function fulfill(order, config, fetcher = fetch) {
   if (order.seasonalFrontFile) await verifySeasonalFile(order.seasonalFrontFile,fetcher);
   let response;
   try {
-    response = await fetcher('https://api.printful.com/orders?confirm=false', {method:'POST',headers,signal:AbortSignal.timeout(10000),body:JSON.stringify({external_id:order.id,recipient:order.recipient,items:[{variant_id:4874,quantity:order.quantity,files:[{type:'front',url:frontFileUrl}]}]})});
+    response = await fetcher('https://api.printful.com/orders?confirm=false', {method:'POST',headers,signal:AbortSignal.timeout(10000),body:JSON.stringify({external_id:order.id,recipient:order.recipient,items:[{variant_id:4874,quantity:order.quantity,files:[order.offerId==='custom-white-m'?{type:'front',id:order.fileId}:{type:'front',url:frontFileUrl}]}]})});
   } catch { fail('submission_uncertain', true, 503); }
   if (!response.ok) {
     // A duplicate reference can result from concurrent submissions; never update or confirm it.
