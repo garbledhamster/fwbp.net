@@ -15,6 +15,7 @@ map.innerHTML = `<header class="fishing-map-heading">
     <div class="fishing-map-shortcuts">
       <button type="button" data-map-shop aria-haspopup="dialog">Tackle shop</button>
       <button type="button" data-map-practice aria-haspopup="dialog">Practice</button>
+      <button type="button" data-map-camp aria-haspopup="dialog">Fishing camp</button>
       <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
         <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
       </button>
@@ -44,6 +45,15 @@ map.innerHTML = `<header class="fishing-map-heading">
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
       </ul>
       <p data-map-goal></p>
+      <label for="map-travel-mode">Travel for this trip</label>
+      <select id="map-travel-mode" data-travel-mode></select>
+      <p data-travel-estimate aria-live="polite"></p>
+      <p data-travel-default></p><button type="button" data-travel-equip>Set as default</button>
+      <details><summary>Vehicle upgrades</summary><p data-travel-wallet></p>
+        <label for="map-travel-buy">Choose a vehicle</label>
+        <select id="map-travel-buy" data-travel-buy></select>
+        <button type="button" data-travel-purchase>Buy vehicle</button>
+      </details><p data-travel-notice role="status"></p>
     </section>
   <details class="fishing-map-key" open><summary>Map layers and markers</summary><div class="fishing-map-tools">
     <fieldset class="fishing-map-overlays"><legend>Map layer</legend>
@@ -92,7 +102,7 @@ help.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><bu
   <h2 id="map-help-title">Bryan’s map tips</h2>
   <p data-map-layer-tip></p><p data-map-habitat-tip></p>`;
 const drilling = createDrillingDialog({
-  onFinish: manual => void openHole(drill, mapCells.find(cell => cell.id === selected), manual),
+  onFinish: manual => void openHole(drill, drillCell, manual),
   onBack: backToMap,
 });
 const drill = drilling.dialog;
@@ -137,6 +147,7 @@ firstChoice.addEventListener('click', event => {
   focusSelectedCell();
 });
 let context,
+  drillCell,
   selected = firstShoreHole,
   saving = false,
   confirmCallback;
@@ -272,6 +283,10 @@ function drawMap() {
   map.querySelector('[data-map-budget]').textContent =
     `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
+  const mode = map.querySelector('[data-travel-mode]').value;
+  const route = context.travelRoute?.(cell, mode);
+  map.querySelector('[data-travel-estimate]').textContent = route ? `From the ramp · about ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`}` : '';
+
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today. Drilling uses one; returning to an open hole uses none.`;
   const scout = map.querySelector('[data-map-scout]');
   scout.hidden = !context.canScout || !alreadyOpen;
@@ -283,6 +298,50 @@ function drawMap() {
     ? 'You’ve opened all your new holes for today. Return to an open hole or end the day.'
     : '';
 }
+const campButton = map.querySelector('[data-map-camp]');
+campButton.onclick = () => {
+  if (saving || !context.onCamp) return;
+  context.onCamp({ close: () => map.close(), focus: () => campButton.focus({ preventScroll: true }), firstChoice: !firstChoice.hidden });
+};
+function fillTravelOptions(selectedMode) {
+  const mode = map.querySelector('[data-travel-mode]');
+  const modes = context.travelModes ?? [{ id: 'walk', label: 'Walk' }];
+  mode.replaceChildren(...modes.map(item => {
+    const option = document.createElement('option'); option.value = item.id; option.textContent = item.label ?? item.name; return option;
+  }));
+  mode.value = selectedMode ?? context.equippedTravel ?? 'walk';
+  if (!mode.value) mode.value = 'walk';
+  const buy = map.querySelector('[data-travel-buy]');
+  const available = (context.allTravelModes ?? []).filter(item => item.id !== 'walk' && !modes.some(owned => owned.id === item.id));
+  buy.replaceChildren(...available.map(item => {
+    const option = document.createElement('option'); option.value = item.id; option.textContent = `${item.label} · ${item.cost} coins`; return option;
+  }));
+  map.querySelector('[data-travel-purchase]').disabled = !available.length;
+  buy.disabled = !available.length;
+  map.querySelector('[data-travel-wallet]').textContent = `Wallet: ${context.travelCoins ?? 0} coins`;
+  const current = modes.find(item => item.id === context.equippedTravel) ?? modes[0];
+  map.querySelector('[data-travel-default]').textContent = `Default: ${current?.label ?? current?.name ?? 'Walk'}. This trip can use a different option.`;
+}
+async function changeTravel(type, vehicleId) {
+  if (saving || !vehicleId || !context.onTravelChange) return;
+  saving = true;
+  const notice = map.querySelector('[data-travel-notice]');
+  const previousMode = map.querySelector('[data-travel-mode]').value;
+  notice.textContent = 'Saving…';
+  try {
+    const { status } = await context.onTravelChange(type, vehicleId);
+    fillTravelOptions(status === 'vehicle-bought' || status === 'vehicle-equipped' ? vehicleId : previousMode);
+    drawMap();
+    const messages = { 'vehicle-bought': 'Vehicle purchased.', 'already-owned': 'You already own that vehicle.',
+      'vehicle-equipped': 'Default updated.', 'already-equipped': 'This is already your default.',
+      'unaffordable': 'Not enough coins for this vehicle.', 'vehicle-locked': 'Unlock the Snowdog first.',
+      'stale-save': 'Your save changed. Reopen the game to continue.', 'not-owned': 'Own this vehicle before equipping it.' };
+    notice.textContent = messages[status] ?? 'Couldn’t update your vehicle. Try again.';
+  } catch { notice.textContent = 'Couldn’t update your vehicle. Try again.'; }
+  finally { saving = false; }
+}
+map.querySelector('[data-travel-equip]').onclick = () => void changeTravel('equip-vehicle', map.querySelector('[data-travel-mode]').value);
+map.querySelector('[data-travel-purchase]').onclick = () => void changeTravel('buy-vehicle', map.querySelector('[data-travel-buy]').value);
 const practiceButton = map.querySelector('[data-map-practice]');
 practiceButton.onclick = () => {
   if (saving) return;
@@ -345,6 +404,8 @@ function focusSelectedCell() {
 
 export function openCampaignMap(options) {
   context = options;
+  fillTravelOptions();
+  campButton.hidden = !options.onCamp;
   dailyNotice.hidden = true;
   dailyNotice.textContent = '';
   selected = options.selected ?? selected;
@@ -355,7 +416,7 @@ export function openCampaignMap(options) {
 function showMap(focusShortcut) {
   drawMap();
   map.showModal();
-  const shortcut = { practice: practiceButton, shop: shopButton }[focusShortcut];
+  const shortcut = { practice: practiceButton, shop: shopButton, camp: campButton }[focusShortcut];
   if (shortcut) shortcut.focus({ preventScroll: true });
   else if (firstChoice.hidden) focusSelectedCell();
   else firstChoice.querySelector('h3').focus();
@@ -393,7 +454,7 @@ map.addEventListener('keydown', (e) => {
     focusSelectedCell();
   }
 });
-map.querySelectorAll('input').forEach((input) => input.addEventListener('change', () => { if (!saving) drawMap(); }));
+map.querySelectorAll('input, [data-travel-mode]').forEach((input) => input.addEventListener('change', () => { if (!saving) drawMap(); }));
 function back() {
   if (saving) return;
   map.close();
@@ -408,8 +469,7 @@ map.querySelector('[data-map-end]').onclick = () => void save(map, { type: 'end-
 map.querySelector('[data-map-scout]').onclick = () => {
   if (saving || !context.canScout || !context.day.opened.includes(selected)) return;
   const cell = mapCells.find(cell => cell.id === selected);
-  map.close();
-  context.onScout(cell);
+  void beginTrip(cell, true);
 };
 map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || map.querySelector('[data-map-drill]').disabled) return;
@@ -419,10 +479,31 @@ map.querySelector('[data-map-drill]').onclick = () => {
     map.close();
     return context.onPermit(cell);
   }
-  if (context.day.opened.includes(cell.id)) return void openHole(map, cell);
-  map.close();
-  drilling.open(cell, context.auger, context.drillAudio);
+  void beginTrip(cell, false);
 };
+
+async function beginTrip(cell, scout) {
+  const mode = map.querySelector('[data-travel-mode]').value;
+  saving = true;
+  map.close();
+  let result;
+  try { result = await context.onTravel(cell, mode); }
+  catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
+  saving = false;
+  if (result.stale) return context.onStale();
+  if (result.result !== 'arrived') {
+    showMap();
+    if (result.message) map.querySelector('[data-map-message]').textContent = result.message;
+    return;
+  }
+  if (scout) return context.onScout(cell);
+  if (context.day.opened.includes(cell.id)) {
+    showMap();
+    return void openHole(map, cell);
+  }
+  drillCell = cell;
+  drilling.open(cell, context.auger, context.drillAudio);
+}
 
 async function save(surface, command, next) {
   if (saving) return;

@@ -1,14 +1,17 @@
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=map-shop-practice';
+import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs';
+import { runIceTravel } from './ice-travel.mjs';
+import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=ice-travel';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest } from './profile.mjs?v=campaign-scouting';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId } from './profile.mjs?v=ice-travel';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=campaign-scouting';
+import { openYourLake } from './collection.mjs?v=ice-travel';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=campaign-scouting';
+import { openDayRecap } from './day-recap.mjs?v=ice-travel';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
 import { prepareGame } from './game-loading.mjs?v=campaign-scouting';
@@ -77,6 +80,7 @@ scenery.className = 'fishing-scenery';
 scenery.setAttribute('aria-hidden', 'true');
 scenery.innerHTML = '<span class="fishing-sky"></span>';
 lake.before(scenery);
+const renderIceCamp = mountIceCampView(scenery);
 const anglerMeter = document.createElement('div');
 anglerMeter.className = 'fishing-angler-meter';
 anglerMeter.hidden = true;
@@ -2293,6 +2297,7 @@ function render() {
   renderHoleReport();
   const campaign = mode === 'campaign';
   const practice = mode === 'practice';
+  renderIceCamp(profile, campaign && !tutorial ? state?.hole : null);
   const baitOnly = anglerOuting() && !tutorial && !restoreCampaignLiveButtons && !(mode === 'practice' && quietHole());
   const linePhysics = usesLinePhysics();
   const modeName = { campaign: 'Campaign', practice: 'Practice', ranked: 'Ranked' }[mode];
@@ -3795,6 +3800,68 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   openCampaignMap({ selected: selectedHole, hasAccess: () => hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
+    get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
+    allTravelModes: travelVehicles, get travelCoins() { return profile.coins; },
+    onTravelChange: async (type, vehicleId) => {
+      const result = await applyProfile({ type, vehicleId, saveEpoch: profile.saveEpoch ?? null });
+      profile = result.profile;
+      return result;
+    },
+    travelRoute: routeFor, formatTravelTime,
+    onTravel: async (cell, modeId) => {
+      const capturedDay = day.id;
+      const saveEpoch = profile.saveEpoch ?? null;
+      const tripId = randomId();
+      let stale = false;
+      const arrived = () => ({
+        status: 'arrived',
+        creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0,
+        balance: profile.coins,
+      });
+      const trip = await runIceTravel({ cell, modeId, applyArrival: async ({ coins }) => {
+        try {
+          const result = await applyProfile({ type: 'complete-travel', dayId: capturedDay,
+            cellId: cell.id, tripId, modeId, coins, saveEpoch });
+          profile = result.profile;
+          if (result.status === 'travel-arrived') return arrived();
+          if (result.status === 'stale-day' || result.status === 'stale-save') stale = true;
+          const messages = { 'hole-quiet': 'This hole is quiet. Choose another spot to fish.',
+            'guest-occupied': 'This spot is occupied. Choose another spot.',
+            'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.' };
+          return { status: 'rejected', message: messages[result.status] ?? 'This spot is no longer available. Choose another spot.' };
+        } catch {
+          try {
+            const saved = await loadProfile();
+            const receipt = saved.travel?.receipts?.[tripId];
+            if (saved.day?.id !== capturedDay || (saved.saveEpoch ?? null) !== saveEpoch) {
+              profile = saved;
+              stale = true;
+              return { status: 'rejected', message: 'This fishing day or save has changed.' };
+            }
+            if (receipt?.dayId === capturedDay && receipt.cellId === cell.id && receipt.modeId === modeId
+              && receipt.coins === coins && (receipt.saveEpoch ?? null) === saveEpoch) {
+              profile = saved;
+              return arrived();
+            }
+          } catch { /* Retry with the same receipt when storage is available. */ }
+          return { status: 'retry', message: 'Couldn’t confirm the trip. Retry to check the same arrival.' };
+        }
+      } });
+      if (stale) return { ...trip, stale: true };
+      if (profile.day?.id === capturedDay) Object.assign(day, profile.day);
+      return trip;
+    },
+    onCamp: async ({ close, firstChoice }) => {
+      close();
+      try {
+        await openIceCamp({ profile, apply: async command => {
+          const result = await applyProfile({ ...command, saveEpoch: profile.saveEpoch ?? null });
+          profile = result.profile;
+          return result;
+        } });
+      } catch { /* Return to the map if camp cannot be opened. */ }
+      void showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'camp' });
+    },
     onShop: firstChoice => openShop({
       backLabel: 'Back to map',
       onClose: () => showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'shop' }),
