@@ -7,6 +7,11 @@ import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {buildAssets} from './build-assets.mjs';
 import {createStage,operationsStore} from './stage.mjs';
+import {createCustomerArtService} from './customer-art.mjs';
+import {prepareCustomerPrint,readVerifiedRender} from './customer-print.mjs';
+import {approvedTemplate} from './custom-template.mjs';
+import {readStockPrint} from './print-stock.mjs';
+import {inspectImage,composeImage} from '../../functions/customer-art-image.mjs';
 import {handleFulfillment} from '../../functions/merch-fulfillment.mjs';
 
 const target='https://merch.test';
@@ -15,7 +20,7 @@ const secret='fixture-worker-to-firebase-secret-2026';
 const webhookSecret='whsec_not_a_real_stripe_secret';
 const browserAuth={Authorization:'Basic '+btoa('merch:'+buyerPassword)};
 const operatorAuth={Authorization:'Bearer fixture-operator-secret-over-32-characters'};
-const contentTypes={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg'};
+const contentTypes={'.png':'image/png','.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg'};
 const fulfillmentConfig={secret,token:'fixture-only',storeId:'123',frontFileUrl:'https://files.example/classic.png'};
 
 function stripeFixture(sessions, url, init) {
@@ -54,7 +59,7 @@ function printFixture(drafts,url,init={}) {
   return Response.json({result:draft});
 }
 
-async function setup(t) {
+async function setup(t,{custom=false}={}) {
   const root=mkdtempSync(join(tmpdir(),'fwbp-checkout-journey-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   await buildAssets(root);
@@ -100,7 +105,27 @@ async function setup(t) {
   const store=operationsStore(db);
   await store.setOrderIntakeOpen(true);
   await store.setDraftsPaused(false);
-  const stage=createStage({fetcher});
+  const options={fetcher};
+  const documents=new Map(),renders=new Map(),reservations=new Set();
+  if (custom) {
+    const service=createCustomerArtService({storage:{async put(key,value,metadata){documents.set(key,{value,metadata});},async get(key){return documents.get(key);}},inspect:bytes=>inspectImage(Buffer.from(bytes))});
+    const artifacts={async put(key,value){renders.set(key,value);},async get(key){return renders.get(key);}};
+    options.customerArtRuntime={service,consume:async()=>true};
+    options.customPrint={reserve:async()=>true,consumeRender:async()=>true,reserveRender:async(digest)=>{reservations.add(digest);return true;},
+      prepare:input=>prepareCustomerPrint({...input,art:service,stock:id=>readStockPrint(id,env),template:{...approvedTemplate,version:'fixture-verified'},
+        composite:({template,layers})=>composeImage({canvas:{width:template.widthPixels,height:template.heightPixels},layers:layers.map(layer=>({bytes:Buffer.from(layer.bytes),geometry:layer.geometry}))}),renders:artifacts})};
+    options.customDraft=async({id,quantity,recipient,customPrint})=>{
+      const existing=drafts.get(id);
+      if (existing) return {id:existing.id,status:'draft',externalId:id};
+      assert.equal(reservations.has(customPrint.renderDigest),true);
+      const bytes=await readVerifiedRender(artifacts,customPrint.renderDigest);
+      assert.deepEqual(await inspectImage(Buffer.from(bytes)),{format:'png',width:1800,height:2400});
+      const draft={id:1,status:'draft',file:'custom',quantity,recipient,digest:customPrint.renderDigest,layers:customPrint.snapshot.layers};
+      drafts.set(id,draft);
+      return {id:draft.id,status:'draft',externalId:id};
+    };
+  }
+  const stage=createStage(options);
   const dispatch=(request)=>stage.fetch(request,env,{waitUntil(work){pending.push(work);}});
   async function signedPayment(session) {
     const body=JSON.stringify({id:'evt_paid_'+session.id,type:'checkout.session.completed',livemode:false,data:{object:{id:session.id}}});
@@ -110,7 +135,7 @@ async function setup(t) {
     assert.equal(res.status,200);
     await Promise.all(pending.splice(0));
   }
-  return {sessions,drafts,dispatch,signedPayment};
+  return {sessions,drafts,dispatch,signedPayment,renders};
 }
 
 test('editor, canceled checkout, signed payment and one draft use the same durable order contract',async t=>{
@@ -184,4 +209,60 @@ test('editor, canceled checkout, signed payment and one draft use the same durab
   assert.equal(order.paymentIntent,'pi_fixture_paid');
   assert.equal(order.status,'draft');
   assert.ok(!JSON.stringify(order).includes('123 Test'));
+});
+
+test('shopper uploads and pairs private art with a shop spoon through sandbox draft rehearsal',async t=>{
+  const {dispatch,sessions,drafts,signedPayment,renders}=await setup(t,{custom:true});
+  const playwright=await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+  const browser=await playwright.chromium.launch({executablePath:process.env.CHROME_PATH});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(7000);
+  await page.route('**/*',async route=>{
+    const req=route.request();
+    const url=new URL(req.url());
+    if (url.origin===target) {
+      const response=await dispatch(new Request(req.url(),{method:req.method(),headers:{...await req.allHeaders(),...browserAuth},body:req.postDataBuffer() ?? undefined}));
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    }
+    if (url.origin==='https://checkout.stripe.com') {
+      const session=sessions.get(url.pathname.split('/').at(-1));
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><a href="'+session.success+'">Return after test payment</a>'});
+    }
+    return route.abort();
+  });
+  await page.goto(target+'/customizer.html');
+  await page.getByRole('button',{name:/^Front/}).tap();
+  const dock=page.getByRole('group',{name:'Editing dock'});
+  await dock.getByRole('button',{name:'Add Artwork',exact:true}).tap();
+  await page.getByText('Upload my design',{exact:true}).tap();
+  const upload=readFileSync(new URL('./private/print-stock/sunburst-spoon.png',import.meta.url));
+  await page.locator('#canvas-upload-mount input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:upload});
+  await page.getByText('I have permission to print this design.').tap();
+  await page.getByRole('button',{name:'Add my design',exact:true}).tap();
+  await page.getByText('Your design was added privately.',{exact:true}).waitFor();
+  const privateImage=page.locator('figure:not([hidden]) .print[data-art^="upload:"] img').first();
+  if (await privateImage.count()) await privateImage.evaluate(img=>img.decode());
+  await page.getByText('Upload my design',{exact:true}).tap();
+  await page.locator('[data-artwork="river-stripe-spoon-v1"]').tap();
+  await page.getByRole('button',{name:'Add artwork',exact:true}).tap();
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+  await page.getByRole('link',{name:/Preview cart 1/}).tap();
+  await page.getByRole('button',{name:'Review test total'}).tap();
+  await page.getByText('$32.95',{exact:true}).waitFor();
+  assert.equal(renders.size,0);
+  await page.getByRole('button',{name:'Continue to Stripe Sandbox'}).tap();
+  await page.getByRole('link',{name:'Return after test payment'}).waitFor();
+  const session=[...sessions.values()].at(-1);
+  await page.getByRole('link',{name:'Return after test payment'}).tap();
+  await page.getByText('Awaiting a signed Stripe Sandbox payment update.').waitFor();
+  Object.assign(session,{payment_status:'paid',payment_intent:'pi_fixture_paid',collected_information:{shipping_details:{name:'Test Buyer',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}});
+  await signedPayment(session);
+  await signedPayment(session);
+  await page.getByText('Test payment verified. The Printful draft is unconfirmed.').waitFor();
+  assert.equal(drafts.size,1);
+  assert.equal(renders.size,1);
+  const accepted=[...drafts.values()][0];
+  assert.match(accepted.layers[0].art,/^upload:/);
+  assert.equal(accepted.layers[1].art,'river-stripe-spoon-v1');
 });
