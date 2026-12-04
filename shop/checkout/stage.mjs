@@ -1,3 +1,4 @@
+import {pruneOrphanReservations} from './orphan-retention.mjs';
 import { handleReviews } from './reviews.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
@@ -214,7 +215,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
       const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
       ctx.waitUntil(processPending(env,fetcher,draftHandler));
-      if (runtime?.retention) ctx.waitUntil(runtime.retention.cleanup());
+      if (runtime?.retention) ctx.waitUntil(pruneOrphanReservations(env.CHECKOUT_DB).then(()=>runtime.retention.cleanup()));
     }
   };
 }

@@ -89,7 +89,15 @@ async function checkout(request,env,fetcher,now,customPrint) {
     if (prepared) cart[0].customPrint=prepared;
   } catch { return failure('Unsupported cart'); }
   if (isQuote) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
-  await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')").bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
+  if (prepared && customPrint.insertOrder) {
+    const upload=prepared.snapshot.layers.find(layer=>layer.art.startsWith('upload:'))?.art.slice(7);
+    const inserted=await customPrint.insertOrder({ref:id,owner:customerArtOwner(request),upload,digest:prepared.renderDigest,
+      cart,quantity:q.quantity,amount:q.amount,currency:q.currency});
+    if (!inserted) return failure('The printable design needs to be prepared again. Your preview is still in your cart.',409);
+  } else {
+    await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')")
+      .bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
+  }
   const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
     'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity),
     'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd','shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'});
