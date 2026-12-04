@@ -67,9 +67,9 @@ export function openIceCamp({ profile, apply }) {
     <header class="ice-camp-header"><button type="button" data-camp-back>Back to map</button>
       <h2 id="ice-camp-title">Fishing camp</h2><p data-camp-wallet></p></header>
     <div class="ice-camp-body">
-      <section class="ice-camp-preview" aria-label="Equipped shelter">
+      <section class="ice-camp-preview" aria-label="Shelter preview">
+        <h3 data-camp-current tabindex="-1"></h3>
         <div class="ice-camp-preview-art" data-camp-preview aria-hidden="true"></div>
-        <h3 data-camp-current></h3>
         <p role="status" data-camp-message></p>
       </section>
       <div class="ice-camp-shop">
@@ -80,6 +80,7 @@ export function openIceCamp({ profile, apply }) {
     </div>`;
   document.body.append(dialog);
   let pending = false;
+  let previewId = campState(profile).shelterId;
   const get = selector => dialog.querySelector(selector);
   const button = (text, action, data, disabled = false) =>
     `<button type="button" data-camp-action="${action}" ${data} ${disabled ? 'disabled' : ''}>${text}</button>`;
@@ -96,19 +97,22 @@ export function openIceCamp({ profile, apply }) {
   function draw() {
     const camp = campState(profile);
     const current = campShelters.find(item => item.id === camp.shelterId) ?? campShelters[0];
+    const preview = campShelters.find(item => item.id === previewId) ?? current;
     const balance = profile.coins ?? 0;
     const costLabel = cost => `${cost} ${cost === 1 ? 'coin' : 'coins'}`;
     const afford = cost => balance >= cost || profile.cheats?.unlimited;
     get('[data-camp-wallet]').textContent = `${balance.toLocaleString()} coins`;
-    get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup(camp)}</div>`;
-    get('[data-camp-current]').textContent = current.label;
+    get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup({ ...camp, shelterId: preview.id })}</div>`;
+    get('[data-camp-current]').textContent = preview.id === current.id
+      ? `${current.label} · Equipped`
+      : `${preview.label} preview · ${current.label} equipped`;
     get('[data-camp-shelters]').innerHTML = campShelters.map(item => {
       const owned = item.id === 'open-ice' || camp.ownedShelters.includes(item.id);
       const equipped = item.id === camp.shelterId;
       const action = equipped ? '<span class="ice-camp-equipped">Equipped</span>'
         : owned ? button(`Equip ${item.label}`, 'equip-shelter', `data-shelter="${item.id}"`, pending)
           : button(`Buy ${item.label} · ${costLabel(item.cost)}`, 'buy-shelter', `data-shelter="${item.id}"`, pending || !afford(item.cost));
-      return `<li><span><strong>${item.label}</strong><small>${item.slots.map(slot => slotLabels[slot]).join(', ')}</small></span>${action}</li>`;
+      return `<li><span><strong>${item.label}</strong><small>${item.slots.map(slot => slotLabels[slot]).join(', ')}</small></span><span class="ice-camp-shelter-actions"><button type="button" data-camp-preview-shelter="${item.id}" aria-label="Preview ${item.label}" aria-pressed="${item.id === previewId}">Preview</button>${action}</span></li>`;
     }).join('');
     get('[data-camp-slots]').innerHTML = current.slots.length
       ? current.slots.map(slot => slotRow(slot, camp)).join('')
@@ -127,6 +131,7 @@ export function openIceCamp({ profile, apply }) {
     try {
       const result = await apply(command);
       profile = result.profile;
+      if (result.status === 'shelter-equipped') previewId = command.shelterId;
       get('[data-camp-message]').textContent = statusLabels[result.status] ?? 'Couldn’t save that change.';
     } catch {
       get('[data-camp-message]').textContent = 'Couldn’t save that change. Try again.';
@@ -141,6 +146,14 @@ export function openIceCamp({ profile, apply }) {
     const target = event.target.closest('button');
     if (!target || pending) return;
     if (target.hasAttribute('data-camp-back')) dialog.close();
+    if (target.dataset.campPreviewShelter) {
+      previewId = target.dataset.campPreviewShelter;
+      get('[data-camp-message]').textContent = '';
+      draw();
+      get('.ice-camp-body').scrollTop = 0;
+      get('[data-camp-current]').focus({ preventScroll: true });
+      return;
+    }
     if (!target.dataset.campAction) return;
     const { campAction: type, shelter: shelterId, item: itemId } = target.dataset;
     const preferred = shelterId ? `[data-shelter="${shelterId}"]:not(:disabled)` : `[data-item="${itemId}"]:not(:disabled)`;

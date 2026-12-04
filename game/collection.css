@@ -72,3 +72,17 @@ body[data-fish-mode] .fish-target[hidden] { display: none !important; }
 .collection-dialog .collection-reward button:not(:disabled) { background: #ffcf68; color: #172d29; }
 .collection-dialog .collection-reward button:enabled:hover { background: #ffe1a2; }
 .collection-grid [data-reward-ready] { color: #ffdb8f; font-weight: bold; }
+
+/* Keep long fish names and reward receipts inside the painted controls. */
+.collection-dialog .collection-grid > button { min-width: 0; padding: 10px; text-align: center; overflow-wrap: anywhere; }
+.collection-dialog .collection-grid > button > span,
+.collection-dialog .collection-grid > button > small { max-width: 100%; white-space: normal; }
+.collection-dialog .collection-guide > div,
+.collection-dialog .collection-reward > div { min-width: 0; overflow-wrap: anywhere; }
+.collection-dialog .collection-reward button { max-width: 100%; white-space: normal; }
+.collection-dialog [data-reward-notice]:not(:empty) { color: #ffe5a6; font-weight: 700; }
+.collection-dialog :focus-visible { outline: 3px solid #ffe1a2; outline-offset: 2px; }
+@media (max-width: 360px) {
+  .collection-dialog .collection-grid { gap: 8px; }
+  .collection-dialog .collection-grid > button { padding: 8px 5px; }
+}

@@ -3,22 +3,38 @@
   color: #f8eee0; background: #283132; border: 1px solid #c9a875; border-radius: 18px;
   box-shadow: 0 20px 70px #0009; font: 500 1rem/1.5 system-ui, sans-serif;
 }
+.ice-camp-picker[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 .ice-camp-picker::backdrop { background: #111c22ad; }
 .ice-camp-picker * { box-sizing: border-box; }
 .ice-camp-picker [data-camp-wallet] { text-align: right; margin: 0; color: #f9d494; }
 .ice-camp-header {
   padding: 12px 18px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  gap: 12px; background: #303c3a; border-bottom: 1px solid #a8997166; position: sticky; top: 0; z-index: 1;
+  gap: 12px; background: #303c3a; border-bottom: 1px solid #a8997166;
 }
 .ice-camp-header h2 { margin: 0; font: 700 clamp(1.05rem, 3.8vw, 1.65rem)/1.2 Georgia, serif; text-align: center; }
 .ice-camp-picker :is(button,select) {
   border: 1px solid #907f61; border-radius: 8px; color: #fff5e7; background: #3c4b47;
-  min-height: 42px; padding: .28rem .65rem; font: inherit; cursor: pointer;
+  min-height: 44px; padding: .28rem .65rem; font: inherit; cursor: pointer;
+}
+.ice-camp-picker button {
+  --camp-plate: var(--plate-rest);
+  border: 0 solid transparent;
+  border-image: var(--camp-plate) 75 80 fill / 10px stretch;
+  background: transparent;
+  font: 400 .87rem/1.25 var(--sign-lettering, Georgia, serif);
+}
+.ice-camp-picker button:is(:focus-visible, [aria-pressed=true]) { --camp-plate: var(--plate-hover); }
+.ice-camp-picker button:active { --camp-plate: var(--plate-held); }
+@media (hover: hover) {
+  .ice-camp-picker button:hover { --camp-plate: var(--plate-hover); }
 }
 .ice-camp-picker button[data-camp-back] { justify-self: start; }
 .ice-camp-picker :is(button,select):focus-visible { outline: 2px solid #ffdf99; outline-offset: 2px; }
 .ice-camp-picker :is(button,select):disabled { opacity: .48; cursor: default; }
-.ice-camp-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 18px; }
+.ice-camp-body {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 18px;
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 8px;
+}
 .ice-camp-preview { align-self: start; min-width: 0; border: 1px solid #b7986566; border-radius: 13px; overflow: hidden; background: #1a272c; }
 .ice-camp-preview-art {
   background: #637b91 url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover no-repeat;
@@ -29,6 +45,7 @@
   width: min(58%, 235px); height: 88%;
 }
 .ice-camp-preview h3 { margin: .6rem .9rem .25rem; font: 700 1.2rem Georgia, serif; }
+.ice-camp-preview h3:focus-visible { outline: 2px solid #ffdf99; outline-offset: 3px; }
 .ice-camp-preview [role=status] { min-height: 1.5em; margin: .25rem .9rem .75rem; color: #f9d494; }
 .ice-camp-shop section + section { margin-top: .9rem; }
 .ice-camp-shop h3 { margin: 0 0 .25rem; color: #f9d494; font: 700 1.08rem Georgia, serif; }
@@ -76,5 +93,9 @@
   .ice-camp-body { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
   .ice-camp-header { padding: 8px 10px; gap: 6px; }
   .ice-camp-header :is(button,p) { font-size: .8rem; }
-  .ice-camp-preview-art { min-height: 85px; aspect-ratio: 3 / 1; }
+  .ice-camp-preview-art { min-height: 150px; aspect-ratio: 2 / 1; }
+  .ice-camp-preview-model { width: min(72%, 235px); }
 }
+
+.ice-camp-shelter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
+.ice-camp-shelter-actions [aria-pressed="true"] { outline: 2px solid #ffdf99; outline-offset: -3px; }

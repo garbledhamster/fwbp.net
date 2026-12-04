@@ -52,6 +52,7 @@ map.innerHTML = `<header class="fishing-map-heading">
       <details><summary>Vehicle upgrades</summary><p data-travel-wallet></p>
         <label for="map-travel-buy">Choose a vehicle</label>
         <select id="map-travel-buy" data-travel-buy></select>
+        <p data-travel-buy-estimate></p>
         <button type="button" data-travel-purchase>Buy vehicle</button>
       </details><p data-travel-notice role="status"></p>
     </section>
@@ -87,12 +88,15 @@ map.innerHTML = `<header class="fishing-map-heading">
   </div>
   <div class="fishing-map-actions">
     <div class="fishing-map-plan">
+      <p id="map-trip-summary" data-map-trip-summary></p>
       <p data-map-message role="status"></p>
       <p data-map-allowance role="status"></p>
     </div>
-    <button type="button" data-map-end>End day</button>
-    <button type="button" data-map-scout hidden>Scan hole</button>
-    <button type="button" data-map-drill>Drill hole</button>
+    <div class="fishing-map-commands">
+      <button type="button" data-map-end>End day</button>
+      <button type="button" data-map-scout hidden>Scan hole</button>
+      <button type="button" data-map-drill aria-describedby="map-trip-summary">Drill hole</button>
+    </div>
   </div>`;
 const help = document.createElement('dialog');
 help.id = 'map-help';
@@ -281,13 +285,17 @@ function drawMap() {
     ? `${depthChoice} Open hole: its remaining fish stay here; returning does not draw fresh fish as light changes.`
     : `${depthChoice} New hole: a fresh draw uses the current ${phase} light when opened. Light can change the odds.`;
   map.querySelector('[data-map-budget]').textContent =
-    `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map.`;
+    `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map. Returning to an open hole uses no drilling allowance.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
   const mode = map.querySelector('[data-travel-mode]').value;
   const route = context.travelRoute?.(cell, mode);
-  map.querySelector('[data-travel-estimate]').textContent = route ? `From the ramp · about ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`}` : '';
+  updateBuyEstimate();
+  const estimate = route ? context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec` : '';
+  map.querySelector('[data-travel-estimate]').textContent = estimate ? `From the ramp · about ${estimate}` : '';
+  map.querySelector('[data-map-trip-summary]').textContent =
+    [cell.id, `${cell.depthFt} ft`, cell.habitat, estimate].filter(Boolean).join(' · ');
 
-  map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today. Drilling uses one; returning to an open hole uses none.`;
+  map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today.`;
   const scout = map.querySelector('[data-map-scout]');
   scout.hidden = !context.canScout || !alreadyOpen;
   const open = map.querySelector('[data-map-drill]');
@@ -307,21 +315,30 @@ function fillTravelOptions(selectedMode) {
   const mode = map.querySelector('[data-travel-mode]');
   const modes = context.travelModes ?? [{ id: 'walk', label: 'Walk' }];
   mode.replaceChildren(...modes.map(item => {
-    const option = document.createElement('option'); option.value = item.id; option.textContent = item.label ?? item.name; return option;
+    const option = document.createElement('option'); option.value = item.id; option.textContent = `${item.label ?? item.name} · ${item.id === context.equippedTravel ? 'Default' : 'Owned'}`; return option;
   }));
   mode.value = selectedMode ?? context.equippedTravel ?? 'walk';
   if (!mode.value) mode.value = 'walk';
   const buy = map.querySelector('[data-travel-buy]');
   const available = (context.allTravelModes ?? []).filter(item => item.id !== 'walk' && !modes.some(owned => owned.id === item.id));
   buy.replaceChildren(...available.map(item => {
-    const option = document.createElement('option'); option.value = item.id; option.textContent = `${item.label} · ${item.cost} coins`; return option;
+    const option = document.createElement('option'); option.value = item.id; option.textContent = `${item.label} · ${item.cost} coins${item.id !== 'snowdog' && !modes.some(owned => owned.id === 'snowdog') ? ' · Snowdog first' : ''}`; return option;
   }));
   map.querySelector('[data-travel-purchase]').disabled = !available.length;
   buy.disabled = !available.length;
   map.querySelector('[data-travel-wallet]').textContent = `Wallet: ${context.travelCoins ?? 0} coins`;
+  updateBuyEstimate();
   const current = modes.find(item => item.id === context.equippedTravel) ?? modes[0];
   map.querySelector('[data-travel-default]').textContent = `Default: ${current?.label ?? current?.name ?? 'Walk'}. This trip can use a different option.`;
 }
+function updateBuyEstimate() {
+  const id = map.querySelector('[data-travel-buy]').value;
+  const cell = mapCells.find(item => item.id === selected);
+  const route = context.travelRoute?.(cell, id);
+  map.querySelector('[data-travel-buy-estimate]').textContent = route
+    ? `Trip preview · about ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`}` : '';
+}
+map.querySelector('[data-travel-buy]').addEventListener('change', updateBuyEstimate);
 async function changeTravel(type, vehicleId) {
   if (saving || !vehicleId || !context.onTravelChange) return;
   saving = true;

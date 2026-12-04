@@ -177,8 +177,15 @@ body dialog.fishing-map[data-first-choice][open] { grid-template-rows: auto minm
 }
 .fishing-map .fishing-map-inspector h3 { font-size: clamp(1.05rem, 2.55vmin, 2.65rem); }
 .fishing-map-tools { flex-wrap: wrap; gap: 4px 12px; margin: 0; }
-.fishing-map-actions { justify-content: end; }
-.fishing-map .fishing-map-plan { order: 0; margin-inline-end: auto; }
+.fishing-map-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 15px;
+}
+.fishing-map-commands { display: flex; justify-content: flex-end; gap: 6px; }
+.fishing-map .fishing-map-plan { gap: 1px; font-variant-numeric: tabular-nums; }
+.fishing-map [data-map-trip-summary] { color: #fff0ce; font-weight: 700; }
 .fishing-map [data-map-drill] { min-width: clamp(128px, 17vmin, 250px); }
 @media (orientation: portrait) {
   .fishing-map .fishing-map-layout { grid-template-columns: minmax(0, 1fr); }
@@ -188,6 +195,11 @@ body dialog.fishing-map[data-first-choice][open] { grid-template-rows: auto minm
   .fishing-map-plan { font-size: .82rem; }
   .fishing-map-heading [data-map-help] { padding-inline: 8px; }
   .fishing-map-heading [data-map-help] img { display: none; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .fishing-map-actions { grid-template-columns: minmax(0, 1fr); padding-block-start: 5px; }
+  .fishing-map-commands button { flex: 1 1 0; min-width: 0; }
+  .fishing-map-commands [data-map-drill] { flex: 1.35 1 0; min-width: 0; }
 }
 @media (orientation: landscape) and (max-height: 430px) {
   .fishing-map .fishing-map-layout { --chart: max(170px, calc(100dvh - 132px)); }

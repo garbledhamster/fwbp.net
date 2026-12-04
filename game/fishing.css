@@ -2203,3 +2203,23 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 @media (orientation: portrait) and (max-width: 420px) {
   .fishing-map.fishing-map .fishing-map-water { width: 100%; }
 }
+
+/* Saved specimen and unclaimed reward are separate decisions on the landing. */
+.fishing-catch-popup .fishing-catch-header h2 { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.fishing-catch-popup .fishing-catch-saved,
+.fishing-catch-popup .fishing-catch-reward { margin: 7px 0; padding: 7px 10px; overflow-wrap: anywhere; }
+.fishing-catch-popup .fishing-catch-saved { color: #d1f3df; background: #143d36; }
+.fishing-catch-popup .fishing-catch-reward { color: #ffe1a2; background: #42321f; }
+.fishing-catch-popup footer button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+dialog.fishing-catch-popup button[data-reward-next]:enabled:not(:active) { --plate: var(--plate-hover); }
+@media (max-width: 420px) and (orientation: portrait) {
+  .fishing-catch-bryan { width: 190px; padding-top: 48px; --bryan-height: 94px; --bryan-width: 190px; --bryan-offset: -15px; }
+  .fishing-catch-bryan .fishing-bryan-portrait { height: 43px; }
+  .fishing-catch-bryan .fishing-starburst { min-height: 36px; font-size: 1rem; }
+  .fishing-catch-popup .fishing-reward-art svg { height: 74px; }
+  .fishing-catch-stats { gap: 5px 6px; margin-block: 8px; }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .fishing-catch-popup footer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fishing-catch-popup .fishing-catch-header h2 { text-align: left; }
+}

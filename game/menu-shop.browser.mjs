@@ -13,6 +13,7 @@ await withBrowser(async browser => {
       const profile = await loadProfile();
       profile.coins = 100;
       profile.awards['fixture:0'] = 100;
+      profile.owned = [...new Set([...profile.owned, 'starter-license'])];
       await new Promise((resolve, reject) => {
         const request = indexedDB.open('fwbp-campaign', 1);
         request.onsuccess = () => {
@@ -45,7 +46,7 @@ await withBrowser(async browser => {
     assert.equal(await page.locator('body').getAttribute('data-shop-returned'), 'yes');
     assert.equal(await page.locator('.fishing-picker[open]').count(), 0, 'custom return replaces picker return');
 
-    await enter('Practice');
+    await enter('Campaign', 'A3');
     await findFish();
     await press(action);
     await tick(700);

@@ -132,7 +132,9 @@ await withBrowser(async (browser) => {
     assert.match(await tray.locator('[data-run-progress]').textContent(), /1\/6/);
 
     await qa.leave();
-    assert.equal(await page.locator('.lake > .dive:visible').count(), 7, 'leaving restores the site lake');
+    await press(page.locator('.fishing-title[open]').getByRole('button', { name: 'Exit Game' }), 'Enter');
+    await page.locator('body:not([data-game-session])').waitFor();
+    assert.equal(await page.locator('.lake > .dive:visible').count(), 7, 'exiting the game restores the site lake');
     await qa.openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     await press(page.locator('[data-recap-next]'), 'Enter');

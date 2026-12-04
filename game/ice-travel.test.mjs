@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTravelState, steerTravel, advanceTravel } from './ice-travel-engine.mjs';
+import { createTravelState, steerTravel, advanceTravel, travelDistance } from './ice-travel-engine.mjs';
+import { walkPose } from './ice-travel-art.mjs';
 
 test('steering stays within three lanes and pause freezes the trip', () => {
   const state = createTravelState({ durationMs: 10000, maxCoins: 2 });
@@ -43,4 +44,72 @@ test('each spot has a repeatable course with a clear opening', () => {
   assert.deepEqual(a.objects, again.objects);
   assert.notDeepEqual(a.objects, other.objects);
   assert.ok(a.objects.every(object => object.at >= .18));
+});
+
+test('only Walk has weak ice, with a rehearsable first patch and room to dodge', () => {
+  for (const cellId of ['A3', 'E4']) {
+    const walk = createTravelState({ durationMs: 6000, maxCoins: 0, cellId, modeId: 'walk' });
+    const drive = createTravelState({ durationMs: 6000, maxCoins: 2, cellId, modeId: 'snowdog' });
+    const patches = walk.objects.filter(object => object.kind === 'thin-ice');
+    assert.ok(patches.length >= 1);
+    assert.equal(patches[0].lane, 1);
+    assert.ok(!drive.objects.some(object => object.kind === 'thin-ice'));
+    for (const direction of [-1, 1]) {
+      const state = createTravelState({ durationMs: 6000, maxCoins: 0, cellId, modeId: 'walk' });
+      advanceTravel(state, (patches[0].at - .005) * state.durationMs);
+      steerTravel(state, direction);
+      advanceTravel(state, 100);
+      assert.equal(state.recovery, null);
+      assert.equal(state.objects.find(object => object.kind === 'thin-ice').resolved, true);
+    }
+  }
+});
+
+test('fall holds the same trip and recovers once into a clear adjacent lane', () => {
+  const state = createTravelState({ durationMs: 10000, maxCoins: 0, cellId: 'E4', modeId: 'walk' });
+  const patch = { kind: 'thin-ice', lane: 1, at: .2, resolved: false };
+  state.objects = [
+    patch,
+    { kind: 'hole', lane: 0, at: .21, resolved: false },
+    { kind: 'thin-ice', lane: 1, at: .2, resolved: false },
+  ];
+  advanceTravel(state, 2000);
+  assert.equal(state.recovery.safeLane, 2);
+  assert.equal(state.elapsed, 2000);
+  assert.equal(state.lane, 1);
+  const recoveryMs = state.recovery.remainingMs;
+  steerTravel(state, 1);
+  state.paused = true;
+  advanceTravel(state, recoveryMs + 100);
+  assert.equal(state.recovery.remainingMs, recoveryMs);
+  assert.equal(state.lane, 1);
+  state.paused = false;
+  advanceTravel(state, recoveryMs);
+  assert.equal(state.lane, 2);
+  assert.equal(state.recovery, null);
+  assert.equal(state.elapsed, 2000);
+  advanceTravel(state, 8000);
+  assert.equal(state.arrived, true);
+  assert.equal(state.coins, 0);
+  assert.ok(state.objects.every(object => object.resolved));
+});
+
+test('walk frames use committed travel distance across slow frames, bumps and pause', () => {
+  const trip = () => {
+    const state = createTravelState({ durationMs: 6000, distance: 17.4, maxCoins: 0 });
+    state.objects = [];
+    state.bumpMs = 700;
+    return state;
+  };
+  const regular = trip();
+  const irregular = trip();
+  for (let index = 0; index < 60; index++) advanceTravel(regular, 1000 / 60);
+  for (const delta of [100, 40, 60, 100, 25, 75, 100, 200, 300]) advanceTravel(irregular, delta);
+  assert.ok(Math.abs(travelDistance(regular) - travelDistance(irregular)) < 1e-8);
+  assert.equal(walkPose(travelDistance(regular)).index, walkPose(travelDistance(irregular)).index);
+  irregular.paused = true;
+  advanceTravel(irregular, 3000);
+  assert.ok(Math.abs(travelDistance(regular) - travelDistance(irregular)) < 1e-8);
+  const indices = Array.from({ length: 17 }, (_, frame) => walkPose((frame + .5) * 2.9 / 16).index);
+  assert.deepEqual(indices, [...Array.from({ length: 16 }, (_, index) => index), 0]);
 });

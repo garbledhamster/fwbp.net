@@ -1,13 +1,30 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs';
-import { createTravelState, steerTravel, advanceTravel } from './ice-travel-engine.mjs';
+import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs';
+import { paintIceTravel } from './ice-travel-art.mjs';
 
 const stylesheet = new URL('./ice-travel.css', import.meta.url).href;
 function ensureStyles() {
-  if (!document.querySelector('link[data-ice-travel-style]')) {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = stylesheet; link.dataset.iceTravelStyle = '';
-    document.head.append(link);
-  }
+  if (document.querySelector('link[data-ice-travel-style]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = stylesheet;
+  link.dataset.iceTravelStyle = '';
+  document.head.append(link);
+}
+
+function loadTravelArt(route, modeId) {
+  const load = path => {
+    const image = new Image();
+    image.src = new URL(path, import.meta.url).href;
+    return image;
+  };
+  return {
+    background: load(route.backdrop),
+    rider: load(`../assets/fishing/travel/${modeId}.webp`),
+    cycle: modeId === 'walk' ? load('../assets/fishing/travel/walk-cycle.webp') : null,
+    props: Object.fromEntries(['tent', 'hole', 'angler', 'coin'].map(name =>
+      [name, load(`../assets/fishing/travel/${name}.webp`)])),
+  };
 }
 
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
@@ -18,172 +35,254 @@ export function runIceTravel({ cell, modeId, applyArrival }) {
     return Promise.resolve({ result: 'rejected', message: 'This trip is unavailable.' });
   }
   ensureStyles();
-  const state = createTravelState({ ...route, cellId: cell.id });
+  const state = createTravelState({ ...route, cellId: cell.id, modeId });
   const dialog = document.createElement('dialog');
   dialog.className = 'ice-travel';
   dialog.setAttribute('aria-label', 'Crossing the ice');
   dialog.innerHTML = `<div class="ice-travel-scene">
     <canvas aria-hidden="true"></canvas>
-    <div class="ice-travel-top"><span class="ice-travel-counter" aria-live="polite"><span class="ice-travel-coin" aria-hidden="true">●</span> <strong data-count>0</strong> / ${route.maxCoins}</span><span class="ice-travel-destination"></span><button type="button" data-pause>Pause</button></div>
-    <div class="ice-travel-cue" data-cue>Steer left or right to avoid camps and holes</div>
-    <div class="ice-travel-feedback" data-feedback role="status" aria-live="polite"></div>
-    <div class="ice-travel-steering"><button type="button" data-left aria-label="Steer left">❮</button><button type="button" data-right aria-label="Steer right">❯</button></div>
-    <div class="ice-travel-overlay" data-overlay hidden><div class="ice-travel-card"><h2 data-title></h2><p data-message role="status" aria-live="polite"></p><div><button type="button" data-resume>Resume</button><button type="button" data-retry hidden>Retry arrival</button><button type="button" data-continue hidden>Continue</button><button type="button" data-back>Back to map</button></div></div></div>
+    <div class="ice-travel-controls" data-controls>
+      <div class="ice-travel-top">
+        <div class="ice-travel-ticket">
+          <strong class="ice-travel-destination" data-destination></strong>
+          <span data-context></span>
+          <div class="ice-travel-progress"><progress aria-label="Trip progress" max="100" value="0"></progress><span data-percent>0%</span></div>
+          <span class="ice-travel-counter" data-counter ${route.maxCoins ? '' : 'hidden'}> <span class="ice-travel-coin" aria-hidden="true">●</span> <strong data-count>0</strong> / ${route.maxCoins} coins</span>
+        </div>
+        <button type="button" data-pause>Pause</button>
+      </div>
+      <p class="ice-travel-cue" data-cue></p>
+      <p class="ice-travel-feedback" data-feedback role="status"></p>
+      <div class="ice-travel-steering">
+        <button type="button" data-left aria-label="Steer left" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">❮</span>Left</button>
+        <button type="button" data-right aria-label="Steer right" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">❯</span>Right</button>
+      </div>
+    </div>
+    <div class="ice-travel-overlay" data-overlay hidden>
+      <section class="ice-travel-card" aria-labelledby="ice-travel-title">
+        <h2 id="ice-travel-title" data-title tabindex="-1"></h2>
+        <p data-message role="status"></p>
+        <div class="ice-travel-card-actions">
+          <button type="button" data-resume>Resume</button>
+          <button type="button" data-retry hidden>Retry arrival</button>
+          <button type="button" data-continue hidden>Continue</button>
+          <button type="button" data-back>Back to map</button>
+        </div>
+      </section>
+    </div>
   </div>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector);
-  const canvas = $('canvas'); const ctx = canvas.getContext('2d');
-  const background = new Image(); background.src = new URL(route.backdrop || '../assets/fishing/outings/mille-lacs-horizon.webp', import.meta.url).href;
-  const rider = new Image(); rider.src = new URL(`../assets/fishing/travel/${modeId}.webp`, import.meta.url).href;
-  const props = Object.fromEntries(['tent', 'hole', 'angler', 'coin'].map(name => { const image = new Image(); image.src = new URL(`../assets/fishing/travel/${name}.webp`, import.meta.url).href; return [name, image]; }));
-  $('.ice-travel-destination').textContent = `To ${cell.id}`;
-  $('.ice-travel-counter').setAttribute('aria-label', `Coins collected, 0 of ${route.maxCoins}`);
-  const overlay = $('[data-overlay]'), title = $('[data-title]'), message = $('[data-message]');
-  const resume = $('[data-resume]'), retry = $('[data-retry]'), back = $('[data-back]'), onward = $('[data-continue]');
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  let last = 0, frame = 0, settled = false, pending = false, shownCue = true, closeTimer = 0;
-  let lastCoins = 0, lastBump = 0, feedbackUntil = 0;
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  const art = loadTravelArt(route, modeId);
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const elements = Object.fromEntries(
+    ['controls', 'overlay', 'title', 'message', 'resume', 'retry', 'back', 'continue', 'left', 'right',
+      'pause', 'cue', 'feedback', 'counter', 'count', 'percent'].map(name => [name, $(`[data-${name}]`)]));
+  const { controls, overlay, title, message, resume, retry, back, continue: onward,
+    left, right, pause: pauseButton, cue, feedback, counter, count, percent } = elements;
+  const progressBar = $('progress');
+  $('[data-destination]').textContent = `To ${cell.id}`;
+  $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
+  cue.textContent = modeId === 'walk' ? 'Steer around holes, camps and pale cracks.' : 'Steer around camps and holes. Pick up coins on the way.';
+  let phase = 'travel';
+  let last = null, frame = 0, closeTimer = 0;
+  let lastPercent = 0, lastCoins = 0, lastBump = 0, lastRecovery = null;
+  let feedbackUntil = 0;
+  let warnedPatch = null;
+  let pausedFocus;
+  let blockedMessage;
   const previousFocus = document.activeElement;
+
   return new Promise(resolve => {
     function finish(result, text) {
-      if (settled) return; settled = true;
-      cancelAnimationFrame(frame); clearTimeout(closeTimer); document.removeEventListener('keydown', keys);
-      if (dialog.open) dialog.close(); dialog.remove();
+      if (phase === 'settled') return;
+      phase = 'settled';
+      cancelAnimationFrame(frame);
+      clearTimeout(closeTimer);
+      document.removeEventListener('visibilitychange', visibility);
+      if (dialog.open) dialog.close();
+      dialog.remove();
       if (previousFocus?.isConnected) previousFocus.focus();
       resolve(text ? { result, message: text } : { result });
     }
-    function pause() {
-      if (pending || state.arrived) return;
-      state.paused = true; overlay.hidden = false;
-      title.textContent = 'Paused'; message.textContent = 'Your trip is paused.';
-      resume.hidden = false; retry.hidden = true; back.hidden = false; onward.hidden = true; resume.focus();
+
+    function showOverlay(next, heading, body, buttons) {
+      phase = next;
+      controls.inert = true;
+      overlay.hidden = false;
+      title.textContent = heading;
+      message.textContent = body;
+      for (const button of [resume, retry, onward, back]) button.hidden = !buttons.includes(button);
+      (buttons[0] ?? title).focus();
     }
+
+    function pause(hidden = false) {
+      if (phase !== 'travel') return;
+      pausedFocus = controls.contains(document.activeElement) ? document.activeElement : pauseButton;
+      state.paused = true;
+      showOverlay('paused', 'Paused', hidden ? 'You left the crossing. Resume when you’re ready.' : 'Your trip is paused.', [resume, back]);
+    }
+
     function unpause() {
-      state.paused = false; overlay.hidden = true; last = 0; $('[data-pause]').focus();
+      if (phase !== 'paused' || document.hidden) return;
+      phase = 'travel';
+      state.paused = false;
+      last = null;
+      overlay.hidden = true;
+      controls.inert = false;
+      (pausedFocus ?? pauseButton).focus();
     }
+
+    function armSuccess() {
+      clearTimeout(closeTimer);
+      if (!document.hidden) closeTimer = setTimeout(() => finish('arrived'), 2000);
+    }
+
+    function visibility() {
+      if (document.hidden) pause(true);
+      if (phase === 'success') armSuccess();
+    }
+
     function keys(event) {
-      if (event.key === 'Escape') { event.preventDefault(); if (!state.paused) pause(); else if (!state.arrived) unpause(); return; }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (phase === 'travel') pause();
+        else if (phase === 'paused') unpause();
+        return;
+      }
+      if (phase !== 'travel') {
+        event.stopPropagation();
+        if (event.key !== 'Tab') return;
+        const available = [resume, retry, onward, back].filter(button => !button.hidden);
+        event.preventDefault();
+        const index = available.indexOf(document.activeElement);
+        const next = index < 0 ? (event.shiftKey ? available.at(-1) : available[0])
+          : available[(index + (event.shiftKey ? -1 : 1) + available.length) % available.length];
+        (next ?? title).focus();
+        return;
+      }
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault(); if (!state.paused && !state.arrived) move(event.key === 'ArrowLeft' ? -1 : 1);
+        event.preventDefault();
+        event.stopPropagation();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
       }
     }
-    function move(dir) {
-      steerTravel(state, dir); if (shownCue) { $('[data-cue]').hidden = true; shownCue = false; }
+
+    function move(direction) {
+      if (phase !== 'travel' || state.recovery || state.arrived) return;
+      steerTravel(state, direction);
+      cue.hidden = true;
     }
+
     async function arrive() {
-      if (pending || settled) return;
-      pending = true; overlay.hidden = false; title.textContent = 'Arriving';
-      message.textContent = 'Checking your fishing spot…'; resume.hidden = true; retry.hidden = true; back.hidden = true; onward.hidden = true;
-      try {
-        const result = await applyArrival({ coins: state.coins });
-        if (settled) return;
-        if (result?.status === 'arrived') {
-          const amount = Number.isFinite(result.creditedCoins) ? result.creditedCoins : state.coins;
-          const wallet = Number.isFinite(result.balance) ? ` · ${result.balance} coins in wallet` : '';
-          title.textContent = 'Arrived';
-          message.textContent = `${amount} ${amount === 1 ? 'coin' : 'coins'} banked${wallet}`;
-          onward.hidden = false; onward.focus(); closeTimer = setTimeout(() => finish('arrived'), 2000);
-          return;
-        }
-        if (result?.status === 'rejected') return finish('rejected', result.message || 'This fishing spot is no longer available.');
-        title.textContent = 'Could not finish the trip';
-        message.textContent = `${result?.message || 'The arrival could not be confirmed.'} Try again to check the same trip, or reload to return to your saved Campaign.`;
-      } catch {
-        if (settled) return;
-        title.textContent = 'Could not finish the trip'; message.textContent = 'The arrival could not be confirmed. Try again to check the same trip, or reload to return to your saved Campaign.';
-      } finally { pending = false; }
-      retry.hidden = false; retry.focus();
+      if (!state.arrived || !['travel', 'retry'].includes(phase)) return;
+      showOverlay('pending', `Arriving at ${cell.id}`, 'Checking your fishing spot…', []);
+      let result;
+      try { result = await applyArrival({ coins: state.coins }); }
+      catch { result = { status: 'retry' }; }
+      if (phase !== 'pending') return;
+      if (result?.status === 'arrived') {
+        const amount = Number.isFinite(result.creditedCoins) ? result.creditedCoins : state.coins;
+        const wallet = Number.isFinite(result.balance) ? ` · ${result.balance} coins in wallet` : '';
+        const receipt = route.maxCoins ? `${amount} ${amount === 1 ? 'coin' : 'coins'} banked${wallet}` : 'Your fishing spot is ready.';
+        showOverlay('success', `Arrived at ${cell.id}`, receipt, [onward]);
+        armSuccess();
+      } else if (result?.status === 'rejected') {
+        blockedMessage = result.message || 'This fishing spot is no longer available.';
+        showOverlay('blocked', `${cell.id} is unavailable`, blockedMessage, [back]);
+      } else {
+        showOverlay('retry', `Couldn’t reach ${cell.id}`, `${result?.message || 'The arrival could not be confirmed.'} Retry the same trip, or reload to return to your saved Campaign.`, [retry]);
+      }
     }
-    $('[data-left]').addEventListener('click', () => move(-1));
-    $('[data-right]').addEventListener('click', () => move(1));
-    $('[data-pause]').addEventListener('click', pause);
+
+    left.addEventListener('click', () => move(-1));
+    right.addEventListener('click', () => move(1));
+    pauseButton.addEventListener('click', () => pause());
     resume.addEventListener('click', unpause);
     retry.addEventListener('click', arrive);
-    back.addEventListener('click', () => { if (!pending) finish('back'); });
-    onward.addEventListener('click', () => finish('arrived'));
+    back.addEventListener('click', () => {
+      if (phase === 'paused') finish('back');
+      if (phase === 'blocked') finish('rejected', blockedMessage);
+    });
+    onward.addEventListener('click', () => { if (phase === 'success') finish('arrived'); });
     dialog.addEventListener('cancel', event => { event.preventDefault(); pause(); });
-    document.addEventListener('keydown', keys);
-    dialog.showModal(); $('[data-left]').focus();
-    function draw(now) {
-      if (settled) return;
-      const dt = last ? Math.min(100, now - last) : 0; last = now;
-      advanceTravel(state, dt);
-      if (state.coins !== lastCoins) { lastCoins = state.coins; $('[data-count]').textContent = state.coins; $('.ice-travel-counter').setAttribute('aria-label', `Coins collected, ${state.coins} of ${route.maxCoins}`); $('[data-feedback]').textContent = 'Coin collected'; feedbackUntil = now + 1200; }
-      if (state.bumpMs > lastBump) { $('[data-feedback]').textContent = 'Bump! Keep going'; feedbackUntil = now + 1200; }
+    dialog.addEventListener('keydown', keys);
+    document.addEventListener('visibilitychange', visibility);
+    dialog.showModal();
+    left.focus();
+    if (document.hidden) pause(true);
+
+    function showFeedback(text, now, recover = false) {
+      cue.hidden = true;
+      feedback.textContent = text;
+      feedback.dataset.recovery = String(recover);
+      feedbackUntil = now + 1500;
+    }
+
+    function updateDisplay(now) {
+      const progress = travelProgress(state);
+      const percentage = Math.min(100, Math.floor(progress * 100 + 1e-8));
+      if (state.elapsed >= 6000) cue.hidden = true;
+      if (percentage !== lastPercent) {
+        lastPercent = percentage;
+        progressBar.value = percentage;
+        percent.textContent = percentage + '%';
+      }
+      if (state.coins !== lastCoins) {
+        lastCoins = state.coins;
+        count.textContent = state.coins;
+        counter.setAttribute('aria-label', `Coins collected, ${state.coins} of ${route.maxCoins}`);
+        showFeedback('Coin collected', now);
+      }
+      if (state.bumpMs > lastBump) showFeedback('Bump! Keep going', now);
       lastBump = state.bumpMs;
-      if (now > feedbackUntil) $('[data-feedback]').textContent = '';
-      state.visualLane = reduced ? state.lane : state.visualLane + (state.lane - state.visualLane) * Math.min(1, dt / (vehicle.turnMs || 275));
-      paint(ctx, canvas, background, rider, props, state, modeId, route);
-      if (state.arrived && !pending && overlay.hidden) arrive();
+
+      if (state.recovery !== lastRecovery) {
+        if (state.recovery) {
+          cue.hidden = true;
+          showFeedback('The ice broke. Climbing back onto solid ice…', now, true);
+        } else {
+          showFeedback('Back on solid ice. Keep going.', now);
+        }
+        const disabled = String(Boolean(state.recovery));
+        left.setAttribute('aria-disabled', disabled);
+        right.setAttribute('aria-disabled', disabled);
+        lastRecovery = state.recovery;
+      }
+
+      if (!state.recovery && motion.matches) {
+        const patch = state.objects.find(object => object.kind === 'thin-ice' && !object.resolved &&
+          (object.at - progress) * route.durationMs <= 2100);
+        if (patch && patch !== warnedPatch) {
+          warnedPatch = patch;
+          cue.hidden = true;
+          showFeedback(`Thin ice ahead · ${['left', 'middle', 'right'][patch.lane]} lane`, now);
+          feedbackUntil = now + 2100;
+        }
+      }
+      if (!state.recovery && now > feedbackUntil && feedback.textContent) feedback.textContent = '';
+    }
+
+    function draw(now) {
+      if (phase === 'settled') return;
+      const dt = last === null ? 0 : Math.max(0, Math.min(100, now - last));
+      last = now;
+      if (phase === 'travel' && !document.hidden) {
+        advanceTravel(state, dt);
+        updateDisplay(now);
+        const nearContact = state.objects.some(object => !object.resolved &&
+          (object.at - travelProgress(state)) * route.durationMs < 180);
+        state.visualLane = motion.matches || nearContact || state.recovery
+          ? state.lane
+          : state.visualLane + (state.lane - state.visualLane) * Math.min(1, dt / vehicle.turnMs);
+      }
+      if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches);
+      if (state.arrived && phase === 'travel') void arrive();
       frame = requestAnimationFrame(draw);
     }
     frame = requestAnimationFrame(draw);
   });
-}
-
-// Silhouettes are deliberately isolated here for replacement with approved driver art.
-function paint(ctx, canvas, background, rider, props, state, modeId, route) {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#a9b6c2'; ctx.fillRect(0, 0, w, h);
-  if (background.complete && background.naturalWidth) {
-    const scale = Math.max(w / background.naturalWidth, h / background.naturalHeight);
-    const bw = background.naturalWidth * scale, bh = background.naturalHeight * scale;
-    ctx.drawImage(background, (w - bw) * (0.5 + 0.45 * Math.max(-1, Math.min(1, route.viewOffset || 0))), (h - bh) / 2, bw, bh);
-  }
-  const horizon = h * .53, bottom = h * .87, center = w / 2;
-  // Tapered, uneven snow ruts converge toward the chosen spot.
-  for (const side of [-1, 1]) {
-    const point = (t, edge) => {
-      const spread = (w * .003 + t * w * .009) * edge;
-      const rough = Math.sin(t * 73 + side * 4) * t * w * .002;
-      return [center + side * (w * .025 + t * w * .295) + spread + rough, horizon + t * (h - horizon)];
-    };
-    for (const [factor, color] of [[1.7, 'rgba(89,105,126,.24)'], [1, 'rgba(241,245,249,.46)']]) {
-      ctx.fillStyle = color; ctx.beginPath();
-      for (let n = 0; n <= 20; n++) { const [x,y] = point(n/20, -factor); if (!n) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
-      for (let n = 20; n >= 0; n--) { const [x,y] = point(n/20, factor); ctx.lineTo(x,y); }
-      ctx.closePath(); ctx.fill();
-    }
-    for (let n = 2; n < 18; n++) {
-      const t = n / 20, [x,y] = point(t, 0);
-      ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x - 1 - t * 2, y, 2 + t * 4, 1 + t * 3);
-    }
-  }
-  ctx.fillStyle = '#e7842e'; ctx.fillRect(center, horizon - 30, 3, 32); ctx.beginPath(); ctx.moveTo(center + 3, horizon - 30); ctx.lineTo(center + 22, horizon - 23); ctx.lineTo(center + 3, horizon - 17); ctx.fill();
-  const progress = state.elapsed / state.durationMs;
-  if (progress < .05) {
-    ctx.fillStyle = `rgba(75,86,91,${.23 * (1 - progress / .05)})`;
-    ctx.beginPath(); ctx.moveTo(w * .15, h); ctx.lineTo(w * .4, h * .72); ctx.lineTo(w * .6, h * .72); ctx.lineTo(w * .85, h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui'; ctx.fillText('OFFLOADING RAMP', 16, h * .68);
-  }
-  for (const object of state.objects) {
-    if (object.resolved) continue;
-    const distance = object.at - progress;
-    if (distance < 0 || distance > .21) continue;
-    const depth = 1 - distance / .21, x = center + (object.lane - 1) * w * (.04 + depth * .27), y = horizon + depth * (bottom - horizon);
-    const size = 7 + depth * Math.min(w, h) * .065;
-    const drawProp = (image, px, py, width, height) => {
-      if (image.complete && image.naturalWidth) ctx.drawImage(image, px - width / 2, py - height, width, height);
-    };
-    if (object.kind === 'coin') drawProp(props.coin, x, y, size * 1.3, size * 1.3);
-    else if (object.kind === 'hole') {
-      drawProp(props.hole, x, y, size * 2.8, size * .95);
-      drawProp(props.angler, x + size * 1.45, y - size * .06, size * 1.2, size * 1.1);
-    } else {
-      drawProp(props.tent, x, y, size * 2.8, size * 2.45);
-      drawProp(props.angler, x + size * 1.8, y, size * 1.1, size);
-    }
-  }
-  const px = center + (state.visualLane - 1) * w * .27, py = h * .84;
-  if (rider.complete && rider.naturalWidth) {
-    const maxWidth = Math.min(w * .36, h * .31);
-    const maxHeight = Math.min(h * .28, w * .46);
-    const scale = Math.min(maxWidth / rider.naturalWidth, maxHeight / rider.naturalHeight);
-    const rw = rider.naturalWidth * scale, rh = rider.naturalHeight * scale;
-    ctx.drawImage(rider, px - rw / 2, py - rh, rw, rh);
-  }
 }

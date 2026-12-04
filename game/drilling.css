@@ -242,3 +242,13 @@ body[data-reduced] .drill-stage[data-cut="manual"] .drill-water::after { animati
 @media (orientation: landscape) and (max-height: 450px) {
   .fishing-drill .drill-readout [data-drill-progress] { min-height: 1lh; }
 }
+
+/* Keep the art and the complete control console visible on short screens. */
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 500px) {
+  dialog.fishing-drill[open] { --drill-edge: 8px; gap: 5px 10px; }
+  .fishing-drill .drill-heading h2 { font-size: 1.4rem; }
+  .drill-console { gap: 5px; padding: 8px 12px; }
+  .drill-readout { gap: 2px 8px; }
+  .drill-gauges { gap: 5px; }
+  .drill-gauges label { gap: 1px; }
+}

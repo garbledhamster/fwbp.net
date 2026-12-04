@@ -13,6 +13,7 @@ const art = {
   'fishing/lake': ['cutaway-dusk', 'cutaway-midday', 'deep-reef', 'mille-lacs-deep-basin', 'under-the-ice', 'weed-edge'],
   'fishing/outings': ['bryan-jigging', 'campaign', 'campaign-map', 'mille-lacs-horizon', 'skills', 'tackle-shop', 'tutorial'],
   'fishing/tackle': [...tackle, 'fish-finder', 'underwater-camera'],
+  'fishing/travel': ['walk-cycle'],
   'fishing/ui': ['case-frame', 'plate-rest', 'plate-hover', 'plate-held',
     ...[...tackle, 'live-minnow', 'panel', 'reel'].map(item => `face-${item === 'waxworm-bait' ? 'waxworm' : item}`)],
   fishing: ['conservation-officer', 'landing-ice', 'marnie', 'mille-lacs-dawn', 'tackle-shop', 'visiting-angler'],

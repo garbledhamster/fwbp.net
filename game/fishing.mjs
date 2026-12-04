@@ -172,9 +172,9 @@ picker.innerHTML = `
           <p>Bryan talks you through one perch. Learn the Campaign controls and try again if the perch gets away.</p>
           <ol class="fishing-lesson-steps" aria-label="What you’ll learn">
             <li>${icon('next')}<strong>Find</strong><small>Match its depth</small></li>
-            <li>${icon('jig')}<strong>Jig</strong><small>Tap the water</small></li>
+            <li>${icon('jig')}<strong>Jig</strong><small>Use the jig</small></li>
             <li>${icon('hook')}<strong>Hook</strong><small>Wait for the cue</small></li>
-            <li>${icon('reel')}<strong>Land</strong><small>Keep tapping</small></li>
+            <li>${icon('reel')}<strong>Land</strong><small>Reel it in</small></li>
           </ol>
           <button type="button" class="fishing-lesson-start" data-mode="tutorial">${audioPreview ? 'Learn the sounds' : 'Tutorial with Bryan'} <span aria-hidden="true">→</span></button>
         </div>
@@ -183,7 +183,7 @@ picker.innerHTML = `
         <div class="fishing-practice-art" aria-hidden="true">${illustratedFish('perch', 'sprite')}</div>
         <div class="fishing-practice-copy">
           <h3 id="fishing-practice-title">Fish on your own</h3>
-          <p id="practice-description">Pick a fish and try your own tackle. Practice catches don’t count toward progress.</p>
+          <p id="practice-description">Pick a fish and try your own tackle. Practice catches add to My Lake, but earn no coins or Campaign progress.</p>
         </div>
         <button type="button" data-open-practice aria-describedby="practice-description">Practice <span aria-hidden="true">→</span></button>
       </section>
@@ -194,7 +194,7 @@ picker.innerHTML = `
     <header class="fishing-menu-masthead">
       <p class="fishing-menu-kicker">Solo Practice</p>
       <h2 id="fishing-practice-picker-title" tabindex="-1">Choose a fish</h2>
-      <p>Try your tackle. Practice catches don’t count toward progress.</p>
+      <p>Try your tackle. Practice catches add to My Lake, but earn no coins or Campaign progress.</p>
     </header>
     <p data-practice-message role="status" hidden></p>
     <div class="fishing-practice-fish">
@@ -225,7 +225,7 @@ shop.innerHTML = `
     <img class="fishing-dialog-art" src="./assets/fishing/outings/tackle-shop.webp" alt="" width="768" height="768" loading="lazy">
   </div>
   <p data-shop-message role="status"></p>
-  <nav class="fishing-shop-categories" aria-label="Shop categories" data-shop-categories></nav>
+  <nav class="fishing-shop-categories" aria-label="Shop categories; scroll sideways for more" data-shop-categories></nav>
   <div data-shop-items></div>`;
 const permitDialog = document.createElement('dialog');
 permitDialog.className = 'fishing-picker fishing-permit';
@@ -283,6 +283,8 @@ pause.innerHTML = `
   </section>
   <section data-pause-panel="controls" hidden>
     <p data-legacy-gestures>Scroll the lake to find fish. Choose a lure, then jig. Wait for gold to set the hook. Loosen a tight line, then reel when it clears.</p>
+    <p data-campaign-gestures hidden>Drag to the fish’s depth. Tap the water to jig, tap again when Bryan says to set the hook, then keep tapping to reel. If you stop reeling, the fish takes line.</p>
+    <h3>Keyboard shortcuts</h3>
     <dl class="fishing-controls-list">
       <dt><kbd>J</kbd></dt><dd>Jig while searching</dd>
       <dt><kbd>R</kbd></dt><dd data-reel-help></dd>
@@ -291,8 +293,7 @@ pause.innerHTML = `
       <dt><kbd>Esc</kbd></dt><dd>Menu / Back / Resume</dd>
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
-    <p data-campaign-gestures hidden>Drag or scroll to the fish’s depth. Flick on a phone to move the jig farther. Tap the water to jig, tap again when Bryan says to hook, then keep tapping to reel. If you pause, the fish takes line.</p>
-    <p>Practice uses the same fishing controls as Campaign. Change lures underwater between bites or use Gear to try tackle you own. Practice changes and catches stay in the session. Ranked uses labeled buttons, server timing and an Exit button. Details shows each item’s effect. Campaign tackle changes apply to the next outing.</p>
+    <p>Practice uses the same fishing controls as Campaign. Change lures underwater between bites or use Gear to try tackle you own. Practice gear changes stay in the session; catches add to My Lake without earning coins. Ranked uses labeled buttons, server timing and an Exit button. Details shows each item’s effect. Campaign tackle changes apply to the next outing.</p>
   </section><div class="fishing-frame-footer">${versionMark}</div>`;
 const itemDetails = document.createElement('dialog');
 itemDetails.className = 'fishing-picker fishing-frame fishing-item-details';
@@ -413,6 +414,12 @@ const fightGuide = lineGestureMarker.querySelector('[data-fight-guide]');
 const fightBalance = fightGuide.querySelector('[data-fight-balance]');
 const fightBalanceState = fightGuide.querySelector('[data-fight-balance-state]');
 const coarsePointer = matchMedia('(pointer: coarse)');
+// Hybrid devices can switch inputs during an outing; capability alone is not the current input.
+let touchInput = coarsePointer.matches;
+document.addEventListener('pointerdown', event => { touchInput = event.pointerType === 'touch'; }, { capture: true });
+document.addEventListener('keydown', event => {
+  if (!event.altKey && !event.ctrlKey && !event.metaKey) touchInput = false;
+}, { capture: true });
 const celebration = document.createElement('div');
 celebration.className = 'fishing-celebration';
 celebration.hidden = true;
@@ -823,7 +830,7 @@ function renderShop() {
   if (previousGrid?.offsetHeight) shopGridScroll = previousGrid.scrollTop;
   shopBalance.textContent = coinBalance(profile);
   shop.dataset.pane = shopPane;
-  shop.querySelector('[data-shop-categories]').innerHTML = Object.entries(shopLabels).map(([id, label]) =>
+  shop.querySelector('[data-shop-categories]').innerHTML = '<span class="fishing-category-hint" aria-hidden="true">Categories · scroll →</span>' + Object.entries(shopLabels).map(([id, label]) =>
     `<button type="button" data-shop-category="${id}">${tackleArt(categoryArt[id])} ${label}</button>`).join('');
   shopList.innerHTML = `<div class="fishing-shop-grid" data-shop-grid>` +
     Object.entries(shopLabels).map(([category, label]) => {
@@ -1426,7 +1433,7 @@ function positionFightGuide(water, phase, viewportLeft, viewportTop, bottom) {
   fightBalance.setAttribute('aria-valuemax', lineStrength);
   fightBalance.setAttribute('aria-valuenow', tension);
   fightBalance.setAttribute('aria-valuetext', `${tension} of ${lineStrength} pounds. ${readout}.`);
-  const input = coarsePointer.matches ? 'Swipe' : 'Scroll';
+  const input = touchInput ? 'Swipe' : 'Scroll';
   lineGestureUp.hidden = tight;
   lineGestureDown.hidden = !tight;
   const direction = tight ? lineGestureDown : lineGestureUp;
@@ -1667,12 +1674,12 @@ function positionFishingLine(search, water = lake.getBoundingClientRect()) {
 }
 
 function fightCue(fight) {
-  if (tutorial && !audioTutorial()) return coarsePointer.matches
+  if (tutorial && !audioTutorial()) return touchInput
     ? 'Keep tapping to reel. The perch dives when you stop.'
     : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
   if (anglerOuting()) {
-    if (canHoldReel()) return coarsePointer.matches ? 'Hold to reel.' : 'Hold the mouse or R to reel.';
-    return coarsePointer.matches ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
+    if (canHoldReel()) return touchInput ? 'Hold to reel.' : 'Hold the mouse or R to reel.';
+    return touchInput ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';
   }
   if (audioTutorial()) {
     const advice = tensionText[tensionState(fight)];
@@ -2080,7 +2087,7 @@ function showPracticeBite(elapsed) {
     }
     const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
     if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
-    setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'It slipped the hook. Jig again.' : coarsePointer.matches ? 'Hook now! Choose Set hook.' : 'Hook now! Set hook or press R.');
+    setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'It slipped the hook. Jig again.' : touchInput ? 'Hook now! Choose Set hook.' : 'Hook now! Set hook or press R.');
     return;
   }
   action.classList.toggle('fishing-action-quiet', wait);
@@ -2333,7 +2340,7 @@ function render() {
     cue = 'You landed a yellow perch!';
     detail = 'Tutorial complete';
   } else if (tutorialRetry && state.reaction === 'escaped') {
-    cue = 'The perch got away. Try again and keep tapping to reel.';
+    cue = touchInput ? 'The perch got away. Try again and keep tapping to reel.' : 'The perch got away. Try again and keep clicking or pressing R to reel.';
   } else if (failed) cue = 'Ranking disconnected. You can start a practice outing.';
   else if (cue === 'This outing expired.') {
     cue = campaign ? 'Outing time ran out. Open Day Recap.' : 'This outing expired. Choose Fish again.';
@@ -3989,22 +3996,22 @@ function renderCampaignSearch(eye) {
     if (tutorial) {
       if (practiceError) return setStatus(practiceError);
       if (approaching) return setStatus('The perch is coming to the jig.');
-      const jig = coarsePointer.matches ? 'Tap the water' : 'Click the water or press J';
+      const jig = touchInput ? 'Tap the water' : 'Click the water or press J';
       const missed = state.reaction === 'slipped-hook';
       const prefix = missed ? (hookWindowMissed ? 'The hook window passed. ' : 'It slipped the hook. ') : '';
       if (rigSubmerged() && nearby) return setStatus(`${prefix}${jig} to jig${missed ? ' again.' : '.'}`);
       const direction = rigSubmerged() && fish[0]?.y < eye?.y ? 'up' : 'down';
-      const depth = coarsePointer.matches ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
+      const depth = touchInput ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
       return setStatus(`${prefix}${depth} to the perch’s depth.`);
     }
-    const closest = visible.filter(swimmer => Number.isFinite(swimmer.y))
+    const closest = fish.filter(swimmer => Number.isFinite(swimmer.y))
       .sort((a, b) => Math.abs(a.y - eye.y) - Math.abs(b.y - eye.y))[0];
     const direction = closest && closest.y < eye.y ? 'up' : 'down';
-    const keyboard = !coarsePointer.matches;
+    const keyboard = !touchInput;
     const jig = keyboard ? 'Press J or click to jig.' : 'Tap to jig.';
     const ready = jig;
     const search = keyboard ? `Press the ${direction} arrow to move ${direction} toward a fish.`
-      : `Drag or scroll ${direction} toward a fish.`;
+      : `Drag ${direction} toward a fish.`;
     setStatus(practiceError ?? (!rigSubmerged() ? (keyboard ? 'Choose a lure, then press the down arrow to lower it.' : 'Choose a lure, then drag down.')
       : approaching ? 'It’s coming to the jig.'
         : spooked ? 'That fish spooked and swam off. Reel up to change lures.'
@@ -4014,8 +4021,8 @@ function renderCampaignSearch(eye) {
           : nearby ? ready : search));
     return;
   }
-  const jigInput = coarsePointer.matches ? 'Swipe up' : 'Scroll up';
-  const depthInput = coarsePointer.matches ? 'Swipe' : 'Scroll';
+  const jigInput = touchInput ? 'Swipe up' : 'Scroll up';
+  const depthInput = touchInput ? 'Swipe' : 'Scroll';
   if (audioTutorial()) {
     setStatus(practiceError ?? (state.reaction === 'slipped-hook' ? 'Missed the hook. Choose Try again to jig.' : 'The jig is at the perch’s depth. Choose Jig, then listen.'));
     return;
@@ -4208,7 +4215,9 @@ function renderSavedCatch() {
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
       <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point${catchReward ? ` · ${coins(catchReward)} to collect` : ''}</p>
+      <p class="fishing-catch-saved" role="status">Saved to My Lake</p>
+      <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
+      <p class="fishing-catch-reward">${catchReward ? `${coins(catchReward)} available to collect in My Lake` : 'No new reward to collect'}</p>
       <p data-reward-goal></p>
       <div data-reward-video></div>
     </div>
