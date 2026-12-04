@@ -1,0 +1,6 @@
+/* Keep the category strip discoverable without hiding its buttons. */
+.fishing-shop-categories { scrollbar-width: thin; scrollbar-color: #f1cb7a #17383d; }
+.fishing-shop-categories::-webkit-scrollbar { height: 7px; }
+.fishing-shop-categories::-webkit-scrollbar-thumb { background: #f1cb7a; border-radius: 6px; }
+.fishing-category-hint { flex: 0 0 auto; align-self: center; color: #fff2d8; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
