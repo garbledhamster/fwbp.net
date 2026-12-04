@@ -20,7 +20,11 @@
   }
   async function send(action,body) {
     const response=await fetch('/api/checkout/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body});
-    if (response.status===400) throw new Error('This cart does not match the fixed rehearsal offer.');
+    if (response.status===400) throw new Error('This cart does not match an available rehearsal offer.');
+    if (response.status===409) {
+      const result=await response.json();
+      throw new Error(result.error || 'This design is unavailable. Review your artwork and try again.');
+    }
     if (!response.ok) throw new Error('Test checkout is unavailable. Your selection is still in the cart.');
     return response.json();
   }
@@ -54,6 +58,8 @@
       field('tax').textContent=price(quote.taxCents);
       field('total').textContent=price(quote.amount);
       details.hidden=false;
+      if (quote.checkoutDeadline) notice.textContent='Christmas Bryan checkout closes '+
+        new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Chicago'}).format(quote.checkoutDeadline)+' Central time.';
       startButton.focus();
     } catch (error) { notice.textContent=error.message; }
     finally { reviewButton.disabled=!state.cart.length; }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Illustrated Bryan in a Santa hat</title>
+  <path d="M71 352c9-56 51-88 109-88s101 32 110 88" fill="#17463c" stroke="#182c2b" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M149 274l31 24 31-24" fill="none" stroke="#ead7ae" stroke-width="11" stroke-linecap="round"/>
+  <path d="M107 159c-27 0-28 51 1 54 13 44 41 66 72 66s61-22 73-66c28-3 27-54 0-54v-19H107z" fill="#d99267" stroke="#382822" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M112 208c14 6 25 11 39 10 11-9 18-10 29 1 10-11 19-10 30-1 15 1 27-4 39-10-9 44-37 64-69 64s-59-20-68-64z" fill="#795044"/>
+  <path d="M152 237q28 19 56 0" fill="#302520" stroke="#302520" stroke-width="6" stroke-linecap="round"/>
+  <path d="M149 174h2m58 0h2" stroke="#2d2724" stroke-width="13" stroke-linecap="round"/>
+  <path d="M180 178l-7 24 13 0" fill="none" stroke="#a65f47" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M106 134c7-63 36-97 84-100 54-4 75 32 91 56 13 17 25 17 40 10-7 29-32 38-58 18l-21-21 9 42z" fill="#af3b42" stroke="#4d2529" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="321" cy="99" r="20" fill="#f6ead5" stroke="#4d2529" stroke-width="8"/>
+  <path d="M106 146c31-11 102-12 146 0" fill="none" stroke="#4d2529" stroke-width="38" stroke-linecap="round"/>
+  <path d="M106 146c31-11 102-12 146 0" fill="none" stroke="#f6ead5" stroke-width="22" stroke-linecap="round"/>
+</svg>

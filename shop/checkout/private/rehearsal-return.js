@@ -9,6 +9,7 @@
   const labels={
     awaiting_payment:'Awaiting a signed Stripe Sandbox payment update.',
     expired:'The test session expired. You can start again from your cart.',
+    review_seasonal_cutoff:'Payment arrived after the Christmas cutoff. The shop is reconciling your refund.',
     payment_failed:'The test payment did not finish. You can start again from your cart.',
     paid_pending_draft:'Test payment verified. Preparing the Printful draft.',
     draft:'Test payment verified. The Printful draft is unconfirmed.',

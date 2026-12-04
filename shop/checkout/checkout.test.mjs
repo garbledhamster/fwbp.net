@@ -29,6 +29,8 @@ function setup(t) {
   const env={CHECKOUT_ENABLED:'true',CHECKOUT_ORIGIN:'https://private.example',CHECKOUT_DB:db,STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test'};
   const session={id:'cs_test_123',livemode:false,mode:'payment',payment_status:'unpaid',currency:'usd',amount_total:3295,client_reference_id:null,payment_intent:'pi_test_123',collected_information:{shipping_details:{name:'Test',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}};
   let created;
+  const refundKeys = new Set();
+  const clock = {now:Date.now()};
   const paymentIntent={id:'pi_test_123',livemode:false,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_test_123'};
   const charge={id:'ch_test_123',livemode:false,payment_intent:'pi_test_123',amount:3295,amount_refunded:0,currency:'usd',paid:true,captured:true,disputed:false};
   const oldFetch=globalThis.fetch;
@@ -36,24 +38,31 @@ function setup(t) {
     assert.equal(init.headers.Authorization,`Bearer ${env.STRIPE_SECRET_KEY}`);
     if (String(url).endsWith('/checkout/sessions') && init.method==='POST') {
       created=new URLSearchParams(init.body); session.client_reference_id=created.get('client_reference_id');
+      if (created.has('expires_at')) session.expires_at=Number(created.get('expires_at'));
       return Response.json({...session,url:'https://checkout.stripe.com/c/pay/test'});
     }
     if (String(url).endsWith('/checkout/sessions/cs_test_123')) return Response.json(session);
     if (String(url).endsWith('/payment_intents/pi_test_123')) return Response.json(paymentIntent);
     if (String(url).endsWith('/charges/ch_test_123')) return Response.json(charge);
+    if (String(url).endsWith('/refunds')) {
+      const key=init.headers['Idempotency-Key'];
+      assert.match(key,/^christmas-cutoff-[a-f0-9]{32}$/);
+      refundKeys.add(key);
+      return Response.json({id:'re_fixture',charge:charge.id,status:'succeeded'});
+    }
     if (String(url).endsWith('/disputes/du_test_123')) return Response.json({id:'du_test_123',livemode:false,charge:'ch_test_123'});
     return new Response('',{status:404});
   };
   t.after(()=>{globalThis.fetch=oldFetch});
   const cart=[{product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,prints:[{label:'Front',art:'fwbp-classic',geometry:{x:83.333,y:16.667,size:16},ink:'Black'},{label:'Back',art:'',geometry:null,ink:null}]}];
-  const start=async (value=cart)=>module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example'},body:JSON.stringify({cart:value})}),env);
+  const start=async (value=cart)=>module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example'},body:JSON.stringify({cart:value})}),env,{now:()=>clock.now});
   const event=async (id,type='checkout.session.completed',extra={})=>{
     const body=JSON.stringify({id,type,livemode:false,data:{object:{id:session.id}},...extra});
     const ts=Math.floor(Date.now()/1000);
     const sig=createHmac('sha256',env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
     return module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),env);
   };
-  return {env,session,paymentIntent,charge,cart,start,event,created:()=>created,sqlite};
+  return {env,session,paymentIntent,charge,cart,start,event,created:()=>created,sqlite,clock,refundKeys};
 }
 
 test('fixed cart starts a server-priced test checkout and public lookup excludes private data',async t=>{
@@ -202,4 +211,52 @@ test('missing current payment or charge data fails closed',async t=>{
  const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; f.paymentIntent.latest_charge=null;
  assert.equal((await f.event('evt_no_charge')).status,400);
  assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'awaiting_payment');
+});
+
+function christmasCart(fixture) {
+  fixture.env.CHRISTMAS_CHECKOUT_ENABLED='true';
+  const cart=structuredClone(fixture.cart);
+  cart[0].prints[0].art='bryan-christmas-hat-2026';
+  cart[0].prints[0].ink=null;
+  return cart;
+}
+const christmasEnd=Date.parse('2026-12-26T06:00:00Z');
+
+test('the seasonal checkout ends before Christmas closes and stale carts explain replacement',async t=>{
+  const f=setup(t);
+  const cart=christmasCart(f);
+  f.clock.now=christmasEnd-60*60*1000;
+  const result=await f.start(cart);
+  assert.equal(result.status,200);
+  assert.equal(f.created().get('expires_at'),String(christmasEnd/1000));
+  assert.equal(f.created().get('payment_method_types[0]'),'card');
+  f.clock.now=christmasEnd-10*60*1000;
+  const closing=await f.start(cart);
+  assert.equal(closing.status,409);
+  assert.match((await closing.json()).error,/Replace/);
+  f.clock.now=christmasEnd;
+  assert.equal((await f.start(cart)).status,409);
+});
+
+test('a delayed seasonal webhook honors a charge made before the cutoff',async t=>{
+  const f=setup(t);
+  f.clock.now=christmasEnd-60*60*1000;
+  const {orderRef}=await (await f.start(christmasCart(f))).json();
+  f.charge.created=christmasEnd/1000-1;
+  f.session.payment_status='paid';
+  assert.equal((await f.event('evt_season_ontime')).status,200);
+  assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'paid_pending_draft');
+  assert.equal(f.refundKeys.size,0);
+});
+
+test('a post-cutoff payment stays held and repeated deliveries use one refund key',async t=>{
+  const f=setup(t);
+  f.clock.now=christmasEnd-60*60*1000;
+  const {orderRef}=await (await f.start(christmasCart(f))).json();
+  f.charge.created=christmasEnd/1000;
+  f.session.payment_status='paid';
+  assert.equal((await f.event('evt_season_late')).status,200);
+  assert.equal((await f.event('evt_season_retry')).status,200);
+  assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_seasonal_cutoff');
+  assert.equal(f.refundKeys.size,1);
 });

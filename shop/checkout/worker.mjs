@@ -1,3 +1,5 @@
+import { cartChristmasDrop, christmasCheckoutWindow, christmasPaymentStatus } from './christmas-art.mjs';
+
 const json = (value, status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const failure = (message,status=400) => json({error:message},status);
 const paidTypes = new Set(['checkout.session.completed','checkout.session.async_payment_succeeded']);
@@ -6,14 +8,23 @@ const offer = Object.freeze({name:'FWBP Classic Tee', style:'Next Level 3600', c
   size:'M', artwork:'FWBP Classic · Front', unitCents:2800, shippingCents:495, taxCents:0, currency:'usd'});
 const holdTypes = new Map([['charge.refunded','review_refund'],['charge.dispute.created','review_dispute']]);
 
-function quote(cart) {
+function quote(cart, seasonal = null) {
   const line=cart?.[0];
   if (!Array.isArray(cart) || cart.length!==1 || !line || line.product!=='tee' || line.model!==108 || line.color!=='White' || line.size!=='M' || line.variantId!==4874 || !Number.isInteger(line.quantity) || line.quantity<1 || line.quantity>5 || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
   const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
   const validGeometry=g=>g && (g.rotation === undefined || g.rotation === 0) && (g.opacity === undefined || g.opacity === 100) && ['x','y','size'].every((key,i)=>typeof g[key]==='number' && Number.isFinite(g[key]) && Math.abs(g[key]-[83.333,16.667,16][i])<0.01);
   const clean=p=>p && !p.gridSettings;
-  if (!clean(front) || !clean(back) || front.art!=='fwbp-classic' || front.ink!=='Black' || !validGeometry(front.geometry) || back.art || back.geometry || back.ink || back.layers?.length || (front.layers && (front.layers.length!==1 || front.layers[0].art!=='fwbp-classic' || front.layers[0].ink!=='Black' || !validGeometry(front.layers[0].geometry)))) throw Error('Unsupported cart');
-  return {...offer,quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents};
+  if (!clean(front) || !clean(back) || back.art || back.geometry || back.ink || back.layers?.length) throw Error('Unsupported cart');
+  let detail = offer;
+  if (seasonal) {
+    const piece = seasonal.artwork[0];
+    const placement = geometry => validGeometry(geometry);
+    if (seasonal.artwork.length !== 1 || front.art !== piece.id || front.ink || !placement(front.geometry) ||
+      (front.layers && (front.layers.length !== 1 || front.layers[0].art !== piece.id || front.layers[0].ink || !placement(front.layers[0].geometry)))) throw Error('Unsupported cart');
+    detail = {...offer, name: 'Christmas Bryan Tee', artwork: piece.name + ' · Front'};
+  } else if (front.art !== 'fwbp-classic' || front.ink !== 'Black' || !validGeometry(front.geometry) ||
+    (front.layers && (front.layers.length !== 1 || front.layers[0].art !== 'fwbp-classic' || front.layers[0].ink !== 'Black' || !validGeometry(front.layers[0].geometry)))) throw Error('Unsupported cart');
+  return {...detail,quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents};
 }
 function ref() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join(''); }
 function config(env) {
@@ -29,19 +40,39 @@ export async function getOrder(db, id) {
   const row=await db.prepare('SELECT * FROM checkout_orders WHERE ref = ?').bind(id).first();
   return row && {ref:row.ref,sessionId:row.session_id,paymentIntent:row.payment_intent,cart:JSON.parse(row.cart_json),address:row.address_json ? JSON.parse(row.address_json):null,quantity:row.quantity,amount:row.amount,currency:row.currency,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at};
 }
-async function checkout(request,env,fetcher) {
+async function checkout(request,env,fetcher,now) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
   if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
-  let cart,q; try { ({cart}=await request.json()); q=quote(cart); } catch { return failure('Unsupported cart'); }
-  if (new URL(request.url).pathname.endsWith('/quote')) return json(q);
+  let cart, q, seasonal, window;
+  try {
+    ({cart}=await request.json());
+    seasonal=cartChristmasDrop(cart);
+    if (seasonal) {
+      window=christmasCheckoutWindow(seasonal, now());
+      if (window.state !== 'active') return failure(window.state === 'checkout_closed'
+        ? 'Christmas Bryan checkout has closed. Replace the seasonal artwork in your cart.'
+        : 'Christmas Bryan artwork is unavailable. Replace it in your cart or select another artwork.', 409);
+      if (env.CHRISTMAS_CHECKOUT_ENABLED !== 'true') return failure('Christmas Bryan is currently available for design previews.', 409);
+    }
+    q=quote(cart,seasonal);
+  } catch { return failure('Unsupported cart'); }
+  if (new URL(request.url).pathname.endsWith('/quote')) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   const id=ref();
   await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')").bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
   const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
-    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':'FWBP Classic Tee — White M','line_items[0][quantity]':String(q.quantity),
+    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':q.name+' — White M','line_items[0][quantity]':String(q.quantity),
     'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd','shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'});
+  if (window) {
+    body.set('expires_at', String(window.expiresAt));
+    body.set('payment_method_types[0]', 'card');
+  }
   try {
     const session=await stripe(env,fetcher,'checkout/sessions',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':id},body});
     if (session.livemode!==false || !/^cs_test_/.test(session.id || '') || session.client_reference_id!==id || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw Error('Invalid session');
+    if (window && (!Number.isInteger(session.expires_at) || session.expires_at > window.expiresAt)) {
+      try { await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST'}); } catch {}
+      throw Error('Seasonal checkout expiry could not be verified');
+    }
     await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(session.id,id).run();
     return json({orderRef:id,checkoutUrl:session.url});
   } catch { return failure('Checkout could not start',502); }
@@ -66,7 +97,7 @@ async function webhook(request,env,fetcher) {
   if (event.livemode!==false || typeof event.id!=='string' || !/^evt_[A-Za-z0-9_]+$/.test(event.id)) return failure('Invalid event');
   if (!sessionTypes.has(event.type) && !holdTypes.has(event.type)) return json({received:true});
   try {
-    let order, status, address=null, payment=null;
+    let order, status, lateCharge, address=null, payment=null;
     if (sessionTypes.has(event.type)) {
       const sid=event.data?.object?.id;
       if (!/^cs_test_[A-Za-z0-9_]+$/.test(sid || '')) throw Error('Invalid session');
@@ -83,7 +114,12 @@ async function webhook(request,env,fetcher) {
         const charge=await stripe(env,fetcher,`charges/${encodeURIComponent(intent.latest_charge)}`);
         if (charge.id!==intent.latest_charge || charge.livemode!==false || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
         address=JSON.stringify(shipping);
-        status=charge.disputed ? 'review_dispute' : charge.amount_refunded>0 ? 'review_refund' : 'paid_pending_draft';
+        const seasonal=cartChristmasDrop(order.cart);
+        const paymentStatus=seasonal ? christmasPaymentStatus(seasonal,charge.created) : 'paid_pending_draft';
+        status=charge.disputed ? 'review_dispute' : charge.amount_refunded>=charge.amount ? 'review_refund'
+          : seasonal && paymentStatus==='review_seasonal_cutoff' ? paymentStatus
+          : charge.amount_refunded>0 ? 'review_refund' : 'paid_pending_draft';
+        if (status==='review_seasonal_cutoff') lateCharge=charge;
       } else if (event.type==='checkout.session.expired' && session.payment_status!=='paid') status='expired';
       else if (event.type==='checkout.session.async_payment_failed' && session.payment_status!=='paid') status='payment_failed';
     } else {
@@ -107,12 +143,21 @@ async function webhook(request,env,fetcher) {
     else if (status?.startsWith('review_')) statements.push(env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET status = ?, payment_intent = COALESCE(?, payment_intent), address_json = COALESCE(?, address_json), updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(status,payment,address,order.ref));
     else if (status) statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','payment_failed','expired')").bind(status,order.ref));
     await env.CHECKOUT_DB.batch(statements);
+    if (lateCharge) {
+      const refund=await stripe(env,fetcher,'refunds',{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'christmas-cutoff-'+order.ref},
+        body:new URLSearchParams({charge:lateCharge.id,amount:String(lateCharge.amount-lateCharge.amount_refunded)})
+      });
+      if (!/^re_[A-Za-z0-9_]+$/.test(refund.id || '') || refund.charge!==lateCharge.id ||
+        !['succeeded','pending'].includes(refund.status)) throw Error('Seasonal refund requires operator review');
+    }
     return json({received:true});
   } catch { return failure('Event could not be reconciled'); }
 }
-export async function handleCheckout(request,env,{fetcher=globalThis.fetch}={}) {
+export async function handleCheckout(request,env,{fetcher=globalThis.fetch,now=Date.now}={}) {
   const path=new URL(request.url).pathname;
-  if (['/api/checkout/quote','/api/checkout/start'].includes(path) && request.method==='POST') return checkout(request,env,fetcher);
+  if (['/api/checkout/quote','/api/checkout/start'].includes(path) && request.method==='POST') return checkout(request,env,fetcher,now);
   if (path==='/api/checkout/stripe-webhook' && request.method==='POST') return webhook(request,env,fetcher);
   const match=path.match(/^\/api\/checkout\/orders\/([a-f0-9]{32})$/);
   if (match && request.method==='GET') {

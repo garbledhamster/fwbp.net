@@ -95,6 +95,8 @@ const printfulFrontFileUrl = defineSecret('PRINTFUL_FRONT_FILE_URL');
 export const merchFulfillment = onRequest({ region: 'us-central1', maxInstances: 3, timeoutSeconds: 30, secrets: [merchSecret, printfulToken, printfulStoreId, printfulFrontFileUrl] }, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if ((req.rawBody?.length ?? 0) > 4096 || (req.method === 'POST' && !req.is('application/json'))) return res.status(400).json({code:'invalid_request',retryable:false});
-  const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value()});
+  let seasonalFrontFiles;
+  try { seasonalFrontFiles = JSON.parse(process.env.PRINTFUL_SEASONAL_FRONT_FILES || '{}'); } catch {}
+  const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value(),seasonalFrontFiles});
   return res.status(result.status).json(result.body);
 });

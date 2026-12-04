@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Illustrated Bryan in a fishing Christmas sweater</title>
+  <path d="M79 175l63-21 38 20 38-20 63 21 40 120-57 25-18-44v67H114v-67l-18 44-57-25z" fill="#245846" stroke="#202e2b" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M103 252l33-18 23 10 21-10 21 10 23-10 33 18M118 317h124" fill="none" stroke="#f3e5be" stroke-width="9" stroke-linecap="round"/>
+  <path d="M149 267c21-22 42-20 59-3l22-10v27l-22-10c-16 17-42 15-59-4z" fill="#edaa52" stroke="#522f29" stroke-width="6" stroke-linejoin="round"/>
+  <circle cx="162" cy="265" r="3" fill="#522f29"/>
+  <path d="M126 78c-21 0-21 40 2 42 10 33 31 50 52 50s43-17 53-50c23-2 24-42 1-42V65H126z" fill="#d99267" stroke="#382822" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M132 118q24 11 48 4 25 7 49-4c-8 29-27 45-49 45s-40-16-48-45z" fill="#795044"/>
+  <path d="M154 93h2m49 0h2m-41 42q14 10 28 0" fill="none" stroke="#2e2522" stroke-width="7" stroke-linecap="round"/>
+  <path d="M121 75c4-39 26-61 58-61 31 0 54 19 58 61z" fill="#ad353d" stroke="#46272a" stroke-width="9"/>
+  <path d="M120 75q62 18 124-2" fill="none" stroke="#f3e5be" stroke-width="10" stroke-linecap="round"/>
+  <path d="M158 184q22 16 44 0" fill="none" stroke="#d1a767" stroke-width="9" stroke-linecap="round"/>
+</svg>
