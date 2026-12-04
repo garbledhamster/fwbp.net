@@ -1,4 +1,5 @@
 import { cartChristmasDrop } from './christmas-art.mjs';
+import { handleReviews } from './reviews.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
 import { handleCustomerArt } from './customer-art-route.mjs';
@@ -173,6 +174,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         if (response.ok) ctx?.waitUntil(processPending(env,fetcher,customDraft));
         return response;
       }
+      if (url.pathname.startsWith('/private/reviews/')) return handleReviews(request,env);
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
@@ -192,7 +194,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         const controls=await store?.getControls();
         handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false'};
       }
-      const response=await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
+      const response=await handleReviews(request,handlerEnv) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
       const privateResponse=new Response(response.body,response);
       for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
