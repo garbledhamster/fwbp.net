@@ -147,7 +147,7 @@ test('editor, canceled checkout, signed payment and one draft use the same durab
   await page.getByRole('button',{name:'Remove selected layer'}).tap();
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:/^Front/}).tap();
-  await page.getByRole('button',{name:'Artwork',exact:true}).tap();
+  await page.getByRole('group',{name:'Editing dock'}).getByRole('button',{name:'Add Artwork',exact:true}).tap();
   await page.locator('#canvas-art-gallery [data-artwork="fwbp-classic"]').tap();
   await page.getByRole('button',{name:'Add artwork',exact:true}).tap();
   await page.getByRole('button',{name:'Add to preview cart'}).tap();
