@@ -17,7 +17,7 @@ function quote(cart) {
 }
 function ref() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join(''); }
 function config(env) {
-  if (!env.CHECKOUT_DB || !/^sk_test_/.test(env.STRIPE_SECRET_KEY || '') || !env.STRIPE_WEBHOOK_SECRET) return false;
+  if (!env.CHECKOUT_DB || !/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(env.STRIPE_SECRET_KEY || '') || !env.STRIPE_WEBHOOK_SECRET) return false;
   try { const u=new URL(env.CHECKOUT_ORIGIN); return u.protocol==='https:' && u.origin===env.CHECKOUT_ORIGIN; } catch { return false; }
 }
 async function stripe(env,fetcher,path,options={}) {

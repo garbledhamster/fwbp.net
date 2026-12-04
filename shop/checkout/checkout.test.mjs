@@ -33,7 +33,7 @@ function setup(t) {
   const charge={id:'ch_test_123',livemode:false,payment_intent:'pi_test_123',amount:3295,amount_refunded:0,currency:'usd',paid:true,captured:true,disputed:false};
   const oldFetch=globalThis.fetch;
   globalThis.fetch=async (url,init={})=>{
-    assert.match(init.headers.Authorization,/^Bearer sk_test_/);
+    assert.equal(init.headers.Authorization,`Bearer ${env.STRIPE_SECRET_KEY}`);
     if (String(url).endsWith('/checkout/sessions') && init.method==='POST') {
       created=new URLSearchParams(init.body); session.client_reference_id=created.get('client_reference_id');
       return Response.json({...session,url:'https://checkout.stripe.com/c/pay/test'});
@@ -107,9 +107,23 @@ test('an expired order stays unpaid until a verified late paid session',async t=
 test('wrong-origin starts and live-mode keys fail closed',async t=>{
  const f=setup(t); const req=new Request('https://private.example/api/checkout/start',{method:'POST',headers:{Origin:'https://evil.example'},body:JSON.stringify({cart:f.cart})});
  assert.equal((await module.handleCheckout(req,f.env)).status,403);
- f.env.STRIPE_SECRET_KEY='sk_live_forbidden'; assert.equal((await f.start()).status,503);
+ for (const key of ['sk_live_forbidden','rk_live_forbidden','pk_test_forbidden','rk_test_']) {
+  f.env.STRIPE_SECRET_KEY=key;
+  assert.equal((await f.start()).status,503);
+  assert.equal((await f.event('evt_disabled')).status,503);
+ }
 });
 
+test('a restricted Sandbox key can start checkout and reconcile a signed payment',async t=>{
+ const f=setup(t);
+ f.env.STRIPE_SECRET_KEY='rk_test_fixture';
+ const response=await f.start();
+ assert.equal(response.status,200);
+ const {orderRef}=await response.json();
+ f.session.payment_status='paid';
+ assert.equal((await f.event('evt_restricted_key')).status,200);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'paid_pending_draft');
+});
 
 test('a verified refund holds paid work and later paid events cannot re-enable it',async t=>{
  const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid';
