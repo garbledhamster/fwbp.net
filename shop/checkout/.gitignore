@@ -1,0 +1,4 @@
+.stage-assets/
+.wrangler/
+.dev.vars
+.dev.vars.*

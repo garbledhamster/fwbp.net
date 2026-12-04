@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+
+const stage = await import('./stage.mjs').catch(error => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND') return {};
+  throw error;
+});
+
+function database(t) {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(readFileSync(new URL('./001-checkout.sql', import.meta.url), 'utf8'));
+  sql.exec(readFileSync(new URL('./002-fulfillment.sql', import.meta.url), 'utf8'));
+  t.after(() => sql.close());
+  const db = {prepare(statement) {
+    return {bind(...values) {
+      const command = sql.prepare(statement);
+      return {
+        first:async () => command.get(...values),
+        all:async () => ({results:command.all(...values)}),
+        run:async () => ({meta:{changes:Number(command.run(...values).changes)}})
+      };
+    }};
+  }};
+  return {sql,db};
+}
+
+const id = 'abcdef0123456789abcdef0123456789';
+const password = 'a-private-browser-password-fixture-000';
+const fakeShipping = {name:'Test Buyer',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}};
+const auth = {Authorization:'Basic '+btoa('merch:'+password)};
+
+test('private stage protects both the bundled editor and buyer lookup before serving any assets', async () => {
+  assert.equal(typeof stage.createStage, 'function', 'private stage entry point exists');
+  const app = stage.createStage();
+  const env = { STAGE_ACCESS_PASSWORD:password, ASSETS:{fetch:()=>new Response('editor')} };
+  let response = await app.fetch(new Request('https://merch.test/customizer.html'), env);
+  assert.equal(response.status,401);
+  response = await app.fetch(new Request('https://merch.test/api/checkout/orders/'+id),env);
+  assert.equal(response.status,401);
+  response = await app.fetch(new Request('https://merch.test/customizer.html',{headers:auth}),env);
+  assert.equal(await response.text(),'editor');
+});
+
+test('only one paid draft can be in flight and a refund does not lose its provider reference', async t => {
+  const {db,sql} = database(t);
+  sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture','[]',?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify(fakeShipping));
+  const env = {CHECKOUT_DB:db, FULFILLMENT_URL:'https://example.test/draft', MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+  const ops = stage.operationsStore(db);
+  await ops.setDraftsPaused(false);
+  let calls=0, finish;
+  const remote = async (_url,{body})=>{
+    calls++;
+    const request=JSON.parse(body);
+    assert.deepEqual(request,{id,offerId:'classic-white-m',quantity:1,recipient:{name:'Test Buyer',address1:'123 Test',city:'Austin',state_code:'TX',zip:'78701',country_code:'US'}});
+    return new Promise(resolve => { finish=()=>resolve(Response.json({id:110,status:'draft',externalId:id})); });
+  };
+  const running=stage.dispatchDraft(env,id,remote);
+  while (!finish) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(await stage.dispatchDraft(env,id,remote),null);
+  await ops.holdOrder(id,'refund');
+  finish();
+  await running;
+  const order=await ops.getOrder(id);
+  assert.equal(order.status,'review_refund');
+  assert.equal(order.draftId,'110');
+  assert.equal(await stage.dispatchDraft(env,id,remote,{manual:true}),null);
+  assert.equal(calls,1);
+});
+
+test('operator checkout switch does not turn on drafts or make existing order unreadable', async t => {
+  const {db,sql}=database(t);
+  sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES (?,'[]',1,3295,'usd','awaiting_payment')").run(id);
+  const ops=stage.operationsStore(db);
+  assert.deepEqual(await ops.getControls(),{orderIntakeOpen:false,draftsPaused:true});
+  await ops.setOrderIntakeOpen(true);
+  assert.deepEqual(await ops.getControls(),{orderIntakeOpen:true,draftsPaused:true});
+  await ops.setDraftsPaused(false);
+  await ops.setOrderIntakeOpen(false);
+  assert.deepEqual(await ops.getControls(),{orderIntakeOpen:false,draftsPaused:false});
+  assert.equal((await ops.getOrder(id)).status,'awaiting_payment');
+  assert.equal(await stage.dispatchDraft({CHECKOUT_DB:db},id),null);
+});
+
+test('operator lookup keeps the saved order and gets tracking through a read-only provider call',async t=>{
+  const {db,sql}=database(t);
+  sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status,draft_id,fulfillment_status) VALUES (?,'[]',1,3295,'usd','draft','120','draft')").run(id);
+  const env={CHECKOUT_DB:db,OPERATIONS_TOKEN:'a-private-operator-auth-fixture-000',
+    FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+  let reads=0;
+  const app=stage.createStage({fetcher:async (url,init)=>{
+    reads++;
+    assert.equal(init.method,'GET');
+    assert.equal(new URL(url).searchParams.get('ref'),id);
+    return Response.json({id:120,externalId:id,status:'fulfilled',shipments:[{id:4,status:'shipped',tracking:'XYZ12',trackingUrl:'https://carrier.example/XYZ12'}]});
+  }});
+  const response=await app.fetch(new Request('https://merch.test/private/operations/orders/'+id,
+    {headers:{Authorization:'Bearer '+env.OPERATIONS_TOKEN}}),env);
+  const {order}=await response.json();
+  assert.equal(order.draftId,'120');
+  assert.equal(order.status,'draft');
+  assert.equal(order.fulfillmentStatus,'fulfilled');
+  assert.equal(order.shipments[0].tracking,'XYZ12');
+  assert.equal(reads,1);
+});

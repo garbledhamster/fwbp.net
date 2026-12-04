@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
+import { defineSecret } from 'firebase-functions/params';
+import { handleFulfillment } from './merch-fulfillment.mjs';
 import { apply, publicRun, runLifetime, start } from './rules.mjs';
 
 initializeApp();
@@ -83,4 +85,16 @@ export const fishing = onRequest({ region: 'us-central1', maxInstances: 3, timeo
     console.error(error);
     return res.sendStatus(503);
   }
+});
+
+// Private server-to-server endpoint; only the paid-order worker holds this secret.
+const merchSecret = defineSecret('MERCH_FULFILLMENT_SECRET');
+const printfulToken = defineSecret('PRINTFUL_TOKEN');
+const printfulStoreId = defineSecret('PRINTFUL_STORE_ID');
+const printfulFrontFileUrl = defineSecret('PRINTFUL_FRONT_FILE_URL');
+export const merchFulfillment = onRequest({ region: 'us-central1', maxInstances: 3, timeoutSeconds: 30, secrets: [merchSecret, printfulToken, printfulStoreId, printfulFrontFileUrl] }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if ((req.rawBody?.length ?? 0) > 4096 || (req.method === 'POST' && !req.is('application/json'))) return res.status(400).json({code:'invalid_request',retryable:false});
+  const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value()});
+  return res.status(result.status).json(result.body);
 });

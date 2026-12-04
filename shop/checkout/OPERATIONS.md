@@ -1,0 +1,71 @@
+# Private order recovery
+
+The operations API is for a protected rehearsal deployment. It requires an `OPERATIONS_TOKEN` secret of at least 32 bytes. Store the secret in the deployment's secret manager, never in source or public assets. Responses are JSON and must not be cached. The token is a bearer credential: protect its distribution and rotate it if exposed. Keep the operations routes private and use HTTPS.
+
+The examples assume `BASE` is the private deployment origin, `ORDER_REF` is the stable shop reference, and `OPS_TOKEN` is loaded into the operator's shell from a protected source. These examples pass the header to curl through standard input instead of placing the token in a command-line argument. Do not paste the token into an issue, evidence packet, chat or shell history.
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/controls"
+header = "Authorization: Bearer $OPS_TOKEN"
+CURL
+```
+
+To find the shop order, session, payment, fulfillment reason, draft and any saved shipment references:
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/orders/$ORDER_REF"
+header = "Authorization: Bearer $OPS_TOKEN"
+CURL
+```
+
+The output omits recipient and cart details. `nextAction` gives a recovery direction; confirm the state in Stripe and Printful before making a provider-side change. An order already in production or transit needs separate review of its payment and fulfillment status. The API does not cancel, refund or confirm a provider order.
+
+To record a refund or dispute that needs review, choose the actual reason and substitute it below:
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/orders/$ORDER_REF/hold"
+header = "Authorization: Bearer $OPS_TOKEN"
+header = "Content-Type: application/json"
+request = "POST"
+data = "{\"reason\":\"refund\"}"
+CURL
+```
+
+A hold prevents an eligible unconfirmed order from being retried. Follow the next action for an order already in production or transit. Once an exception is corrected, an available retry checks the durable record and reconciles an existing draft before any creation. Do not retry an ambiguous provider response outside that path.
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/orders/$ORDER_REF/retry"
+header = "Authorization: Bearer $OPS_TOKEN"
+request = "POST"
+CURL
+```
+
+Stop new checkout independently of paid-order recovery:
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/controls/checkout"
+header = "Authorization: Bearer $OPS_TOKEN"
+header = "Content-Type: application/json"
+request = "POST"
+data = "{\"open\":false}"
+CURL
+```
+
+Pause new draft creation independently:
+
+```sh
+curl --config - <<CURL
+url = "$BASE/private/operations/controls/drafts"
+header = "Authorization: Bearer $OPS_TOKEN"
+header = "Content-Type: application/json"
+request = "POST"
+data = "{\"paused\":true}"
+CURL
+```
+
+Read controls after a change. `confirmationPaused` is always `true`: this candidate has no Printful confirmation path. Reopening checkout, resuming drafts, real provider use and a paid pilot remain subject to the recorded approvals and environment gates. Keep existing paid orders available for reconciliation when intake is closed. Document the revision, time, operator, redacted references and any outstanding evidence in the launch proof.

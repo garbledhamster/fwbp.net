@@ -1,0 +1,125 @@
+const json = (value, status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
+const failure = (message,status=400) => json({error:message},status);
+const paidTypes = new Set(['checkout.session.completed','checkout.session.async_payment_succeeded']);
+const sessionTypes = new Set([...paidTypes,'checkout.session.expired','checkout.session.async_payment_failed']);
+const offer = Object.freeze({name:'FWBP Classic Tee', style:'Next Level 3600', color:'White',
+  size:'M', artwork:'FWBP Classic · Front', unitCents:2800, shippingCents:495, taxCents:0, currency:'usd'});
+const holdTypes = new Map([['charge.refunded','review_refund'],['charge.dispute.created','review_dispute']]);
+
+function quote(cart) {
+  const line=cart?.[0];
+  if (!Array.isArray(cart) || cart.length!==1 || !line || line.product!=='tee' || line.model!==108 || line.color!=='White' || line.size!=='M' || line.variantId!==4874 || !Number.isInteger(line.quantity) || line.quantity<1 || line.quantity>5 || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
+  const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
+  const validGeometry=g=>g && (g.rotation === undefined || g.rotation === 0) && (g.opacity === undefined || g.opacity === 100) && ['x','y','size'].every((key,i)=>typeof g[key]==='number' && Number.isFinite(g[key]) && Math.abs(g[key]-[83.333,16.667,16][i])<0.01);
+  const clean=p=>p && !p.gridSettings;
+  if (!clean(front) || !clean(back) || front.art!=='fwbp-classic' || front.ink!=='Black' || !validGeometry(front.geometry) || back.art || back.geometry || back.ink || back.layers?.length || (front.layers && (front.layers.length!==1 || front.layers[0].art!=='fwbp-classic' || front.layers[0].ink!=='Black' || !validGeometry(front.layers[0].geometry)))) throw Error('Unsupported cart');
+  return {...offer,quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents};
+}
+function ref() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join(''); }
+function config(env) {
+  if (!env.CHECKOUT_DB || !/^sk_test_/.test(env.STRIPE_SECRET_KEY || '') || !env.STRIPE_WEBHOOK_SECRET) return false;
+  try { const u=new URL(env.CHECKOUT_ORIGIN); return u.protocol==='https:' && u.origin===env.CHECKOUT_ORIGIN; } catch { return false; }
+}
+async function stripe(env,fetcher,path,options={}) {
+  const response=await fetcher(`https://api.stripe.com/v1/${path}`,{...options,headers:{Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`,...options.headers}});
+  if (!response.ok) throw Error('Stripe unavailable');
+  return response.json();
+}
+export async function getOrder(db, id) {
+  const row=await db.prepare('SELECT * FROM checkout_orders WHERE ref = ?').bind(id).first();
+  return row && {ref:row.ref,sessionId:row.session_id,paymentIntent:row.payment_intent,cart:JSON.parse(row.cart_json),address:row.address_json ? JSON.parse(row.address_json):null,quantity:row.quantity,amount:row.amount,currency:row.currency,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at};
+}
+async function checkout(request,env,fetcher) {
+  if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
+  if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
+  let cart,q; try { ({cart}=await request.json()); q=quote(cart); } catch { return failure('Unsupported cart'); }
+  if (new URL(request.url).pathname.endsWith('/quote')) return json(q);
+  const id=ref();
+  await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')").bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
+  const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
+    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':'FWBP Classic Tee — White M','line_items[0][quantity]':String(q.quantity),
+    'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd','shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'});
+  try {
+    const session=await stripe(env,fetcher,'checkout/sessions',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':id},body});
+    if (session.livemode!==false || !/^cs_test_/.test(session.id || '') || session.client_reference_id!==id || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw Error('Invalid session');
+    await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(session.id,id).run();
+    return json({orderRef:id,checkoutUrl:session.url});
+  } catch { return failure('Checkout could not start',502); }
+}
+async function signature(raw, header, secret) {
+  const fields=String(header || '').split(',').map(x=>x.trim());
+  const t=Number(fields.find(x=>x.startsWith('t='))?.slice(2));
+  if (!Number.isInteger(t) || Math.abs(Date.now()/1000-t)>300) return false;
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+  const data=new TextEncoder().encode(`${t}.${raw}`);
+  for (const field of fields) if (/^v1=[0-9a-f]{64}$/i.test(field)) {
+    const bytes=new Uint8Array(field.slice(3).match(/../g).map(x=>parseInt(x,16)));
+    if (await crypto.subtle.verify('HMAC',key,bytes,data)) return true;
+  }
+  return false;
+}
+async function webhook(request,env,fetcher) {
+  if (!config(env)) return failure('Checkout unavailable',503);
+  const raw=await request.text();
+  if (!(await signature(raw,request.headers.get('Stripe-Signature'),env.STRIPE_WEBHOOK_SECRET))) return failure('Invalid event');
+  let event; try { event=JSON.parse(raw); } catch { return failure('Invalid event'); }
+  if (event.livemode!==false || typeof event.id!=='string' || !/^evt_[A-Za-z0-9_]+$/.test(event.id)) return failure('Invalid event');
+  if (!sessionTypes.has(event.type) && !holdTypes.has(event.type)) return json({received:true});
+  try {
+    let order, status, address=null, payment=null;
+    if (sessionTypes.has(event.type)) {
+      const sid=event.data?.object?.id;
+      if (!/^cs_test_[A-Za-z0-9_]+$/.test(sid || '')) throw Error('Invalid session');
+      const session=await stripe(env,fetcher,`checkout/sessions/${encodeURIComponent(sid)}`);
+      if (session.id!==sid || session.livemode!==false || session.mode!=='payment' || !/^[a-f0-9]{32}$/.test(session.client_reference_id || '')) throw Error('Invalid session');
+      order=await getOrder(env.CHECKOUT_DB,session.client_reference_id);
+      if (!order || order.sessionId!==sid || session.amount_total!==order.amount || session.currency!==order.currency) throw Error('Mismatched order');
+      if (paidTypes.has(event.type) && session.payment_status==='paid') {
+        const shipping=session.collected_information?.shipping_details || session.shipping_details;
+        if (!shipping?.name || !shipping.address?.line1 || !shipping.address?.city || !shipping.address?.state || !shipping.address?.postal_code || shipping.address?.country!=='US' || !/^pi_[A-Za-z0-9_]+$/.test(session.payment_intent || '')) throw Error('Missing shipping or payment');
+        payment=session.payment_intent;
+        const intent=await stripe(env,fetcher,`payment_intents/${encodeURIComponent(payment)}`);
+        if (intent.id!==payment || intent.livemode!==false || intent.status!=='succeeded' || intent.amount!==order.amount || intent.amount_received!==order.amount || intent.currency!==order.currency || !/^ch_[A-Za-z0-9_]+$/.test(intent.latest_charge || '')) throw Error('Invalid payment');
+        const charge=await stripe(env,fetcher,`charges/${encodeURIComponent(intent.latest_charge)}`);
+        if (charge.id!==intent.latest_charge || charge.livemode!==false || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
+        address=JSON.stringify(shipping);
+        status=charge.disputed ? 'review_dispute' : charge.amount_refunded>0 ? 'review_refund' : 'paid_pending_draft';
+      } else if (event.type==='checkout.session.expired' && session.payment_status!=='paid') status='expired';
+      else if (event.type==='checkout.session.async_payment_failed' && session.payment_status!=='paid') status='payment_failed';
+    } else {
+      const object=event.data?.object;
+      const kind=event.type==='charge.refunded'?'charges':'disputes';
+      const prefix=kind==='charges'?'ch_':'du_';
+      if (typeof object?.id!=='string' || !object.id.startsWith(prefix) || !/^[A-Za-z0-9_]+$/.test(object.id)) throw Error('Invalid event object');
+      const verified=await stripe(env,fetcher,`${kind}/${encodeURIComponent(object.id)}`);
+      if (verified.id!==object.id || verified.livemode!==false) throw Error('Invalid event object');
+      let charge=verified;
+      if (kind==='disputes') { if (!/^ch_[A-Za-z0-9_]+$/.test(verified.charge || '')) throw Error('Invalid charge'); charge=await stripe(env,fetcher,`charges/${encodeURIComponent(verified.charge)}`); }
+      if (charge.livemode!==false || !/^pi_[A-Za-z0-9_]+$/.test(charge.payment_intent || '') || (kind==='charges' && !(charge.amount_refunded>0))) throw Error('Invalid charge');
+      const row=await env.CHECKOUT_DB.prepare('SELECT ref FROM checkout_orders WHERE payment_intent = ?').bind(charge.payment_intent).first();
+      if (!row) throw Error('Unknown payment');
+      order=await getOrder(env.CHECKOUT_DB,row.ref);
+      if (charge.amount!==order.amount || charge.currency!==order.currency) throw Error('Mismatched charge');
+      status=holdTypes.get(event.type);
+    }
+    const statements=[env.CHECKOUT_DB.prepare('INSERT OR IGNORE INTO checkout_events (id) VALUES (?)').bind(event.id)];
+    if (status==='paid_pending_draft') statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = 'paid_pending_draft', payment_intent = ?, address_json = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','expired','payment_failed')").bind(payment,address,order.ref));
+    else if (status?.startsWith('review_')) statements.push(env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET status = ?, payment_intent = COALESCE(?, payment_intent), address_json = COALESCE(?, address_json), updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(status,payment,address,order.ref));
+    else if (status) statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','payment_failed','expired')").bind(status,order.ref));
+    await env.CHECKOUT_DB.batch(statements);
+    return json({received:true});
+  } catch { return failure('Event could not be reconciled'); }
+}
+export async function handleCheckout(request,env,{fetcher=globalThis.fetch}={}) {
+  const path=new URL(request.url).pathname;
+  if (['/api/checkout/quote','/api/checkout/start'].includes(path) && request.method==='POST') return checkout(request,env,fetcher);
+  if (path==='/api/checkout/stripe-webhook' && request.method==='POST') return webhook(request,env,fetcher);
+  const match=path.match(/^\/api\/checkout\/orders\/([a-f0-9]{32})$/);
+  if (match && request.method==='GET') {
+    if (!env.CHECKOUT_DB) return failure('Checkout unavailable',503);
+    const order=await getOrder(env.CHECKOUT_DB,match[1]);
+    if (!order) return failure('Order not found',404);
+    return json({orderRef:order.ref,status:order.status,quantity:order.quantity,totalCents:order.amount,currency:order.currency});
+  }
+  return undefined;
+}

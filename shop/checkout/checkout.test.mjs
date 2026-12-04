@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const module = await import('./worker.mjs').catch(error => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND') return {};
+  throw error;
+});
+
+test('checkout remains closed when the private environment is not enabled', async () => {
+  assert.equal(typeof module.handleCheckout, 'function', 'checkout route handler exists');
+  const response = await module.handleCheckout(new Request('https://private.example/api/checkout/start', {method:'POST'}), {});
+  assert.equal(response.status, 503);
+});
+
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
+
+function setup(t) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(new URL('./001-checkout.sql', import.meta.url), 'utf8'));
+  t.after(() => sqlite.close());
+  let queue = Promise.resolve();
+  const db = { prepare(sql) { return { bind(...args) { return {
+    async run() { const result=sqlite.prepare(sql).run(...args); return {meta:{changes:Number(result.changes)}}; },
+    async first() { return sqlite.prepare(sql).get(...args) ?? null; },
+    async all() { return {results:sqlite.prepare(sql).all(...args)}; },
+  }; } }; }, batch(stmts) { const next=queue.then(async()=>{ sqlite.exec('BEGIN'); try { const out=[]; for (const s of stmts) out.push(await s.run()); sqlite.exec('COMMIT'); return out; } catch (e) { sqlite.exec('ROLLBACK'); throw e; } }); queue=next.catch(()=>{}); return next; } };
+  const env={CHECKOUT_ENABLED:'true',CHECKOUT_ORIGIN:'https://private.example',CHECKOUT_DB:db,STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test'};
+  const session={id:'cs_test_123',livemode:false,mode:'payment',payment_status:'unpaid',currency:'usd',amount_total:3295,client_reference_id:null,payment_intent:'pi_test_123',collected_information:{shipping_details:{name:'Test',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}};
+  let created;
+  const paymentIntent={id:'pi_test_123',livemode:false,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_test_123'};
+  const charge={id:'ch_test_123',livemode:false,payment_intent:'pi_test_123',amount:3295,amount_refunded:0,currency:'usd',paid:true,captured:true,disputed:false};
+  const oldFetch=globalThis.fetch;
+  globalThis.fetch=async (url,init={})=>{
+    assert.match(init.headers.Authorization,/^Bearer sk_test_/);
+    if (String(url).endsWith('/checkout/sessions') && init.method==='POST') {
+      created=new URLSearchParams(init.body); session.client_reference_id=created.get('client_reference_id');
+      return Response.json({...session,url:'https://checkout.stripe.com/c/pay/test'});
+    }
+    if (String(url).endsWith('/checkout/sessions/cs_test_123')) return Response.json(session);
+    if (String(url).endsWith('/payment_intents/pi_test_123')) return Response.json(paymentIntent);
+    if (String(url).endsWith('/charges/ch_test_123')) return Response.json(charge);
+    if (String(url).endsWith('/disputes/du_test_123')) return Response.json({id:'du_test_123',livemode:false,charge:'ch_test_123'});
+    return new Response('',{status:404});
+  };
+  t.after(()=>{globalThis.fetch=oldFetch});
+  const cart=[{product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,prints:[{label:'Front',art:'fwbp-classic',geometry:{x:83.333,y:16.667,size:16},ink:'Black'},{label:'Back',art:'',geometry:null,ink:null}]}];
+  const start=async (value=cart)=>module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example'},body:JSON.stringify({cart:value})}),env);
+  const event=async (id,type='checkout.session.completed',extra={})=>{
+    const body=JSON.stringify({id,type,livemode:false,data:{object:{id:session.id}},...extra});
+    const ts=Math.floor(Date.now()/1000);
+    const sig=createHmac('sha256',env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+    return module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),env);
+  };
+  return {env,session,paymentIntent,charge,cart,start,event,created:()=>created,sqlite};
+}
+
+test('fixed cart starts a server-priced test checkout and public lookup excludes private data',async t=>{
+ const f=setup(t); const res=await f.start(); assert.equal(res.status,200); const {orderRef,checkoutUrl}=await res.json();
+ assert.match(orderRef,/^[A-Za-z0-9_-]{20,32}$/); assert.match(checkoutUrl,/^https:\/\/checkout\.stripe\.com\//);
+ assert.equal(f.created().get('line_items[0][price_data][unit_amount]'),'2800');
+ assert.equal(f.created().get('shipping_options[0][shipping_rate_data][fixed_amount][amount]'),'495');
+ const read=await module.handleCheckout(new Request(`https://private.example/api/checkout/orders/${orderRef}`),f.env);
+ const body=await read.json(); assert.equal(body.status,'awaiting_payment'); assert.equal(body.totalCents,3295); assert.ok(!('address' in body)); assert.ok(!('sessionId' in body));
+});
+
+test('changed artwork geometry and backgrounds cannot buy the fixed offer',async t=>{
+ const f=setup(t); const bad=structuredClone(f.cart); bad[0].prints[0].geometry.x=20;
+ assert.equal((await f.start(bad)).status,400);
+ const fill=structuredClone(f.cart); fill[0].prints[0].gridSettings={backgrounds:[{color:'red'}]};
+ assert.equal((await f.start(fill)).status,400);
+});
+
+test('signed paid event reconciles against Stripe once and survives duplicate events',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json();
+ f.session.payment_status='paid';
+ assert.equal((await f.event('evt_first')).status,200);
+ assert.equal((await f.event('evt_first')).status,200);
+ assert.equal((await f.event('evt_second','checkout.session.async_payment_succeeded')).status,200);
+ const order=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+ assert.equal(order.status,'paid_pending_draft'); assert.equal(order.address.name,'Test');
+ assert.equal(f.sqlite.prepare('SELECT count(*) n FROM checkout_orders').get().n,1);
+});
+
+test('mismatched and unsigned payment events do not make an order eligible',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; f.session.amount_total=1;
+ assert.equal((await f.event('evt_mismatch')).status,400);
+ const bad=await module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',body:'{}'}),f.env); assert.equal(bad.status,400);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'awaiting_payment');
+});
+
+test('clipped artwork is excluded even when the artwork and geometry match',async t=>{
+ const f=setup(t); const clipped=structuredClone(f.cart); clipped[0].prints[0].gridSettings={grid:'3x3',gap:0,clipping:[{row:0,clip:true}],backgrounds:[]};
+ assert.equal((await f.start(clipped)).status,400);
+});
+
+test('an expired order stays unpaid until a verified late paid session',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json();
+ assert.equal((await f.event('evt_expire','checkout.session.expired')).status,200);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'expired');
+ f.session.payment_status='paid';
+ assert.equal((await f.event('evt_late','checkout.session.async_payment_succeeded')).status,200);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'paid_pending_draft');
+});
+
+test('wrong-origin starts and live-mode keys fail closed',async t=>{
+ const f=setup(t); const req=new Request('https://private.example/api/checkout/start',{method:'POST',headers:{Origin:'https://evil.example'},body:JSON.stringify({cart:f.cart})});
+ assert.equal((await module.handleCheckout(req,f.env)).status,403);
+ f.env.STRIPE_SECRET_KEY='sk_live_forbidden'; assert.equal((await f.start()).status,503);
+});
+
+
+test('a verified refund holds paid work and later paid events cannot re-enable it',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid';
+ await f.event('evt_paid');
+ f.charge.amount_refunded=3295;
+ const body=JSON.stringify({id:'evt_refund',type:'charge.refunded',livemode:false,data:{object:{id:'ch_test_123'}}});
+ const ts=Math.floor(Date.now()/1000), sig=createHmac('sha256',f.env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+ const response=await module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),f.env);
+ assert.equal(response.status,200); assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_refund');
+ await f.event('evt_paid_again'); assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_refund');
+});
+
+test('a paid session in the wrong checkout mode cannot make an order eligible',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; f.session.mode='subscription';
+ assert.equal((await f.event('evt_wrong_mode')).status,400);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'awaiting_payment');
+});
+
+
+test('concurrent distinct paid events keep one eligible order',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid';
+ const responses=await Promise.all([f.event('evt_parallel_1'),f.event('evt_parallel_2','checkout.session.async_payment_succeeded')]);
+ assert.deepEqual(responses.map(response=>response.status),[200,200]);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'paid_pending_draft');
+ assert.equal(f.sqlite.prepare("SELECT count(*) n FROM checkout_orders WHERE status = 'paid_pending_draft'").get().n,1);
+});
+
+test('stale or live-mode signed events cannot affect a private order',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid';
+ const body=JSON.stringify({id:'evt_stale',type:'checkout.session.completed',livemode:false,data:{object:{id:f.session.id}}});
+ const ts=Math.floor(Date.now()/1000)-301, sig=createHmac('sha256',f.env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+ const stale=await module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),f.env);
+ assert.equal(stale.status,400); assert.equal((await f.event('evt_live','checkout.session.completed',{livemode:true})).status,400);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'awaiting_payment');
+});
+
+test('rotation and transparency are part of the paid design, even when other geometry matches',async t=>{
+  const f=setup(t);
+  for (const adjustment of [{rotation:15},{opacity:80}]) {
+    const changed=structuredClone(f.cart);
+    Object.assign(changed[0].prints[0].geometry,adjustment);
+    assert.equal((await f.start(changed)).status,400);
+  }
+});
+
+
+for (const [reason,fields] of [['refund',{amount_refunded:100}],['dispute',{disputed:true}]]) {
+ test(`a ${reason} already present when payment is reconciled holds the order`,async t=>{
+  const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; Object.assign(f.charge,fields);
+  assert.equal((await f.event('evt_paid_after_'+reason)).status,200);
+  const order=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+  assert.equal(order.status,'review_'+reason); assert.equal(order.paymentIntent,'pi_test_123');
+ });
+}
+
+test('a signed Stripe dispute with its documented du_ identifier holds a paid order',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; await f.event('evt_paid');
+ const body=JSON.stringify({id:'evt_dispute',type:'charge.dispute.created',livemode:false,data:{object:{id:'du_test_123'}}});
+ const ts=Math.floor(Date.now()/1000), sig=createHmac('sha256',f.env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+ const response=await module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),f.env);
+ assert.equal(response.status,200); assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_dispute');
+});
+
+test('refund delivered before payment is retried and the paid event records a hold',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; f.charge.amount_refunded=3295;
+ const body=JSON.stringify({id:'evt_early_refund',type:'charge.refunded',livemode:false,data:{object:{id:'ch_test_123'}}});
+ const ts=Math.floor(Date.now()/1000), sig=createHmac('sha256',f.env.STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+ const deliver=()=>module.handleCheckout(new Request('https://private.example/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':`t=${ts},v1=${sig}`},body}),f.env);
+ assert.equal((await deliver()).status,400);
+ assert.equal((await f.event('evt_paid_after_early_refund')).status,200);
+ assert.equal((await deliver()).status,200);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_refund');
+});
+
+test('missing current payment or charge data fails closed',async t=>{
+ const f=setup(t); const {orderRef}=await (await f.start()).json(); f.session.payment_status='paid'; f.paymentIntent.latest_charge=null;
+ assert.equal((await f.event('evt_no_charge')).status,400);
+ assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'awaiting_payment');
+});

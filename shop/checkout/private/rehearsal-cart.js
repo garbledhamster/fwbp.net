@@ -1,0 +1,75 @@
+(() => {
+  const selectionKey='tackle-counter-sandbox-cart';
+  const pack=(_key,value)=>value instanceof Map ? {merchMap:[...value]} : value;
+  const unpack=(_key,value)=>Array.isArray(value?.merchMap) ? new Map(value.merchMap) : value;
+  const cartList=document.getElementById('cart');
+  const reviewButton=document.getElementById('rehearsal-review');
+  const startButton=document.getElementById('rehearsal-start');
+  const details=document.getElementById('rehearsal-review-details');
+  const notice=document.getElementById('rehearsal-notice');
+  const field=name=>document.getElementById('rehearsal-'+name);
+  const price = cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
+  let approvedCart=null;
+  const cartPayload=()=>JSON.stringify({cart:state.cart.map(({product,model,color,size,variantId,quantity,prints})=>
+    ({product,model,color,size,variantId,quantity,prints}))});
+  function resetReview() {
+    approvedCart=null;
+    details.hidden=true;
+    notice.textContent='';
+    reviewButton.disabled=state.cart.length===0;
+  }
+  async function send(action,body) {
+    const response=await fetch('/api/checkout/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body});
+    if (response.status===400) throw new Error('This cart does not match the fixed rehearsal offer.');
+    if (!response.ok) throw new Error('Test checkout is unavailable. Your selection is still in the cart.');
+    return response.json();
+  }
+  if (new URLSearchParams(location.search).get('checkout')==='return') {
+    const before=state;
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(selectionKey),unpack);
+      if (Array.isArray(saved?.cart) && Number.isSafeInteger(saved.nextCartId)) {
+        state={...state,cart:saved.cart,nextCartId:saved.nextCartId};
+        renderCart();
+        sessionStorage.removeItem(selectionKey);
+      }
+    } catch {
+      state=before;
+      renderCart();
+    }
+  }
+  new MutationObserver(resetReview).observe(cartList,{childList:true});
+  resetReview();
+  reviewButton.addEventListener('click',async()=>{
+    resetReview();
+    reviewButton.disabled=true;
+    try {
+      const pending=cartPayload();
+      const quote=await send('quote',pending);
+      if (pending!==cartPayload()) return;
+      approvedCart=pending;
+      field('item').textContent=quote.name+' · '+quote.style+' · '+quote.color+' '+quote.size+' · '+quote.artwork;
+      field('items').textContent=quote.quantity+' × '+price(quote.unitCents);
+      field('shipping').textContent=price(quote.shippingCents);
+      field('tax').textContent=price(quote.taxCents);
+      field('total').textContent=price(quote.amount);
+      details.hidden=false;
+      startButton.focus();
+    } catch (error) { notice.textContent=error.message; }
+    finally { reviewButton.disabled=!state.cart.length; }
+  });
+  startButton.addEventListener('click',async()=>{
+    if (!approvedCart || approvedCart!==cartPayload()) { resetReview(); return; }
+    startButton.disabled=true;
+    try {
+      sessionStorage.setItem(selectionKey,JSON.stringify({cart:state.cart,nextCartId:state.nextCartId},pack));
+      const result=await send('start',approvedCart);
+      const destination=new URL(result.checkoutUrl);
+      if (destination.origin!=='https://checkout.stripe.com') throw new Error('Test checkout destination could not be verified.');
+      location.assign(destination.href);
+    } catch (error) {
+      notice.textContent=error.message;
+      startButton.disabled=false;
+    }
+  });
+})();

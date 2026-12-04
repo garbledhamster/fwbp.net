@@ -1,0 +1,14 @@
+.rehearsal-cart { margin-top: 1rem; padding: 1rem; border: 1px solid #bcb7ae; border-radius: 10px; }
+.rehearsal-cart h3 { margin: 0; font-size: 1rem; }
+.rehearsal-cart p { margin: .65rem 0; }
+.rehearsal-cart [role="status"]:empty { margin: 0; }
+.rehearsal-cart button { min-height: 44px; }
+.rehearsal-cart dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; }
+.rehearsal-cart dd { margin: 0; text-align: right; }
+.rehearsal-return { margin: 0; background: #f7f3ed; color: #102b29; font: 1rem/1.5 system-ui,sans-serif; }
+.rehearsal-return header { padding: 1rem; background: #003a38; }
+.rehearsal-return header a { color: white; }
+.rehearsal-return main { width: min(100% - 2rem, 35rem); margin: 3rem auto; }
+.rehearsal-return h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); }
+.rehearsal-return main a { display: inline-flex; align-items: center; min-height: 44px; color: #003a38; }
+.rehearsal-return #payment-ref { overflow-wrap: anywhere; }

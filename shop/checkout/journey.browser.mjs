@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {extname,join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import {buildAssets} from './build-assets.mjs';
+import {createStage,operationsStore} from './stage.mjs';
+import {handleFulfillment} from '../../functions/merch-fulfillment.mjs';
+
+const target='https://merch.test';
+const buyerPassword='fixture-private-browser-authentication';
+const secret='fixture-worker-to-firebase-secret-2026';
+const webhookSecret='whsec_not_a_real_stripe_secret';
+const browserAuth={Authorization:'Basic '+btoa('merch:'+buyerPassword)};
+const operatorAuth={Authorization:'Bearer fixture-operator-secret-over-32-characters'};
+const contentTypes={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg'};
+const fulfillmentConfig={secret,token:'fixture-only',storeId:'123',frontFileUrl:'https://files.example/classic.png'};
+
+function stripeFixture(sessions, url, init) {
+  if (url.pathname==='/v1/checkout/sessions' && init.method==='POST') {
+    const form=new URLSearchParams(init.body);
+    const id='cs_test_fixture_'+(sessions.size+1);
+    const row={id,mode:'payment',livemode:false,client_reference_id:form.get('client_reference_id'),payment_status:'unpaid',
+      amount_total:Number(form.get('line_items[0][quantity]'))*2800+495,currency:'usd',success:form.get('success_url'),cancel:form.get('cancel_url'),
+      url:'https://checkout.stripe.com/c/pay/'+id};
+    sessions.set(id,row);
+    return Response.json(row);
+  }
+  if (url.pathname==='/v1/payment_intents/pi_fixture_paid') return Response.json({
+    id:'pi_fixture_paid',livemode:false,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_fixture_paid'
+  });
+  if (url.pathname==='/v1/charges/ch_fixture_paid') return Response.json({
+    id:'ch_fixture_paid',livemode:false,payment_intent:'pi_fixture_paid',amount:3295,currency:'usd',paid:true,captured:true,amount_refunded:0,disputed:false
+  });
+  const session=sessions.get(url.pathname.split('/').at(-1));
+  if (session) return Response.json(session);
+  throw Error('Unexpected Stripe fixture request');
+}
+
+function printFixture(drafts,url,init={}) {
+  const request=new URL(url);
+  if (request.pathname.startsWith('/orders/@')) {
+    const draft=drafts.get(request.pathname.slice('/orders/@'.length));
+    return draft ? Response.json({result:draft}) : new Response(null,{status:404});
+  }
+  assert.equal(request.pathname+request.search,'/orders?confirm=false');
+  assert.equal(init.method,'POST');
+  const order=JSON.parse(init.body);
+  const draft={...order,id:drafts.size+1,status:'draft'};
+  assert.equal(drafts.has(order.external_id),false,'one printed draft per verified order');
+  drafts.set(order.external_id,draft);
+  return Response.json({result:draft});
+}
+
+async function setup(t) {
+  const root=mkdtempSync(join(tmpdir(),'fwbp-checkout-journey-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  await buildAssets(root);
+  const sql=new DatabaseSync(join(root,'private-orders.sqlite'));
+  t.after(()=>sql.close());
+  for (const migration of ['001-checkout.sql','002-fulfillment.sql']) sql.exec(readFileSync(new URL(migration,import.meta.url),'utf8'));
+  const db={
+    prepare(source) { return {bind(...params) {
+      const stmt=sql.prepare(source);
+      const execute=()=>({meta:{changes:Number(stmt.run(...params).changes)}});
+      return {execute,run:async()=>execute(),first:async()=>stmt.get(...params),all:async()=>({results:stmt.all(...params)})};
+    }}; },
+    async batch(statements) {
+      sql.exec('BEGIN');
+      try {const results=statements.map(s=>s.execute()); sql.exec('COMMIT'); return results;}
+      catch (error) {sql.exec('ROLLBACK'); throw error;}
+    }
+  };
+  const sessions=new Map(),drafts=new Map(),pending=[];
+  const fetcher=async (address,init={})=>{
+    const url=new URL(address);
+    if (url.hostname==='api.stripe.com') return stripeFixture(sessions,url,init);
+    if (url.origin==='https://fulfillment.test' && url.pathname==='/draft') {
+      const result=await handleFulfillment({method:init.method,authorization:init.headers.Authorization,
+        query:Object.fromEntries(url.searchParams),body:init.body?JSON.parse(init.body):undefined},
+        fulfillmentConfig,(provider,options)=>printFixture(drafts,provider,options));
+      return Response.json(result.body,{status:result.status});
+    }
+    throw Error('Unexpected outbound target '+url.hostname);
+  };
+  const env={CHECKOUT_DB:db,CHECKOUT_ORIGIN:target,CHECKOUT_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_fixture_only',
+    STRIPE_WEBHOOK_SECRET:webhookSecret,STAGE_ACCESS_PASSWORD:buyerPassword,OPERATIONS_TOKEN:operatorAuth.Authorization.slice(7),
+    FULFILLMENT_URL:'https://fulfillment.test/draft',MERCH_FULFILLMENT_SECRET:secret,
+    ASSETS:{fetch(request) {
+      const path=new URL(request.url).pathname;
+      const allowed=/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]*$/.test(path) && !path.includes('..');
+      if (!allowed || path.endsWith('.sqlite')) return new Response(null,{status:404});
+      const name=path==='/'?'index.html':path;
+      try {return new Response(readFileSync(join(root,name)),{headers:{'Content-Type':contentTypes[extname(name)] ?? 'application/octet-stream'}});}
+      catch {return new Response(null,{status:404});}
+    }}
+  };
+  const store=operationsStore(db);
+  await store.setOrderIntakeOpen(true);
+  await store.setDraftsPaused(false);
+  const stage=createStage({fetcher});
+  const dispatch=(request)=>stage.fetch(request,env,{waitUntil(work){pending.push(work);}});
+  async function signedPayment(session) {
+    const body=JSON.stringify({id:'evt_paid_'+session.id,type:'checkout.session.completed',livemode:false,data:{object:{id:session.id}}});
+    const timestamp=Math.floor(Date.now()/1000);
+    const sig=createHmac('sha256',webhookSecret).update(timestamp+'.'+body).digest('hex');
+    const res=await dispatch(new Request(target+'/api/checkout/stripe-webhook',{method:'POST',headers:{'Stripe-Signature':'t='+timestamp+',v1='+sig},body}));
+    assert.equal(res.status,200);
+    await Promise.all(pending.splice(0));
+  }
+  return {sessions,drafts,dispatch,signedPayment};
+}
+
+test('editor, canceled checkout, signed payment and one draft use the same durable order contract',async t=>{
+  const {dispatch,sessions,drafts,signedPayment}=await setup(t);
+  const engine=process.env.REHEARSAL_BROWSER ?? 'chromium';
+  const viewport=process.env.REHEARSAL_DESKTOP ? {width:1440,height:900} : {width:390,height:844};
+  const playwright=await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+  const browser=await playwright[engine].launch(engine==='chromium' ? {executablePath:process.env.CHROME_PATH} : {});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport,isMobile:viewport.width<700,hasTouch:true});
+  page.setDefaultTimeout(7000);
+  await page.route('**/*',async route=>{
+    const req=route.request();
+    const url=new URL(req.url());
+    if (url.origin===target) {
+      const response=await dispatch(new Request(req.url(),{method:req.method(),headers:{...req.headers(),...browserAuth},body:req.postDataBuffer() ?? undefined}));
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    }
+    if (url.origin==='https://checkout.stripe.com') {
+      const session=sessions.get(url.pathname.split('/').at(-1));
+      assert.ok(session);
+      const body='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'
+        +'<style>a{display:flex;align-items:center;min-height:44px}</style><main><h1>Simulated Stripe Checkout</h1>'
+        +'<p>Test total $32.95</p><a href="'+session.cancel+'">Cancel test checkout</a>'
+        +'<a href="'+session.success+'">Return after test payment</a></main>';
+      return route.fulfill({contentType:'text/html; charset=utf-8',body});
+    }
+    return route.abort();
+  });
+  await page.goto(target+'/');
+  await page.getByRole('link',{name:/FWBP Classic/}).first().click();
+  await page.getByRole('button',{name:'Edit',exact:true}).tap();
+  await page.getByRole('button',{name:'Size',exact:true}).tap();
+  await page.getByRole('button',{name:'Remove selected layer'}).tap();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:/^Front/}).tap();
+  await page.getByRole('button',{name:'Artwork',exact:true}).tap();
+  await page.locator('#canvas-art-gallery [data-artwork="fwbp-classic"]').tap();
+  await page.getByRole('button',{name:'Add artwork',exact:true}).tap();
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+  await page.getByRole('link',{name:/Preview cart 1/}).tap();
+  await page.getByRole('button',{name:'Review test total'}).tap();
+  await page.getByText('$32.95',{exact:true}).waitFor({timeout:6000});
+  const evidence=process.env.REHEARSAL_EVIDENCE_DIR;
+  if (evidence) await page.screenshot({path:join(evidence,'checkout-'+engine+'-'+viewport.width+'.png')});
+  await page.getByRole('button',{name:'Continue to Stripe Sandbox'}).tap();
+  await page.getByRole('heading',{name:'Simulated Stripe Checkout'}).waitFor();
+  await page.getByRole('link',{name:'Cancel test checkout'}).tap();
+  await page.getByText('You left test checkout.',{exact:false}).waitFor();
+  await page.getByRole('link',{name:'Return to preview cart'}).tap();
+  await page.getByRole('dialog',{name:'Preview cart'}).waitFor();
+  await page.getByText('1 item',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review test total'}).tap();
+  await page.getByRole('button',{name:'Continue to Stripe Sandbox'}).tap();
+  await page.getByRole('heading',{name:'Simulated Stripe Checkout'}).waitFor();
+  const session=[...sessions.values()].at(-1);
+  await page.getByRole('link',{name:'Return after test payment'}).tap();
+  await page.getByText('Awaiting a signed Stripe Sandbox payment update.').waitFor();
+  assert.equal(drafts.size,0);
+  Object.assign(session,{payment_status:'paid',payment_intent:'pi_fixture_paid',collected_information:{shipping_details:{name:'Test Buyer',address:{
+    line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}});
+  await signedPayment(session);
+  await signedPayment(session);
+  await page.getByText('Test payment verified. The Printful draft is unconfirmed.').waitFor();
+  if (evidence) await page.screenshot({path:join(evidence,'return-'+engine+'-'+viewport.width+'.png')});
+  assert.equal(drafts.size,1);
+  const reference=session.client_reference_id;
+  const lookup=await dispatch(new Request(target+'/private/operations/orders/'+reference,{headers:operatorAuth}));
+  const {order}=await lookup.json();
+  assert.equal(order.draftId,'1');
+  assert.equal(order.paymentIntent,'pi_fixture_paid');
+  assert.equal(order.status,'draft');
+  assert.ok(!JSON.stringify(order).includes('123 Test'));
+});
