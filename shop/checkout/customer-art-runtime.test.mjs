@@ -111,5 +111,7 @@ test('render attempts have a separate atomic budget from uploads',async t=>{
  const upload=createD1UploadLimiter(db,{perSession:1,perDay:1,now:()=>0});
  const render=createD1UploadLimiter(db,{perSession:2,perDay:2,now:()=>0,table:'customer_art_render_rate'});
  assert.equal(await upload(owner),true);assert.equal(await upload(owner),false);
- assert.deepEqual(await Promise.all([render(owner),render(owner),render(owner)]),[true,true,false]);
+ const attempts=await Promise.all([render(owner),render(owner),render(owner)]);
+ assert.equal(attempts.filter(result=>result===true).length,2);
+ assert.equal(await render(owner),false);
 });
