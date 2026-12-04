@@ -12,6 +12,12 @@ try {
   assert.equal(await page.locator('.merch-grid .design-card').count(),16);
   assert.equal(await page.locator('.merch-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),6,'six artwork cards fit across desktop');
   assert.ok(await page.getByText('Ordering is closed.',{exact:true}).isVisible());
+  assert.equal(await page.getByRole('link', { name: 'Tackle', exact: true }).count(), 0);
+  assert.equal(await page.locator('#tackle').count(), 0);
+  assert.equal(await page.getByRole('button', { name: /preview cart/i }).count(), 0,
+    'the gear-only cart is retired from the merch catalog');
+  await page.goto(pathToFileURL(`${root}/index.html`).href + '#tackle');
+  await page.waitForURL(url => url.hash === '#merch', { timeout: 2500 });
   const cards = await page.locator('.design-card').evaluateAll(els => els.map(el => ({name: el.innerText.trim(), href: el.href})));
   for (const card of cards) {
     await page.goto(pathToFileURL(`${root}/index.html`).href);

@@ -1,5 +1,11 @@
 "use strict";
 
+function showMerchFromOldLink() {
+  if (location.hash === "#tackle") location.replace("#merch");
+}
+showMerchFromOldLink();
+window.addEventListener("hashchange", showMerchFromOldLink);
+
 for (const image of document.querySelectorAll(".merch-grid .design-art img")) {
   const showFallback = () => {
     const fallback = document.createElement("span");

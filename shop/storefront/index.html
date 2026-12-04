@@ -10,8 +10,7 @@
   <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
   <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
   <script defer src="shop-icons.js?v=1"></script>
-  <script defer src="shop.js?v=front-grid-1"></script>
-  <script defer src="storefront.js?v=1"></script>
+  <script defer src="storefront.js?v=merch-only"></script>
 </head>
 <body class="storefront">
   <a class="skip" href="#merch">Skip to catalog</a>
@@ -22,13 +21,9 @@
         <span>Fishing with Bryan</span>
       </a>
       <nav class="departments" aria-label="Shop departments">
-        <a href="#tackle">Tackle</a>
         <a href="#merch">Merch</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <button class="cart-toggle" id="cart-toggle" type="button">
-        <span class="cart-icon" aria-hidden="true"></span> Preview cart <span id="cart-count">0</span>
-      </button>
     </div>
   </header>
   <main>
@@ -113,11 +108,10 @@
         </a>
       </div>
     </section>
-    <div id="shop" class="frame" tabindex="-1"></div>
     <section class="frame section faq" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Frequently asked questions</h2>
       <div class="faq-list">
-        <details><summary>Can I place an order?</summary><p>Ordering is closed for now. You can browse the merch and tackle while we finish setting up checkout.</p></details>
+        <details><summary>Can I place an order?</summary><p>Ordering is closed for now. You can browse designs and try them in the merch customizer.</p></details>
         <details><summary>What can I put a design on?</summary><p>Choose a design to open the customizer. Hats and beanies use logos for flat embroidery.</p></details>
       </div>
     </section>
@@ -132,17 +126,5 @@
       </nav>
     </div>
   </footer>
-  <dialog id="cart" aria-labelledby="cart-title">
-    <header class="drawer-header">
-      <h2 id="cart-title">Preview cart</h2>
-      <button id="close-cart" type="button" class="close" aria-label="Close cart"></button>
-    </header>
-    <div id="cart-items"></div>
-    <div class="drawer-footer">
-      <button class="button" id="review-cart" type="button">Review preview cart</button>
-      <p id="order-preview" role="status"></p>
-    </div>
-  </dialog>
-  <div id="cart-status" class="sr-only" aria-live="polite"></div>
 </body>
 </html>
