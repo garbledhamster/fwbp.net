@@ -746,7 +746,12 @@ $("add").onclick = () => {
     + ". " + count + (count === 1 ? " item" : " items") + " in the cart.";
 };
 const design = new URLSearchParams(location.search).get("design");
-if (Object.hasOwn(artwork, design)) state = change(state,{type:"art",slot:"primary",value:design});
+if (TackleArtworkCatalog.list({product:state.product,technique:"print"}).some(entry => entry.id === design)) {
+  state = change(state,{type:"art",slot:"primary",value:design});
+} else if (design?.startsWith("bryan-christmas-")) {
+  $("season-link-notice").hidden = false;
+  $("season-link-notice").textContent = "Christmas Bryan artwork is unavailable. Open Add Artwork to choose a different design.";
+}
 const previousIdeaDrafts = new Map();
 const ideaKey = () => state.product + ":" + state.model;
 const ideaFields = ["primarySide","primaryInk","secondaryInk","thread"];

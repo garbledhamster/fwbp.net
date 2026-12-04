@@ -1,4 +1,3 @@
-import { cartChristmasDrop } from './christmas-art.mjs';
 import { handleReviews } from './reviews.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
@@ -123,11 +122,11 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
       draft=await customDraft({id,quantity:order.quantity,recipient:recipientDetails(order.address),customPrint:order.cart[0].customPrint});
       ok=true;
     } else {
-      const seasonal=cartChristmasDrop(order.cart);
+      const seasonal=order.cart?.[0]?.seasonalPrint;
       const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
       const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
         headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
-        body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address)})});
+        body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address),...(seasonal ? {seasonalFrontFile:seasonal.frontFile} : {})})});
       draft=await response.json(); ok=response.ok;
     }
     if (ok && draft?.status==='draft' && draft.externalId===id && /^\d+$/.test(String(draft.id))) {

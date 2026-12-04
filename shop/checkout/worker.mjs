@@ -1,5 +1,5 @@
 import { customerArtOwner } from './customer-art-route.mjs';
-import { cartChristmasDrop, christmasCheckoutWindow, christmasPaymentStatus } from './christmas-art.mjs';
+import { cartChristmasDrop, christmasCheckoutWindow, christmasPaymentStatus, christmasProductionFile } from './christmas-art.mjs';
 
 const json = (value, status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const failure = (message,status=400) => json({error:message},status);
@@ -58,7 +58,7 @@ async function customQuote(cart,request,runtime) {
 async function checkout(request,env,fetcher,now,customPrint) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
   if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
-  let cart, q, seasonal, window, prepared;
+  let cart, q, seasonal, window, seasonalFile, prepared;
   try {
     ({cart}=await request.json());
     seasonal=cartChristmasDrop(cart);
@@ -67,12 +67,15 @@ async function checkout(request,env,fetcher,now,customPrint) {
       if (window.state !== 'active') return failure(window.state === 'checkout_closed'
         ? 'Christmas Bryan checkout has closed. Replace the seasonal artwork in your cart.'
         : 'Christmas Bryan artwork is unavailable. Replace it in your cart or select another artwork.', 409);
-      if (env.CHRISTMAS_CHECKOUT_ENABLED !== 'true') return failure('Christmas Bryan is currently available for design previews.', 409);
+      seasonalFile=christmasProductionFile(seasonal.artwork[0].id,env.CHRISTMAS_FRONT_FILES);
+      if (env.CHRISTMAS_CHECKOUT_ENABLED !== 'true' || !seasonalFile) return failure('Christmas Bryan is currently available for design previews.', 409);
     }
     if (seasonal) q=quote(cart,seasonal);
     else {
       try { q=quote(cart); } catch { ({q,prepared}=await customQuote(cart,request,customPrint)); }
     }
+    delete cart[0].seasonalPrint;
+    if (seasonal) cart[0].seasonalPrint={...seasonal,frontFile:seasonalFile};
     delete cart[0].customPrint;
     if (prepared) cart[0].customPrint=prepared;
   } catch { return failure('Unsupported cart'); }
@@ -89,11 +92,14 @@ async function checkout(request,env,fetcher,now,customPrint) {
   try {
     const session=await stripe(env,fetcher,'checkout/sessions',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':id},body});
     if (session.livemode!==false || !/^cs_test_/.test(session.id || '') || session.client_reference_id!==id || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) throw Error('Invalid session');
-    if (window && (!Number.isInteger(session.expires_at) || session.expires_at > window.expiresAt)) {
-      try { await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST'}); } catch {}
-      throw Error('Seasonal checkout expiry could not be verified');
+    const unsafeExpiry=window && (!Number.isInteger(session.expires_at) || session.expires_at > window.expiresAt);
+    await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?')
+      .bind(session.id,unsafeExpiry ? 'review_seasonal_session' : 'awaiting_payment',id).run();
+    if (unsafeExpiry) {
+      try { await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(session.id)+'/expire',{method:'POST'}); }
+      catch { /* The recorded session remains available for webhook and operator reconciliation. */ }
+      return failure('Christmas checkout could not verify its expiry. Your cart is still available.',502);
     }
-    await env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET session_id = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(session.id,id).run();
     return json({orderRef:id,checkoutUrl:session.url});
   } catch { return failure('Checkout could not start',502); }
 }
@@ -134,7 +140,7 @@ async function webhook(request,env,fetcher) {
         const charge=await stripe(env,fetcher,`charges/${encodeURIComponent(intent.latest_charge)}`);
         if (charge.id!==intent.latest_charge || charge.livemode!==false || charge.payment_intent!==payment || charge.amount!==order.amount || charge.currency!==order.currency || charge.paid!==true || charge.captured!==true || !Number.isInteger(charge.amount_refunded) || charge.amount_refunded<0 || typeof charge.disputed!=='boolean') throw Error('Invalid charge');
         address=JSON.stringify(shipping);
-        const seasonal=cartChristmasDrop(order.cart);
+        const seasonal=order.cart?.[0]?.seasonalPrint;
         const paymentStatus=seasonal ? christmasPaymentStatus(seasonal,charge.created) : 'paid_pending_draft';
         status=charge.disputed ? 'review_dispute' : charge.amount_refunded>=charge.amount ? 'review_refund'
           : seasonal && paymentStatus==='review_seasonal_cutoff' ? paymentStatus
@@ -159,15 +165,15 @@ async function webhook(request,env,fetcher) {
       status=holdTypes.get(event.type);
     }
     const statements=[env.CHECKOUT_DB.prepare('INSERT OR IGNORE INTO checkout_events (id) VALUES (?)').bind(event.id)];
-    if (status==='paid_pending_draft') statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = 'paid_pending_draft', payment_intent = ?, address_json = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','expired','payment_failed')").bind(payment,address,order.ref));
+    if (status==='paid_pending_draft') statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = 'paid_pending_draft', payment_intent = ?, address_json = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','expired','payment_failed','review_seasonal_session')").bind(payment,address,order.ref));
     else if (status?.startsWith('review_')) statements.push(env.CHECKOUT_DB.prepare('UPDATE checkout_orders SET status = ?, payment_intent = COALESCE(?, payment_intent), address_json = COALESCE(?, address_json), updated_at = CURRENT_TIMESTAMP WHERE ref = ?').bind(status,payment,address,order.ref));
-    else if (status) statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','payment_failed','expired')").bind(status,order.ref));
+    else if (status) statements.push(env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE ref = ? AND status IN ('awaiting_payment','payment_failed','expired','review_seasonal_session')").bind(status,order.ref));
     await env.CHECKOUT_DB.batch(statements);
     if (lateCharge) {
       const refund=await stripe(env,fetcher,'refunds',{
         method:'POST',
         headers:{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':'christmas-cutoff-'+order.ref},
-        body:new URLSearchParams({charge:lateCharge.id,amount:String(lateCharge.amount-lateCharge.amount_refunded)})
+        body:new URLSearchParams({charge:lateCharge.id})
       });
       if (!/^re_[A-Za-z0-9_]+$/.test(refund.id || '') || refund.charge!==lateCharge.id ||
         !['succeeded','pending'].includes(refund.status)) throw Error('Seasonal refund requires operator review');

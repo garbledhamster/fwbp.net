@@ -468,7 +468,7 @@
     editReplace.addEventListener("click", openReplacement);
     switchToReplace.addEventListener("click", openReplacement);
 
-    for (const category of ["All","Logos","Bryan","Fish","Fishing"]) {
+    for (const category of ["All","Logos","Bryan","Fish","Fishing","Christmas Bryan"]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = category;
@@ -480,7 +480,12 @@
     }
 
     function renderGallery() {
-      const available = new Set(TackleArtworkCatalog.list().map(entry => entry.id));
+      const entries = TackleArtworkCatalog.list({product:productKey,technique:["hat","beanie"].includes(productKey) ? "embroidery" : "print"});
+      const available = new Set(entries.map(entry => entry.id));
+      const seasonStatus = element("canvas-season-status");
+      const christmas = entries.find(entry => entry.category === "Christmas Bryan");
+      seasonStatus.hidden = !christmas;
+      if (christmas) seasonStatus.textContent = "Christmas Bryan artwork is available December 1–25, Central time.";
       const choices = (editor?.choices ?? []).filter(choice => available.has(choice.value));
       const query = artSearch.value.trim().toLowerCase();
       const matching = choices.filter(({category,label}) =>

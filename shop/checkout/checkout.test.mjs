@@ -38,7 +38,7 @@ function setup(t) {
     assert.equal(init.headers.Authorization,`Bearer ${env.STRIPE_SECRET_KEY}`);
     if (String(url).endsWith('/checkout/sessions') && init.method==='POST') {
       created=new URLSearchParams(init.body); session.client_reference_id=created.get('client_reference_id');
-      if (created.has('expires_at')) session.expires_at=Number(created.get('expires_at'));
+      if (created.has('expires_at')) session.expires_at=Number(created.get('expires_at'))+(clock.expiryOffset || 0);
       return Response.json({...session,url:'https://checkout.stripe.com/c/pay/test'});
     }
     if (String(url).endsWith('/checkout/sessions/cs_test_123')) return Response.json(session);
@@ -215,6 +215,8 @@ test('missing current payment or charge data fails closed',async t=>{
 
 function christmasCart(fixture) {
   fixture.env.CHRISTMAS_CHECKOUT_ENABLED='true';
+  const digest='a'.repeat(64);
+  fixture.env.CHRISTMAS_FRONT_FILES=JSON.stringify({'bryan-christmas-hat-2026':{digest,url:'https://assets.example/'+digest+'.png'}});
   const cart=structuredClone(fixture.cart);
   cart[0].prints[0].art='bryan-christmas-hat-2026';
   cart[0].prints[0].ink=null;
@@ -280,4 +282,23 @@ test('custom front is priced identically and the paid order stores its immutable
  assert.equal(paid.status,'paid_pending_draft'); assert.deepEqual(paid.cart[0].customPrint,order.cart[0].customPrint);
  const denied=await module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{Origin:'https://private.example','Content-Type':'application/json'},body:JSON.stringify({cart:custom})}),f.env,{customPrint:runtime});
  assert.equal(denied.status,400);
+});
+
+test('a seasonal session whose expiry cannot be confirmed stays reconcilable',async t=>{
+  const f=setup(t);
+  f.clock.now=christmasEnd-60*60*1000;
+  f.clock.expiryOffset=60;
+  const result=await f.start(christmasCart(f));
+  assert.equal(result.status,502);
+  const orderRef=f.created().get('client_reference_id');
+  const held=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+  assert.equal(held.status,'review_seasonal_session');
+  assert.equal(held.sessionId,f.session.id);
+  f.env.CHRISTMAS_FRONT_FILES='{}';
+  f.charge.created=christmasEnd/1000-1;
+  f.session.payment_status='paid';
+  assert.equal((await f.event('evt_season_uncertain')).status,200);
+  const accepted=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+  assert.equal(accepted.status,'paid_pending_draft');
+  assert.equal(accepted.cart[0].seasonalPrint.frontFile.digest,'a'.repeat(64));
 });

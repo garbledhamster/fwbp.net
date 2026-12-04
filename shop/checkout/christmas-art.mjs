@@ -45,3 +45,14 @@ export function christmasPaymentStatus(drop, paidSeconds) {
   const paidAt = paidSeconds * 1000;
   return paidAt >= drop.start && paidAt < drop.end ? 'paid_pending_draft' : 'review_seasonal_cutoff';
 }
+
+export function christmasProductionFile(offerId, files) {
+  try {
+    const entry=JSON.parse(files || '{}')[offerId];
+    if (!entry || !/^[a-f0-9]{64}$/.test(entry.digest)) return null;
+    const url=new URL(entry.url);
+    if (url.protocol!=='https:' || url.username || url.password || url.hash ||
+      !url.pathname.endsWith('/'+entry.digest+'.png')) return null;
+    return {url:url.href,digest:entry.digest};
+  } catch { return null; }
+}

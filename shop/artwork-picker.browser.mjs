@@ -37,3 +37,29 @@ test('private artwork can only enter the tee front and stays out of the shop gal
   assert.equal(await page.locator('[data-artwork="upload:fixture"]').count(),0);
   assert.equal(await page.locator('figure:not([hidden]) .print[data-art="upload:fixture"]').count(),1);
 });
+
+for (const [utc, visible] of [
+  ['2026-12-01T05:59:59Z',false],
+  ['2026-12-01T06:00:00Z',true],
+  ['2026-12-26T05:59:59Z',true],
+  ['2026-12-26T06:00:00Z',false]
+]) test('Christmas artwork at '+utc,async t=>{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  t.after(()=>page.close());
+  await page.clock.setFixedTime(new Date(utc));
+  const direct=new URL(target);
+  direct.searchParams.set('design','bryan-christmas-hat-2026');
+  await page.goto(direct.href,{waitUntil:'domcontentloaded'});
+  const picker=page.getByRole('button',{name:'Add Artwork',exact:true}).first();
+  await picker.click();
+  const christmas=page.getByRole('button',{name:'Christmas Bryan',exact:true});
+  assert.equal(await christmas.isVisible(),visible);
+  assert.equal(await page.locator('#canvas-season-status').isVisible(),visible);
+  if (visible) {
+    await christmas.click();
+    assert.equal(await page.locator('[data-artwork^="bryan-christmas-"]').count(),2);
+  } else {
+    assert.equal(await page.locator('[data-artwork^="bryan-christmas-"]').count(),0);
+    assert.match(await page.locator('#season-link-notice').textContent(),/artwork is unavailable/);
+  }
+});

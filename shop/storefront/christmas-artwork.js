@@ -12,7 +12,7 @@
     printAsset: "assets/" + file,
     category: "Christmas Bryan",
     availability,
-    techniques: Object.freeze(["dtg"]),
+    techniques: Object.freeze(["print"]),
     products: Object.freeze(["tee"])
   }));
   global.TackleChristmasArtwork = Object.freeze(christmasArtwork);

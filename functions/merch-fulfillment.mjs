@@ -12,10 +12,14 @@ const christmasOfferIds = new Set(['bryan-christmas-hat-2026','bryan-christmas-s
 
 function validate(order, config) {
   let url;
-  const file = christmasOfferIds.has(order?.offerId) ? config.seasonalFrontFiles?.[order.offerId] : config.frontFileUrl;
+  const seasonal = christmasOfferIds.has(order?.offerId);
+  const file = seasonal ? order.seasonalFrontFile?.url : config.frontFileUrl;
   try { url = new URL(file); } catch { fail('configuration_error', false, 503); }
   if (!validString(config.token) || !/^\d+$/.test(config.storeId ?? '') || !validString(config.secret) || config.secret.length < 32 || url.protocol !== 'https:' || url.username || url.password || url.hash) fail('configuration_error', false, 503);
-  if (!order || Object.keys(order).sort().join(',') !== 'id,offerId,quantity,recipient' || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) || (order.offerId !== 'classic-white-m' && !christmasOfferIds.has(order.offerId)) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5) fail('invalid_order', false, 400);
+  if (seasonal && (url.origin !== config.seasonalAssetOrigin || !/^[a-f0-9]{64}$/.test(order.seasonalFrontFile?.digest || '') ||
+    !url.pathname.endsWith('/'+order.seasonalFrontFile.digest+'.png'))) fail('configuration_error', false, 503);
+  const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : 'id,offerId,quantity,recipient';
+  if (!order || Object.keys(order).sort().join(',') !== keys || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) || (order.offerId !== 'classic-white-m' && !christmasOfferIds.has(order.offerId)) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5) fail('invalid_order', false, 400);
   const address = order.recipient;
   if (!address || typeof address !== 'object' || Array.isArray(address) || Object.keys(address).some(k => !addressFields.includes(k)) || !requiredAddress.every(k => validString(address[k])) || Object.values(address).some(v => !validString(v)) || address.country_code !== 'US') fail('invalid_recipient', false, 400);
   return file;
