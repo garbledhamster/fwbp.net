@@ -1,3 +1,4 @@
+import { customerArtOwner } from './customer-art-route.mjs';
 import { cartChristmasDrop, christmasCheckoutWindow, christmasPaymentStatus } from './christmas-art.mjs';
 
 const json = (value, status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -40,10 +41,24 @@ export async function getOrder(db, id) {
   const row=await db.prepare('SELECT * FROM checkout_orders WHERE ref = ?').bind(id).first();
   return row && {ref:row.ref,sessionId:row.session_id,paymentIntent:row.payment_intent,cart:JSON.parse(row.cart_json),address:row.address_json ? JSON.parse(row.address_json):null,quantity:row.quantity,amount:row.amount,currency:row.currency,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at};
 }
-async function checkout(request,env,fetcher,now) {
+async function customQuote(cart,request,runtime) {
+  if (!runtime || typeof runtime.prepare!=='function' || !customerArtOwner(request)) throw Error('Custom uploads unavailable');
+  const line=cart?.[0];
+  if (!Array.isArray(cart) || cart.length!==1 || !line || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
+  const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
+  if (!front || !back || front.gridSettings || back.gridSettings || back.art || back.geometry || back.ink || back.layers?.length || front.placement || back.placement) throw Error('Unsupported cart');
+  const layers=front.layers || (front.art ? [{art:front.art,geometry:front.geometry}] : []);
+  if (layers.length!==1) throw Error('Unsupported cart');
+  const geometry=layers[0]?.geometry;
+  if (!geometry) throw Error('Unsupported cart');
+  const prepared=await runtime.prepare({owner:customerArtOwner(request),line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:[{art:layers[0].art,geometry:{x:geometry.x,y:geometry.y,size:geometry.size,rotation:geometry.rotation??0,opacity:geometry.opacity??100}}]}});
+  if (!prepared || !/^[a-f0-9]{64}$/.test(prepared.layoutDigest||'') || !/^[a-f0-9]{64}$/.test(prepared.renderDigest||'') || prepared.snapshot?.variantId!==4874 || prepared.snapshot?.placement!=='front' || prepared.snapshot?.quantity!==line.quantity) throw Error('Invalid custom print');
+  return {prepared,q:{...offer,artwork:'Custom artwork · Front',quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents}};
+}
+async function checkout(request,env,fetcher,now,customPrint) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
   if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
-  let cart, q, seasonal, window;
+  let cart, q, seasonal, window, prepared;
   try {
     ({cart}=await request.json());
     seasonal=cartChristmasDrop(cart);
@@ -54,13 +69,18 @@ async function checkout(request,env,fetcher,now) {
         : 'Christmas Bryan artwork is unavailable. Replace it in your cart or select another artwork.', 409);
       if (env.CHRISTMAS_CHECKOUT_ENABLED !== 'true') return failure('Christmas Bryan is currently available for design previews.', 409);
     }
-    q=quote(cart,seasonal);
+    if (seasonal) q=quote(cart,seasonal);
+    else {
+      try { q=quote(cart); } catch { ({q,prepared}=await customQuote(cart,request,customPrint)); }
+    }
+    delete cart[0].customPrint;
+    if (prepared) cart[0].customPrint=prepared;
   } catch { return failure('Unsupported cart'); }
   if (new URL(request.url).pathname.endsWith('/quote')) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   const id=ref();
   await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')").bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
   const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
-    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':q.name+' — White M','line_items[0][quantity]':String(q.quantity),
+    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity),
     'shipping_address_collection[allowed_countries][0]':'US','shipping_options[0][shipping_rate_data][type]':'fixed_amount','shipping_options[0][shipping_rate_data][fixed_amount][amount]':String(q.shippingCents),'shipping_options[0][shipping_rate_data][fixed_amount][currency]':'usd','shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'});
   if (window) {
     body.set('expires_at', String(window.expiresAt));
@@ -155,9 +175,9 @@ async function webhook(request,env,fetcher) {
     return json({received:true});
   } catch { return failure('Event could not be reconciled'); }
 }
-export async function handleCheckout(request,env,{fetcher=globalThis.fetch,now=Date.now}={}) {
+export async function handleCheckout(request,env,{fetcher=globalThis.fetch,now=Date.now,customPrint}={}) {
   const path=new URL(request.url).pathname;
-  if (['/api/checkout/quote','/api/checkout/start'].includes(path) && request.method==='POST') return checkout(request,env,fetcher,now);
+  if (['/api/checkout/quote','/api/checkout/start'].includes(path) && request.method==='POST') return checkout(request,env,fetcher,now,customPrint);
   if (path==='/api/checkout/stripe-webhook' && request.method==='POST') return webhook(request,env,fetcher);
   const match=path.match(/^\/api\/checkout\/orders\/([a-f0-9]{32})$/);
   if (match && request.method==='GET') {

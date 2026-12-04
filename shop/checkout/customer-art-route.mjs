@@ -1,7 +1,7 @@
 const limit=20*1024*1024;
 const response=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-function owner(request) {
+export function customerArtOwner(request) {
   const matches=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('__Host-customer_art='));
   if (matches.length!==1) return null;
   const value=matches[0].slice('__Host-customer_art='.length);
@@ -22,10 +22,10 @@ export async function handleCustomerArt(request,{origin,runtime}={}) {
   if (!runtime?.service || typeof runtime.consume!=='function') return response({error:'Uploads unavailable'},503);
   if (request.method==='POST' && request.headers.get('origin')!==origin) return response({error:'Invalid origin'},403);
   if (path==='/api/customer-art/session' && request.method==='POST') {
-    const token=owner(request)||hex(crypto.getRandomValues(new Uint8Array(32)));
+    const token=customerArtOwner(request)||hex(crypto.getRandomValues(new Uint8Array(32)));
     return new Response('{}',{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Set-Cookie':`__Host-customer_art=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`}});
   }
-  const capability=owner(request);
+  const capability=customerArtOwner(request);
   if (!capability) return response({error:'Session required'},401);
   if (path==='/api/customer-art/uploads' && request.method==='POST') {
     if (request.headers.get('x-print-permission')!=='yes') return response({error:'Confirm permission to print'},400);

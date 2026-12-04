@@ -260,3 +260,24 @@ test('a post-cutoff payment stays held and repeated deliveries use one refund ke
   assert.equal((await module.getOrder(f.env.CHECKOUT_DB,orderRef)).status,'review_seasonal_cutoff');
   assert.equal(f.refundKeys.size,1);
 });
+
+test('custom front is priced identically and the paid order stores its immutable print handoff',async t=>{
+ const f=setup(t); const token='a'.repeat(64), id='b'.repeat(32);
+ const custom=structuredClone(f.cart); custom[0].prints[0]={label:'Front',art:'upload:'+id,geometry:{x:50,y:50,size:50},ink:null};
+ const {prepareCustomerPrint}=await import('./customer-print.mjs');
+ const runtime={prepare:input=>prepareCustomerPrint({...input,art:{read:async({owner,id:requested})=>owner===token && requested===id?{bytes:new Uint8Array([1]),width:2400,height:3200,contentType:'image/png'}:null},template:{version:'fixture',widthInches:12,heightInches:16,minDpi:150},composite:async()=>new Uint8Array([4]),renders:{put:async()=>{}}})};
+ const request=path=>new Request('https://private.example'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example',Cookie:'__Host-customer_art='+token},body:JSON.stringify({cart:custom})});
+ const quote=await module.handleCheckout(request('/api/checkout/quote'),f.env,{customPrint:runtime});
+ assert.equal(quote.status,200); assert.equal((await quote.json()).amount,3295);
+ const start=await module.handleCheckout(request('/api/checkout/start'),f.env,{customPrint:runtime});
+ assert.equal(start.status,200); const {orderRef}=await start.json();
+ const order=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+ assert.match(order.cart[0].customPrint.renderDigest,/^[a-f0-9]{64}$/);
+ assert.equal(order.cart[0].customPrint.snapshot.layers[0].geometry.size,50);
+ assert.equal(f.created().get('line_items[0][price_data][product_data][name]'),'Custom Tee — White M');
+ f.session.payment_status='paid'; assert.equal((await f.event('evt_custom_paid')).status,200);
+ const paid=await module.getOrder(f.env.CHECKOUT_DB,orderRef);
+ assert.equal(paid.status,'paid_pending_draft'); assert.deepEqual(paid.cart[0].customPrint,order.cart[0].customPrint);
+ const denied=await module.handleCheckout(new Request('https://private.example/api/checkout/start',{method:'POST',headers:{Origin:'https://private.example','Content-Type':'application/json'},body:JSON.stringify({cart:custom})}),f.env,{customPrint:runtime});
+ assert.equal(denied.status,400);
+});

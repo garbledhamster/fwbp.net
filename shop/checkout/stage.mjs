@@ -13,7 +13,7 @@ const stageHeaders = {
 };
 const exceptions = new Set([
   'artwork_rejected', 'configuration_error', 'draft_mismatch', 'provider_unavailable',
-  'invalid_order', 'invalid_recipient', 'provider_rejected', 'provider_access_error',
+  'invalid_order', 'invalid_recipient', 'provider_rejected', 'provider_access_error', 'custom_render_unavailable',
   'provider_invalid_response', 'submission_uncertain', 'variant_unavailable'
 ]);
 
@@ -115,6 +115,7 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false}={}) {
     if (!['paid_pending_draft','fulfillment_exception'].includes(order?.status)) return null;
     const controls=await operationsStore(db).getControls();
     if (controls.draftsPaused) return null;
+    if (order.cart?.[0]?.customPrint) { reason='custom_render_unavailable'; return null; }
     const seasonal=cartChristmasDrop(order.cart);
     const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
     const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
@@ -156,7 +157,7 @@ async function processPending(env,fetcher) {
   await Promise.all(results.map(({ref})=>dispatchDraft(env,ref,fetcher)));
 }
 
-export function createStage({fetcher=globalThis.fetch,customerArtRuntime}={}) {
+export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customPrint}={}) {
   return {
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
@@ -184,7 +185,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime}={}) {
         const controls=await store?.getControls();
         handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false'};
       }
-      const response=await handleCheckout(request,handlerEnv,{fetcher}) ?? (url.pathname.startsWith('/api/')
+      const response=await handleCheckout(request,handlerEnv,{fetcher,customPrint}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));
       const privateResponse=new Response(response.body,response);
       for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);

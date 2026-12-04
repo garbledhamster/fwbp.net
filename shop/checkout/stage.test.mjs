@@ -104,3 +104,12 @@ test('operator lookup keeps the saved order and gets tracking through a read-onl
   assert.equal(order.shipments[0].tracking,'XYZ12');
   assert.equal(reads,1);
 });
+
+test('paid custom print is held before the fixed-art adapter can be called',async t=>{
+ const {db,sql}=database(t);
+ sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:{renderDigest:'a'.repeat(64)}}]),JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+ const ops=stage.operationsStore(db); await ops.setDraftsPaused(false);
+ let calls=0; assert.equal(await stage.dispatchDraft(env,id,async()=>{calls++;return Response.json({});}),null);
+ const result=await ops.getOrder(id); assert.equal(calls,0); assert.equal(result.status,'fulfillment_exception'); assert.equal(result.reason,'custom_render_unavailable');
+});
