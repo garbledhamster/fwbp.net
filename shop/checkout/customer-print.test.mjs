@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareCustomerPrint} from './customer-print.mjs';
+
+const owner='a'.repeat(64), id='b'.repeat(32);
+const cart=()=>({product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,placement:'front',layers:[{art:'upload:'+id,geometry:{x:50,y:50,size:50,rotation:0,opacity:100}}]});
+const template={version:'fixture-template',widthInches:12,heightInches:16,minDpi:150};
+function deps() {
+ const saved=new Map();
+ return {saved,art:{read:async({owner:who,id:which})=>who===owner && which===id ? {bytes:new Uint8Array([1,2,3]),width:2400,height:3200,contentType:'image/png'} : null},template,
+  composite:async({layers})=>new Uint8Array([layers[0].bytes[0],10]),
+  renders:{async put(key,bytes){saved.set(key,new Uint8Array(bytes))}}};
+}
+test('snapshot binds owned source, variant, placement, geometry and immutable render digest',async()=>{
+ const d=deps(), input=cart(); const result=await prepareCustomerPrint({owner,line:input,...d});
+ assert.equal(result.snapshot.variantId,4874); assert.equal(result.snapshot.placement,'front');
+ assert.equal(result.snapshot.layers[0].geometry.size,50); assert.match(result.renderDigest,/^[a-f0-9]{64}$/);
+ assert.deepEqual(d.saved.get(result.renderDigest),new Uint8Array([1,10]));
+ input.layers[0].geometry.size=1; assert.equal(result.snapshot.layers[0].geometry.size,50);
+ const changed=cart(); changed.layers[0].geometry.x=40;
+ assert.notEqual((await prepareCustomerPrint({owner,line:changed,...d})).layoutDigest,result.layoutDigest);
+});
+test('rejects unowned uploads, unsupported variants, invalid bounds and insufficient effective resolution',async()=>{
+ const d=deps();
+ await assert.rejects(prepareCustomerPrint({owner:'c'.repeat(64),line:cart(),...d}));
+ for(const change of [l=>l.variantId=1,l=>l.layers[0].geometry.x=0,l=>l.layers[0].geometry.size=0]){const line=cart();change(line);await assert.rejects(prepareCustomerPrint({owner,line,...d}));}
+ const small=deps(); small.art.read=async()=>({bytes:new Uint8Array([1]),width:100,height:100,contentType:'image/png'});
+ await assert.rejects(prepareCustomerPrint({owner,line:cart(),...small}));
+});
+
+test('stored render must still match the paid digest before handoff',async()=>{
+ const {readVerifiedRender}=await import('./customer-print.mjs');
+ const d=deps(); d.renders.get=async key=>d.saved.get(key);
+ const prepared=await prepareCustomerPrint({owner,line:cart(),...d});
+ assert.deepEqual(await readVerifiedRender(d.renders,prepared.renderDigest),new Uint8Array([1,10]));
+ d.saved.set(prepared.renderDigest,new Uint8Array([9]));
+ await assert.rejects(readVerifiedRender(d.renders,prepared.renderDigest));
+});
