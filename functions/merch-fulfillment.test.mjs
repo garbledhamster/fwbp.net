@@ -17,6 +17,28 @@ test('creates only an unconfirmed fixed-offer draft after checking the reference
   assert.deepEqual(JSON.parse(calls[1][1].body), {external_id:order.id, recipient:order.recipient, items:[{variant_id:4874,quantity:2,files:[{type:'front',url:config.frontFileUrl}]}]});
 });
 
+test('uses the configured Printful file ID and verifies the same ID on reconciliation', async () => {
+  const libraryConfig = {...config, frontFile:'5678'};
+  const saved = draft();
+  saved.items[0].files = [{id:5678,type:'default',status:'ok'},{id:9012,type:'preview',status:'ok'}];
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({url,options});
+    return calls.length === 1 ? response(404) : response(200,saved);
+  };
+  const expected = {id:456,status:'draft',externalId:order.id};
+  assert.deepEqual(await fulfill(order,libraryConfig,fetcher),expected);
+  assert.match(calls[1].url,/\/orders\?confirm=false$/);
+  assert.deepEqual(JSON.parse(calls[1].options.body).items[0].files,[{type:'front',id:5678}]);
+  assert.deepEqual(await fulfill(order,libraryConfig,fetcher),expected);
+  assert.equal(calls.length,3);
+  saved.items[0].files[0].id = 9999;
+  await assert.rejects(fulfill(order,libraryConfig,fetcher),{code:'draft_mismatch',retryable:false});
+  saved.items[0].files[0].id = 5678;
+  saved.items[0].files.push({id:4444,type:'back',status:'ok'});
+  await assert.rejects(fulfill(order,libraryConfig,fetcher),{code:'draft_mismatch',retryable:false});
+});
+
 test('reconciles a lost response by reference without another create', async () => {
   let created=0, prior=null;
   const fetcher=async (_url, options={}) => {
