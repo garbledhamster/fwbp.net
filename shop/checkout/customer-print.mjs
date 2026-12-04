@@ -16,7 +16,7 @@ export async function prepareCustomerPrint({owner,line,art,template,composite,re
   if (g.x-w/2<0 || g.x+w/2>100 || g.y-h/2<0 || g.y+h/2>100) throw Error('Artwork exceeds printable area');
   const geometry={x:g.x,y:g.y,size:g.size,rotation:g.rotation,opacity:g.opacity};
   const sourceDigest=await digest(source.bytes);
-  const snapshot={variantId:4874,quantity:line.quantity,technique:'dtg',placement:'front',template:{version:template.version,widthInches:template.widthInches,heightInches:template.heightInches,minDpi:template.minDpi},layers:[{art:layer.art,sourceDigest,width:source.width,height:source.height,geometry}]};
+  const snapshot={variantId:4874,quantity:line.quantity,technique:'dtg',placement:'front',template:{version:template.version,widthInches:template.widthInches,heightInches:template.heightInches,minDpi:template.minDpi,...(template.widthPixels!==undefined?{widthPixels:template.widthPixels}:{}),...(template.heightPixels!==undefined?{heightPixels:template.heightPixels}:{})},layers:[{art:layer.art,sourceDigest,width:source.width,height:source.height,geometry}]};
   const layoutDigest=await digest(encoder.encode(JSON.stringify(snapshot)));
   const output=await composite({template:{...template},layers:[{bytes:new Uint8Array(source.bytes),contentType:source.contentType,width:source.width,height:source.height,geometry:{...geometry}}]});
   if (!(output instanceof Uint8Array) || !output.byteLength) throw Error('Render unavailable');

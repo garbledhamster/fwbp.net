@@ -41,7 +41,7 @@ export async function getOrder(db, id) {
   const row=await db.prepare('SELECT * FROM checkout_orders WHERE ref = ?').bind(id).first();
   return row && {ref:row.ref,sessionId:row.session_id,paymentIntent:row.payment_intent,cart:JSON.parse(row.cart_json),address:row.address_json ? JSON.parse(row.address_json):null,quantity:row.quantity,amount:row.amount,currency:row.currency,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at};
 }
-async function customQuote(cart,request,runtime) {
+async function customQuote(cart,request,runtime,orderRef) {
   if (!runtime || typeof runtime.prepare!=='function' || !customerArtOwner(request)) throw Error('Custom uploads unavailable');
   const line=cart?.[0];
   if (!Array.isArray(cart) || cart.length!==1 || !line || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
@@ -49,6 +49,9 @@ async function customQuote(cart,request,runtime) {
   if (!front || !back || front.gridSettings || back.gridSettings || back.art || back.geometry || back.ink || back.layers?.length || front.placement || back.placement) throw Error('Unsupported cart');
   const layers=front.layers || (front.art ? [{art:front.art,geometry:front.geometry}] : []);
   if (layers.length!==1) throw Error('Unsupported cart');
+  const upload=typeof layers[0]?.art==='string' && layers[0].art.match(/^upload:([a-f0-9]{32})$/);
+  if (!upload) throw Error('Unsupported cart');
+  if (new URL(request.url).pathname.endsWith('/start') && (typeof runtime.reserve!=='function' || !await runtime.reserve(customerArtOwner(request),upload[1],orderRef))) throw Error('Artwork reservation unavailable');
   const geometry=layers[0]?.geometry;
   if (!geometry) throw Error('Unsupported cart');
   const prepared=await runtime.prepare({owner:customerArtOwner(request),line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:[{art:layers[0].art,geometry:{x:geometry.x,y:geometry.y,size:geometry.size,rotation:geometry.rotation??0,opacity:geometry.opacity??100}}]}});
@@ -59,6 +62,8 @@ async function checkout(request,env,fetcher,now,customPrint) {
   if (env.CHECKOUT_ENABLED!=='true' || !config(env)) return failure('Checkout unavailable',503);
   if (request.headers.get('Origin') && request.headers.get('Origin')!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
   let cart, q, seasonal, window, seasonalFile, prepared;
+  const isQuote=new URL(request.url).pathname.endsWith('/quote');
+  const id=ref();
   try {
     ({cart}=await request.json());
     seasonal=cartChristmasDrop(cart);
@@ -74,15 +79,14 @@ async function checkout(request,env,fetcher,now,customPrint) {
     }
     if (seasonal) q=quote(cart,seasonal);
     else {
-      try { q=quote(cart); } catch { ({q,prepared}=await customQuote(cart,request,customPrint)); }
+      try { q=quote(cart); } catch { ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id)); }
     }
     delete cart[0].seasonalPrint;
     if (seasonal) cart[0].seasonalPrint={...seasonal,frontFile:seasonalFile};
     delete cart[0].customPrint;
     if (prepared) cart[0].customPrint=prepared;
   } catch { return failure('Unsupported cart'); }
-  if (new URL(request.url).pathname.endsWith('/quote')) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
-  const id=ref();
+  if (isQuote) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')").bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
   const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
     'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity),

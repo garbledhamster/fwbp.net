@@ -98,3 +98,16 @@ export const merchFulfillment = onRequest({ region: 'us-central1', maxInstances:
   const result = await handleFulfillment({method:req.method,authorization:req.get('Authorization'),body:req.body,query:req.query}, {secret:merchSecret.value(),token:printfulToken.value(),storeId:printfulStoreId.value(),frontFileUrl:printfulFrontFileUrl.value(),seasonalAssetOrigin:process.env.PRINTFUL_SEASONAL_ASSET_ORIGIN});
   return res.status(result.status).json(result.body);
 });
+
+// Private artwork inspection and rendering. The stage has no URL or secret
+// until separately provisioned; no public buyer can invoke this endpoint.
+const customerArtServiceSecret = defineSecret('CUSTOMER_ART_SERVICE_SECRET');
+export const customerArtwork = onRequest({region:'us-central1',maxInstances:2,concurrency:1,timeoutSeconds:30,memory:'512MiB',secrets:[customerArtServiceSecret]},async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if (req.method!=='POST' || (req.rawBody?.length??0)>28*1024*1024) return res.status(400).json({error:'Invalid request'});
+  const {handleArtworkImage}=await import('./customer-art-image.mjs');
+  const type=req.is('application/octet-stream')?'application/octet-stream':req.is('application/json')?'application/json':'';
+  const result=await handleArtworkImage({authorization:req.get('Authorization'),body:type==='application/octet-stream'?req.rawBody:req.body,contentType:type},customerArtServiceSecret.value());
+  if (result.contentType) return res.status(result.status).type(result.contentType).send(result.body);
+  return res.status(result.status).json(result.body);
+});

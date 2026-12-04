@@ -2,6 +2,7 @@ import { handleReviews } from './reviews.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
 import { handleCustomerArt } from './customer-art-route.mjs';
+import { createConfiguredCustomerArtRuntime } from './customer-art-runtime.mjs';
 
 const draftTimeout = 20_000;
 const stageHeaders = {
@@ -182,7 +183,8 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});
       }
-      const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime:customerArtRuntime});
+      const uploadRuntime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
+      const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime:uploadRuntime});
       if (uploadResponse) {
         const privateResponse=new Response(uploadResponse.body,uploadResponse);
         for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
@@ -201,6 +203,8 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
     },
     scheduled(_event,env,ctx) {
       ctx.waitUntil(processPending(env,fetcher,customDraft));
+      const uploadRuntime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
+      if (uploadRuntime?.retention) ctx.waitUntil(uploadRuntime.retention.cleanup());
     }
   };
 }

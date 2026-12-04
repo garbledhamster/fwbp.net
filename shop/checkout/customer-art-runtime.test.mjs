@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createD1UploadLimiter,createConfiguredCustomerArtRuntime} from './customer-art-runtime.mjs';
+
+function database(t){
+ const sql=new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./003-customer-art.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
+ return {sql,db:{prepare(query){return {bind(...args){return {run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}}),first:async()=>sql.prepare(query).get(...args),all:async()=>({results:sql.prepare(query).all(...args)})}}}}}};
+}
+test('atomic session and total limits reject concurrent overuse and reset next day',async t=>{
+ const {db}=database(t);let now=0; const limiter=createD1UploadLimiter(db,{now:()=>now,perSession:3,perDay:4});
+ const a='a'.repeat(64),b='b'.repeat(64);
+ assert.equal((await Promise.all(Array.from({length:8},()=>limiter(a)))).filter(Boolean).length,3);
+ assert.equal(await limiter(b),true); assert.equal(await limiter(b),false);
+ now=86400000; assert.equal(await limiter(a),true);
+});
+test('configured runtime fails closed unless private bucket, D1 and protected decoder are all configured',async t=>{
+ const {db}=database(t);const bucket={put:async()=>({}),get:async()=>null,delete:async()=>{}};
+ assert.equal(createConfiguredCustomerArtRuntime({}),null);
+ assert.equal(createConfiguredCustomerArtRuntime({CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket}),null);
+ const env={CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_INSPECT_URL:'https://inspect.fixture/',CUSTOMER_ART_SERVICE_SECRET:'a'.repeat(32)};
+ const runtime=createConfiguredCustomerArtRuntime(env,{fetcher:async(_url,options)=>{assert.equal(options.headers.Authorization,'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET);return Response.json({format:'png',width:3000,height:3600})}});
+ assert.ok(runtime); const file=await runtime.service.upload({owner:'a'.repeat(64),bytes:new Uint8Array([137]),contentType:'image/png',permission:true}); assert.equal(file.width,3000);
+});
+
+test('configured bridge sends real raster through protected inspection and composition',async t=>{
+ const {db}=database(t);const objects=new Map();
+ const bucket={async delete(k){objects.delete(k)},async put(k,v,o){objects.set(k,{v:new Uint8Array(v),o});return {etag:'fixture'}},async get(k){const obj=objects.get(k);return obj?{customMetadata:obj.o.customMetadata,arrayBuffer:async()=>obj.v.buffer}:null}};
+ const env={CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_INSPECT_URL:'https://inspect.fixture/',CUSTOMER_ART_SERVICE_SECRET:'a'.repeat(32)};
+ const sharp=createRequire(new URL('../../functions/package.json',import.meta.url))('sharp');
+ const {handleArtworkImage}=await import('../../functions/customer-art-image.mjs');
+ const png=await sharp({create:{width:600,height:600,channels:4,background:{r:20,g:80,b:30,alpha:.5}}}).png().toBuffer();
+ const fetcher=async(_url,options)=>{
+  const type=options.headers['Content-Type'];const body=type==='application/json'?JSON.parse(options.body):Buffer.from(options.body);
+  const result=await handleArtworkImage({authorization:options.headers.Authorization,contentType:type,body},env.CUSTOMER_ART_SERVICE_SECRET);
+  return result.contentType?new Response(result.body,{status:result.status,headers:{'content-type':result.contentType}}):Response.json(result.body,{status:result.status});
+ };
+ const runtime=createConfiguredCustomerArtRuntime(env,{fetcher}); const owner='a'.repeat(64);
+ const upload=await runtime.service.upload({owner,bytes:new Uint8Array(png),contentType:'image/png',permission:true});
+ const {prepareCustomerPrint}=await import('./customer-print.mjs');
+ const prepared=await prepareCustomerPrint({owner,line:{product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,placement:'front',layers:[{art:'upload:'+upload.id,geometry:{x:50,y:50,size:50,rotation:0,opacity:100}}]},art:runtime.service,template:{version:'fixture',widthInches:2,heightInches:2,minDpi:150,widthPixels:300,heightPixels:300},composite:runtime.composite,renders:runtime.renders});
+ assert.match(prepared.renderDigest,/^[a-f0-9]{64}$/);
+ const output=await runtime.renders.get(prepared.renderDigest);assert.equal((await sharp(output).metadata()).format,'png');
+});
+
+test('retention claims expired unreferenced files and never deletes a reserved source',async t=>{
+ const {db,sql}=database(t);let now=100;const deleted=[];
+ const {createD1ArtRetention}=await import('./customer-art-runtime.mjs');
+ const retention=createD1ArtRetention(db,{delete:async key=>deleted.push(key)},{now:()=>now});
+ const one='private-uploads/'+('a'.repeat(64))+'/'+('1'.repeat(32)),two='private-uploads/'+('a'.repeat(64))+'/'+('2'.repeat(32));
+ await retention.register(one,150);await retention.ready(one);
+ await retention.register(two,150);await retention.ready(two);
+ assert.equal(await retention.reserve(one,'order-one'),true);
+ now=151;assert.equal(await retention.reserve(two,'late-order'),false);
+ await retention.cleanup();
+ assert.deepEqual(deleted,[two]);
+ assert.equal(sql.prepare('SELECT count(*) n FROM customer_art_objects').get().n,1);
+ assert.equal(await retention.reserve(two,'order-two'),false);
+});
+
+test('configured private stage uploads and retrieves a real JPEG through its route',async t=>{
+ const {db}=database(t),objects=new Map();
+ const bucket={async delete(k){objects.delete(k)},async put(k,v,o){objects.set(k,{v:new Uint8Array(v),o});return {etag:'fixture'}},async get(k){const x=objects.get(k);return x?{customMetadata:x.o.customMetadata,arrayBuffer:async()=>x.v.buffer}:null}};
+ const password='fixture-browser-password-1234567890';const env={STAGE_ACCESS_PASSWORD:password,CHECKOUT_ORIGIN:'https://stage.test',CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_INSPECT_URL:'https://inspect.fixture/',CUSTOMER_ART_SERVICE_SECRET:'a'.repeat(32)};
+ const sharp=createRequire(new URL('../../functions/package.json',import.meta.url))('sharp');
+ const {handleArtworkImage}=await import('../../functions/customer-art-image.mjs');
+ const app=(await import('./stage.mjs')).createStage({fetcher:async(_url,options)=>{
+  const result=await handleArtworkImage({authorization:options.headers.Authorization,contentType:options.headers['Content-Type'],body:Buffer.from(options.body)},env.CUSTOMER_ART_SERVICE_SECRET);
+  return Response.json(result.body,{status:result.status});
+ }});
+ const auth='Basic '+btoa('merch:'+password),headers={Authorization:auth,Origin:'https://stage.test'};
+ const session=await app.fetch(new Request('https://stage.test/api/customer-art/session',{method:'POST',headers}),env);
+ const cookie=session.headers.get('set-cookie').split(';')[0];
+ const image=await sharp({create:{width:32,height:16,channels:3,background:'#597038'}}).jpeg().toBuffer();
+ const upload=await app.fetch(new Request('https://stage.test/api/customer-art/uploads',{method:'POST',headers:{...headers,Cookie:cookie,'Content-Type':'image/jpeg','X-Print-Permission':'yes'},body:image}),env);
+ assert.equal(upload.status,201);const result=await upload.json();assert.deepEqual([result.width,result.height],[32,16]);
+ const preview=await app.fetch(new Request('https://stage.test/api/customer-art/uploads/'+result.id,{headers:{Authorization:auth,Cookie:cookie}}),env);
+ assert.equal(preview.status,200);assert.deepEqual(Buffer.from(await preview.arrayBuffer()),image);
+});

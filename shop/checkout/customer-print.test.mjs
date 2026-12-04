@@ -36,3 +36,12 @@ test('stored render must still match the paid digest before handoff',async()=>{
  d.saved.set(prepared.renderDigest,new Uint8Array([9]));
  await assert.rejects(readVerifiedRender(d.renders,prepared.renderDigest));
 });
+
+test('render pixel dimensions are included in the immutable template snapshot',async()=>{
+ const d=deps();d.template={...template,widthPixels:3600,heightPixels:4800};
+ const first=await prepareCustomerPrint({owner,line:cart(),...d});
+ d.template={...d.template,widthPixels:2400,heightPixels:3200};
+ const second=await prepareCustomerPrint({owner,line:cart(),...d});
+ assert.notEqual(first.layoutDigest,second.layoutDigest);
+ assert.equal(first.snapshot.template.widthPixels,3600);
+});

@@ -7,7 +7,7 @@ const RETENTION_MS=30*24*60*60*1000;
 const validOwner=owner=>typeof owner==='string' && /^[a-f0-9]{64}$/.test(owner);
 const validId=id=>typeof id==='string' && /^[a-f0-9]{32}$/.test(id);
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-async function keyFor(owner,id) {
+export async function keyFor(owner,id) {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner));
   return `private-uploads/${hex(new Uint8Array(digest))}/${id}`;
 }

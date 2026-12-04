@@ -12,6 +12,7 @@ not_found_handling = "none"
 
 [vars]
 CHECKOUT_ENABLED = "false"
+CUSTOMER_ART_ENABLED = "false"
 
 [[d1_databases]]
 binding = "CHECKOUT_DB"
@@ -21,3 +22,8 @@ migrations_dir = "."
 
 [triggers]
 crons = ["* * * * *"]
+
+# Provision a private bucket separately and add its binding only after review:
+# [[r2_buckets]]
+# binding = "CUSTOMER_ART_BUCKET"
+# bucket_name = "<private-stage-bucket>"
