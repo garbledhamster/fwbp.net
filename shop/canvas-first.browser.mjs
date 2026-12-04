@@ -208,6 +208,13 @@ test('a long Layers list keeps its commands and focused selection visible on a s
     return document.activeElement === el && el.contains(document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2));
   }),true);
   assert.match(await page.locator('#canvas-layer-feedback').innerText(),/moved to layer 7 of 7/);
+  const mark = page.locator('figure:not([hidden]) .print[data-art=walleye-catch]');
+  const x = () => mark.evaluate(el=>el.style.getPropertyValue('--x'));
+  const initial = await x();
+  await dock.getByRole('button',{name:'Move',exact:true}).tap();
+  await page.getByRole('button',{name:'Move Back artwork right'}).tap();
+  assert.ok(parseFloat(await x()) > parseFloat(initial), 'Move still edits the layer selected in the popout');
+  await dock.getByRole('button',{name:'Layers',exact:true}).tap();
   for (const target of [dock.getByRole('button',{name:'Move',exact:true}),page.getByRole('button',{name:'Add to preview cart'})]) {
     assert.equal(await target.evaluate(el=>{
       const box = el.getBoundingClientRect();
