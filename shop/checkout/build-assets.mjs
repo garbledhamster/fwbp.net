@@ -26,11 +26,11 @@ export async function buildAssets(outputPath) {
   const source=await readFile(editor,'utf8');
   const intro='<div class="cart-intro"><span data-shop-icon="info"></span><p>Ordering is closed. Reloading clears your preview cart.</p></div>';
   if (!source.includes(intro) || !source.includes('<ol id="cart" role="list"></ol>')) throw Error('Private cart source changed');
-  await writeFile(editor,source.replace("connect-src 'none'","connect-src 'self'")
+  await writeFile(editor,source.replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
     .replace('</head>','<link rel="stylesheet" href="rehearsal.css">\n</head>')
     .replace(intro,'<div class="cart-intro"><span data-shop-icon="info"></span><p>Private rehearsal. The fixed Classic tee uses a Stripe test card. The rest of the catalog is available to preview.</p></div>')
     .replace('<ol id="cart" role="list"></ol>','<ol id="cart" role="list"></ol>\n'+cart)
-    .replace('</body>','<script src="rehearsal-cart.js"></script>\n</body>'));
+    .replace('</body>','<script src="rehearsal-cart.js"></script>\n<script src="customer-art.js"></script>\n</body>'));
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {

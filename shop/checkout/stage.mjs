@@ -1,6 +1,7 @@
 import { cartChristmasDrop } from './christmas-art.mjs';
 import { handleCheckout, getOrder } from './worker.mjs';
 import { handleOperations } from './operations.mjs';
+import { handleCustomerArt } from './customer-art-route.mjs';
 
 const draftTimeout = 20_000;
 const stageHeaders = {
@@ -155,7 +156,7 @@ async function processPending(env,fetcher) {
   await Promise.all(results.map(({ref})=>dispatchDraft(env,ref,fetcher)));
 }
 
-export function createStage({fetcher=globalThis.fetch}={}) {
+export function createStage({fetcher=globalThis.fetch,customerArtRuntime}={}) {
   return {
     async fetch(request,env,ctx) {
       const url=new URL(request.url);
@@ -171,6 +172,12 @@ export function createStage({fetcher=globalThis.fetch}={}) {
       }
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});
+      }
+      const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime:customerArtRuntime});
+      if (uploadResponse) {
+        const privateResponse=new Response(uploadResponse.body,uploadResponse);
+        for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
+        return privateResponse;
       }
       let handlerEnv=env;
       if (['/api/checkout/quote','/api/checkout/start'].includes(url.pathname)) {
