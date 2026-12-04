@@ -153,6 +153,7 @@ test('each receipt keeps the position and size saved from the guide', async () =
     await openDesign(page, 'bp');
     const guide = page.locator('[data-placement="Back"]');
     const geometry = () => page.evaluate(() => positions(state).find(print => print.label === 'Back').geometry);
+    await page.getByRole('button',{name:'Size',exact:true}).click();
     const shrink = page.getByRole('button', { name: 'Shrink Back artwork', exact: true });
     const moveRight = page.getByRole('button', { name: 'Move Back artwork right', exact: true });
     const moveDown = page.getByRole('button', { name: 'Move Back artwork down', exact: true });

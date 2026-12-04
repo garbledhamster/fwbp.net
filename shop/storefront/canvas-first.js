@@ -102,7 +102,7 @@
     let productKey;
     let activeSide;
     let editor;
-    let activePanel = "size";
+    let activePanel = null;
     let artReturnPanel;
     let candidate = "";
     let artCategory = "All";
@@ -614,9 +614,6 @@
       if (!button || activeSide === button.dataset.side) return;
       activeSide = button.dataset.side;
       attachSide();
-    });
-    figures.addEventListener("pointerdown", event => {
-      if (event.target.closest(".print") && !activePanel) changePanel("size");
     });
     figures.addEventListener("tackle-layer-change", event => {
       if (event.target.dataset.placement === activeSide) updateSelection();

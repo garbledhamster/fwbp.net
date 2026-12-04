@@ -223,3 +223,52 @@ test('a long Layers list keeps its commands and focused selection visible on a s
   }
   assert.equal(await page.evaluate(()=>window.scrollY),0);
 });
+
+test('all editor menus share one center and keep the dock and shirt reachable', async t => {
+  for (const [width,height] of [[1440,900],[390,844],[320,568],[844,390]]) {
+    const page = await open(t,{width,height});
+    const dock = page.getByRole('group',{name:'Editing dock'});
+    const dockBox = await dock.boundingBox();
+    const add = page.getByRole('button',{name:'Add to preview cart'});
+    const addBox = await add.boundingBox();
+    let center;
+    for (const name of ['Artwork','Grid','Layers','Move','Size','Align']) {
+      await dock.getByRole('button',{name,exact:true}).click();
+      const box = await page.locator('#canvas-editor-scroll').boundingBox();
+      const next = [box.x + box.width / 2,box.y + box.height / 2];
+      assert.ok(Math.abs(next[0] - width / 2) <= 1,name + ' is centered horizontally at ' + width);
+      if (center) assert.ok(Math.abs(next[1] - center[1]) <= 1,name + ' shares the same vertical anchor at ' + width);
+      center = next;
+      if (width >= 1000) assert.ok(Math.abs(next[1] - height / 2) <= 40,'desktop menus open near screen center');
+      assert.deepEqual(await dock.boundingBox(),dockBox);
+      assert.deepEqual(await add.boundingBox(),addBox);
+      for (const locator of [page.locator('figure:not([hidden]) .guide-area'),page.locator('#canvas-product')]) {
+        assert.equal(await locator.evaluate(el=>{
+          const box = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2));
+        }),true,name + ' leaves the shirt and product reachable at ' + width);
+      }
+    }
+  }
+});
+
+test('Product, Design ideas and Preview cart dialogs open in the middle of the screen', async t => {
+  for (const [width,height] of [[1440,900],[320,568]]) {
+    const page = await open(t,{width,height});
+    const entries = [
+      [page.locator('#canvas-product'),'Product','Done'],
+      [page.getByRole('button',{name:'Design ideas'}),'Design ideas','Done'],
+      [page.getByRole('link',{name:/^Preview cart/}),'Preview cart','Continue editing']
+    ];
+    for (const [opener,name,closer] of entries) {
+      await opener.click();
+      const dialog = page.getByRole('dialog',{name,exact:true});
+      const box = await dialog.boundingBox();
+      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) <= 1,name + ' centers horizontally at ' + width);
+      assert.ok(Math.abs(box.y + box.height / 2 - height / 2) <= 1,name + ' centers vertically at ' + width);
+      assert.ok(box.height < height,name + ' keeps an inset around the popup');
+      await dialog.getByRole('button',{name:closer,exact:true}).click();
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true,name + ' returns focus');
+    }
+  }
+});
