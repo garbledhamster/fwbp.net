@@ -29,3 +29,8 @@ crons = ["* * * * *"]
 # [[r2_buckets]]
 # binding = "CUSTOMER_ART_BUCKET"
 # bucket_name = "<private-stage-bucket>"
+
+# Opt in only after provisioning the isolated, non-public fixed draft Worker:
+# [[services]]
+# binding = "FULFILLMENT_SERVICE"
+# service = "fwbp-fixed-draft-stage"

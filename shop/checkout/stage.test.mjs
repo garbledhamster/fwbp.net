@@ -171,3 +171,25 @@ test('configured fixture transfers the paid digest, saves Printful file ID and r
  assert.equal(sql.prepare('SELECT custom_file_id FROM checkout_orders WHERE ref=?').get(id).custom_file_id,'77');
  assert.equal(await stage.dispatchDraft(env,id,bridge,{customDraft}),null);assert.equal(count,1);
 });
+
+test('service binding is authoritative and never falls back after failure',async t=>{
+ const {db,sql}=database(t);sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture','[]',?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://fallback.test/draft',MERCH_FULFILLMENT_SECRET:'x'.repeat(32),FULFILLMENT_SERVICE:{fetch:async()=>{throw Error('binding failed');}}};
+ await stage.operationsStore(db).setDraftsPaused(false);let fallback=0;
+ await stage.dispatchDraft(env,id,async()=>{fallback++;return Response.json({});});
+ assert.equal(fallback,0);assert.equal((await stage.operationsStore(db).getOrder(id)).reason,'provider_unavailable');
+ env.FULFILLMENT_SERVICE=null;
+ assert.equal(await stage.dispatchDraft(env,id,async()=>{fallback++;},{manual:true}),null);assert.equal(fallback,0);
+});
+
+test('fixed service binding holds custom orders instead of invoking the legacy custom bridge',async t=>{
+ const {db,sql}=database(t);sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:{}}]),JSON.stringify(fakeShipping));
+ const env={CHECKOUT_DB:db,MERCH_FULFILLMENT_SECRET:'x'.repeat(32),FULFILLMENT_SERVICE:{fetch:async()=>{throw Error('unexpected');}}};await stage.operationsStore(db).setDraftsPaused(false);let called=false;
+ await stage.dispatchDraft(env,id,fetch,{customDraft:async()=>{called=true;}});assert.equal(called,false);assert.equal((await stage.operationsStore(db).getOrder(id)).reason,'custom_render_unavailable');
+});
+
+test('paid fixed order dispatches through the binding without touching the endpoint',async t=>{
+ const {db,sql}=database(t);sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture','[]',?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify(fakeShipping));
+ let calls=0;const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://fallback.test/draft',MERCH_FULFILLMENT_SECRET:'x'.repeat(32),FULFILLMENT_SERVICE:{async fetch(request){calls++;assert.equal(new URL(request.url).host,'fulfillment.internal');assert.equal(request.headers.get('authorization'),'Bearer '+env.MERCH_FULFILLMENT_SECRET);assert.equal((await request.json()).offerId,'classic-white-m');return Response.json({id:17,status:'draft',externalId:id});}}};
+ await stage.operationsStore(db).setDraftsPaused(false);const result=await stage.dispatchDraft(env,id,async()=>{throw Error('fallback invoked');});assert.equal(result.id,'17');assert.equal(calls,1);assert.equal((await stage.operationsStore(db).getOrder(id)).status,'draft');
+});

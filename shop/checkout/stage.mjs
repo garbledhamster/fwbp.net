@@ -79,10 +79,17 @@ function recipientDetails(shipping) {
 }
 
 function fulfillmentTarget(env) {
-  if (typeof env.MERCH_FULFILLMENT_SECRET!=='string' || env.MERCH_FULFILLMENT_SECRET.length<32 || !env.FULFILLMENT_URL) return null;
+  if (typeof env.MERCH_FULFILLMENT_SECRET!=='string' || env.MERCH_FULFILLMENT_SECRET.length<32) return null;
+  // An explicitly configured binding is authoritative, even if broken.
+  if ('FULFILLMENT_SERVICE' in env) return typeof env.FULFILLMENT_SERVICE?.fetch === 'function' ? new URL('https://fulfillment.internal/draft') : null;
+  if (!env.FULFILLMENT_URL) return null;
   const target=new URL(env.FULFILLMENT_URL);
   if (target.protocol!=='https:' || target.username || target.password || target.hash) throw Error('Invalid fulfillment endpoint');
   return target;
+}
+
+function fulfillmentFetch(env,fetcher,target,options) {
+  return 'FULFILLMENT_SERVICE' in env ? env.FULFILLMENT_SERVICE.fetch(new Request(target,options)) : fetcher(target,options);
 }
 
 async function lookupFulfillment(env,fetcher,order) {
@@ -90,7 +97,7 @@ async function lookupFulfillment(env,fetcher,order) {
     const target=fulfillmentTarget(env);
     if (!target) return null;
     target.searchParams.set('ref',order.ref);
-    const response=await fetcher(target,{method:'GET',redirect:'error',signal:AbortSignal.timeout(5000),
+    const response=await fulfillmentFetch(env,fetcher,target,{method:'GET',redirect:'error',signal:AbortSignal.timeout(5000),
       headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET}});
     if (!response.ok) return null;
     const result=await response.json();
@@ -122,14 +129,14 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
     if (controls.draftsPaused) return null;
     let draft,ok;
     if (order.cart?.[0]?.customPrint) {
-      if (typeof customDraft!=='function') { reason='custom_render_unavailable'; return null; }
+      if ('FULFILLMENT_SERVICE' in env || typeof customDraft!=='function') { reason='custom_render_unavailable'; return null; }
       // Only a trusted injected handler may transfer the immutable render.
       draft=await customDraft({id,quantity:order.quantity,recipient:recipientDetails(order.address),customPrint:order.cart[0].customPrint});
       ok=true;
     } else {
       const seasonal=order.cart?.[0]?.seasonalPrint;
       const offerId=seasonal?.artwork[0]?.id ?? 'classic-white-m';
-      const response=await fetcher(target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
+      const response=await fulfillmentFetch(env,fetcher,target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
         headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
         body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address),...(seasonal ? {seasonalFrontFile:seasonal.frontFile} : {})})});
       draft=await response.json(); ok=response.ok;
@@ -159,7 +166,7 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
 }
 
 async function processPending(env,fetcher,customDraft) {
-  if (!env.CHECKOUT_DB || !env.FULFILLMENT_URL) return;
+  if (!env.CHECKOUT_DB || !fulfillmentTarget(env)) return;
   const controls=await operationsStore(env.CHECKOUT_DB).getControls();
   if (controls.draftsPaused) return;
   const {results} = await env.CHECKOUT_DB.prepare(`
@@ -176,7 +183,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       const url=new URL(request.url);
       const runtime=customerArtRuntime ?? createConfiguredCustomerArtRuntime(env,{fetcher});
       const draftHandler=customDraft ?? createConfiguredCustomDraft(env,{runtime,fetcher});
-      const printHandler=customPrint ?? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null);
+      const printHandler='FULFILLMENT_SERVICE' in env ? null : (customPrint ?? (draftHandler ? createConfiguredCustomPrint(env,runtime) : null));
       if (url.pathname === '/api/checkout/stripe-webhook' && request.method === 'POST') {
         const response=await handleCheckout(request,env,{fetcher});
         if (response.ok) ctx?.waitUntil(processPending(env,fetcher,draftHandler));
@@ -203,7 +210,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       let handlerEnv=env;
       if (['/api/checkout/quote','/api/checkout/start'].includes(url.pathname)) {
         const controls=await store?.getControls();
-        handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false'};
+        handlerEnv={...env,CHECKOUT_ENABLED:controls?.orderIntakeOpen ? env.CHECKOUT_ENABLED : 'false',...('FULFILLMENT_SERVICE' in env ? {CHRISTMAS_CHECKOUT_ENABLED:'false'} : {})};
       }
       const response=await handleReviews(request,handlerEnv,{sendMail:sendReviewMail}) ?? await handleCheckout(request,handlerEnv,{fetcher,customPrint:printHandler}) ?? (url.pathname.startsWith('/api/')
         ? new Response('Not found',{status:404}) : await env.ASSETS?.fetch(request) ?? new Response('Not found',{status:404}));

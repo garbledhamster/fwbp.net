@@ -1,0 +1,9 @@
+name = "fwbp-fixed-draft-stage"
+main = "fixed-draft-service.mjs"
+compatibility_date = "2026-11-12"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[vars]
+FIXED_DRAFT_ENABLED = "false"
