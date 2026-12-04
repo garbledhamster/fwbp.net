@@ -584,3 +584,12 @@ body.canvas-first {
 @media (min-height: 651px) and (max-width: 800px) {
   .canvas-first .canvas-workspace[data-panel="size"] { --editor-menu-height: min(38dvh,270px); }
 }
+/* The labeled replacement control shares the compact Edit header with Remove and Close. */
+.canvas-first #canvas-edit-replace { width: auto; min-width: 72px; padding-inline: 6px; }
+#canvas-art-controls { flex-wrap: wrap; }
+@media (max-width: 600px), (max-height: 600px) {
+  #canvas-tools .canvas-tool-tabs { padding-inline-end: 160px; }
+  #canvas-tools .canvas-tool-tabs button { padding-inline: 2px; font-size: .7rem; }
+}
+#canvas-upload-mount:empty { display: none; }
+#canvas-upload-mount, #canvas-season-status { grid-column: 1 / -1; }

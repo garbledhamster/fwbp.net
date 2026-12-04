@@ -29,7 +29,7 @@ test('a saved design opens its artwork side and supports editing and resuming a 
   await page.getByRole('button',{name:'Layers',exact:true}).tap();
   assert.equal(await page.getByRole('button',{name:'Select BP, layer 1'}).isVisible(),true);
   await sides(page).getByRole('button', { name: /Front/ }).tap();
-  await page.getByRole('button',{name:'Artwork',exact:true}).tap();
+  await page.getByRole('button',{name:'Add Artwork',exact:true}).tap();
   let library = page.getByRole('region',{name:'Artwork',exact:true});
   await library.locator('[data-artwork=' + 'fwbp' + ']').click();
   await library.getByRole('button', { name: 'Add artwork', exact: true }).tap();
@@ -77,7 +77,7 @@ test('the mobile dock stays above Add while the inspector scrolls', async t => {
       const {x,y,width,height} = item.getBoundingClientRect();
       return {y,height,hittable:item.contains(document.elementFromPoint(x + width / 2,y + height / 2))};
     }));
-    await page.getByRole('button',{name:'Artwork',exact:true}).tap();
+    await page.getByRole('button',{name:'Add Artwork',exact:true}).tap();
     const before = await positions();
     assert.equal(before.length,4);
     const cart = await add.boundingBox();
@@ -98,7 +98,7 @@ test('the mobile dock stays above Add while the inspector scrolls', async t => {
 test('the editing dock fits a short phone and opens a searchable artwork gallery', async t => {
   const page = await open(t,{width:320,height:568});
   const dock = page.getByRole('group',{name:'Editing dock'});
-  const names = ['Artwork','Grid','Layers','Edit'];
+  const names = ['Add Artwork','Grid','Layers','Edit'];
   const dockPosition = await dock.boundingBox();
   assert.ok(dockPosition, 'the editing dock is present');
   for (const name of names) {
@@ -106,7 +106,7 @@ test('the editing dock fits a short phone and opens a searchable artwork gallery
     const rect = await button.boundingBox();
     assert.ok(rect.width >= 44 && rect.height >= 44 && rect.x >= 0 && rect.x + rect.width <= 320, name);
   }
-  await dock.getByRole('button',{name:'Artwork',exact:true}).tap();
+  await dock.getByRole('button',{name:'Add Artwork',exact:true}).tap();
   assert.equal(await page.locator('figure:not([hidden]) .guide-area').evaluate(guide => {
     const {x,y,width,height} = guide.getBoundingClientRect();
     return guide.contains(document.elementFromPoint(x + width / 2,y + height / 2));
@@ -127,7 +127,7 @@ test('layer controls change paint order without changing geometry and undo resto
   const page = await open(t,{width:1440,height:900});
   const dock = page.getByRole('group',{name:'Editing dock'});
   assert.ok(await dock.boundingBox(),'the editing dock is present');
-  await dock.getByRole('button',{name:'Artwork',exact:true}).click();
+  await dock.getByRole('button',{name:'Add Artwork',exact:true}).click();
   const gallery = page.getByRole('region',{name:'Artwork',exact:true});
   await gallery.getByRole('button',{name:'FWBP',exact:true}).click();
   await gallery.getByRole('button',{name:'Add artwork',exact:true}).click();
@@ -152,7 +152,7 @@ test('touch dragging changes layer order and the existing cart stays a snapshot'
   const dock = page.getByRole('group',{name:'Editing dock'});
   const gallery = page.getByRole('region',{name:'Artwork',exact:true});
   for (const name of ['FWBP','Walleye Catch']) {
-    await dock.getByRole('button',{name:'Artwork',exact:true}).tap();
+    await dock.getByRole('button',{name:'Add Artwork',exact:true}).tap();
     await gallery.getByRole('button',{name,exact:true}).tap();
     await gallery.getByRole('button',{name:'Add artwork',exact:true}).tap();
   }
@@ -189,7 +189,7 @@ test('touch dragging changes layer order and the existing cart stays a snapshot'
 test('a long Layers list keeps its commands and focused selection visible on a short phone', async t => {
   const page = await open(t,{width:320,height:568});
   const dock = page.getByRole('group',{name:'Editing dock'});
-  const art = dock.getByRole('button',{name:'Artwork',exact:true});
+  const art = dock.getByRole('button',{name:'Add Artwork',exact:true});
   const gallery = page.getByRole('region',{name:'Artwork',exact:true});
   await art.press('Enter');
   assert.equal(await gallery.getByRole('searchbox').evaluate(el=>el===document.activeElement),true);
@@ -233,7 +233,7 @@ test('popouts keep a stable anchor and leave the dock and shirt reachable', asyn
     const add = page.getByRole('button',{name:'Add to preview cart'});
     const addBox = await add.boundingBox();
     let anchor;
-    for (const name of ['Artwork','Grid','Layers','Edit']) {
+    for (const name of ['Add Artwork','Grid','Layers','Edit']) {
       await dock.getByRole('button',{name,exact:true}).click();
       const box = await page.locator('#canvas-editor-scroll').boundingBox();
       const portrait = width < height;
@@ -392,7 +392,7 @@ test('Edit exposes layer opacity and the top portrait paints normally', async t 
   const page = await open(t,{width:1440,height:900});
   const dock = page.getByRole('group',{name:'Editing dock'});
   for (const key of ['bryan-portrait','over-the-shoulder']) {
-    await dock.getByRole('button',{name:'Artwork',exact:true}).click();
+    await dock.getByRole('button',{name:'Add Artwork',exact:true}).click();
     const library = page.getByRole('region',{name:'Artwork',exact:true});
     await library.locator('[data-artwork='+key+']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();
@@ -429,7 +429,7 @@ test('the flat dock and Layers popout leave the garment in the same spot', async
     assert.deepEqual(await garment.boundingBox(),position,'opening Layers preserves the garment position and scale');
     assert.equal(await page.getByRole('region',{name:'Layers',exact:true}).isVisible(),true);
     const labels = await dock.getByRole('button').allTextContents();
-    assert.deepEqual(labels,['Artwork','Grid','Layers','Edit']);
+    assert.deepEqual(labels,['Add Artwork','Grid','Layers','Edit']);
     assert.equal(await dock.getByRole('button').evaluateAll(buttons => buttons.every(button => {
       const css = getComputedStyle(button);
       return css.borderRightWidth === '0px' && css.borderRadius === '0px';
@@ -470,7 +470,7 @@ test('artwork controls suppress selection and callouts while Artwork search rema
     selection: getComputedStyle(node).userSelect,
     menu: node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   });
-  await page.getByRole('button', { name: 'Artwork', exact: true }).tap();
+  await page.getByRole('button', { name: 'Add Artwork', exact: true }).tap();
   const tile = page.locator('#canvas-art-gallery [data-artwork="bp"]');
   assert.deepEqual(await tile.locator('img').evaluate(nativeInteraction), { selection: 'none', menu: false });
   assert.deepEqual(await tile.locator('span').first().evaluate(nativeInteraction), { selection: 'none', menu: false });

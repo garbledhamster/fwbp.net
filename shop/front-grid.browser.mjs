@@ -405,7 +405,7 @@ test('Fill cell sizes every layer in the selected artwork’s own cell and keeps
   await page.getByRole('slider',{name:'Cell gap'}).fill('20');
   for (const [value,key] of [['0:0','bp'],['0:1','fwbp'],['0:1','fwbp-classic']]) {
     await cell.selectOption(value);
-    await page.getByRole('button',{name:'Artwork',exact:true}).click();
+    await page.getByRole('button',{name:'Add Artwork',exact:true}).click();
     const library = page.getByRole('region',{name:'Artwork',exact:true});
     await library.locator('[data-artwork=' + key + ']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();

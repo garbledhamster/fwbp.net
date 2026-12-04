@@ -258,6 +258,19 @@
       return true;
     }
 
+    function replaceArtwork(art) {
+      const {selected} = current();
+      if (!selected || !choices.some(({value}) => value === art)) return false;
+      commit(record => ({...record,
+        baseArt:selected.id === "base" ? art : record.baseArt,
+        extras:record.extras.map(layer => layer.id === selected.id ? {...layer,art} : layer),
+        colors:{...record.colors, [selected.id]:undefined}
+      }));
+      paint();
+      status.textContent = "Replaced artwork with " + name(art) + ".";
+      return true;
+    }
+
     function traverseHistory(undoing) {
       const from = undoing ? "history" : "future";
       const to = undoing ? "future" : "history";
@@ -598,7 +611,7 @@
     rowActions.append(undo, remove);
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
+    figure.editorControls = {list, choices, addArtwork, replaceArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
       opacityControls, inkControls, arrangement, undo, redo, reset, remove, status, current, limit, updateScope};
     paint();
   }

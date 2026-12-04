@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+const {chromium} = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const target = process.env.TACKLE_SHOP_URL ? new URL('/customizer?design=bp',process.env.TACKLE_SHOP_URL).href : new URL('?design=bp',pathToFileURL(fileURLToPath(new URL('./storefront/customizer.html',import.meta.url)))).href;
+const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
+test.after(()=>browser.close());
+for (const viewport of [{width:1440,height:900},{width:390,height:844}]) test(`artwork add, replace, remove and undo at ${viewport.width}px`,async t=>{
+  const page = await browser.newPage({viewport}); t.after(()=>page.close());
+  page.setDefaultTimeout(5000);
+  await page.goto(target,{waitUntil:"domcontentloaded"});
+  const dock=page.getByRole('group',{name:'Editing dock'});
+  const add=dock.getByRole('button',{name:'Add Artwork'});
+  await add.click();
+  await page.locator('[data-artwork="sunburst-spoon-v1"]').click();
+  await page.getByRole('button',{name:'Add artwork',exact:true}).click();
+  assert.equal(await add.evaluate(e=>document.activeElement===e),true);
+  const replace=page.getByRole('button',{name:'Replace',exact:true});
+  await replace.click();
+  await page.locator('[data-artwork="river-stripe-spoon-v1"]').click();
+  await page.getByRole('button',{name:'Replace artwork',exact:true}).click();
+  assert.equal(await replace.evaluate(e=>document.activeElement===e),true);
+  await page.getByRole('button',{name:'Remove selected layer',exact:true}).first().click();
+  await page.getByRole('button',{name:/Undo ·/}).click();
+  await page.getByRole('button',{name:'Layers',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:/Select River Stripe Spoon/}).count(),1);
+});
+
+test('private artwork can only enter the tee front and stays out of the shop gallery',async t=>{
+  const page=await browser.newPage(); t.after(()=>page.close());
+  page.setDefaultTimeout(5000); await page.goto(target,{waitUntil:'domcontentloaded'});
+  const add=()=>page.evaluate(()=>window.TacklePrivateArtwork.add('upload:fixture',{src:'assets/ice-jig.svg',label:'My private art',width:1200,height:1200}));
+  assert.equal(await add(),false);
+  await page.getByRole('group',{name:'Print side'}).getByRole('button',{name:/Front/}).click();
+  assert.equal(await add(),true);
+  await page.locator('#canvas-add-art').click();
+  assert.equal(await page.locator('[data-artwork="upload:fixture"]').count(),0);
+  assert.equal(await page.locator('figure:not([hidden]) .print[data-art="upload:fixture"]').count(),1);
+});

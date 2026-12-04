@@ -1,3 +1,4 @@
+TackleArtworkCatalog.initialize(artwork);
 const $ = id => document.getElementById(id);
 const artName = key => artwork[key]?.name ?? "None";
 const productPicker = $("product-picker");
@@ -67,6 +68,7 @@ const artworkFields = ["front", "back"].map((side, index) => {
     button.type = "button";
     button.append(decal(key), document.createTextNode(artName(key)));
     button.onclick = () => {
+      if (key && !TackleArtworkCatalog.list({product:state.product,technique:isEmbroidery(state) ? "embroidery" : "print"}).some(entry => entry.id === key)) return;
       menu.open = false;
       run({type:"art",slot:currentSlot(),value:key});
       $("picker-status").textContent = label.textContent + ": " + artName(key) + " selected.";
@@ -461,9 +463,8 @@ function placementFigure(print, index, garment) {
   sceneWindow.className = "canvas-scene-window";
   sceneWindow.append(scene,crop);
   figure.append(sceneWindow,caption);
-  const choices = Object.entries(artwork)
-    .filter(([,asset]) => !isEmbroidery(state) || asset.logo)
-    .map(([value,asset]) => ({value,label:asset.name,category:asset.logo ? "Logos" : ["walleye-catch","northern-pike","walleye-portrait"].includes(value) ? "Fish" : "Bryan"}));
+  const choices = TackleArtworkCatalog.list({product:state.product,technique:isEmbroidery(state) ? "embroidery" : "print"})
+    .map(entry => ({value:entry.id,label:entry.name,category:entry.category}));
   TackleLayerEditor.mount({
     figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName, crop,
     createThumbnail:key => {
@@ -696,8 +697,9 @@ function renderArtworkOptions(locations, prints, apparel) {
     inkField.hidden = !renderedLayers(prints[index]).some(layer=>artwork[layer.art]?.logo);
     inkSelect.value = ink;
     chip.style.background = color;
+    const available = new Set(TackleArtworkCatalog.list({product:state.product,technique:embroidery ? "embroidery" : "print"}).map(entry => entry.id));
     for (const option of options) {
-      option.button.parentElement.hidden = Boolean(embroidery && option.key && !artwork[option.key]?.logo);
+      option.button.parentElement.hidden = Boolean(option.key && !available.has(option.key));
       option.button.setAttribute("aria-pressed", String(option.key === key));
     }
   });
@@ -878,6 +880,7 @@ function sideThread(label) {
 }
 
 const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread});
+window.TacklePrivateArtwork = {add: (id,asset) => canvasEditor.addPrivateArtwork(id,asset)};
 const productSelector = TackleProductPicker.mount({productSelect:productPicker,modelSelect:$("model"),catalog,models});
 render();
 renderCart();

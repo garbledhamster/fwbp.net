@@ -85,6 +85,7 @@
     const toolButtons = [...tools.querySelectorAll("[data-canvas-tool]")];
     const editArtwork = element("canvas-edit-art");
     const editRemove = element("canvas-edit-remove");
+    const editReplace = element("canvas-edit-replace");
     const controls = element("canvas-controls");
     const secondaryActions = document.createElement("div");
     secondaryActions.className = "canvas-secondary-actions";
@@ -100,6 +101,10 @@
     const artConfirm = document.createElement("button");
     artConfirm.type = "button";
     artConfirm.append(ShopIcons.create("plus"),"Add artwork");
+    const switchToReplace = document.createElement("button");
+    switchToReplace.type = "button";
+    switchToReplace.textContent = "Replace selected artwork";
+    switchToReplace.hidden = true;
     const threadLabel = document.createElement("label");
     threadLabel.textContent = "Thread";
     threadLabel.hidden = true;
@@ -107,7 +112,7 @@
     threadSelect.setAttribute("aria-label","Panel thread color");
     threadSelect.addEventListener("change",() => sideThread(activeSide)?.set(threadSelect.value));
     threadLabel.append(threadSelect);
-    element("canvas-art-controls").append(threadLabel,artConfirm);
+    element("canvas-art-controls").append(threadLabel,artConfirm,switchToReplace);
     const panels = {artwork:artPanel, grid:gridSettings, layers:layerStrip, move:tools, size:tools, align:tools};
     const cartDialog = element("canvas-cart-dialog");
     const cartLink = document.querySelector(".cart-toggle");
@@ -121,6 +126,8 @@
     let editor;
     let activePanel = null;
     let artReturnPanel;
+    let artMode = "add";
+    let artOpener = addArtwork;
     let candidate = "";
     let artCategory = "All";
     let gridView;
@@ -387,7 +394,7 @@
       activePanel = panel;
       updateSelection();
       element("canvas-editor-scroll").scrollTop = 0;
-      if (returnFocus) opener?.focus({preventScroll:true});
+      if (returnFocus) (currentPanel === "artwork" ? artOpener : opener)?.focus({preventScroll:true});
     }
 
     TackleLayersPanel.mount({workspace,panel:layerStrip,scroller:element("canvas-editor-scroll"),dock:editorBar,figures,dismiss:() => changePanel(null)});
@@ -409,6 +416,9 @@
           return;
         }
         if (panel === "artwork") {
+          artMode = "add";
+          artOpener = addArtwork;
+          artConfirm.textContent = "Add artwork";
           artReturnPanel = activePanel;
           candidate = "";
           artCategory = "All";
@@ -443,7 +453,22 @@
       changePanel(null,true);
     });
 
-    for (const category of ["All","Logos","Bryan","Fish"]) {
+    function openReplacement() {
+      artMode = "replace";
+      artOpener = editReplace;
+      artReturnPanel = activePanel === "artwork" ? "size" : activePanel;
+      artConfirm.textContent = "Replace artwork";
+      candidate = "";
+      artCategory = "All";
+      artSearch.value = "";
+      renderGallery();
+      changePanel("artwork");
+      artSearch.focus({preventScroll:true});
+    }
+    editReplace.addEventListener("click", openReplacement);
+    switchToReplace.addEventListener("click", openReplacement);
+
+    for (const category of ["All","Logos","Bryan","Fish","Fishing"]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = category;
@@ -455,7 +480,8 @@
     }
 
     function renderGallery() {
-      const choices = editor?.choices ?? [];
+      const available = new Set(TackleArtworkCatalog.list().map(entry => entry.id));
+      const choices = (editor?.choices ?? []).filter(choice => available.has(choice.value));
       const query = artSearch.value.trim().toLowerCase();
       const matching = choices.filter(({category,label}) =>
         (artCategory === "All" || category === artCategory) && label.toLowerCase().includes(query));
@@ -489,24 +515,26 @@
 
     function syncGallery() {
       const full = editor && editor.current().layers.length >= editor.limit;
-      artConfirm.disabled = !candidate || full;
+      artConfirm.disabled = !candidate || (full && artMode === "add");
+      switchToReplace.hidden = !(full && artMode === "add" && editor?.current().selected);
       const thread = sideThread(activeSide);
       threadLabel.hidden = !thread;
       if (thread) {
         if (!threadSelect.options.length) threadSelect.replaceChildren(...thread.options.map(value => new Option(value,value)));
         threadSelect.value = thread.current;
       }
-      artFeedback.textContent = full
-        ? "This side is full. Remove a layer to add artwork."
-        : artGallery.childElementCount ? "" : "No matching artwork. Try another search or filter.";
+      artFeedback.textContent = full && artMode === "add"
+        ? "This side is full. Replace the selected piece to change it."
+        : artGallery.childElementCount ? (productKey === "hat" || productKey === "beanie" ? "Only artwork suitable for embroidery is shown." : "") : "No matching artwork for this product. Try another search or filter.";
       artFeedback.hidden = !artFeedback.textContent;
     }
 
     artSearch.addEventListener("input",renderGallery);
     artConfirm.addEventListener("click",() => {
-      if (editor?.addArtwork(candidate)) {
+      if (!TackleArtworkCatalog.list().some(entry => entry.id === candidate)) { renderGallery(); return; }
+      if (artMode === "replace" ? editor?.replaceArtwork(candidate) : editor?.addArtwork(candidate)) {
         changePanel(artReturnPanel ?? "size");
-        addArtwork.focus({preventScroll:true});
+        artOpener.focus({preventScroll:true});
       }
     });
 
@@ -727,7 +755,13 @@
     }
 
     syncCart();
-    return {render, openCart, leaveCart,
+    function addPrivateArtwork(id, asset) {
+      if (!editor || productKey !== "tee" || activeSide !== "Front" || !id.startsWith("upload:") || !asset?.src || !asset?.label) return false;
+      artwork[id] = {name:asset.label,src:asset.src,logo:false,privateUpload:true,width:asset.width,height:asset.height};
+      if (!editor.choices.some(choice => choice.value === id)) editor.choices.push({value:id,label:asset.label,category:"Private"});
+      return editor.addArtwork(id);
+    }
+    return {render, openCart, leaveCart, addPrivateArtwork,
       getDraft:() => ({layouts:structuredClone(gridViews),side:activeSide,productKey}),
       setDraft:draft => {
         gridViews.clear();

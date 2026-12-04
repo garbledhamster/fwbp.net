@@ -62,7 +62,7 @@
       </button>
     </section>
   <div class="canvas-editor-bar" id="canvas-editor-bar" role="group" aria-label="Editing dock">
-    <button id="canvas-add-art" disabled type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Artwork</button>
+    <button id="canvas-add-art" disabled type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Add Artwork</button>
     <button id="canvas-view-grid" disabled type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
     <button id="canvas-view-layers" disabled type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
     <button id="canvas-edit-art" disabled type="button" data-panel="size" aria-expanded="false" aria-controls="canvas-tools"><span data-shop-icon="sliders-horizontal"></span>Edit</button>
@@ -73,6 +73,8 @@
         <header class="canvas-popout-header"><h2 id="canvas-art-title">Artwork</h2><button type="button" data-close-panel aria-label="Close Artwork"><span data-shop-icon="x"></span></button></header>
         <div class="canvas-art-search"><span data-shop-icon="search"></span><input type="search" id="canvas-art-search" aria-label="Search artwork" placeholder="Search"></div>
         <div id="canvas-art-filters" role="group" aria-label="Artwork categories"></div>
+        <p id="canvas-season-status" role="status" hidden></p>
+        <div id="canvas-upload-mount"></div>
         <div id="canvas-art-gallery" role="group" aria-label="Available artwork" data-direct-manipulation></div>
         <p id="canvas-art-feedback" role="status" hidden></p>
         <div id="canvas-art-controls"></div>
@@ -113,6 +115,7 @@
         <header class="canvas-popout-header">
           <h2 id="canvas-tools-title">Edit artwork</h2>
           <div class="canvas-tool-header-actions">
+            <button type="button" id="canvas-edit-replace">Replace</button>
             <button type="button" id="canvas-edit-remove" aria-label="Remove selected layer" title="Remove selected layer"><span data-shop-icon="trash-2"></span></button>
             <button type="button" data-close-panel aria-label="Close Edit"><span data-shop-icon="x"></span></button>
           </div>
@@ -207,6 +210,7 @@
 </section>
 </dialog>
 <script src="customizer-state.js?v=cart-review-2"></script>
+<script src="artwork-catalog.js?v=1"></script>
 <script src="shop-icons.js?v=cart-review-2"></script>
 <script src="placement-layout.js?v=cart-review-2"></script>
 <script src="layered-editor.js?v=cart-review-2"></script>
