@@ -593,3 +593,33 @@ body.canvas-first {
 }
 #canvas-upload-mount:empty { display: none; }
 #canvas-upload-mount, #canvas-season-status { grid-column: 1 / -1; }
+
+#canvas-art-dialog {
+  grid-template-columns: minmax(0,1fr) 44px;
+  grid-template-areas:
+    "search header"
+    "filters filters"
+    "season season"
+    "upload upload"
+    "gallery gallery"
+    "feedback feedback"
+    "controls controls";
+  grid-template-rows: auto auto auto auto minmax(64px,1fr) auto auto;
+}
+#canvas-art-dialog > .canvas-popout-header { grid-area: header; }
+#canvas-art-dialog .canvas-popout-header h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+#canvas-art-dialog > .canvas-art-search { grid-area: search; }
+#canvas-art-dialog > #canvas-art-filters { grid-area: filters; overflow-x: auto; scrollbar-width: thin; }
+#canvas-art-dialog > #canvas-season-status { grid-area: season; }
+#canvas-art-dialog > #canvas-upload-mount { grid-area: upload; }
+#canvas-art-dialog > #canvas-art-gallery { grid-area: gallery; }
+#canvas-art-dialog > #canvas-art-feedback { grid-area: feedback; }
+#canvas-art-dialog > #canvas-art-controls { grid-area: controls; }
+@media (max-width: 800px) and (min-height: 651px) {
+  .canvas-first .canvas-workspace[data-panel="artwork"] { --editor-menu-height: min(46dvh,340px); }
+}
+@media (max-height: 650px) {
+  #canvas-art-dialog { gap: 4px; grid-template-rows: auto auto auto auto minmax(44px,1fr) auto auto; }
+}

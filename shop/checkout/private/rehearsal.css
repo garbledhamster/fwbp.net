@@ -12,3 +12,8 @@
 .rehearsal-return h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); }
 .rehearsal-return main a { display: inline-flex; align-items: center; min-height: 44px; color: #003a38; }
 .rehearsal-return #payment-ref { overflow-wrap: anywhere; }
+
+#canvas-upload-mount summary { cursor: pointer; padding-block: 6px; font-weight: 700; }
+#canvas-upload-mount form { display: grid; gap: 8px; margin-block: 6px; }
+#canvas-upload-mount form label { display: block; }
+#canvas-upload-mount form input[type=file] { max-inline-size: 100%; }

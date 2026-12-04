@@ -3,7 +3,11 @@
   if (!mount) return;
   const form=document.createElement('form');
   form.innerHTML='<label>PNG or JPEG, up to 20 MB <input name="file" type="file" accept="image/png,image/jpeg" required></label><label><input name="permission" type="checkbox" required> I have permission to print this design.</label><button type="submit">Add my design</button><p role="status" aria-live="polite"></p>';
-  mount.append(form);
+  const details=document.createElement('details');
+  const label=document.createElement('summary');
+  label.textContent='Upload my design';
+  details.append(label,form);
+  mount.append(details);
   const status=form.querySelector('[role=status]'), button=form.querySelector('button'), urls=[];
   window.addEventListener('pagehide',()=>urls.forEach(URL.revokeObjectURL));
   form.addEventListener('submit',async event=>{
