@@ -45,13 +45,19 @@ async function parseBody(request) {
   return value;
 }
 
-export async function handleOperations(request, env, {store, retryDraft} = {}) {
+export async function handleOperations(request, env, {store, retryDraft, readSource} = {}) {
   if (!await authorized(request, env?.OPERATIONS_TOKEN)) return json(401, {error:'Unauthorized'});
   const url = new URL(request.url);
   if (url.search || !url.pathname.startsWith(`${prefix}/`)) return json(404, {error:'Not found'});
   if (!store) return json(503, {error:'Operations storage unavailable'});
   const path = url.pathname.slice(prefix.length);
   try {
+    const sourceMatch=path.match(/^\/orders\/([a-f0-9]{32})\/source$/);
+    if (sourceMatch && request.method==='GET') {
+      const source=await readSource?.(sourceMatch[1]);
+      if (!source || !(source.bytes instanceof Uint8Array) || !['image/png','image/jpeg'].includes(source.contentType)) return json(404,{error:'Not found'});
+      return new Response(source.bytes,{headers:{'Content-Type':source.contentType,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    }
     if (path === '/controls' && request.method === 'GET') {
       const controls = await store.getControls();
       return json(200, controlView(controls));

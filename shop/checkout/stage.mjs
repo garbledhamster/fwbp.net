@@ -188,7 +188,7 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
-        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft:draftHandler})});
+        return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft:draftHandler}),readSource:runtime?.readPaidSource});
       }
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});

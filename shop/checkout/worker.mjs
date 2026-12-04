@@ -53,9 +53,11 @@ async function customQuote(cart,request,runtime,orderRef) {
   if (uploads.length!==1) throw Error('Unsupported cart');
   const owner=customerArtOwner(request);
   if (orderRef && (typeof runtime.reserve!=='function' || !await runtime.reserve(owner,uploads[0].art.slice(7),orderRef))) throw Error('Artwork reservation unavailable');
+  if (orderRef && (typeof runtime.consumeRender!=='function' || !await runtime.consumeRender(owner))) throw Error('Render limit reached');
   const artwork=layers.map(({art,ink,artworkVersion,geometry:g})=>({art,ink,artworkVersion,geometry:{x:g.x,y:g.y,size:g.size,rotation:g.rotation??0,opacity:g.opacity??100}}));
   const prepared=await runtime.prepare({owner,validateOnly:!orderRef,line:{product:line.product,model:line.model,color:line.color,size:line.size,variantId:line.variantId,quantity:line.quantity,placement:'front',layers:artwork}});
   if (orderRef && (!prepared || !/^[a-f0-9]{64}$/.test(prepared.layoutDigest||'') || !/^[a-f0-9]{64}$/.test(prepared.renderDigest||'') || prepared.snapshot?.variantId!==4874 || prepared.snapshot?.placement!=='front' || prepared.snapshot?.quantity!==line.quantity)) throw Error('Invalid custom print');
+  if (orderRef && (typeof runtime.reserveRender!=='function' || !await runtime.reserveRender(prepared.renderDigest,orderRef))) throw Error('Render reservation unavailable');
   return {prepared,q:{...offer,name:'Custom Tee',artwork:'Custom artwork · Front',quantity:line.quantity,amount:line.quantity*offer.unitCents+offer.shippingCents+offer.taxCents}};
 }
 async function checkout(request,env,fetcher,now,customPrint) {

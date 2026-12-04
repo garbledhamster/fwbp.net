@@ -116,3 +116,13 @@ test('unknown routes cannot unpause confirmations and missing controls fail safe
   const controls = await handleOperations(request('/controls', {headers:auth}), env, {store});
   assert.deepEqual(await controls.json(), {orderIntakeOpen:false,draftsPaused:true,confirmationPaused:true});
 });
+
+test('only authenticated staff can retrieve a verified paid source',async()=>{
+ const {handleOperations}=await load();const env={OPERATIONS_TOKEN:token};
+ const data=new Uint8Array([137,80,78,71]);let reads=0;
+ const deps={store:fixture(),readSource:async()=>{reads++;return {bytes:data,contentType:'image/png'}}};
+ const path='/orders/'+'a'.repeat(32)+'/source';
+ const denied=await handleOperations(request(path),env,deps);assert.equal(denied.status,401);assert.equal(reads,0);
+ const result=await handleOperations(request(path,{headers:auth}),env,deps);
+ assert.equal(result.status,200);assert.equal(result.headers.get('content-type'),'image/png');assert.deepEqual(new Uint8Array(await result.arrayBuffer()),data);
+});

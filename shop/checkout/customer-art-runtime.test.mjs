@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {createD1UploadLimiter,createConfiguredCustomerArtRuntime} from './customer-art-runtime.mjs';
 
 function database(t){
- const sql=new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./003-customer-art.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
+ const sql=new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./003-customer-art.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('./007-customer-render-rate.sql',import.meta.url),'utf8'));t.after(()=>sql.close());
  return {sql,db:{prepare(query){return {bind(...args){return {run:async()=>({meta:{changes:Number(sql.prepare(query).run(...args).changes)}}),first:async()=>sql.prepare(query).get(...args),all:async()=>({results:sql.prepare(query).all(...args)})}}}}}};
 }
 test('atomic session and total limits reject concurrent overuse and reset next day',async t=>{
@@ -78,4 +78,38 @@ test('configured private stage uploads and retrieves a real JPEG through its rou
  assert.equal(upload.status,201);const result=await upload.json();assert.deepEqual([result.width,result.height],[32,16]);
  const preview=await app.fetch(new Request('https://stage.test/api/customer-art/uploads/'+result.id,{headers:{Authorization:auth,Cookie:cookie}}),env);
  assert.equal(preview.status,200);assert.deepEqual(Buffer.from(await preview.arrayBuffer()),image);
+});
+
+test('unreserved renders expire while a paid order reservation protects its immutable render',async t=>{
+ const {db,sql}=database(t);let now=1;const deleted=[];
+ const {createD1ArtRetention}=await import('./customer-art-runtime.mjs');
+ const retention=createD1ArtRetention(db,{delete:async key=>deleted.push(key)},{now:()=>now});
+ const paid='private-renders/'+('1'.repeat(64)),abandoned='private-renders/'+('2'.repeat(64));
+ await retention.register(paid,10);await retention.ready(paid);await retention.reserve(paid,'paid-order');
+ await retention.register(abandoned,10);await retention.ready(abandoned);now=11;await retention.cleanup();
+ assert.deepEqual(deleted,[abandoned]);assert.equal(sql.prepare('SELECT count(*) n FROM customer_art_objects').get().n,1);
+});
+
+test('staff can recover a reserved paid source after the shopper preview expires',async t=>{
+ const {db,sql}=database(t);sql.exec(readFileSync(new URL('./001-checkout.sql',import.meta.url),'utf8'));
+ const objects=new Map(),bucket={async delete(k){objects.delete(k)},async put(k,v,o){objects.set(k,{v:new Uint8Array(v),o});return {etag:'fixture'}},async get(k){const x=objects.get(k);return x?{customMetadata:x.o.customMetadata,arrayBuffer:async()=>x.v.buffer}:null}};
+ const env={CUSTOMER_ART_ENABLED:'true',CHECKOUT_DB:db,CUSTOMER_ART_BUCKET:bucket,CUSTOMER_ART_INSPECT_URL:'https://inspect.fixture/',CUSTOMER_ART_SERVICE_SECRET:'a'.repeat(32)};
+ const runtime=createConfiguredCustomerArtRuntime(env,{fetcher:async()=>Response.json({format:'png',width:3000,height:3600})});
+ const owner='a'.repeat(64),bytes=new Uint8Array([137,80,78,71]);const file=await runtime.service.upload({owner,bytes,contentType:'image/png',permission:true});
+ const orderRef='1'.repeat(32);assert.equal(await runtime.reserveUpload(owner,file.id,orderRef),true);
+ const sourceDigest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status,payment_intent) VALUES (?,?,1,1,'usd','draft','pi_test')").run(orderRef,JSON.stringify([{customPrint:{snapshot:{layers:[{sourceDigest,art:'upload:'+file.id}]}}}]));
+ sql.prepare('UPDATE customer_art_objects SET expires_at=0').run();
+ assert.equal(await runtime.service.read({owner,id:file.id}),null);
+ const recovered=await runtime.readPaidSource(orderRef);assert.deepEqual(recovered.bytes,bytes);assert.equal(recovered.contentType,'image/png');
+ const key=[...objects.keys()].find(k=>k.startsWith('private-uploads/'));objects.get(key).v=new Uint8Array([9]);
+ assert.equal(await runtime.readPaidSource(orderRef),null);
+});
+
+test('render attempts have a separate atomic budget from uploads',async t=>{
+ const {db}=database(t),owner='a'.repeat(64);
+ const upload=createD1UploadLimiter(db,{perSession:1,perDay:1,now:()=>0});
+ const render=createD1UploadLimiter(db,{perSession:2,perDay:2,now:()=>0,table:'customer_art_render_rate'});
+ assert.equal(await upload(owner),true);assert.equal(await upload(owner),false);
+ assert.deepEqual(await Promise.all([render(owner),render(owner),render(owner)]),[true,true,false]);
 });

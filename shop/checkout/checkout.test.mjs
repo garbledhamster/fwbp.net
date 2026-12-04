@@ -268,7 +268,7 @@ test('custom front is priced identically and the paid order stores its immutable
  const f=setup(t); const token='a'.repeat(64), id='b'.repeat(32);
  const custom=structuredClone(f.cart); custom[0].prints[0]={label:'Front',art:'upload:'+id,geometry:{x:50,y:50,size:50},ink:null};
  const {prepareCustomerPrint}=await import('./customer-print.mjs');
- const runtime={reserve:async(ownerValue,uploadId,orderId)=>ownerValue===token && uploadId===id && /^[a-f0-9]{32}$/.test(orderId),prepare:input=>prepareCustomerPrint({...input,art:{read:async({owner,id:requested})=>owner===token && requested===id?{bytes:new Uint8Array([1]),width:2400,height:3200,contentType:'image/png'}:null},template:{version:'fixture',widthInches:12,heightInches:16,minDpi:150},composite:async()=>new Uint8Array([4]),renders:{put:async()=>{}}})};
+ const runtime={reserve:async(ownerValue,uploadId,orderId)=>ownerValue===token && uploadId===id && /^[a-f0-9]{32}$/.test(orderId),reserveRender:async()=>true,consumeRender:async()=>true,prepare:input=>prepareCustomerPrint({...input,art:{read:async({owner,id:requested})=>owner===token && requested===id?{bytes:new Uint8Array([1]),width:2400,height:3200,contentType:'image/png'}:null},template:{version:'fixture',widthInches:12,heightInches:16,minDpi:150},composite:async()=>new Uint8Array([4]),renders:{put:async()=>{}}})};
  const request=path=>new Request('https://private.example'+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://private.example',Cookie:'__Host-customer_art='+token},body:JSON.stringify({cart:custom})});
  const quote=await module.handleCheckout(request('/api/checkout/quote'),f.env,{customPrint:runtime});
  assert.equal(quote.status,200); assert.equal((await quote.json()).amount,3295);

@@ -3,16 +3,16 @@ import {readVerifiedRender} from './customer-print.mjs';
 
 // One SQL statement atomically enforces both ceilings, including concurrent requests.
 // Only hashed, random session capabilities are stored, never the capability itself.
-export function createD1UploadLimiter(db,{now=Date.now,perSession=5,perDay=200}={}) {
-  if (!db?.prepare || !Number.isSafeInteger(perSession) || perSession<1 || !Number.isSafeInteger(perDay) || perDay<1) throw Error('Invalid upload limiter');
+export function createD1UploadLimiter(db,{now=Date.now,perSession=5,perDay=200,table='customer_art_upload_rate'}={}) {
+  if (!['customer_art_upload_rate','customer_art_render_rate'].includes(table) || !db?.prepare || !Number.isSafeInteger(perSession) || perSession<1 || !Number.isSafeInteger(perDay) || perDay<1) throw Error('Invalid upload limiter');
   return async owner=>{
     if (typeof owner!=='string' || !/^[a-f0-9]{64}$/.test(owner)) return false;
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner))),b=>b.toString(16).padStart(2,'0')).join('');
     const day=Math.floor(now()/86400000);
-    const result=await db.prepare(`INSERT INTO customer_art_upload_rate (day,owner_hash,attempts)
-      SELECT ?,?,1 WHERE (SELECT COALESCE(SUM(attempts),0) FROM customer_art_upload_rate WHERE day=?) < ?
+    const result=await db.prepare(`INSERT INTO ${table} (day,owner_hash,attempts)
+      SELECT ?,?,1 WHERE (SELECT COALESCE(SUM(attempts),0) FROM ${table} WHERE day=?) < ?
       ON CONFLICT(day,owner_hash) DO UPDATE SET attempts=attempts+1
-      WHERE attempts < ? AND (SELECT COALESCE(SUM(attempts),0) FROM customer_art_upload_rate WHERE day=?) < ?`)
+      WHERE attempts < ? AND (SELECT COALESCE(SUM(attempts),0) FROM ${table} WHERE day=?) < ?`)
       .bind(day,hash,day,perDay,perSession,day,perDay).run();
     return result.meta.changes===1;
   };
@@ -36,8 +36,13 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
   const renders={
     async put(digest,bytes) {
       if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('Invalid render');
-      const object=await env.CUSTOMER_ART_BUCKET.put('private-renders/'+digest,bytes,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'image/png'}});
+      const key='private-renders/'+digest;
+      const existing=await retention.existing(key);
+      if (existing) { await readVerifiedRender(renders,digest); return; }
+      await retention.register(key,Date.now()+30*86400000);
+      const object=await env.CUSTOMER_ART_BUCKET.put(key,bytes,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'image/png'}});
       if (!object) await readVerifiedRender(renders,digest);
+      await retention.ready(key);
     },
     async get(digest) {
       if (!/^[a-f0-9]{64}$/.test(digest)) return null;
@@ -60,14 +65,27 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
     if (!result.length || result.length>40*1024*1024) throw Error('Invalid render');
     return result;
   };
-  return {service:createCustomerArtService({storage:privateStorage,inspect}),consume:createD1UploadLimiter(env.CHECKOUT_DB),composite,renders,retention,async reserveUpload(owner,id,orderRef) { if (!/^[a-f0-9]{64}$/.test(owner||'') || !/^[a-f0-9]{32}$/.test(id||'')) return false; return retention.reserve(await keyFor(owner,id),orderRef); }};
+  const readPaidSource=async orderRef=>{
+    if (!/^[a-f0-9]{32}$/.test(orderRef||'')) return null;
+    const order=await env.CHECKOUT_DB.prepare('SELECT payment_intent,cart_json FROM checkout_orders WHERE ref = ?').bind(orderRef).first();
+    if (!order?.payment_intent) return null;
+    let layer;try {const layers=JSON.parse(order.cart_json)?.[0]?.customPrint?.snapshot?.layers;const uploads=Array.isArray(layers)?layers.filter(item=>/^upload:[a-f0-9]{32}$/.test(item?.art||'')):[];if(uploads.length!==1) return null;layer=uploads[0];} catch {return null;}
+    if (!/^upload:[a-f0-9]{32}$/.test(layer?.art||'') || !/^[a-f0-9]{64}$/.test(layer?.sourceDigest||'')) return null;
+    const {results}=await env.CHECKOUT_DB.prepare("SELECT object_key FROM customer_art_order_sources WHERE order_ref=? AND object_key LIKE 'private-uploads/%'").bind(orderRef).all();
+    if (results.length!==1 || !results[0].object_key.endsWith('/'+layer.art.slice(7))) return null;
+    const object=await bucketStorage.get(results[0].object_key);if (!object) return null;
+    const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',object.value)),b=>b.toString(16).padStart(2,'0')).join('');
+    if (actual!==layer.sourceDigest || !['image/png','image/jpeg'].includes(object.metadata.contentType)) return null;
+    return {bytes:object.value,contentType:object.metadata.contentType};
+  };
+  return {service:createCustomerArtService({storage:privateStorage,inspect}),readPaidSource,consume:createD1UploadLimiter(env.CHECKOUT_DB),consumeRender:createD1UploadLimiter(env.CHECKOUT_DB,{perSession:20,perDay:200,table:'customer_art_render_rate'}),composite,renders,retention,async reserveRender(digest,orderRef) { if (!/^[a-f0-9]{64}$/.test(digest||'')) return false; return retention.reserve('private-renders/'+digest,orderRef); },async reserveUpload(owner,id,orderRef) { if (!/^[a-f0-9]{64}$/.test(owner||'') || !/^[a-f0-9]{32}$/.test(id||'')) return false; return retention.reserve(await keyFor(owner,id),orderRef); }};
 }
 
 // A reservation and deletion claim are serialized by D1. Keep reservations
 // until an order is reconciled; expiration alone must not delete paid files.
 export function createD1ArtRetention(db,bucket,{now=Date.now}={}) {
   if (!db?.prepare || typeof bucket?.delete!=='function') throw Error('Retention storage required');
-  const valid=key=>typeof key==='string' && /^private-uploads\/[a-f0-9]{64}\/[a-f0-9]{32}$/.test(key);
+  const valid=key=>typeof key==='string' && /^(?:private-uploads\/[a-f0-9]{64}\/[a-f0-9]{32}|private-renders\/[a-f0-9]{64})$/.test(key);
   return {
     async register(key,expiresAt) {
       if (!valid(key) || !Number.isSafeInteger(expiresAt)) throw Error('Invalid object');
@@ -76,6 +94,10 @@ export function createD1ArtRetention(db,bucket,{now=Date.now}={}) {
     async ready(key) {
       const result=await db.prepare("UPDATE customer_art_objects SET state='ready' WHERE object_key=? AND state='pending'").bind(key).run();
       if(result.meta.changes!==1) throw Error('Object unavailable');
+    },
+    async existing(key) {
+      if (!valid(key)) return false;
+      return Boolean(await db.prepare("SELECT 1 FROM customer_art_objects WHERE object_key=? AND state='ready' AND expires_at>?").bind(key,now()).first());
     },
     async readable(key) {
       if (!valid(key)) return false;
@@ -96,6 +118,7 @@ export function createD1ArtRetention(db,bucket,{now=Date.now}={}) {
         await db.prepare("DELETE FROM customer_art_objects WHERE object_key=? AND state='deleting' AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=?)").bind(key,key).run();
       }
       await db.prepare('DELETE FROM customer_art_upload_rate WHERE day < ?').bind(Math.floor(now()/86400000)-1).run();
+      await db.prepare('DELETE FROM customer_art_render_rate WHERE day < ?').bind(Math.floor(now()/86400000)-1).run();
     }
   };
 }
