@@ -4209,7 +4209,7 @@ function renderSavedCatch() {
       </div>
       <h2 id="fishing-reward-title" tabindex="-1">${fish.name}</h2>
     </header>
-    <div data-reward-body>
+    <div data-reward-body tabindex="0" role="region" aria-label="Catch details">
       <div class="fishing-reward-art ${fish.gilded ? 'gilded' : ''}">
         ${illustratedFish(state.fish.id, 'full')}
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>

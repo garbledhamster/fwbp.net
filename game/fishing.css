@@ -1853,6 +1853,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   padding: 0 3px 5px;
   scrollbar-color: #d2ad69 #102d3c;
 }
+.fishing-catch-popup [data-reward-body]:focus-visible { outline: 2px solid #ffdf99; outline-offset: -2px; }
 .fishing-catch-popup .fishing-reward-art {
   position: relative;
   padding: clamp(8px, 2vw, 20px);
