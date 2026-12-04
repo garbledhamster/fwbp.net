@@ -30,6 +30,7 @@
     'columns-2': '<g><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/></g>',
     'rows-2': '<g><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/></g>',
     'rotate-ccw': '<g><path d="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></g>',
+    'rotate-cw': '<g><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g>',
     'trash-2': '<path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2m-6 5v6m4-6v6"/>',
     'grid-2x2': '<path d="M12 3v18M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
     'layers': '<path d="m12 2 10 5-10 5L2 7l10-5Zm10 10-10 5-10-5m20 5-10 5-10-5"/>',

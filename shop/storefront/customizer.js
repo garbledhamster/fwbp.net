@@ -136,11 +136,11 @@ function appendCartReceipt(item) {
     for (const layer of layers) {
       const design = document.createElement("div");
       design.textContent = [printName(layer), print.technique].filter(Boolean).join(" · ");
-      const { x, y, size } = layer.geometry;
+      const { x, y, size, rotation } = layer.geometry;
       const dimensions = document.createElement("small");
       dimensions.className = "receipt-geometry muted";
       dimensions.textContent = "Center " + percentLabel(x) + " from left, " + percentLabel(y)
-        + " from top · Size " + percentLabel(size) + " of box";
+        + " from top · Size " + percentLabel(size) + " of box" + (rotation ? " · Rotation " + rotation + "°" : "");
       design.append(dimensions);
       art.append(design);
     }
@@ -208,6 +208,7 @@ function artworkMark(print, x, y, size) {
     mark.alt = art.name;
   }
   for (const [key,value] of Object.entries({x,y,size})) mark.style.setProperty("--"+key,value+"%");
+  mark.style.setProperty("--rotation",(print.geometry?.rotation ?? 0) + "deg");
   return mark;
 }
 function guideScene(className, x, y, width, height) {
@@ -287,12 +288,11 @@ function placementFigure(print, index, garment) {
     ? hasLargeBellaFront(state) ? " · 15 × 18 in" : " · 11.5 × 13.8 in" : "";
   const crop = document.createElement("span");
   crop.className = "canvas-clip-status";
-  crop.textContent = " · Cropped to cell";
   crop.hidden = true;
-  caption.append(mode,dimensions + " · Approximate placement",crop);
+  caption.append(mode,dimensions + " · Approximate placement");
   const sceneWindow = document.createElement("div");
   sceneWindow.className = "canvas-scene-window";
-  sceneWindow.append(scene);
+  sceneWindow.append(scene,crop);
   figure.append(sceneWindow,caption);
   const choices = Object.entries(artwork)
     .filter(([,asset]) => !isEmbroidery(state) || asset.logo)

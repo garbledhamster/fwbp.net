@@ -98,7 +98,7 @@ function printAt(state,label,slot) {
   const art = record?.baseArt ?? activeArtwork(state, slot);
   const rawGeometry = record.baseGeometry ?? state.artworkGeometry[state.product]?.[slot]
     ?? (context.front ? chestGeometry : layerGeometry(state, context, "base"));
-  const geometry = art ? TacklePlacement.bound(rawGeometry, context.ratio, context.minimum) : null;
+  const geometry = art ? TacklePlacement.bound(rawGeometry, context.ratio, context.minimum, true) : null;
   const embroidery = isEmbroidery(state);
   const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:"embroidery_front",
@@ -109,7 +109,7 @@ function printAt(state,label,slot) {
     ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread}] : []),
     ...record.extras.map(layer => ({
       ...layer,
-      geometry:TacklePlacement.bound(layer.geometry,context.ratio,context.minimum),
+      geometry:TacklePlacement.bound(layer.geometry,context.ratio,context.minimum,true),
       ink:!embroidery && artwork[layer.art]?.logo ? state[slot+"Ink"] : null,
       thread:embroidery ? state.thread : null
     }))
@@ -151,10 +151,16 @@ function swapPrints(state) {
   const locations = printLocations(state);
   const prints = positions(state,locations);
   const destinations = [layerContext(state,"Back",locations[0].slot),layerContext(state,"Front",locations[1].slot)];
-  const moves = prints.map((print,i) => ({layers:renderedLayers(print), context:destinations[i]}));
-  if (moves.some(({layers,context}) => layers.length > context.limit || layers.some(({geometry}) =>
-    Object.entries(TacklePlacement.bound(geometry, context.ratio, context.minimum)).some(([key,value]) => value !== geometry[key])
-  ))) return state;
+  const moves = prints.map((print,i) => ({
+    layers:renderedLayers(print), context:destinations[i], source:layerContext(state,locations[i].label,locations[i].slot)
+  }));
+  const samePlacement = (geometry, context, overflow) =>
+    Object.entries(TacklePlacement.bound(geometry, context.ratio, context.minimum, overflow))
+      .every(([key,value]) => value === geometry[key]);
+  if (moves.some(({layers,context,source}) => layers.length > context.limit || layers.some(({geometry}) => {
+    const alreadyCropped = !samePlacement(geometry,source,false);
+    return !samePlacement(geometry,context,alreadyCropped);
+  }))) return state;
   let next = {...state,primarySide:state.primarySide==="back"?"chest":"back"};
   for (const {layers,context} of moves) {
     const base = layers.find(layer => layer.id === "base");
@@ -189,7 +195,7 @@ function change(state, action) {
       const context = layerContext(state,"Mug print","primary");
       const current = layerRecord(state,context);
       return current.baseGeometry
-        ? editLayerRecord(next,context,record => ({...record,baseGeometry:TacklePlacement.bound({...record.baseGeometry,size:value.size})}),true)
+        ? editLayerRecord(next,context,record => ({...record,baseGeometry:TacklePlacement.bound({...record.baseGeometry,size:value.size},context.ratio,context.minimum,true)}),true)
         : next;
     }
     case "geometry": {

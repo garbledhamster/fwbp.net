@@ -30,3 +30,17 @@ test('edge and center alignment preserve the orthogonal position', () => {
   assert.deepEqual(arrange(input,'bottom',0.5),[layer('a',65,80,20)]);
 });
 
+
+test('rotated artwork is clipped against the original guide edge', () => {
+  const {clipPath} = globalThis.TacklePlacement;
+  assert.match(clipPath({x:90,y:50,size:30,rotation:90},1),/^polygon\(/);
+  assert.equal(clipPath({x:50,y:50,size:30,rotation:45},1),'');
+});
+
+test('alignment uses the rotated silhouette and keeps the rotation in a cell', () => {
+  const {arrangeInCell} = globalThis.TacklePlacement;
+  const input = [{id:'a',geometry:{x:25,y:25,size:20,rotation:45}}];
+  assert.deepEqual(arrangeInCell(input,'left',1,{x:0,y:0,width:50,height:50}),[
+    {id:'a',geometry:{x:14.142,y:25,size:20,rotation:45}}
+  ]);
+});

@@ -42,18 +42,21 @@ try {
   });
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const after = await page.evaluate(() => positions(state)[1].geometry);
-  assert.deepEqual(after, { x: 65, y: 65, size: 70 });
+  assert.ok(after.x > 95 && after.y > 95);
+  assert.equal(after.size,70);
   const moved = await mark.boundingBox();
-  assert.ok(moved.x + moved.width <= area.x + area.width + 1);
-  assert.ok(moved.y + moved.height <= area.y + area.height + 1);
+  assert.ok(moved.x + moved.width > area.x + area.width);
+  assert.ok(moved.y + moved.height > area.y + area.height);
+  assert.equal(await back.getByText('Cropped to print area',{exact:true}).isVisible(),true);
   assert.ok(Math.abs(moved.width / moved.height - 1) < .02);
   await page.locator('[data-canvas-tool=size]').click();
   await page.getByRole('button', { name: 'Enlarge Back artwork' }).press('Space');
-  assert.deepEqual(await page.evaluate(() => positions(state)[1].geometry), { x: 62.5, y: 62.5, size: 75 });
+  const enlarged = {...after,size:75};
+  assert.deepEqual(await page.evaluate(() => positions(state)[1].geometry), enlarged);
   await page.locator('#canvas-product').click();
   await page.locator('#swap').click();
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
-  assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), { x: 62.5, y: 62.5, size: 75 });
+  assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), enlarged);
 
   await page.locator('#canvas-product').click();
   for (const selection of ['Black', 'Cool Blue', 'White']) {
@@ -82,10 +85,10 @@ try {
   await page.locator('#canvas-product').click();
   await page.locator('#product-picker').selectOption('tee');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
-  assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), { x: 62.5, y: 62.5, size: 75 });
+  assert.deepEqual(await page.evaluate(() => positions(state)[0].geometry), enlarged);
   await page.setViewportSize({ width: 320, height: 740 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  console.log('Touch drag, edge containment, keyboard resize, swap, variant colors, mug and 320px passed.');
+  console.log('Touch drag, print-edge clipping, keyboard resize, swap, variant colors, mug and 320px passed.');
 } finally {
   await browser.close();
 }

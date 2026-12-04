@@ -42,10 +42,11 @@
   }
 
   function layoutClip(side, view, geometry) {
-    const rule = ruleAt(view,geometry.y);
+    const rule = ruleAt(view,Math.max(0,Math.min(99.999,geometry.y)));
     if (!rule?.clip) return null;
     const {columns,width} = gridDimensions(side,rule.grid);
-    return cellBox(side,rule.grid,rule.row,Math.min(columns - 1,Math.floor(geometry.x / width)),gapFor(view,rule.grid));
+    const column = Math.max(0,Math.min(columns - 1,Math.floor(geometry.x / width)));
+    return cellBox(side,rule.grid,rule.row,column,gapFor(view,rule.grid));
   }
 
   function create({name, layers, renderIdeas, layoutChanged}) {
@@ -509,6 +510,7 @@
       if (!editor) return;
       editor.directions.hidden = activePanel !== "move";
       editor.scale.hidden = activePanel !== "size";
+      editor.rotationControls.hidden = activePanel !== "size";
       editor.arrangement.hidden = activePanel !== "align";
       secondaryActions.hidden = activePanel !== "move";
       if (activePanel === "artwork") syncGallery();
@@ -539,7 +541,7 @@
       layerItems.replaceChildren(editor.list);
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
-      controls.replaceChildren(editor.directions, editor.scale, editor.arrangement, secondaryActions);
+      controls.replaceChildren(editor.directions, editor.scale, editor.rotationControls, editor.arrangement, secondaryActions);
       element("canvas-layer-order").replaceChildren(editor.orderControls);
       if (activePanel === "artwork") {
         artCategory = "All";

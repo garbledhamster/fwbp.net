@@ -11,13 +11,15 @@
   }
 
   function updatePosition(element, geometry, ratio) {
-    for (const [key, value] of Object.entries(geometry)) element.style.setProperty("--" + key, value + "%");
-    element.style.height = geometry.size / ratio + "%";
+    const {x,y,size,rotation = 0} = geometry;
+    for (const [key, value] of Object.entries({x,y,size})) element.style.setProperty("--" + key, value + "%");
+    element.style.setProperty("--rotation", rotation + "deg");
+    element.style.height = size / ratio + "%";
   }
 
   function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getClip, crop}) {
     const {label, ratio, minimum, limit} = context;
-    const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum);
+    const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
     details.className = "layer-editor";
     details.open = read().record.open;
@@ -52,7 +54,15 @@
     width.max = maxWidth;
     const sizeValue = document.createElement("span");
     sizeValue.className = "canvas-size-value";
-    controls.append(directions, scale);
+    const rotationControls = document.createElement("div");
+    rotationControls.className = "placement-rotation";
+    const angle = document.createElement("input");
+    angle.type = "range";
+    angle.min = -180;
+    angle.max = 179;
+    angle.step = 1;
+    angle.setAttribute("aria-label", "Artwork rotation");
+    controls.append(directions, scale, rotationControls);
 
     const marks = new Map();
     let ghost;
@@ -75,7 +85,7 @@
       const layers = current().layers;
       const changed = changes.some(({id, geometry}) => {
         const previous = layers.find(layer => layer.id === id)?.geometry;
-        return previous && ["x", "y", "size"].some(key => previous[key] !== geometry[key]);
+        return previous && ["x", "y", "size", "rotation"].some(key => previous[key] !== geometry[key]);
       });
       if (!changed) return false;
       commit(record => {
@@ -98,42 +108,46 @@
     }
 
     function announce(layer) {
-      const {x, y, size} = layer.geometry;
-      status.textContent = name(layer.art) + ": " + x + "% from left, " + y + "% from top, width " + size + "% of box.";
+      const {x, y, size, rotation = 0} = layer.geometry;
+      status.textContent = name(layer.art) + ": " + x + "% from left, " + y + "% from top, width " + size
+        + "% of box, rotation " + rotation + " degrees.";
     }
 
     function changeSelected(delta) {
       const {selected} = current();
       if (!selected) return;
       const geometry = delta
-        ? {x:selected.geometry.x + (delta.x ?? 0), y:selected.geometry.y + (delta.y ?? 0), size:selected.geometry.size + (delta.size ?? 0)}
+        ? {x:selected.geometry.x + (delta.x ?? 0), y:selected.geometry.y + (delta.y ?? 0),
+          size:selected.geometry.size + (delta.size ?? 0), rotation:(selected.geometry.rotation ?? 0) + (delta.rotation ?? 0)}
         : defaults(selected.id);
       setGeometry([{id:selected.id, geometry:bound(geometry)}]);
       announce(current().selected);
     }
 
-    let resizing = false;
-    const finishResize = () => {
-      if (resizing && current().selected) announce(current().selected);
-      resizing = false;
-    };
-    width.addEventListener("input", () => {
-      const {selected} = current();
-      if (!selected) return;
-      const geometry = bound({...selected.geometry, size:Number(width.value)});
-      setGeometry([{id:selected.id,geometry}], !resizing);
-      resizing = true;
-    });
-    width.addEventListener("change", finishResize);
-    width.addEventListener("pointercancel", finishResize);
-    width.addEventListener("blur", finishResize);
-    width.addEventListener("keydown", event => {
-      const steps = {ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};
-      const delta = steps[event.key];
-      if (delta === undefined) return;
-      event.preventDefault();
-      changeSelected({size:delta});
-    });
+    function bindRange(range, property) {
+      let editing = false;
+      range.addEventListener("input", () => {
+        const {selected} = current();
+        if (!selected) return;
+        const geometry = bound({...selected.geometry, [property]:Number(range.value)});
+        if (setGeometry([{id:selected.id,geometry}], !editing)) editing = true;
+      });
+      for (const event of ["change","pointercancel","blur"]) {
+        range.addEventListener(event, () => {
+          if (editing && current().selected) announce(current().selected);
+          editing = false;
+        });
+      }
+      range.addEventListener("keydown", event => {
+        const steps = {ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5};
+        const delta = steps[event.key];
+        if (delta === undefined) return;
+        event.preventDefault();
+        changeSelected({[property]:delta});
+      });
+    }
+    bindRange(width,"size");
+    bindRange(angle,"rotation");
 
     function arrangementLayers(layers, cell) {
       if (!cell) return layers;
@@ -152,8 +166,8 @@
         ? [{...selected, geometry:{...selected.geometry, x:cell.x + cell.width / 2, y:cell.y + cell.height / 2}}]
         : [selected];
       if (!selection.length || useAll && selection.length < 2) return;
-      const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, minimum, cell.inset)
-        : TacklePlacement.arrange(selection, mode, ratio, minimum);
+      const laidOut = cell ? TacklePlacement.arrangeInCell(selection, mode, ratio, cell.inset)
+        : TacklePlacement.arrange(selection, mode, ratio);
       if (!laidOut) {
         status.textContent = "These pieces are too large to fit. Shrink a piece and try again.";
         return;
@@ -216,7 +230,25 @@
       group.append(makeButton("", description, () => changeSelected(delta), icon));
     }
     scale.insertBefore(width, scale.children[1]);
-    scale.append(sizeValue);
+    const sizeReadout = document.createElement("span");
+    sizeReadout.className = "canvas-transform-readout";
+    sizeReadout.append("Width",sizeValue);
+    scale.append(sizeReadout);
+    const angleValue = document.createElement("span");
+    const straighten = makeButton("", "Reset rotation", () => {
+      const selected = current().selected;
+      if (selected) changeSelected({rotation:-(selected.geometry.rotation ?? 0)});
+    });
+    straighten.className = "canvas-transform-readout";
+    straighten.append("Angle",angleValue);
+    rotationControls.setAttribute("role","group");
+    rotationControls.setAttribute("aria-label","Rotate artwork");
+    rotationControls.append(
+      makeButton("", "Rotate counterclockwise 15 degrees", () => changeSelected({rotation:-15}), "rotate-ccw"),
+      angle,
+      makeButton("", "Rotate clockwise 15 degrees", () => changeSelected({rotation:15}), "rotate-cw"),
+      straighten
+    );
     arrangement.setAttribute("aria-label", "Align selected artwork or arrange all artwork");
     const alignCaption = document.createElement("strong");
     alignCaption.className = "canvas-align-caption";
@@ -323,7 +355,10 @@
         const dx = (event.clientX - drag.x) * 100 / drag.width;
         const dy = (event.clientY - drag.y) * 100 / drag.height;
         if (!drag.recorded && Math.abs(dx) + Math.abs(dy) < .3) return;
-        const resizeDelta = Math.abs(dx) >= Math.abs(dy * ratio) ? dx : dy * ratio;
+        const radians = (drag.origin.rotation ?? 0) * Math.PI / 180;
+        const localX = dx * Math.cos(radians) + dy * ratio * Math.sin(radians);
+        const localY = dy * ratio * Math.cos(radians) - dx * Math.sin(radians);
+        const resizeDelta = Math.abs(localX) >= Math.abs(localY) ? localX : localY;
         const next = resize
           ? {...drag.origin, size:drag.origin.size + resizeDelta * 2}
           : {...drag.origin, x:drag.origin.x + dx, y:drag.origin.y + dy};
@@ -392,14 +427,15 @@
       }
       frame.hidden = grip.hidden = !selected;
       if (selected) {
-        const {x,y,size} = selected.geometry;
+        const {size,rotation = 0} = selected.geometry;
         width.value = size;
-        const value = Math.round(size * 10) / 10 + "% of guide width";
+        const value = Math.round(size * 10) / 10 + "%";
         sizeValue.textContent = value;
-        width.setAttribute("aria-valuetext", value);
+        width.setAttribute("aria-valuetext", value + " of guide width");
+        angle.value = rotation;
+        angleValue.textContent = rotation + "°";
+        angle.setAttribute("aria-valuetext", rotation + " degrees");
         updatePosition(frame, selected.geometry, ratio);
-        grip.style.left = x + size / 2 + "%";
-        grip.style.top = y + size / (2 * ratio) + "%";
       }
       controls.hidden = !selected;
       list.hidden = !selected;
@@ -413,10 +449,15 @@
       const {layers, selected} = current();
       const cell = getCell?.();
       let clippedSelection;
+      let clippedToCell = false;
       for (const {id,geometry} of layers) {
         const mark = marks.get(id);
-        mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,getClip(geometry));
-        if (id === selected?.id && mark.style.clipPath) clippedSelection = mark;
+        const clip = getClip(geometry);
+        mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,clip);
+        if (id === selected?.id && mark.style.clipPath) {
+          clippedSelection = mark;
+          clippedToCell = Boolean(clip);
+        }
       }
       if (clippedSelection && ghostSource !== clippedSelection) {
         ghost?.remove();
@@ -426,6 +467,7 @@
         ghost.removeAttribute("aria-label");
         ghost.setAttribute("aria-hidden","true");
         ghost.style.clipPath = "";
+        registerDrag(ghost,selected.id);
         area.append(ghost);
       }
       if (ghost) {
@@ -433,6 +475,7 @@
         if (clippedSelection) updatePosition(ghost,selected.geometry,ratio);
       }
       crop.hidden = !clippedSelection;
+      crop.textContent = clippedToCell ? "Cropped to cell" : "Cropped to print area";
       frame.classList.toggle("layer-selection-cropped",Boolean(clippedSelection));
       alignCaption.textContent = cell ? "Align selected artwork to " + cell.label.toLowerCase() : "Align selected artwork";
       groupCaption.textContent = cell ? "Artwork in this cell" : "All artwork on this side";
@@ -449,13 +492,14 @@
       paint();
     });
     registerDrag(grip, null, true);
-    area.append(frame, grip);
+    frame.append(grip);
+    area.append(frame);
     const rowActions = document.createElement("div");
     rowActions.className = "layer-row-actions";
     rowActions.append(undo, remove);
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, arrangement, undo, reset, remove, status, current, limit, updateScope};
+    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, rotationControls, arrangement, undo, reset, remove, status, current, limit, updateScope};
     paint();
   }
 

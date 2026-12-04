@@ -262,8 +262,8 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   await page.getByLabel('Grid cell').selectOption('0:1');
   assert.equal(await bleed.isChecked(),false);
   await bleed.check();
-  assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),'none');
-  assert.equal(await page.locator('figure[data-placement="Back"] .layer-ghost').isVisible(),false);
+  assert.notEqual(await mark.evaluate(el=>getComputedStyle(el).clipPath),originalClip,'only the outer print area clips after enabling bleed');
+  assert.equal(await page.locator('figure:not([hidden])').getByText('Cropped to print area',{exact:true}).isVisible(),true);
   assert.deepEqual(await geometry(),before);
 });
 

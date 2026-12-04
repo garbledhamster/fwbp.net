@@ -272,3 +272,116 @@ test('Product, Design ideas and Preview cart dialogs open in the middle of the s
     }
   }
 });
+
+test('artwork can cross the print edge and the cropped portion can be dragged back', async t => {
+  const page = await open(t,{width:1440,height:900});
+  const area = page.locator('figure:not([hidden]) .guide-area');
+  const box = await area.boundingBox();
+  const artwork = area.locator('.print[data-art="bp"]');
+  const center = async () => (await artwork.boundingBox()).x + (await artwork.boundingBox()).width / 2;
+  const drag = async (from, to) => {
+    await page.mouse.move(from,box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to,box.y + box.height / 2,{steps:8});
+    await page.mouse.up();
+  };
+  await drag(await center(),box.x + box.width * 1.12);
+  assert.ok(await center() > box.x + box.width,'the center can travel past the outer guide');
+  assert.equal(await artwork.evaluate(mark => {
+    const box = mark.getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2) === mark;
+  }),false,'the off-guide portion is excluded from the print');
+  const ghost = area.locator('.layer-ghost');
+  assert.equal(await ghost.isVisible(),true);
+  await drag(await center(),box.x + box.width * .68);
+  assert.ok(await center() < box.x + box.width,'the ghost can be grabbed outside the print guide');
+  await page.getByRole('button',{name:'Undo · Back',exact:true}).click();
+  assert.ok(await center() > box.x + box.width,'Undo restores an off-guide placement');
+});
+
+test('rotation applies to the selected piece and is saved separately in each preview receipt', async t => {
+  const page = await open(t,{width:390,height:844});
+  const dock = page.getByRole('group',{name:'Editing dock'});
+  await dock.getByRole('button',{name:'Size',exact:true}).tap();
+  const angle = controls(page).getByRole('slider',{name:'Artwork rotation'});
+  assert.equal(await angle.isVisible(),true,'rotation is available on the phone');
+  assert.equal(await angle.inputValue(),'0');
+  await controls(page).getByRole('button',{name:'Rotate clockwise 15 degrees'}).tap();
+  await angle.press('ArrowRight');
+  assert.equal(await angle.inputValue(),'16');
+  const artwork = page.locator('figure:not([hidden]) .print[data-art="bp"]');
+  const rotation = () => artwork.evaluate(mark =>
+    Math.round(Math.asin(new DOMMatrix(getComputedStyle(mark).transform).b) * 180 / Math.PI));
+  assert.equal(await rotation(),16);
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+  await controls(page).getByRole('button',{name:'Reset rotation'}).tap();
+  assert.equal(await rotation(),0);
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+  await page.getByRole('link',{name:'Preview cart 2'}).tap();
+  const receipts = page.getByRole('dialog',{name:'Preview cart'}).locator('.cart-receipt');
+  assert.match(await receipts.first().innerText(),/Rotation 16°/);
+  assert.doesNotMatch(await receipts.last().innerText(),/Rotation 16°/);
+});
+
+test('a rotated layer can be dragged past the guide and recovered by touch', async t => {
+  const page = await open(t,{width:320,height:568});
+  const size = page.getByRole('button',{name:'Size',exact:true});
+  await size.tap();
+  const turn = controls(page).getByRole('button',{name:'Rotate clockwise 15 degrees'});
+  assert.equal(await turn.evaluate(button => {
+    const {x,y,width,height} = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(x + width / 2,y + height / 2));
+  }),true,'rotation is tappable without scrolling the menu');
+  await turn.tap();
+  await size.tap();
+  const area = page.locator('figure:not([hidden]) .guide-area');
+  const box = await area.boundingBox();
+  const areaCenter = box.y + box.height / 2;
+  const session = await page.context().newCDPSession(page);
+  const x = portion => box.x + box.width * portion;
+  async function touchDrag(from, to) {
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x(from),y:areaCenter}]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x(to),y:areaCenter}]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  const current = () => page.evaluate(() => positions(state).find(print => print.label === 'Back').geometry);
+  await touchDrag(.5,1.12);
+  assert.ok((await current()).x > 100);
+  assert.equal((await current()).rotation,15);
+  await touchDrag(1.12,.67);
+  assert.ok((await current()).x < 100);
+  await page.getByRole('button',{name:'Undo · Back',exact:true}).tap();
+  assert.ok((await current()).x > 100);
+});
+
+test('rotated artwork obeys the selected row and keeps its angle through grid changes', async t => {
+  const page = await open(t,{width:1440,height:900});
+  const toggle = name => page.getByRole('button',{name,exact:true}).click();
+  await toggle('Grid');
+  await toggle('2 × 2');
+  await page.getByLabel('Grid cell').selectOption('0:0');
+  await toggle('Align');
+  await toggle('Center');
+  await toggle('Middle');
+  await toggle('Size');
+  await controls(page).getByRole('button',{name:'Rotate clockwise 15 degrees'}).click();
+  await toggle('Grid');
+  const bleed = page.getByRole('checkbox',{name:'Allow artwork to bleed'});
+  await bleed.uncheck();
+  const mark = page.locator('figure:not([hidden]) .print[data-art="bp"]');
+  const occupies = (x,y) => mark.evaluate((element,[x,y]) => {
+    const area = element.parentElement.getBoundingClientRect();
+    return document.elementFromPoint(area.x + x * area.width,area.y + y * area.height) === element;
+  },[x,y]);
+  assert.equal(await occupies(.46,.25),true);
+  assert.equal(await occupies(.54,.25),false,'the visible ink stops at the unrotated cell edge');
+  await toggle('1 × 1');
+  assert.equal(await occupies(.54,.25),false,'changing the grid retains row clipping');
+  await toggle('2 × 2');
+  await bleed.check();
+  assert.equal(await occupies(.54,.25),true,'enabling bleed restores the cropped cell portion');
+  await toggle('Size');
+  assert.equal(await controls(page).getByRole('slider',{name:'Artwork rotation'}).inputValue(),'15');
+  await page.getByRole('button',{name:'Undo · Back',exact:true}).click();
+  assert.equal(await controls(page).getByRole('slider',{name:'Artwork rotation'}).inputValue(),'0');
+});

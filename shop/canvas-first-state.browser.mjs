@@ -88,11 +88,10 @@ test('boundary nudge leaves the last real edit available to Undo', async t => {
   await page.goto(target);
   await page.getByRole('button',{name:'Move',exact:true}).click();
   const right=page.getByRole('button',{name:'Move Back artwork right'});
-  await right.click();
-  await right.click();
-  await right.click();
   const x=()=>page.evaluate(()=>positions(state).find(print=>print.label==='Back').geometry.x);
+  for (let i = 0; i < 20; i++) await right.click();
   const onBoundary=await x();
+  assert.ok(onBoundary > 100);
   await right.click();
   assert.equal(await x(),onBoundary);
   await page.getByRole('button',{name:'Undo · Back',exact:true}).click();

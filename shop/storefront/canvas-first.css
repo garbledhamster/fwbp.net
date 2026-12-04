@@ -97,9 +97,8 @@ body.canvas-first {
   box-shadow: inset 0 0 0 3px #fff1d7;
   z-index: 1;
 }
-.canvas-first .guide-area[data-grid] .print { z-index: 1; }
-.canvas-first .guide-area[data-grid] .layer-selection { z-index: 2; }
-.canvas-first .guide-area[data-grid] .layer-grip { z-index: 3; }
+.canvas-first .guide-area[data-grid] .print { z-index: 2; }
+.canvas-first .guide-area[data-grid] .layer-selection { z-index: 3; }
 
 .canvas-scene-window { overflow: hidden; min-width: 0; }
 .canvas-first [data-zoomed] .guide-scene { transform: scale(2.25); }
@@ -115,11 +114,17 @@ body.canvas-first {
 .canvas-first #canvas-zoom[aria-pressed="true"] { background: #ffda9c; border-color: #865000; }
 .canvas-first #canvas-zoom svg { width: 16px; height: 16px; }
 .canvas-first .layer-ghost {
-  position: absolute; left: var(--x); top: var(--y); width: var(--size); transform: translate(-50%,-50%);
-  object-fit: contain; opacity: .23; pointer-events: none; z-index: 0;
+  position: absolute; left: var(--x); top: var(--y); width: var(--size);
+  transform: translate(-50%,-50%) rotate(var(--rotation,0deg));
+  object-fit: contain; opacity: .23; touch-action: none; cursor: grab; z-index: 1;
 }
+.canvas-first .layer-ghost:active { cursor: grabbing; }
 .canvas-first .layer-selection-cropped { outline: 1px dashed #0878e9; box-shadow: none; }
-.canvas-clip-status { color: #753d0b; }
+.canvas-clip-status {
+  position: absolute; inset: 0 auto auto 0; padding: 3px 6px;
+  background: var(--popout); border-radius: 4px; color: #753d0b;
+  font-size: .72rem; line-height: 1.2; pointer-events: none;
+}
 #canvas-grid-settings label { gap: 3px; font-size: .82rem; }
 .canvas-first #canvas-grid-settings select { background: #fffdfa; color: var(--canvas-ink); border-color: #929c91; min-width: 0; }
 .canvas-first #canvas-grid-settings .canvas-bleed { display: flex; gap: 8px; min-height: 44px; align-items: center; cursor: pointer; }
@@ -217,7 +222,7 @@ body.canvas-first {
   display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0;
 }
 .canvas-first .canvas-scene-window {
-  display: grid; place-items: center; container-type: size; min-height: 0;
+  position: relative; display: grid; place-items: center; container-type: size; min-height: 0;
 }
 .canvas-first .canvas-scene-window .guide-scene { width: min(100cqw,100cqh,525px); }
 .canvas-first [data-placement] figcaption { margin: 0; padding-top: 3px; text-align: center; }
@@ -271,11 +276,17 @@ body.canvas-first {
 
 .canvas-first #canvas-controls > div { margin: 0; }
 .canvas-first #canvas-controls button { min-width: 44px; padding: 4px; line-height: 1.15; }
-.canvas-first #canvas-controls .placement-scale {
+.canvas-first #canvas-controls:has(.placement-rotation:not([hidden])) { display: grid; gap: 4px; }
+.canvas-first #canvas-controls :is(.placement-scale,.placement-rotation) {
   display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 64px; align-items: center; gap: 6px;
 }
-.canvas-first #canvas-controls .placement-scale input { width: 100%; min-height: 44px; accent-color: #0878e9; margin: 0; }
-.canvas-first .canvas-size-value { text-align: center; font-size: .72rem; line-height: 1.1; }
+.canvas-first #canvas-controls :is(.placement-scale,.placement-rotation) input {
+  width: 100%; min-height: 44px; accent-color: #0878e9; margin: 0;
+}
+.canvas-first .canvas-transform-readout {
+  display: grid; gap: 2px; place-content: center; text-align: center; font-size: .72rem; line-height: 1.1;
+}
+.canvas-first .canvas-transform-readout span { font-size: .88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .canvas-first #canvas-controls:has(.placement-directions:not([hidden])) {
   display: grid; grid-template-columns: repeat(4,minmax(44px,1fr)) minmax(62px,1fr); gap: 5px;
 }
@@ -398,8 +409,8 @@ body.canvas-first {
     --portrait-menu-offset: 19px;
     padding: 6px 6px 0; grid-template-rows: auto auto minmax(90px,1fr) auto;
   }
-  .canvas-first .canvas-workspace[data-panel="move"],
-  .canvas-first .canvas-workspace[data-panel="size"] { --editor-menu-height: 64px; }
+  .canvas-first .canvas-workspace[data-panel="move"] { --editor-menu-height: 64px; }
+  .canvas-first .canvas-workspace[data-panel="size"] { --editor-menu-height: 112px; }
   .canvas-first .canvas-workspace[data-panel="align"] { --editor-menu-height: 205px; }
   .canvas-first .canvas-workspace[data-panel]:not([data-panel=""]) #placement-guide {
     align-self: start;
