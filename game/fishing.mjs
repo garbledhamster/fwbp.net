@@ -4148,7 +4148,7 @@ function renderCampaignSkills(message = '') {
   const ranks = anglerSkillRanks(profile);
   const canSpend = canSpendSkills();
   const drilling = drillingPractice(profile);
-  skillsDialog.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-skills-close>${skillsReturn ? 'Back to recap' : 'Back'}</button></nav><h2>Angler Skills</h2>
+  skillsDialog.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-skills-close>${skillsReturn ? (skillsOpener?.closest('.fishing-catch-popup') ? 'Back to catch' : 'Back to recap') : 'Back'}</button></nav><h2>Angler Skills</h2>
     <p data-skill-bank><strong>${progress.points} practice ${progress.points === 1 ? 'point' : 'points'} available</strong> · ${progress.spent} spent</p>
     <p>Earn one practice point for each fish you land in Campaign. Each rank costs one point.</p>
     <section class="fishing-skill-level" aria-label="Angler skills">${Object.entries(anglerSkills).map(([id, name]) => {
@@ -4213,6 +4213,28 @@ catchPopup.className = 'fishing-picker fishing-frame fishing-catch-popup';
 catchPopup.setAttribute('aria-labelledby', 'fishing-reward-title');
 document.body.append(catchPopup);
 let catchRelease;
+function renderCatchAdvice() {
+  const host = catchPopup.querySelector('[data-bryan-advice]');
+  if (!host || !settledCatch) return;
+  const fish = settledCatch.fish;
+  const ranks = anglerSkillRanks(profile);
+  const capacity = Object.entries(anglerSkillLimits).reduce((total, [id, limit]) => total + limit - ranks[id], 0);
+  const points = canSpendSkills() && capacity ? anglerProgress(profile).points : 0;
+  const equipped = shopItems.find(item => item.id === profile.equipped.line);
+  const activeLine = shopItems.find(item => item.id === fish.line?.id);
+  const strength = Math.max(activeLine?.strength ?? 0, equipped?.strength ?? 0);
+  const line = ['Trophy', 'Record'].includes(fish.grade) && shopItems
+    .filter(item => item.category === 'line' && item.strength > strength && ['owned', 'available'].includes(shopAvailability(profile, item).status))
+    .sort((a, b) => a.strength - b.strength)[0];
+  host.hidden = !points && !line;
+  host.innerHTML = `<strong>Bryan’s tip</strong>${line ? `<p>Man, that’s a big fish! ${line.name} could help with the next one.</p><button type="button" data-advice-shop="${line.id}">See ${line.name}</button>` : ''}
+    ${points ? `<p>You have ${points} unspent skill ${points === 1 ? 'point' : 'points'}. Put ${points === 1 ? 'it' : 'them'} to work for the next fish.</p><button type="button" data-advice-skills>Angler Skills</button>` : ''}`;
+  catchPopup.querySelector('[data-reward-skills]').hidden = Boolean(points);
+}
+function returnToCatch(preferred) {
+  renderCatchAdvice();
+  (catchPopup.querySelector(preferred) ?? catchPopup.querySelector('[data-reward-next]'))?.focus({ preventScroll: true });
+}
 function renderSavedCatch() {
   if (mode !== 'campaign' || state?.stage !== 'landed' || busy || catchSaveFailed || !settledCatch || catchPopup.dataset.key === settledCatch.key) return;
   const { fish, key, xp, speciesId } = settledCatch;
@@ -4240,6 +4262,7 @@ function renderSavedCatch() {
         ${illustratedFish(state.fish.id, 'full')}
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
+      <section class="fishing-bryan-advice" data-bryan-advice aria-label="Bryan’s advice" hidden></section>
       <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
       <p class="fishing-catch-saved" role="status">Saved to My Lake</p>
       <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
@@ -4262,6 +4285,7 @@ function renderSavedCatch() {
     if (!expired) next.textContent = state.index + 1 === state.count ? 'Finish this outing' : lastFishAtHole() ? 'Fish another hole' : 'Keep fishing';
   }
   renderSpeciesVideo(speciesId, catchPopup.querySelector('[data-reward-video]'));
+  renderCatchAdvice();
   catchRelease = acquireSuspension();
   catchPopup.showModal();
   catchPopup.querySelector('h2').focus({ preventScroll: true });
@@ -4269,7 +4293,9 @@ function renderSavedCatch() {
 catchPopup.addEventListener('cancel', event => event.stopPropagation());
 catchPopup.addEventListener('close', () => { catchRelease?.(); catchRelease = undefined; action.focus({ preventScroll: true }); });
 catchPopup.addEventListener('click', event => {
-  if (event.target.closest('[data-reward-skills]')) void openCampaignSkills();
+  if (event.target.closest('[data-advice-skills], [data-reward-skills]')) void openCampaignSkills({ onClose: () => returnToCatch('[data-advice-skills]') });
+  const shopTip = event.target.closest('[data-advice-shop]');
+  if (shopTip) void openShop({ itemId: shopTip.dataset.adviceShop, backLabel: 'Back to catch', onClose: () => returnToCatch('[data-advice-shop]') });
   if (event.target.closest('[data-reward-lake]')) {
     openOutingLake(settledCatch.speciesId);
     document.querySelector('#your-lake [data-close]')?.replaceChildren(document.createTextNode('Back to catch'));

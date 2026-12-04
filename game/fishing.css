@@ -2237,3 +2237,8 @@ dialog.fishing-catch-popup button[data-reward-next]:enabled:not(:active) { --pla
   .fishing-catch-popup footer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fishing-catch-popup .fishing-catch-header h2 { text-align: left; }
 }
+
+.fishing-bryan-advice:not([hidden]) { margin: 10px 0; padding: 10px 12px; background: #203f42; border: 1px solid #80abb0; border-radius: 8px; text-align: left; }
+.fishing-bryan-advice p { margin: 0 0 6px; line-height: 1.4; }
+.fishing-bryan-advice button { min-height: 44px; margin: 0 0 8px; }
+.fishing-bryan-advice button:last-child { margin-bottom: 0; }
