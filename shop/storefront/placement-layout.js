@@ -79,6 +79,20 @@
     }})) ?? null;
   }
 
+  function fillCell(geometry, ratio, cell, fraction) {
+    const turnExtent = footprint({size:1,rotation:geometry.rotation});
+    // Keep a sub-pixel inset after rounding the artwork center and width.
+    const edge = .001;
+    const width = Math.min(cell.width - 2 * edge, (cell.height - 2 * edge) * ratio);
+    const size = Math.floor(width * fraction / turnExtent * 1000) / 1000;
+    const xInset = size * turnExtent / 2 + edge;
+    const yInset = size * turnExtent / (2 * ratio) + edge;
+    return {...geometry, size,
+      x:rounded(clamp(geometry.x,cell.x + xInset,cell.x + cell.width - xInset)),
+      y:rounded(clamp(geometry.y,cell.y + yInset,cell.y + cell.height - yInset))
+    };
+  }
+
   function clipPath({x,y,size,rotation = 0}, ratio, cell = printArea, outside = false) {
     const {x:clipX,y:clipY,width,height:clipHeight} = cell ?? printArea;
     if (rotation || outside) {
@@ -104,6 +118,6 @@
     return inset.some(Boolean) ? "inset(" + inset.map(value=>value + "%").join(" ") + ")" : "";
   }
 
-  globalThis.TacklePlacement = {bound, arrange, arrangeInCell, clipPath};
+  globalThis.TacklePlacement = {bound, arrange, arrangeInCell, fillCell, clipPath};
 })();
 

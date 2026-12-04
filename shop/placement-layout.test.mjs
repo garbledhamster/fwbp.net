@@ -44,3 +44,18 @@ test('alignment uses the rotated silhouette and keeps the rotation in a cell', (
     {id:'a',geometry:{x:14.142,y:25,size:20,rotation:45}}
   ]);
 });
+
+test('cell fill keeps rotated artwork within the inset on a wide print area', () => {
+  const { fillCell } = globalThis.TacklePlacement;
+  const original = {x:21,y:42,size:3,rotation:45,opacity:80};
+  const cell = {x:20,y:20,width:31,height:24};
+  const filled = fillCell(original,0.4,cell,1);
+  assert.equal(filled.rotation,45);
+  assert.equal(filled.opacity,80);
+  assert.ok(Math.abs(filled.size - 6.788) < .004);
+  assert.ok(Math.abs(filled.x - 24.8) < .004);
+  assert.ok(Math.abs(filled.y - 32) < .004);
+  const quarter = fillCell({...original,x:36,y:34},0.4,cell,.25);
+  assert.deepEqual([quarter.x,quarter.y],[36,34],'artwork that fits stays in place');
+  assert.ok(Math.abs(quarter.size - 1.697) < .004);
+});

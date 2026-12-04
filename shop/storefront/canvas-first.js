@@ -130,12 +130,23 @@
       return {clipped:flags.some(Boolean), mixed:flags.some(Boolean) && flags.some(value=>!value)};
     }
 
+    function describeCell(side, row, column) {
+      const {grid} = gridView;
+      const {columns} = gridDimensions(side,grid);
+      return {...cellBox(side,grid,row,column), row, column, label:cellName(side,row,column,columns),
+        inset:cellBox(side,grid,row,column,gapFor(gridView,grid))};
+    }
+
     function getCell(side = activeSide) {
       if (side !== activeSide || !gridView || gridView.grid === "1x1") return null;
-      const {grid,row,column} = gridView;
-      const {columns} = gridDimensions(side,grid);
-      return {...cellBox(side,grid,row,column), label:cellName(side,row,column,columns),
-        inset:cellBox(side,grid,row,column,gapFor(gridView,grid))};
+      return describeCell(side,gridView.row,gridView.column);
+    }
+
+    function getArtworkCell(side, {x,y}) {
+      if (side !== activeSide || !gridView) return null;
+      const {rows,columns,width,height} = gridDimensions(side,gridView.grid);
+      if (x < 0 || x > 100 || y < 0 || y > rows * height) return null;
+      return describeCell(side,Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)));
     }
 
     function getClip(key, side, geometry) {
@@ -527,6 +538,7 @@
       if (!editor) return;
       editor.directions.hidden = activePanel !== "move";
       editor.scale.hidden = activePanel !== "size";
+      editor.cellSize.hidden = activePanel !== "size";
       editor.rotationControls.hidden = activePanel !== "size";
       editor.opacityControls.hidden = activePanel !== "size";
       editor.arrangement.hidden = activePanel !== "align";
@@ -559,7 +571,7 @@
       layerItems.replaceChildren(editor.list);
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
-      controls.replaceChildren(editor.directions, editor.scale, editor.rotationControls, editor.opacityControls, editor.arrangement, secondaryActions);
+      controls.replaceChildren(editor.directions, editor.cellSize, editor.scale, editor.rotationControls, editor.opacityControls, editor.arrangement, secondaryActions);
       element("canvas-layer-order").replaceChildren(editor.orderControls);
       if (activePanel === "artwork") {
         artCategory = "All";
@@ -671,7 +683,7 @@
     }
 
     syncCart();
-    return {render, closePanel:() => changePanel(null), getCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
+    return {render, closePanel:() => changePanel(null), getCell, getArtworkCell, getClip, getFormatting, finishIdea, captureLayouts, applyIdeaLayouts, restoreLayouts};
   }
 
   function ideaClip(side, preset) {

@@ -328,6 +328,7 @@ function placementFigure(print, index, garment) {
     read:() => ({layers:renderedLayers(printAt(state,context.label,slot)), record:layerRecord(state,context)}),
     defaults:id => layerGeometry(state,context,id),
     getCell:() => canvasEditor.getCell(context.label),
+    getArtworkCell:geometry => canvasEditor.getArtworkCell(context.label,geometry),
     getClip:geometry => canvasEditor.getClip(layoutKey(state),context.label,geometry),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;

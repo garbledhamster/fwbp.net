@@ -95,7 +95,7 @@ function layerContext(state, label, slot) {
   } else if (state.product === "sticker" && state.size.startsWith("15")) {
     ratio = .25;
   }
-  return {key:state.model + ":" + slot, label, ratio, front, minimum:Math.min(5, 5 * ratio), limit:20};
+  return {key:state.model + ":" + slot, label, ratio, front, minimum:Math.min(2, 2 * ratio), limit:20};
 }
 const chestGeometry = {x:250/3, y:50/3, size:22};
 const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[]};

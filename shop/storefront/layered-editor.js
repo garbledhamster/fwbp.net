@@ -18,7 +18,7 @@
     element.style.height = size / ratio + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getClip, crop}) {
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getArtworkCell, getClip, crop}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
@@ -42,6 +42,16 @@
     controls.className = "placement-actions";
     controls.setAttribute("role", "group");
     controls.setAttribute("aria-label", label + " artwork placement");
+    const cellSize = document.createElement("div");
+    cellSize.className = "placement-cell-size";
+    const fillPicker = document.createElement("select");
+    fillPicker.setAttribute("aria-label","Fill cell");
+    fillPicker.setAttribute("aria-description","Sizes every layer in the selected artwork’s cell.");
+    const fillPrompt = new Option("Fill cell", "", true, true);
+    fillPrompt.disabled = true;
+    fillPicker.append(fillPrompt,...[["Full",1],["¾",.75],["½",.5],["¼",.25]]
+      .map(([text,value])=>new Option(text,value)));
+    cellSize.append(fillPicker,ShopIcons.create("chevron-down"));
     const directions = document.createElement("div");
     directions.className = "placement-directions";
     const scale = document.createElement("div");
@@ -70,7 +80,7 @@
     opacity.min = 0;
     opacity.max = 100;
     opacity.setAttribute("aria-label", "Artwork opacity");
-    controls.append(directions, scale, rotationControls, opacityControls);
+    controls.append(directions, cellSize, scale, rotationControls, opacityControls);
 
     const marks = new Map();
     let ghost;
@@ -166,6 +176,26 @@
         && geometry.y >= y && geometry.y < y + height);
     }
 
+    fillPicker.addEventListener("change", () => {
+      const fraction = Number(fillPicker.value);
+      if (!fraction) return;
+      const sizeLabel = fillPicker.selectedOptions[0].text;
+      fillPicker.value = "";
+      const {layers,selected} = current();
+      const cell = selected && getArtworkCell(selected.geometry);
+      if (!cell) return;
+      const fitted = layers.flatMap(({id,geometry}) => {
+        const origin = getArtworkCell(geometry);
+        return origin?.row === cell.row && origin.column === cell.column
+          ? [{id,geometry:bound(TacklePlacement.fillCell(geometry,ratio,cell.inset,fraction))}]
+          : [];
+      });
+      if (setGeometry(fitted)) {
+        const count = fitted.length;
+        status.textContent = sizeLabel + " cell size applied to " + count + (count === 1 ? " layer." : " layers.");
+      }
+    });
+
     function arrange(mode, useAll) {
       const {layers, selected} = current();
       if (!selected) return;
@@ -250,7 +280,7 @@
       if (selected) changeSelected({rotation:-(selected.geometry.rotation ?? 0)});
     });
     straighten.className = "canvas-transform-readout";
-    straighten.append("Angle",angleValue);
+    straighten.append("Angle ",angleValue);
     rotationControls.setAttribute("role","group");
     rotationControls.setAttribute("aria-label","Rotate artwork");
     rotationControls.append(
@@ -458,6 +488,7 @@
         width.setAttribute("aria-valuetext", value + " of guide width");
         angle.value = rotation;
         angleValue.textContent = rotation + "°";
+        straighten.setAttribute("aria-label","Angle " + rotation + "°, Reset rotation");
         angle.setAttribute("aria-valuetext", rotation + " degrees");
         opacity.value = alpha;
         opacityValue.textContent = alpha + "%";
@@ -475,6 +506,7 @@
     function updateScope() {
       const {layers, selected} = current();
       const cell = getCell?.();
+      fillPicker.disabled = !selected || !getArtworkCell(selected.geometry);
       let clippedSelection;
       let clippedCell = null;
       for (const {id,geometry} of layers) {
@@ -528,7 +560,7 @@
     rowActions.append(undo, remove);
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, rotationControls,
+    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
       opacityControls, arrangement, undo, reset, remove, status, current, limit, updateScope};
     paint();
   }

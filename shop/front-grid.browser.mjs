@@ -395,3 +395,37 @@ test('a three-column idea uses three oversize avatars without bleed and restores
   assert.equal(await page.locator('#canvas-grid [aria-pressed=true]').getAttribute('data-grid'),'2x2');
   assert.equal(await panel.locator('.grid-cell-fill').evaluate(el=>el.style.backgroundColor),'rgb(41, 104, 115)');
 });
+
+test('Fill cell sizes every layer in the selected artwork’s own cell and keeps the rest intact', async t => {
+  const page = await open(t,320);
+  await page.getByRole('button',{name:/^Front,/}).click();
+  await pickGrid(page,'3x3');
+  const cell = page.getByLabel('Grid cell');
+  await page.getByRole('slider',{name:'Cell gap'}).fill('20');
+  for (const [value,key] of [['0:0','bp'],['0:1','fwbp'],['0:1','fwbp-classic']]) {
+    await cell.selectOption(value);
+    await page.getByRole('button',{name:'Artwork',exact:true}).click();
+    const library = page.getByRole('region',{name:'Artwork',exact:true});
+    await library.locator('[data-artwork=' + key + ']').click();
+    await library.getByRole('button',{name:'Add artwork',exact:true}).click();
+  }
+  await cell.selectOption('2:2');
+  await selectAdjustment(page,'Size');
+  const sizes = page.getByRole('combobox',{name:'Fill cell'});
+  await sizes.waitFor();
+  assert.deepEqual(await sizes.locator('option:not(:disabled)').allTextContents(),['Full','¾','½','¼']);
+  const snapshot = () => page.evaluate(() => renderedLayers(positions(state)[0]));
+  const before = await snapshot();
+  for (const [fraction,width] of [['0.75',20],['0.5',13.333],['0.25',6.667],['1',26.667]]) {
+    await sizes.selectOption(fraction);
+    const [outside,...inside] = await snapshot();
+    assert.deepEqual(outside,before[0]);
+    assert.ok(inside.every(layer => Math.abs(layer.geometry.size - width) < .004), `${fraction} fills the gapped cell`);
+    assert.ok(inside.every(layer => layer.geometry.x > 36 && layer.geometry.x < 64));
+  }
+  await page.locator('#canvas-undo').press('Enter');
+  const restored = await snapshot();
+  assert.ok(restored.slice(1).every(layer => Math.abs(layer.geometry.size - 6.667) < .004));
+  await page.locator('#add').click();
+  assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),restored);
+});
