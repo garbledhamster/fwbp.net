@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {handleReviews} from './reviews.mjs';
+import {deliverPendingReviewNotices,handleReviews} from './reviews.mjs';
 
 function db(t) {
  const sql=new DatabaseSync(':memory:');
@@ -116,4 +116,36 @@ test('reissuing access revokes old capabilities and blocks an old recipient noti
  assert.equal((await call(env,'/api/reviews/mine','GET',undefined,{authorization:`Bearer ${token}`})).status,401);
  let sends=0;const response=await handleReviews(req(`/private/reviews/notifications/${notice.id}/retry`,'POST',{},auth),env,{sendMail:async()=>sends++});assert.equal(response.status,409);assert.equal(sends,0);
  const large=await handleReviews(new Request('https://stage.test/api/reviews',{method:'POST',headers:{authorization:`Bearer ${(await replacement.json()).token}`},body:'x'.repeat(12001)}),env);assert.equal(large.status,413);
+});
+
+test('the scheduled sender skips old moderation decisions and cannot issue a link after recipient change',async t=>{
+ const d=db(t);
+ const env={CHECKOUT_DB:d,OPERATIONS_TOKEN:op,REVIEWS_ENABLED:'true',REVIEW_MAIL_ENABLED:'true',
+  REVIEW_PUBLIC_ORIGIN:'https://stage.test',REVIEW_LINK_SECRET:'fixture-link-secret-which-is-long-enough'};
+ d.sql.prepare("INSERT INTO checkout_orders(ref,cart_json,quantity,amount,currency,status) VALUES ('o',?,1,100,'usd','draft')")
+  .run(JSON.stringify([{product:'tee'}]));
+ await call(env,'/private/reviews/delivery','POST',{orderRef:'o',state:'delivered',reason:'Confirmed'},auth);
+ const issue=email=>call(env,'/private/reviews/capabilities','POST',{orderRef:'o',lineKey:'0',product:'tee',email},auth);
+ const {token}=await (await issue('initial@example.test')).json();
+ const buyer={authorization:`Bearer ${token}`};
+ const {id}=await (await call(env,'/api/reviews','POST',{rating:4,body:'Good',displayName:'A'},buyer)).json();
+ const moderate=state=>call(env,`/private/reviews/${id}/moderate`,'POST',{state,reason:'Reviewed'},auth);
+ await moderate('hidden');
+ await moderate('approved');
+ const notices=[];
+ await deliverPendingReviewNotices(env,async notice=>notices.push(notice));
+ assert.deepEqual(notices.map(notice=>notice.outcome),['approved']);
+ await call(env,`/private/reviews/${id}/reply`,'POST',{body:'Thanks'},auth);
+ const recipientChangingDb={...d,prepare(query){
+  const stmt=d.prepare(query);
+  if(!query.includes('INSERT OR IGNORE INTO review_capabilities')) return stmt;
+  return {bind(...params){return {async run(){
+   assert.equal((await issue('replacement@example.test')).status,201);
+   return stmt.bind(...params).run();
+  }}}};
+ }};
+ await deliverPendingReviewNotices({...env,CHECKOUT_DB:recipientChangingDb},async notice=>notices.push(notice));
+ assert.equal(notices.length,1);
+ assert.deepEqual(d.sql.prepare('SELECT email FROM review_capabilities').all().map(row=>row.email),['replacement@example.test']);
+ assert.equal((await call(env,'/api/reviews/mine','GET',undefined,buyer)).status,401);
 });

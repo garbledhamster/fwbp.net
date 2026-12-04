@@ -8,7 +8,16 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toStr
 const text=(v,max)=>typeof v==='string' && v.trim().length>0 && v.trim().length<=max ? v.trim() : null;
 const bearer=req=>/^Bearer ([\x21-\x7e]{1,512})$/.exec(req.headers.get('authorization')||'')?.[1];
 async function staff(req,env){const v=bearer(req);if(!v || typeof env.OPERATIONS_TOKEN!=='string' || env.OPERATIONS_TOKEN.length<32)return false; const a=await digest(v),b=await digest(env.OPERATIONS_TOKEN);let n=0;for(let i=0;i<a.length;i++) n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
-async function buyer(req,db){const v=req.headers.get('x-review-capability') || bearer(req);if(!v || !/^[a-f0-9]{64}$/.test(v))return null;return db.prepare('SELECT * FROM review_capabilities WHERE token_hash = ? AND expires_at > ?').bind(await digest(v),now()).first();}
+async function buyer(req,db){
+ const value=req.headers.get('x-review-capability')||bearer(req);
+ if(!value||!/^[a-f0-9]{64}$/.test(value)) return null;
+ return db.prepare(`
+  SELECT cap.* FROM review_capabilities cap
+  JOIN review_recipients recipient ON recipient.order_ref=cap.order_ref
+   AND recipient.line_key=cap.line_key AND recipient.email=cap.email
+  WHERE cap.token_hash=? AND cap.expires_at>?
+ `).bind(await digest(value),now()).first();
+}
 async function delivered(db,order){const d=await db.prepare('SELECT state FROM review_delivery WHERE order_ref = ?').bind(order).first();return d?.state==='delivered';}
 const audit=(db,review,target,action,reason)=>db.prepare('INSERT INTO review_audit VALUES (?, ?, ?, ?, ?, ?)').bind(id(),review,target,action,reason,now());
 const all=async stmt=>(await stmt.all()).results;
@@ -16,6 +25,99 @@ async function payload(req){try{if(Number(req.headers.get('content-length')||0)>
 async function limited(db,key,limit,period){const start=Math.floor(now()/period)*period;const bucket=await digest(key+':'+start);await db.prepare('DELETE FROM review_rate_limits WHERE window_start < ?').bind(now()-1200).run();await db.prepare('INSERT INTO review_rate_limits VALUES (?, ?, 1) ON CONFLICT(bucket) DO UPDATE SET count=count+1').bind(bucket,start).run();const row=await db.prepare('SELECT count FROM review_rate_limits WHERE bucket=?').bind(bucket).first();return row.count>limit;}
 async function messageToken(secret,notificationId,recipient){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('review-notice-v1:'+notificationId+':'+recipient))),x=>x.toString(16).padStart(2,'0')).join('');}
 async function reviewFor(db,cap,reviewId){return db.prepare('SELECT * FROM reviews WHERE id = ? AND order_ref = ? AND line_key = ?').bind(reviewId,cap.order_ref,cap.line_key).first();}
+function reviewMailEnabled(env,sendMail){
+ return env.REVIEWS_ENABLED==='true' && env.REVIEW_MAIL_ENABLED==='true' && typeof sendMail==='function'
+  && typeof env.REVIEW_LINK_SECRET==='string' && new TextEncoder().encode(env.REVIEW_LINK_SECRET).length>=32;
+}
+
+const eligibleReviewNotice=`
+ FROM review_notifications n
+ JOIN reviews r ON r.id=n.review_id
+ JOIN review_delivery d ON d.order_ref=r.order_ref AND d.state='delivered'
+ JOIN review_preferences p ON p.order_ref=r.order_ref AND p.line_key=r.line_key AND p.email_enabled=1
+ JOIN review_recipients c ON c.order_ref=r.order_ref AND c.line_key=r.line_key AND c.email=n.recipient
+ LEFT JOIN review_replies reply ON reply.id=n.reply_id
+ LEFT JOIN review_audit event ON event.id=n.id AND n.kind='moderation'
+ LEFT JOIN review_replies moderated_reply ON moderated_reply.id=event.target_id
+ WHERE (
+  (n.kind='reply' AND r.state='approved' AND reply.state='approved') OR
+  (n.kind='moderation' AND n.outcome=CASE WHEN event.target_id=r.id THEN r.state ELSE moderated_reply.state END
+   AND NOT EXISTS (
+    SELECT 1 FROM review_audit newer
+    WHERE newer.review_id=r.id AND newer.target_id=event.target_id AND newer.rowid>event.rowid
+     AND newer.action IN ('approved','held','hidden','edited')
+   )
+  )
+ )
+`;
+
+async function sendReviewNotice(env,nid,sendMail){
+ if(!reviewMailEnabled(env,sendMail)) return error('Mail unavailable',503);
+ try{
+  const origin=new URL(env.REVIEW_PUBLIC_ORIGIN);
+  if(origin.protocol!=='https:' || origin.origin!==env.REVIEW_PUBLIC_ORIGIN) throw Error();
+ }catch{return error('Mail link unavailable',503);}
+ const db=env.CHECKOUT_DB;
+ const claim=id();
+ const claimed=await db.prepare(`
+  UPDATE review_notifications SET state='sending',attempts=attempts+1,claim_until=?,claim_token=?
+  WHERE id=? AND (state IN ('pending','failed') OR (state='sending' AND COALESCE(claim_until,0)<?))
+   AND EXISTS(SELECT 1 ${eligibleReviewNotice} AND n.id=?)
+ `).bind(now()+300,claim,nid,now(),nid).run();
+ if(!claimed.meta.changes) return error('Notification is no longer eligible or is already claimed',409);
+ const finish=(state,reason)=>db.prepare(`
+  UPDATE review_notifications SET state=?,last_error=?,claim_until=NULL,claim_token=NULL
+   WHERE id=? AND state='sending' AND claim_token=?
+ `).bind(state,reason,nid,claim).run();
+ try{
+  const notice=await db.prepare(
+   'SELECT recipient FROM review_notifications WHERE id=? AND claim_token=?'
+  ).bind(nid,claim).first();
+  if(!notice) return error('Notification no longer claimed',409);
+  const secret=await messageToken(env.REVIEW_LINK_SECRET,nid,notice.recipient);
+  const hash=await digest(secret);
+  await db.prepare(`
+   INSERT OR IGNORE INTO review_capabilities
+   SELECT ?,r.order_ref,r.line_key,r.product,n.recipient,?,1
+   ${eligibleReviewNotice} AND n.id=? AND n.claim_token=?
+  `).bind(hash,now()+604800,nid,claim).run();
+  const current=await db.prepare(`
+   SELECT n.*,r.product,(SELECT expires_at FROM review_capabilities WHERE token_hash=?) AS expires_at
+   ${eligibleReviewNotice}
+   AND n.id=? AND n.claim_token=? AND EXISTS(
+    SELECT 1 FROM review_capabilities cap
+    WHERE cap.token_hash=? AND cap.order_ref=r.order_ref AND cap.line_key=r.line_key
+   )
+  `)
+   .bind(hash,nid,claim,hash).first();
+  if(!current){
+   await finish('failed','Recipient, delivery or moderation changed');
+   return error('Notification no longer eligible',409);
+  }
+  if(current.expires_at<=now()) throw Error('Link expired');
+  const threadUrl=`${env.REVIEW_PUBLIC_ORIGIN}/reviews.html?product=${encodeURIComponent(current.product)}#token=${secret}&review=${current.review_id}`;
+  await sendMail({
+   to:current.recipient,reviewId:current.review_id,replyId:current.reply_id,
+   kind:current.kind,outcome:current.outcome,idempotencyKey:nid,product:current.product,threadUrl
+  });
+  await finish('sent',null);
+  return json({ok:true});
+ }catch{
+  await finish('failed','Delivery failed');
+  return error('Delivery failed',502);
+ }
+}
+
+export async function deliverPendingReviewNotices(env,sendMail){
+ if(!env.CHECKOUT_DB || !reviewMailEnabled(env,sendMail)) return;
+ const queue=await all(env.CHECKOUT_DB.prepare(`
+  SELECT n.id ${eligibleReviewNotice}
+   AND (n.state='pending' OR (n.state='sending' AND COALESCE(n.claim_until,0)<?))
+  ORDER BY n.rowid LIMIT 5
+ `).bind(now()));
+ await Promise.all(queue.map(({id})=>sendReviewNotice(env,id,sendMail)));
+}
+
 export async function handleReviews(request,env,{sendMail}={}){
  const u=new URL(request.url),p=u.pathname,db=env.CHECKOUT_DB;
  if(!p.startsWith('/api/reviews')&&!p.startsWith('/private/reviews')) return undefined;
@@ -39,17 +141,7 @@ export async function handleReviews(request,env,{sendMail}={}){
   const secret=token(),expiresAt=now()+ttl;await db.batch([db.prepare('INSERT OR IGNORE INTO review_preferences(order_ref,line_key) VALUES (?, ?)').bind(b.orderRef,line),db.prepare('DELETE FROM review_capabilities WHERE order_ref=? AND line_key=?').bind(b.orderRef,line),db.prepare('INSERT INTO review_capabilities VALUES (?, ?, ?, ?, ?, ?, 1)').bind(await digest(secret),b.orderRef,line,product,email,expiresAt),db.prepare('INSERT INTO review_recipients VALUES (?, ?, ?) ON CONFLICT(order_ref,line_key) DO UPDATE SET email=excluded.email').bind(b.orderRef,line,email)]);return json({token:secret,expiresAt},201);
  }
  if(p.match(/^\/private\/reviews\/notifications\/[0-9a-f-]+\/retry$/)&&request.method==='POST'){
-  const nid=p.split('/')[4];const n=await db.prepare('SELECT * FROM review_notifications WHERE id = ?').bind(nid).first();
-  if(!n || (!['pending','failed'].includes(n.state) && !(n.state==='sending' && (n.claim_until||0)<now())))return error('Notification not retryable',409);
-  if(typeof sendMail!=='function' || env.REVIEW_MAIL_ENABLED!=='true' || typeof env.REVIEW_LINK_SECRET!=='string' || new TextEncoder().encode(env.REVIEW_LINK_SECRET).length<32)return error('Mail unavailable',503);
-  try{const origin=new URL(env.REVIEW_PUBLIC_ORIGIN);if(origin.protocol!=='https:' || origin.origin!==env.REVIEW_PUBLIC_ORIGIN)throw Error();}catch{return error('Mail link unavailable',503);}
-  const review=await db.prepare('SELECT * FROM reviews WHERE id = ?').bind(n.review_id).first();
-  const reply=n.reply_id?await db.prepare('SELECT * FROM review_replies WHERE id = ?').bind(n.reply_id).first():null;
-  const enabled=await db.prepare('SELECT p.email_enabled,r.email FROM review_preferences p JOIN review_recipients r ON r.order_ref=p.order_ref AND r.line_key=p.line_key WHERE p.order_ref = ? AND p.line_key = ?').bind(review.order_ref,review.line_key).first();
-  if(!enabled?.email_enabled || enabled.email!==n.recipient || !await delivered(db,review.order_ref) || (n.kind==='reply' && (review.state!=='approved' || reply?.state!=='approved')))return error('Notification no longer eligible',409);
-  const claim=id();const claimed=await db.prepare("UPDATE review_notifications SET state='sending', attempts=attempts+1,claim_until=?,claim_token=? WHERE id = ? AND (state IN ('pending','failed') OR (state='sending' AND COALESCE(claim_until,0) < ?))").bind(now()+300,claim,nid,now()).run();if(!claimed.meta.changes)return error('Notification already claimed',409);
-  try{const secret=await messageToken(env.REVIEW_LINK_SECRET,n.id,n.recipient),hash=await digest(secret);await db.prepare('INSERT OR IGNORE INTO review_capabilities VALUES (?, ?, ?, ?, ?, ?, 1)').bind(hash,review.order_ref,review.line_key,review.product,n.recipient,now()+604800).run();const cap=await db.prepare('SELECT expires_at FROM review_capabilities WHERE token_hash=?').bind(hash).first();if(cap.expires_at<=now())throw Error('Link expired');const threadUrl=`${env.REVIEW_PUBLIC_ORIGIN}/reviews.html?product=${encodeURIComponent(review.product)}#token=${secret}&review=${review.id}`;await sendMail({to:n.recipient,reviewId:n.review_id,replyId:n.reply_id,kind:n.kind,outcome:n.outcome,idempotencyKey:n.id,product:review.product,threadUrl});await db.prepare("UPDATE review_notifications SET state='sent',last_error=NULL,claim_until=NULL,claim_token=NULL WHERE id=? AND state='sending' AND claim_token=?").bind(nid,claim).run();return json({ok:true});}
-  catch {await db.prepare("UPDATE review_notifications SET state='failed',last_error='Delivery failed',claim_until=NULL,claim_token=NULL WHERE id=? AND state='sending' AND claim_token=?").bind(nid,claim).run();return error('Delivery failed',502);}
+  return sendReviewNotice(env,p.split('/')[4],sendMail);
  }
  if(p==='/private/reviews/audit'&&request.method==='GET'){const reviewId=text(u.searchParams.get('review'),100);if(!reviewId)return error('Review required',400);return json({audit:await all(db.prepare('SELECT target_id AS targetId,action,reason,at FROM review_audit WHERE review_id=? ORDER BY at DESC').bind(reviewId))});}
  if(p==='/private/reviews/queue'&&request.method==='GET'){
