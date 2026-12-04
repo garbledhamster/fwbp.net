@@ -140,6 +140,8 @@ test('VPC adapter reaches a real loopback service for inspection and composition
  const png=await sharp({create:{width:600,height:600,channels:4,background:'#446633'}}).png().toBuffer();
  const upload=await runtime.service.upload({owner:'b'.repeat(64),bytes:png,contentType:'image/png',permission:true});
  assert.deepEqual([upload.width,upload.height],[600,600]);
- const render=await runtime.composite({template:{widthPixels:300,heightPixels:300},layers:[{bytes:png,geometry:{x:50,y:50,size:50,rotation:37,opacity:80}}]});
- assert.deepEqual([(await sharp(render).metadata()).width,(await sharp(render).metadata()).height],[300,300]);
+ const template={widthPixels:1800,heightPixels:2400,widthInches:12,heightInches:16,minDpi:150};
+ const render=await runtime.composite({template,layers:[{bytes:png,geometry:{x:50,y:50,size:20,rotation:37,opacity:80}}]});
+ const {width,height,density}=await sharp(render).metadata();
+ assert.deepEqual({width,height,density},{width:1800,height:2400,density:150});
 });

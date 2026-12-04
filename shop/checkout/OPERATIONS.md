@@ -36,6 +36,8 @@ CURL
 
 A hold prevents an eligible unconfirmed order from being retried. Follow the next action for an order already in production or transit. Once an exception is corrected, an available retry checks the durable record and reconciles an existing draft before any creation. Do not retry an ambiguous provider response outside that path.
 
+If the custom file is still processing, the retry returns HTTP 202 and `file_processing`. The shop retains the provider file ID and keeps the order eligible. Check the same order again after Printful finishes processing the file.
+
 ```sh
 curl --config - <<CURL
 url = "$BASE/private/operations/orders/$ORDER_REF/retry"

@@ -33,7 +33,12 @@ export async function composeImage({bytes,canvas,geometry,layers}) {
   if (!Array.isArray(sources) || sources.length<1 || sources.length>3) throw Error('Invalid number of layers');
   const overlays=[];
   for (const source of sources) overlays.push(await renderLayer({...source,canvas}));
-  return sharp({create:{width:canvas.width,height:canvas.height,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(overlays).png().toBuffer();
+  const output=sharp({create:{width:canvas.width,height:canvas.height,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite(overlays);
+  if (canvas.density!==undefined) {
+    if (!Number.isSafeInteger(canvas.density) || canvas.density<1 || canvas.density>2400) throw Error('Invalid print density');
+    output.withMetadata({density:canvas.density});
+  }
+  return output.png().toBuffer();
 }
 
 export async function handleArtworkImage(request,secret) {

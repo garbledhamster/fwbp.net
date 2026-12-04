@@ -59,12 +59,14 @@ export function createConfiguredCustomerArtRuntime(env,{fetcher=globalThis.fetch
   };
   const composite=async({template,layers})=>{
     if (layers.length<1 || layers.length>3 || !Number.isSafeInteger(template.widthPixels) || !Number.isSafeInteger(template.heightPixels)) throw Error('Verified render template required');
+    const density=Math.round(Math.min(template.widthPixels/template.widthInches,template.heightPixels/template.heightInches));
+    if (!Number.isSafeInteger(density) || !(density>=template.minDpi)) throw Error('Verified print density required');
     const encoded=layers.map(layer=>{
       let image='';
       for (let offset=0;offset<layer.bytes.length;offset+=24576) image+=btoa(String.fromCharCode(...layer.bytes.subarray(offset,offset+24576)));
       return {image,geometry:layer.geometry};
     });
-    const canvas={width:template.widthPixels,height:template.heightPixels};
+    const canvas={width:template.widthPixels,height:template.heightPixels,density};
     const body=encoded.length===1 ? {...encoded[0],canvas} : {layers:encoded,canvas};
     const response=await imageFetch(endpoint.href,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+env.CUSTOMER_ART_SERVICE_SECRET,'Content-Type':'application/json'},body:JSON.stringify(body)});
     if (!response.ok || response.headers.get('content-type')?.split(';')[0]!=='image/png') throw Error('Image rendering unavailable');

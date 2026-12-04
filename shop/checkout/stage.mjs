@@ -162,6 +162,7 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
       WHERE ref = ? AND draft_claim = ?
     `).bind(draftId,draftId,reason,draftId,reason,reason,id,claim).run();
   }
+  if (reason==='file_processing' && manual) return {status:reason};
   if (reason && manual) throw Error(reason);
   return draftId ? {id:draftId,status:'draft',externalId:id} : null;
 }

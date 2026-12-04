@@ -89,6 +89,7 @@ export async function handleOperations(request, env, {store, retryDraft, readSou
       if ((await store.getControls()).draftsPaused !== false) return json(409, {error:'Draft creation is paused'});
       if (typeof retryDraft !== 'function') return json(503, {error:'Retry unavailable'});
       const result = await retryDraft(id);
+      if (result?.status==='file_processing') return json(202, {status:result.status,draftId:null});
       return json(200, {draftId:result?.id ?? null});
     }
     return json(405, {error:'Method not allowed'});

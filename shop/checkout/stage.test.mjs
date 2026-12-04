@@ -143,9 +143,12 @@ test('trusted fixture transfer sends the locked custom render to one reconciled 
 test('a provider file still processing remains queued for a later safe retry',async t=>{
  const {db,sql}=database(t);
  sql.prepare("INSERT INTO checkout_orders(ref,session_id,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?, 'cs_test_fixture','pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{customPrint:{renderDigest:'a'.repeat(64)}}]),JSON.stringify(fakeShipping));
- const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
+ const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture',OPERATIONS_TOKEN:'a-private-operator-token-fixture-000'};
  const ops=stage.operationsStore(db);await ops.setDraftsPaused(false);
- await stage.dispatchDraft(env,id,async()=>{throw Error('fixed path')},{customDraft:async()=>({code:'file_processing'})});
+ const app=stage.createStage({fetcher:async()=>{throw Error('fixed path')},customDraft:async()=>({code:'file_processing'})});
+ const response=await app.fetch(new Request('https://stage.test/private/operations/orders/'+id+'/retry',{method:'POST',headers:{authorization:'Bearer '+env.OPERATIONS_TOKEN}}),env);
+ assert.equal(response.status,202);
+ assert.deepEqual(await response.json(),{status:'file_processing',draftId:null});
  const result=await ops.getOrder(id);assert.equal(result.status,'paid_pending_draft');assert.equal(result.reason,'file_processing');
 });
 
