@@ -17,6 +17,12 @@ async function open(t, width) {
   return page;
 }
 
+async function pickGrid(page,layout) {
+  const picker = page.getByRole('group',{name:'Grid layout'});
+  if (!await picker.isVisible()) await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await picker.getByRole('button',{name:layout.replace('x',' × '),exact:true}).click();
+}
+
 test('remove is reachable from Size and Undo restores the exact layer', async t => {
   const page = await open(t,390);
   const before = await page.evaluate(() => positions(state));
@@ -32,30 +38,29 @@ test('remove is reachable from Size and Undo restores the exact layer', async t 
 
 test('grid and cells share one print, with insertion and alignment scoped to the selected cell', async t => {
   const page = await open(t,390);
-  await page.getByRole('tab',{name:'Grid'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   await page.getByRole('button',{name:/^Front,/}).click();
-  const grid = page.getByLabel('Front grid');
   const cell = page.getByLabel('Grid cell');
   const snapshot = () => page.evaluate(() => renderedLayers(positions(state)[0]));
-  await grid.selectOption('3x3');
+  await pickGrid(page,'3x3');
   for (const [value,key] of [['0:2','bp'],['0:1','fwbp'],['0:0','walleye-catch']]) {
     await cell.selectOption(value);
     await page.locator('#canvas-add-art').click();
-    const library = page.getByRole('dialog',{name:'Add artwork'});
-    await library.getByLabel('Artwork to add').selectOption(key);
+    const library = page.getByRole('region',{name:'Artwork',exact:true});
+    await library.locator('[data-artwork=' + key + ']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();
   }
   const chest = await snapshot();
   assert.deepEqual(chest.map(layer=>Math.round(layer.geometry.x)),[83,50,17]);
-  await grid.selectOption('2x2');
-  await grid.selectOption('4x4');
+  await pickGrid(page,'2x2');
+  await pickGrid(page,'4x4');
   assert.equal(await cell.locator('option').count(),16);
-  await grid.selectOption('1x3');
+  await pickGrid(page,'1x3');
   assert.equal(await cell.locator('option').count(),3);
-  await grid.selectOption('1x1');
+  await pickGrid(page,'1x1');
   assert.equal(await cell.isVisible(),false);
   assert.deepEqual(await snapshot(),chest);
-  await grid.selectOption('3x3');
+  await pickGrid(page,'3x3');
   await cell.selectOption('1:1');
   await page.getByRole('button',{name:'Align',exact:true}).click();
   await page.getByRole('button',{name:'Center',exact:true}).click();
@@ -64,7 +69,7 @@ test('grid and cells share one print, with insertion and alignment scoped to the
   assert.deepEqual(aligned.slice(0,2),chest.slice(0,2));
   assert.deepEqual([aligned[2].geometry.x,aligned[2].geometry.y],[50,50]);
   await page.locator('#add').click();
-  await grid.selectOption('1x1');
+  await pickGrid(page,'1x1');
   assert.deepEqual(await snapshot(),aligned);
   assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),aligned);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
@@ -72,9 +77,9 @@ test('grid and cells share one print, with insertion and alignment scoped to the
 
 test('touch picks a grid cell and preserves layered artwork across sides and an incompatible swap', async t => {
   const page = await open(t,390);
-  await page.getByRole('tab',{name:'Grid'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   await page.getByRole('button',{name:/^Front,/}).tap();
-  await page.getByLabel('Front grid').selectOption('4x4');
+  await pickGrid(page,'4x4');
   const grid = page.locator('[data-placement=Front] .guide-area');
   const cell = page.getByLabel('Grid cell');
   const snapshot = () => page.evaluate(() => positions(state));
@@ -83,15 +88,15 @@ test('touch picks a grid cell and preserves layered artwork across sides and an 
     await grid.tap({position:{x:screen.width*(column+.5)/4,y:screen.height*(row+.5)/4}});
     assert.equal(await cell.inputValue(),row + ':' + column);
     await page.locator('#canvas-add-art').tap();
-    const library = page.getByRole('dialog',{name:'Add artwork'});
+    const library = page.getByRole('region',{name:'Artwork',exact:true});
     assert.equal(await library.locator('input[type=file], input[type=url]').count(),0);
-    await library.getByLabel('Artwork to add').selectOption(key);
+    await library.locator('[data-artwork=' + key + ']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).tap();
   }
-  await page.getByLabel('Front grid').selectOption('1x1');
+  await pickGrid(page,'1x1');
   await page.getByRole('button',{name:'Align',exact:true}).click();
   await page.getByRole('button',{name:'Top',exact:true}).click();
-  await page.getByLabel('Front grid').selectOption('4x4');
+  await pickGrid(page,'4x4');
   const front = await snapshot();
   assert.equal(front[0].layers.length,4);
   await page.getByRole('button',{name:/^Back,/}).tap();
@@ -127,16 +132,18 @@ test('custom artwork and order requests stay outside the preview', async t => {
 
 test('row and column arrange the pieces in the active cell only', async t => {
   const page = await open(t,1000);
-  await page.getByRole('tab',{name:'Grid'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   await page.getByRole('button',{name:/^Front,/}).click();
-  await page.getByLabel('Front grid').selectOption('4x4');
+  await pickGrid(page,'4x4');
   for (const [cell,key] of [['1:1','bp'],['1:1','fwbp'],['0:0','walleye-catch']]) {
     await page.getByLabel('Grid cell').selectOption(cell);
     await page.locator('#canvas-add-art').click();
-    const library = page.getByRole('dialog',{name:'Add artwork'});
-    await library.getByLabel('Artwork to add').selectOption(key);
+    const library = page.getByRole('region',{name:'Artwork',exact:true});
+    await library.locator('[data-artwork=' + key + ']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();
+    await page.getByRole('button',{name:'Size',exact:true}).click();
     await page.getByRole('button',{name:'Shrink Front artwork'}).click();
+    await page.getByRole('button',{name:'Grid',exact:true}).click();
   }
   const artwork = () => page.evaluate(() => renderedLayers(positions(state)[0]));
   const before = await artwork();
@@ -153,10 +160,10 @@ test('row and column arrange the pieces in the active cell only', async t => {
 
 test('the same adjustable grid works on every catalog print area', async t => {
   const page = await open(t,390);
-  await page.getByRole('tab',{name:'Grid'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   const select = page.locator('#canvas-grid');
   const cell = page.getByLabel('Grid cell');
-  const art = page.getByRole('dialog',{name:'Add artwork'});
+  const art = page.getByRole('region',{name:'Artwork',exact:true});
   for (const key of ['tee','sweatshirt','mug','hat','beanie','tumbler','bottle','longsleeve','hoodie','sticker']) {
     await page.locator('#canvas-product').click();
     await page.locator('#product-picker').selectOption(key);
@@ -164,12 +171,12 @@ test('the same adjustable grid works on every catalog print area', async t => {
     await page.locator('#canvas-product-dialog [data-close-dialog]').click();
     assert.ok(await select.isVisible(),key + ' exposes the grid');
     for (const [layout,count] of [['1x3',3],['2x2',4],['3x3',9],['4x4',16]]) {
-      await select.selectOption(layout);
+      await pickGrid(page,layout);
       assert.equal(await cell.locator('option').count(),count);
     }
     await cell.selectOption('3:3');
     await page.locator('#canvas-add-art').click();
-    await art.getByLabel('Artwork to add').selectOption('fwbp');
+    await art.locator('[data-artwork=' + 'fwbp' + ']').click();
     await art.getByRole('button',{name:'Add artwork',exact:true}).click();
     const area=page.locator('figure[data-placement]:visible .guide-area');
     const added=area.locator('.print').last();
@@ -183,7 +190,7 @@ test('the same adjustable grid works on every catalog print area', async t => {
     assert.ok(Math.abs(aligned.x+aligned.width-(alignedArea.x+alignedArea.width))<2,key+' places at right edge');
     assert.ok(Math.abs(aligned.y+aligned.height-(alignedArea.y+alignedArea.height))<2,key+' places at bottom edge');
     const geometry=await added.getAttribute('style');
-    await select.selectOption('1x1');
+    await pickGrid(page,'1x1');
     assert.equal(await added.getAttribute('style'),geometry);
   }
 });
@@ -224,9 +231,8 @@ test('six design ideas per item preview, load as editable artwork, and restore t
 
 test('row bleed clips artwork to its own cell and can be reversed without moving the layer', async t => {
   const page = await open(t,1000);
-  await page.getByRole('tab',{name:'Grid'}).click();
-  const grid = page.getByLabel('Back grid');
-  await grid.selectOption('2x2');
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
   await page.getByRole('button',{name:'Align',exact:true}).click();
   await page.getByRole('button',{name:'Center',exact:true}).click();
@@ -237,6 +243,7 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   const geometry = () => page.evaluate(() => renderedLayers(positions(state).find(print=>print.label==='Back'))[0].geometry);
   const before = await geometry();
   assert.ok(before.x + before.size / 2 > 50);
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   const bleed = page.getByRole('checkbox',{name:'Allow artwork to bleed'});
   assert.equal(await bleed.isChecked(),true);
   await bleed.uncheck();
@@ -244,11 +251,11 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   const originalClip = await mark.evaluate(el=>getComputedStyle(el).clipPath);
   assert.match(originalClip,/^inset\(/);
   assert.equal(await page.locator('figure[data-placement="Back"] .layer-ghost').isVisible(),true);
-  await grid.selectOption('3x3');
+  await pickGrid(page,'3x3');
   assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),originalClip);
-  await grid.selectOption('1x1');
+  await pickGrid(page,'1x1');
   assert.equal(await mark.evaluate(el=>getComputedStyle(el).clipPath),originalClip);
-  await grid.selectOption('2x2');
+  await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('1:0');
   assert.equal(await bleed.isChecked(),true);
   assert.match(await mark.evaluate(el=>getComputedStyle(el).clipPath),/^inset\(/);
@@ -262,8 +269,8 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
 
 test('cell fills and gutters stay on their grid and are saved in the preview receipt', async t => {
   const page = await open(t,390);
-  await page.getByRole('tab',{name:'Grid'}).click();
-  await page.getByLabel('Back grid').selectOption('2x2');
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
   await page.getByRole('slider',{name:'Cell gap'}).fill('20');
   await page.getByLabel('Cell background').fill('#267059');
@@ -276,9 +283,9 @@ test('cell fills and gutters stay on their grid and are saved in the preview rec
   await page.locator('#add').click();
   await page.getByRole('button',{name:'Clear background'}).tap();
   assert.equal(await fills.count(),1);
-  await page.getByLabel('Back grid').selectOption('1x1');
+  await pickGrid(page,'1x1');
   assert.equal(await fills.count(),1,'the visible design survives the grid switch');
-  await page.getByLabel('Back grid').selectOption('2x2');
+  await pickGrid(page,'2x2');
   assert.equal(await fills.count(),1);
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'20');
   await page.locator('.cart-toggle').tap();
@@ -293,17 +300,17 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
   await page.locator('#canvas-product').tap();
   await page.locator('#product-picker').selectOption('mug');
   await page.getByRole('dialog',{name:'Product'}).getByRole('button',{name:'Done'}).tap();
-  while (await page.getByRole('button',{name:'Remove selected layer'}).isVisible()) {
+  while (await page.getByRole('button',{name:'Remove selected layer'}).isEnabled()) {
     await page.getByRole('button',{name:'Remove selected layer'}).tap();
   }
   assert.equal(await page.locator('#add').isDisabled(),true);
-  await page.getByRole('tab',{name:'Grid'}).tap();
+  await page.getByRole('button',{name:'Grid',exact:true}).tap();
   await page.getByLabel('Cell background').fill('#204557');
   assert.equal(await page.locator('#add').isEnabled(),true);
   await page.locator('#canvas-product').tap();
   await page.locator('#product-picker').selectOption('hat');
   await page.getByRole('dialog',{name:'Product'}).getByRole('button',{name:'Done'}).tap();
-  await page.getByLabel('Hat front grid').selectOption('2x2');
+  await pickGrid(page,'2x2');
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).isVisible(),true);
   assert.equal(await page.getByLabel('Cell background').isVisible(),false);
   assert.equal(await page.getByText(/embroidery proof/i,{exact:false}).first().isVisible(),true);
@@ -322,9 +329,9 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
 
 test('the phone can edit a cell and still see the print area and Add', async t => {
   const page = await open(t,320);
-  await page.getByRole('tab',{name:'Grid'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
   await page.setViewportSize({width:320,height:568});
-  await page.getByLabel('Back grid').selectOption('2x2');
+  await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
   await page.getByLabel('Cell background').fill('#296873');
   const guide = await page.locator('figure[data-placement="Back"] .guide-area').boundingBox();
@@ -335,32 +342,35 @@ test('the phone can edit a cell and still see the print area and Add', async t =
   assert.equal(await page.evaluate(()=>window.scrollY),0);
 });
 
-test('Grid and Artwork switch without moving the canvas editor or cart action', async t => {
+test('Grid and Layers switch while artwork and pinned actions stay reachable', async t => {
   const page = await open(t,390);
-  const grid = page.getByRole('tab',{name:'Grid'});
-  const art = page.getByRole('tab',{name:'Artwork'});
-  assert.equal(await art.getAttribute('aria-selected'),'true');
+  const grid = page.getByRole('button',{name:'Grid',exact:true});
+  const layers = page.getByRole('button',{name:'Layers',exact:true});
   const frame = page.locator('figure[data-placement="Back"] .guide-area');
   const add = page.locator('#add');
-  const start = [await frame.boundingBox(),await add.boundingBox()];
-  await art.press('ArrowRight');
-  assert.equal(await grid.getAttribute('aria-selected'),'true');
-  assert.equal(await page.getByLabel('Back grid').isVisible(),true);
-  assert.equal(await page.locator('#canvas-grid-options summary').count(),0);
-  assert.equal(await page.getByRole('button',{name:'Add artwork',exact:true}).isVisible(),true);
-  await page.getByLabel('Back grid').selectOption('2x2');
+  const start = await add.boundingBox();
+  const art = await page.evaluate(()=>renderedLayers(positions(state)[1]));
+  await grid.press('Enter');
+  assert.equal(await grid.getAttribute('aria-expanded'),'true');
+  assert.equal(await page.getByRole('group',{name:'Grid layout'}).getByRole('button').count(),5);
+  await pickGrid(page,'2x2');
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).isVisible(),true);
-  await grid.press('ArrowLeft');
-  assert.equal(await art.getAttribute('aria-selected'),'true');
+  await layers.press('Enter');
+  assert.equal(await layers.getAttribute('aria-expanded'),'true');
   assert.equal(await page.getByRole('button',{name:'Select BP, layer 1'}).isVisible(),true);
-  assert.deepEqual([await frame.boundingBox(),await add.boundingBox()],start);
+  await page.getByRole('button',{name:'Close Layers'}).press('Escape');
+  assert.equal(await layers.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await layers.getAttribute('aria-expanded'),'false');
+  assert.ok((await frame.boundingBox()).width > 65);
+  assert.deepEqual(await add.boundingBox(),start);
+  assert.deepEqual(await page.evaluate(()=>renderedLayers(positions(state)[1])),art);
 });
 
 test('a three-column idea uses three oversize avatars without bleed and restores the previous grid design', async t => {
   const page = await open(t,390);
-  const gridView = page.getByRole('tab',{name:'Grid'});
+  const gridView = page.getByRole('button',{name:'Grid',exact:true});
   await gridView.click();
-  await page.getByLabel('Back grid').selectOption('2x2');
+  await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
   await page.getByLabel('Cell background').fill('#296873');
   const dialog = page.getByRole('dialog',{name:'Design ideas'});
@@ -370,7 +380,7 @@ test('a three-column idea uses three oversize avatars without bleed and restores
   assert.equal(await idea.locator('.print').evaluateAll(marks=>marks.filter(mark=>mark.style.clipPath).length),3);
   await idea.click();
   await gridView.click();
-  assert.equal(await page.getByLabel('Back grid').inputValue(),'1x3');
+  assert.equal(await page.locator('#canvas-grid [aria-pressed=true]').getAttribute('data-grid'),'1x3');
   assert.equal(await page.getByRole('slider',{name:'Cell gap'}).inputValue(),'12');
   assert.equal(await page.getByRole('checkbox',{name:'Allow artwork to bleed'}).isChecked(),false);
   const panel = page.locator('figure[data-placement="Back"] .guide-area');
@@ -379,6 +389,6 @@ test('a three-column idea uses three oversize avatars without bleed and restores
   await ideas.click();
   await dialog.getByRole('button',{name:'Restore previous design'}).click();
   await gridView.click();
-  assert.equal(await page.getByLabel('Back grid').inputValue(),'2x2');
+  assert.equal(await page.locator('#canvas-grid [aria-pressed=true]').getAttribute('data-grid'),'2x2');
   assert.equal(await panel.locator('.grid-cell-fill').evaluate(el=>el.style.backgroundColor),'rgb(41, 104, 115)');
 });

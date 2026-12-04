@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=canvas-panels-2">
-<link rel="stylesheet" href="canvas-first.css?v=canvas-panels-2">
+<link rel="stylesheet" href="customizer.css?v=editing-dock-1">
+<link rel="stylesheet" href="canvas-first.css?v=editing-dock-1">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -31,7 +31,6 @@
 </header>
 <main class="customizer canvas-workspace" id="customizer" tabindex="-1">
   <h1 class="visually-hidden">Customize merch</h1>
-  <div class="canvas-rail">
     <div class="canvas-product-actions"><button id="canvas-product" type="button" aria-haspopup="dialog">
       <span data-shop-icon="shirt"></span>
       <span><strong id="canvas-product-name">Product</strong><small id="canvas-product-variant"></small></span>
@@ -39,30 +38,39 @@
     </button>
       <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span><span>Design ideas</span></button>
     </div>
-    <div class="canvas-editor-bar" id="canvas-editor-bar">
-      <div class="canvas-view-tabs" role="tablist" aria-label="Design controls">
-        <button id="canvas-view-artwork" type="button" role="tab" aria-selected="true" aria-controls="canvas-artwork-settings">
-          <span data-shop-icon="layers"></span>Artwork
-        </button>
-        <button id="canvas-view-grid" type="button" role="tab" aria-selected="false" aria-controls="canvas-grid-settings" tabindex="-1">
-          <span data-shop-icon="grid-2x2"></span>Grid
-        </button>
-      </div>
-      <button id="canvas-add-art" type="button" aria-label="Add artwork" aria-haspopup="dialog">
-        <span data-shop-icon="plus"></span><span>Add artwork</span>
+    <div id="canvas-sides" role="group" aria-label="Print side"></div>
+    <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
+      <h2 class="visually-hidden" id="placement-title">Placement guide</h2>
+      <div id="figures" class="figures" aria-label="Artwork placement"></div>
+      <button id="canvas-zoom" type="button" aria-label="Zoom print area" aria-pressed="false" hidden>
+        <span data-shop-icon="maximize-2"></span> Zoom
       </button>
+    </section>
+  <div class="canvas-editor-bar" id="canvas-editor-bar" role="group" aria-label="Editing dock">
+    <button id="canvas-add-art" type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Artwork</button>
+    <button id="canvas-view-grid" type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
+    <button id="canvas-view-layers" type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
+    <div class="canvas-tool-tabs" role="group" aria-label="Adjustment">
+      <button type="button" data-canvas-tool="move" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="move"></span>Move</button>
+      <button type="button" data-canvas-tool="size" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="maximize-2"></span>Size</button>
+      <button type="button" data-canvas-tool="align" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="align-left"></span>Align</button>
     </div>
-    <div id="canvas-grid-settings" role="tabpanel" aria-labelledby="canvas-view-grid" tabindex="0" hidden>
+    <span id="canvas-remove-slot"></span>
+  </div>
+  <div id="canvas-edit-panel">
+    <div id="canvas-editor-scroll">
+      <section id="canvas-art-dialog" class="canvas-popout" aria-labelledby="canvas-art-title" hidden>
+        <header class="canvas-popout-header"><h2 id="canvas-art-title">Artwork</h2><button type="button" data-close-panel aria-label="Close Artwork"><span data-shop-icon="x"></span></button></header>
+        <div class="canvas-art-search"><span data-shop-icon="search"></span><input type="search" id="canvas-art-search" aria-label="Search artwork" placeholder="Search artwork"></div>
+        <div id="canvas-art-filters" role="group" aria-label="Artwork categories"></div>
+        <div id="canvas-art-gallery" role="group" aria-label="Available artwork"></div>
+        <p id="canvas-art-feedback" role="status" hidden></p>
+        <div id="canvas-art-controls"></div>
+      </section>
+    <section id="canvas-grid-settings" class="canvas-popout" aria-labelledby="canvas-grid-label" hidden>
+      <header class="canvas-popout-header"><h2 id="canvas-grid-label">Grid</h2><button type="button" data-close-panel aria-label="Close Grid"><span data-shop-icon="x"></span></button></header>
       <div class="canvas-grid-fields">
-        <label for="canvas-grid"><span id="canvas-grid-label">Front grid</span>
-          <select id="canvas-grid">
-            <option value="1x1">1 × 1 · Full front</option>
-            <option value="1x3">1 × 3 · Chest row</option>
-            <option value="2x2">2 × 2</option>
-            <option value="3x3" selected>3 × 3</option>
-            <option value="4x4">4 × 4</option>
-          </select>
-        </label>
+        <div id="canvas-grid" role="group" aria-label="Grid layout"></div>
         <label for="canvas-grid-cell"><span>Grid cell</span><select id="canvas-grid-cell"></select></label>
       </div>
       <div class="canvas-grid-options-body">
@@ -84,43 +92,19 @@
         </div>
         <p id="canvas-grid-embroidery" hidden>Background fills need an embroidery proof.</p>
       </div>
-    </div>
-    <div class="canvas-layers" id="canvas-artwork-settings" role="tabpanel" aria-labelledby="canvas-view-artwork" tabindex="0">
-      <nav id="canvas-layer-list" aria-label="Artwork layers"><h2>Layers</h2><div id="canvas-layer-items"></div></nav>
-      <div class="canvas-layer-actions"><span id="canvas-remove-slot"></span></div>
-      <p id="canvas-layer-limit" class="canvas-layer-limit" hidden></p>
+    </section>
+      <section id="canvas-artwork-settings" class="canvas-popout" aria-labelledby="canvas-layers-title" hidden>
+        <header class="canvas-popout-header"><h2 id="canvas-layers-title">Layers</h2><button type="button" data-close-panel aria-label="Close Layers"><span data-shop-icon="x"></span></button></header>
+        <nav id="canvas-layer-list" aria-label="Artwork layers"><div id="canvas-layer-items"></div><p id="canvas-layer-empty" hidden>No artwork on this side.</p></nav>
+        <div id="canvas-layer-order"></div>
+        <p id="canvas-layer-limit" role="status" hidden></p>
+      </section>
+      <section id="canvas-tools" class="canvas-popout" aria-label="Artwork adjustments" hidden>
+        <div id="canvas-controls"></div>
+      </section>
     </div>
   </div>
-  <div class="canvas-main">
-    <div id="canvas-sides" role="group" aria-label="Print side"></div>
-    <section class="placement-guide" id="placement-guide" aria-labelledby="placement-title">
-      <h2 class="visually-hidden" id="placement-title">Placement guide</h2>
-      <div id="figures" class="figures" aria-label="Artwork placement"></div>
-      <button id="canvas-zoom" type="button" aria-label="Zoom print area" aria-pressed="false" hidden>
-        <span data-shop-icon="maximize-2"></span> Zoom
-      </button>
-    </section>
-    <section id="canvas-tools" aria-label="Artwork adjustments" hidden>
-      <div id="canvas-tool-bar" hidden>
-        <div class="canvas-tool-heading">
-          <strong id="canvas-tool-name"></strong>
-          <button id="canvas-close-tools" type="button" aria-label="Hide artwork controls">
-            <span data-shop-icon="x"></span>
-          </button>
-        </div>
-        <div class="canvas-tool-tabs" role="group" aria-label="Adjustment">
-          <button type="button" data-canvas-tool="move" aria-pressed="false"><span data-shop-icon="move"></span>Move</button>
-          <button type="button" data-canvas-tool="size" aria-pressed="true"><span data-shop-icon="maximize-2"></span>Size</button>
-          <button type="button" data-canvas-tool="align" aria-pressed="false"><span data-shop-icon="align-left"></span>Align</button>
-        </div>
-      </div>
-      <div id="canvas-controls"></div>
-    </section>
-    <div id="canvas-edit-panel" hidden>
-      <div id="canvas-editor-scroll" role="region" aria-label="Canvas controls" tabindex="0"></div>
-    </div>
-    <p id="canvas-layer-feedback" class="visually-hidden" role="status"></p>
-  </div>
+  <p id="canvas-layer-feedback" class="visually-hidden" role="status"></p>
 </main>
 <footer class="canvas-footer">
   <p id="notice" role="status" aria-atomic="true"></p>
@@ -185,10 +169,6 @@
   <a href="index.html#faq">FAQ</a>
 </nav>
 </dialog>
-<dialog id="canvas-art-dialog" aria-labelledby="canvas-art-title">
-  <div class="canvas-dialog-title"><h2 id="canvas-art-title">Add artwork</h2><button type="button" data-close-dialog>Cancel</button></div>
-  <div id="canvas-art-controls"></div>
-</dialog>
 <dialog id="canvas-ideas-dialog" aria-labelledby="canvas-ideas-title">
   <div class="canvas-dialog-title"><h2 id="canvas-ideas-title">Design ideas</h2><button type="button" data-close-dialog>Done</button></div>
   <p class="idea-help" id="canvas-ideas-product"></p>
@@ -203,12 +183,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=canvas-panels-2"></script>
-<script src="shop-icons.js?v=canvas-panels-2"></script>
-<script src="placement-layout.js?v=canvas-panels-2"></script>
-<script src="layered-editor.js?v=canvas-panels-2"></script>
-<script src="canvas-first.js?v=canvas-panels-2"></script>
+<script src="customizer-state.js?v=editing-dock-1"></script>
+<script src="shop-icons.js?v=editing-dock-1"></script>
+<script src="placement-layout.js?v=editing-dock-1"></script>
+<script src="layered-editor.js?v=editing-dock-1"></script>
+<script src="canvas-first.js?v=editing-dock-1"></script>
 <script src="design-ideas.js?v=2"></script>
-<script src="customizer.js?v=canvas-panels-2"></script>
+<script src="customizer.js?v=editing-dock-1"></script>
 </body>
 </html>

@@ -52,15 +52,12 @@
     const element = id => document.getElementById(id);
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
-    const rail = document.querySelector(".canvas-rail");
-    const layerStrip = document.querySelector(".canvas-layers");
+    const workspace = element("customizer");
+    const layerStrip = element("canvas-artwork-settings");
     const editPanel = element("canvas-edit-panel");
-    const editScroll = element("canvas-editor-scroll");
     const editorBar = element("canvas-editor-bar");
-    const viewTabs = [...editorBar.querySelectorAll('[role="tab"]')];
-    const canvasMain = document.querySelector(".canvas-main");
+    const panelButtons = [...editorBar.querySelectorAll("[data-panel]")];
     const zoom = element("canvas-zoom");
-    const narrow = matchMedia("(max-width: 700px), (max-width: 950px) and (max-height: 550px) and (pointer: coarse)");
     const layerItems = element("canvas-layer-items");
     const productButton = element("canvas-product");
     const addArtwork = element("canvas-add-art");
@@ -78,8 +75,7 @@
     const undo = element("canvas-undo");
     const layerLimit = element("canvas-layer-limit");
     const tools = element("canvas-tools");
-    const actionBar = element("canvas-tool-bar");
-    const toolButtons = [...actionBar.querySelectorAll("[data-canvas-tool]")];
+    const toolButtons = [...editorBar.querySelectorAll("[data-canvas-tool]")];
     const controls = element("canvas-controls");
     const secondaryActions = document.createElement("div");
     secondaryActions.className = "canvas-secondary-actions";
@@ -87,20 +83,29 @@
     const productDialog = element("canvas-product-dialog");
     const ideaDialog = element("canvas-ideas-dialog");
     const ideaButton = element("canvas-ideas");
-    const artDialog = element("canvas-art-dialog");
+    const artPanel = element("canvas-art-dialog");
+    const artSearch = element("canvas-art-search");
+    const artGallery = element("canvas-art-gallery");
+    const artFilters = element("canvas-art-filters");
+    const artFeedback = element("canvas-art-feedback");
+    const artConfirm = document.createElement("button");
+    artConfirm.type = "button";
+    artConfirm.append(ShopIcons.create("plus"),"Add artwork");
+    element("canvas-art-controls").append(artConfirm);
+    const panels = {artwork:artPanel, grid:gridSettings, layers:layerStrip, move:tools, size:tools, align:tools};
     const cartDialog = element("canvas-cart-dialog");
     const cartLink = document.querySelector(".cart-toggle");
     const cartHash = "#preview-cart";
-    const linkedAddButtons = new WeakSet();
     const dialogReturns = new WeakMap();
     const gridViews = new Map();
     const productIcons = {mug:"coffee", tumbler:"cup-soda", bottle:"droplet", sticker:"sticker", hat:"tag", beanie:"tag"};
     let productKey;
     let activeSide;
     let editor;
-    let activeView = "artwork";
-    let activeTool = "size";
-    let toolsOpen = true;
+    let activePanel = "size";
+    let artReturnPanel;
+    let candidate = "";
+    let artCategory = "All";
     let gridView;
 
     function rowStatus(side, view, row) {
@@ -195,7 +200,6 @@
     }
 
     function paintGrid(figure = figures.querySelector("figure:not([hidden])")) {
-      gridSettings.hidden = !figure || activeView !== "grid";
       if (!figure) return;
       const {grid,row,column} = gridView;
       const {rows,columns} = gridDimensions(activeSide,grid);
@@ -213,9 +217,11 @@
       const rowClips = rowStatus(activeSide,gridView,row);
       const embroidery = figure.hasAttribute("data-embroidery");
       element("canvas-grid-label").textContent = activeSide + " grid";
-      gridPicker.options[0].textContent = "1 × 1 · " + fullAreaName();
-      gridPicker.options[1].textContent = activeSide === "Front" ? "1 × 3 · Chest row" : "1 × 3";
-      gridPicker.value = grid;
+      for (const preset of gridPicker.children) {
+        preset.setAttribute("aria-pressed",String(preset.dataset.grid === grid));
+        if (preset.dataset.grid === "1x1") preset.title = fullAreaName();
+        if (preset.dataset.grid === "1x3") preset.title = activeSide === "Front" ? "Chest row" : "Three columns";
+      }
       cellPicker.value = cellId;
       cellPicker.parentElement.hidden = grid === "1x1";
       element("canvas-grid-spacing").hidden = grid === "1x1";
@@ -276,14 +282,26 @@
       figure.editorControls.updateScope();
     }
 
-    gridPicker.addEventListener("change", () => {
-      if (!Object.hasOwn(grids,gridPicker.value)) return;
-      gridView.grid = gridPicker.value;
-      const {rows,columns,width,height} = gridDimensions(activeSide,gridView.grid);
-      const [x,y] = gridView.anchor;
-      setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
-      layoutChanged();
-    });
+    for (const [grid,[rows,columns]] of Object.entries(grids)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.grid = grid;
+      const diagram = document.createElement("span");
+      diagram.className = "canvas-grid-icon";
+      diagram.setAttribute("aria-hidden","true");
+      diagram.style.gridTemplateColumns = "repeat(" + columns + ",1fr)";
+      for (let i = 0; i < rows * columns; i++) diagram.append(document.createElement("i"));
+      button.append(diagram,grid.replace("x"," × "));
+      button.addEventListener("click",() => {
+        if (!gridView || gridView.grid === grid) return;
+        gridView.grid = grid;
+        const {rows,columns,width,height} = gridDimensions(activeSide,grid);
+        const [x,y] = gridView.anchor;
+        setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
+        layoutChanged();
+      });
+      gridPicker.append(button);
+    }
     cellPicker.addEventListener("change", () => setCell(...cellPicker.value.split(":").map(Number)));
     bleed.addEventListener("change", () => {
       const {grid,row,rowRules} = gridView;
@@ -331,79 +349,130 @@
       const row = Math.floor((event.clientY - box.top) * 100 / (box.height * height));
       const column = Math.floor((event.clientX - box.left) * 100 / (box.width * width));
       if (row >= 0 && row < rows && column >= 0 && column < columns) {
-        setView("grid");
         setCell(row,column);
       }
     });
 
-    function setView(view) {
-      if (view === activeView) return;
-      activeView = view;
-      for (const tab of viewTabs) {
-        const active = tab.id === "canvas-view-" + view;
-        tab.tabIndex = active ? 0 : -1;
-        tab.setAttribute("aria-selected",String(active));
-      }
-      layerStrip.hidden = view !== "artwork";
-      gridSettings.hidden = view !== "grid" || !editor;
-      editScroll.scrollTop = 0;
-      if (view === "artwork") revealSelectedLayer();
-    }
-
-    for (const [index,tab] of viewTabs.entries()) {
-      const view = tab.id.replace("canvas-view-","");
-      tab.addEventListener("click",()=>{
-        if (view === activeView) editScroll.scrollTop = 0;
-        else setView(view);
-      });
-      tab.addEventListener("keydown",event=>{
-        const target = {ArrowRight:1 - index,ArrowLeft:1 - index,Home:0,End:1}[event.key];
-        if (target === undefined) return;
-        event.preventDefault();
-        viewTabs[target].click();
-        viewTabs[target].focus();
-      });
-    }
-
-    function placeLayers() {
-      const moving = [editorBar,gridSettings,layerStrip,tools,actionBar];
-      const focused = moving.some(el=>el.contains(document.activeElement)) ? document.activeElement : null;
-      editPanel.hidden = !narrow.matches;
-      if (narrow.matches) {
-        editPanel.prepend(editorBar);
-        editScroll.append(gridSettings,layerStrip,tools);
-        editPanel.append(actionBar);
-      } else {
-        rail.append(editorBar,gridSettings,layerStrip);
-        canvasMain.insertBefore(tools,editPanel);
-        tools.prepend(actionBar);
-      }
-      focused?.focus({preventScroll:true});
-    }
-    narrow.addEventListener("change", () => {
-      placeLayers();
+    function changePanel(panel, returnFocus = false) {
+      const opener = [...panelButtons,...toolButtons].find(button =>
+        (button.dataset.panel ?? button.dataset.canvasTool) === (panel ?? activePanel));
+      activePanel = panel;
       updateSelection();
+      element("canvas-editor-scroll").scrollTop = 0;
+      if (returnFocus) opener?.focus({preventScroll:true});
+    }
+
+    const focusPanel = {
+      artwork: () => artSearch,
+      grid: () => gridPicker.querySelector('[aria-pressed="true"]'),
+      layers: () => layerItems.querySelector('[aria-pressed="true"]') ?? layerStrip.querySelector("button"),
+      move: () => editor?.directions.querySelector("button"),
+      size: () => editor?.scale.querySelector("input"),
+      align: () => editor?.arrangement.querySelector("button")
+    };
+
+    for (const button of panelButtons) {
+      button.addEventListener("click",event => {
+        const panel = button.dataset.panel;
+        if (activePanel === panel) {
+          changePanel(null,true);
+          return;
+        }
+        if (panel === "artwork") {
+          artReturnPanel = activePanel;
+          candidate = "";
+          artCategory = "All";
+          artSearch.value = "";
+          renderGallery();
+        }
+        changePanel(panel);
+        if (event.detail === 0) focusPanel[panel]()?.focus();
+      });
+    }
+
+    for (const button of toolButtons) {
+      button.addEventListener("click",event => {
+        const tool = button.dataset.canvasTool;
+        changePanel(tool);
+        if (event.detail === 0) focusPanel[tool]()?.focus();
+      });
+    }
+
+    editPanel.addEventListener("click",event => {
+      if (event.target.closest("[data-close-panel]")) changePanel(null,true);
     });
-    placeLayers();
-
-    function selectedButton() {
-      return editor?.list.querySelector('button[aria-pressed="true"]');
-    }
-
-    function revealSelectedLayer() {
-      if (activeView !== "artwork") return;
-      const selected = selectedButton();
-      if (!selected?.isConnected) return;
-      const viewport = layerItems.getBoundingClientRect();
-      const row = selected.getBoundingClientRect();
-      if (narrow.matches) {
-        if (row.right > viewport.right) layerItems.scrollLeft += row.right - viewport.right + 4;
-        else if (row.left < viewport.left) layerItems.scrollLeft += row.left - viewport.left - 4;
-      } else {
-        if (row.bottom > viewport.bottom) layerItems.scrollTop += row.bottom - viewport.bottom + 4;
-        else if (row.top < viewport.top) layerItems.scrollTop += row.top - viewport.top - 4;
+    workspace.addEventListener("keydown",event => {
+      if (event.key !== "Escape" || !activePanel || event.defaultPrevented) return;
+      if (event.target === artSearch && artSearch.value) {
+        event.preventDefault();
+        artSearch.value = "";
+        renderGallery();
+        return;
       }
+      event.preventDefault();
+      changePanel(null,true);
+    });
+
+    for (const category of ["All","Logos","Bryan","Fish"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = category;
+      button.addEventListener("click",() => {
+        artCategory = category;
+        renderGallery();
+      });
+      artFilters.append(button);
     }
+
+    function renderGallery() {
+      const choices = editor?.choices ?? [];
+      const query = artSearch.value.trim().toLowerCase();
+      const matching = choices.filter(({category,label}) =>
+        (artCategory === "All" || category === artCategory) && label.toLowerCase().includes(query));
+      if (!matching.some(({value}) => value === candidate)) candidate = "";
+      for (const button of artFilters.children) {
+        button.hidden = button.textContent !== "All" && !choices.some(choice => choice.category === button.textContent);
+        button.setAttribute("aria-pressed",String(button.textContent === artCategory));
+      }
+      artGallery.replaceChildren(...matching.map(({value,label}) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.dataset.artwork = value;
+        tile.setAttribute("aria-pressed",String(candidate === value));
+        const image = editor.createThumbnail(value);
+        image.loading = "lazy";
+        image.draggable = false;
+        const name = document.createElement("span");
+        name.textContent = label;
+        const check = ShopIcons.create("check");
+        check.classList.add("canvas-art-check");
+        tile.append(image,name,check);
+        tile.addEventListener("click",() => {
+          candidate = value;
+          for (const other of artGallery.children) other.setAttribute("aria-pressed",String(other === tile));
+          syncGallery();
+        });
+        return tile;
+      }));
+      syncGallery();
+    }
+
+    function syncGallery() {
+      const full = editor && editor.current().layers.length >= editor.limit;
+      artConfirm.disabled = !candidate || full;
+      artFeedback.textContent = full
+        ? "This side is full. Remove a layer to add artwork."
+        : artGallery.childElementCount ? "" : "No matching artwork. Try another search or filter.";
+      artFeedback.hidden = !artFeedback.textContent;
+    }
+
+    artSearch.addEventListener("input",renderGallery);
+    artConfirm.addEventListener("click",() => {
+      if (editor?.addArtwork(candidate)) {
+        changePanel(artReturnPanel ?? "size");
+        addArtwork.focus({preventScroll:true});
+      }
+    });
 
     function describeSide(button, count) {
       const label = button.dataset.side;
@@ -417,26 +486,32 @@
       const count = selection?.layers.length ?? 0;
       const selected = selection?.selected;
       const atLimit = Boolean(editor && count >= editor.limit);
+      element("canvas-layer-empty").hidden = count > 0;
       layerLimit.hidden = !atLimit;
       layerLimit.textContent = atLimit ? count + " of " + editor.limit + " pieces. Remove one to add artwork." : "";
-      addArtwork.disabled = !editor || atLimit;
+      addArtwork.disabled = !editor;
       undo.disabled = !editor || editor.undo.disabled;
       undo.setAttribute("aria-label", activeSide ? "Undo · " + activeSide : "Undo");
       const activeButton = [...sideGroup.children].find(button => button.dataset.side === activeSide);
       if (activeButton) describeSide(activeButton, count);
-      element("canvas-tool-name").textContent = selected ? name(selected.art) : "";
-      tools.hidden = !selected || !toolsOpen;
-      actionBar.hidden = !selected || (!narrow.matches && !toolsOpen);
-      actionBar.toggleAttribute("data-collapsed",!toolsOpen);
+      if (!selected && panels[activePanel] === tools) activePanel = null;
+      const panel = panels[activePanel];
+      for (const section of new Set(Object.values(panels))) section.hidden = section !== panel;
+      editPanel.hidden = !panel;
+      workspace.dataset.panel = activePanel ?? "";
+      for (const button of panelButtons) {
+        button.setAttribute("aria-expanded",String(button.dataset.panel === activePanel));
+      }
       for (const button of toolButtons) {
-        button.setAttribute("aria-pressed", String(toolsOpen && button.dataset.canvasTool === activeTool));
+        button.disabled = !selected;
+        button.setAttribute("aria-pressed",String(button.dataset.canvasTool === activePanel));
       }
       if (!editor) return;
-      editor.directions.hidden = activeTool !== "move";
-      editor.scale.hidden = activeTool !== "size";
-      editor.arrangement.hidden = activeTool !== "align";
-      secondaryActions.hidden = activeTool !== "move";
-      revealSelectedLayer();
+      editor.directions.hidden = activePanel !== "move";
+      editor.scale.hidden = activePanel !== "size";
+      editor.arrangement.hidden = activePanel !== "align";
+      secondaryActions.hidden = activePanel !== "move";
+      if (activePanel === "artwork") syncGallery();
     }
 
     function attachSide() {
@@ -456,6 +531,7 @@
       if (!editor) {
         layerItems.replaceChildren();
         removeLayer.replaceChildren();
+        element("canvas-layer-order").replaceChildren();
         controls.replaceChildren();
         updateSelection();
         return;
@@ -464,17 +540,10 @@
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
       controls.replaceChildren(editor.directions, editor.scale, editor.arrangement, secondaryActions);
-      element("canvas-art-controls").replaceChildren(editor.addControls);
-      if (!linkedAddButtons.has(editor.add)) {
-        editor.add.addEventListener("click", () => {
-          if (artDialog.open) {
-            toolsOpen = true;
-            updateSelection();
-            dialogReturns.set(artDialog, artworkFocus());
-            artDialog.close();
-          }
-        });
-        linkedAddButtons.add(editor.add);
+      element("canvas-layer-order").replaceChildren(editor.orderControls);
+      if (activePanel === "artwork") {
+        artCategory = "All";
+        renderGallery();
       }
       monitor.disconnect();
       feedback.textContent = "";
@@ -488,10 +557,6 @@
       feedback.classList.toggle("visually-hidden", !message.startsWith("These pieces"));
     });
 
-    function artworkFocus() {
-      return (activeView === "artwork" && selectedButton()) || addArtwork;
-    }
-
     function openDialog(dialog, trigger, target) {
       if (dialog.open) return;
       dialogReturns.set(dialog, trigger);
@@ -499,7 +564,7 @@
       target?.focus({preventScroll:true});
     }
 
-    for (const dialog of [productDialog, artDialog, ideaDialog, cartDialog]) {
+    for (const dialog of [productDialog, ideaDialog, cartDialog]) {
       dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
       dialog.addEventListener("close", () => {
         const trigger = dialogReturns.get(dialog);
@@ -533,17 +598,16 @@
       openDialog(ideaDialog,ideaButton,ideaDialog.querySelector("[data-close-dialog]"));
     });
     function finishIdea(side) {
-      setView("artwork");
-      toolsOpen = true;
+      activePanel = "layers";
       activeSide = side ?? activeSide;
       ideaDialog.close();
     }
-    addArtwork.addEventListener("click", () => {
-      if (editor) openDialog(artDialog, addArtwork, editor.picker);
-    });
     undo.addEventListener("click", () => {
       editor?.undo.click();
-      if (undo.disabled) artworkFocus().focus({preventScroll:true});
+      if (undo.disabled) element("canvas-view-layers").focus({preventScroll:true});
+    });
+    removeLayer.addEventListener("click", () => {
+      if (editor?.remove.disabled) addArtwork.focus({preventScroll:true});
     });
     sideGroup.addEventListener("click", event => {
       const button = event.target.closest("button[data-side]");
@@ -551,42 +615,12 @@
       activeSide = button.dataset.side;
       attachSide();
     });
-    layerItems.addEventListener("click", event => {
-      if (!event.target.closest("button")) return;
-      toolsOpen = true;
-      updateSelection();
-    });
     figures.addEventListener("pointerdown", event => {
-      if (!event.target.closest(".print")) return;
-      toolsOpen = true;
-      updateSelection();
+      if (event.target.closest(".print") && !activePanel) changePanel("size");
     });
     figures.addEventListener("tackle-layer-change", event => {
       if (event.target.dataset.placement === activeSide) updateSelection();
     });
-    for (const button of toolButtons) button.addEventListener("click", () => {
-      activeTool = button.dataset.canvasTool;
-      toolsOpen = true;
-      updateSelection();
-      if (narrow.matches) {
-        const top = tools.getBoundingClientRect().top - editScroll.getBoundingClientRect().top;
-        editScroll.scrollTop += top;
-      }
-    });
-    function closeTools() {
-      toolsOpen = false;
-      updateSelection();
-      const target = narrow.matches ? toolButtons.find(button=>button.dataset.canvasTool === activeTool) : artworkFocus();
-      target?.focus({preventScroll:true});
-    }
-    element("canvas-close-tools").addEventListener("click", closeTools);
-    for (const region of [tools,actionBar]) {
-      region.addEventListener("keydown", event => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        event.preventDefault();
-        closeTools();
-      });
-    }
 
     function render({productKey: nextKey, title, variantLabel, prints}) {
       element("canvas-product-name").textContent = title;

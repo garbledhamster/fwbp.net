@@ -8,6 +8,12 @@ const target = base ? new URL('/customizer?design=bp', base).href : pathToFileUR
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 test.after(() => browser.close());
 
+async function pickGrid(page,layout) {
+  const picker = page.getByRole('group',{name:'Grid layout'});
+  if (!await picker.isVisible()) await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await picker.getByRole('button',{name:layout.replace('x',' × '),exact:true}).click();
+}
+
 test('saved Back, blank Front, narrower size and independent receipts retain editing context', async t => {
   const page = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
   page.setDefaultTimeout(4000);
@@ -29,11 +35,11 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   await page.locator('#size').selectOption('L');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   await side('Front').click();
-  await page.getByRole('tab',{name:'Grid'}).click();
-  await page.getByLabel('Front grid').selectOption('1x1');
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await pickGrid(page,'1x1');
   await page.locator('#canvas-add-art').click();
   const library = page.locator('#canvas-art-dialog');
-  await library.getByLabel('Artwork to add').selectOption('fwbp');
+  await library.locator('[data-artwork=' + 'fwbp' + ']').click();
   await library.getByRole('button',{name:'Add artwork',exact:true}).click();
   await page.locator('[data-canvas-tool=size]').click();
   await page.getByRole('button',{name:'Shrink Front artwork'}).click();
@@ -103,12 +109,14 @@ test('all catalog products expose independent placement layers and embroidery st
     await picker.selectOption(key);
     await page.locator('#canvas-product-dialog [data-close-dialog]').click();
     await page.locator('#canvas-add-art').click();
-    const library=page.getByRole('dialog',{name:'Add artwork'});
-    const artwork=library.getByLabel('Artwork to add');
-    assert.equal(await artwork.locator('option[value=bp]').count(),1);
-    assert.equal(await artwork.locator('option[value=walleye-catch]').count(),Number(!['hat','beanie'].includes(key)));
-    await artwork.selectOption('fwbp');
+    const library=page.getByRole('region',{name:'Artwork',exact:true});
+    const artwork=library.getByRole('group',{name:'Available artwork'});
+    assert.equal(await artwork.locator('[data-artwork=bp]').count(),1);
+    assert.equal(await artwork.locator('[data-artwork=walleye-catch]').count(),Number(!['hat','beanie'].includes(key)));
+    await artwork.locator('[data-artwork=fwbp]').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();
+    const layers = page.getByRole('button',{name:'Layers',exact:true});
+    if (await layers.getAttribute('aria-expanded') === 'false') await layers.click();
     const list=page.locator('#canvas-layer-list');
     assert.equal(await list.getByRole('button',{name:/Select FWBP, layer/}).isVisible(),true,key + ' added an editable layer');
     const guide=page.locator('#figures figure:visible .guide-area');

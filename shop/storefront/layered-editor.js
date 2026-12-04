@@ -27,11 +27,6 @@
     list.className = "layer-list";
     list.setAttribute("role", "list");
     list.setAttribute("aria-label", label + " artwork layers");
-    const addControls = document.createElement("div");
-    addControls.className = "layer-add";
-    const picker = document.createElement("select");
-    picker.setAttribute("aria-label", "Artwork to add");
-    picker.append(...choices.map(({value, label}) => new Option(label, value)));
     const arrangement = document.createElement("div");
     arrangement.className = "layer-arrange";
     arrangement.setAttribute("role", "group");
@@ -168,10 +163,9 @@
       else announce(current().selected);
     }
 
-    const add = makeButton("Add artwork", "Add artwork", () => {
+    function addArtwork(art) {
       const {layers} = current();
-      if (!choices.some(({value}) => value === picker.value) || layers.length >= limit) return;
-      const art = picker.value;
+      if (!choices.some(({value}) => value === art) || layers.length >= limit) return false;
       commit(record => {
         const cell = getCell?.();
         const existing = arrangementLayers(layers, cell).length;
@@ -182,22 +176,21 @@
           x:box.x + box.width * x / 100, y:box.y + box.height * y / 100, size:Math.min(box.width, box.height * ratio) * .48
         } : {x, y, size:Math.min(25, 100 * ratio * .28)});
         if (!layers.some(layer => layer.id === "base")) {
-          return {...record, baseArt:art, baseGeometry:geometry, selected:"base"};
+          return {...record, baseArt:art, baseGeometry:geometry, selected:"base", order:[...layers.map(layer => layer.id), "base"]};
         }
         const id = "added-" + record.next;
-        return {...record, next:record.next + 1, selected:id, extras:[...record.extras, {id, art, geometry}]};
+        return {...record, next:record.next + 1, selected:id, extras:[...record.extras, {id, art, geometry}], order:[...layers.map(layer => layer.id),id]};
       });
       paint();
       status.textContent = "Added " + name(art) + "." + (current().layers.length === limit ? " This side is full." : "");
-      if (add.disabled) rows.get(current().selected.id)?.focus();
-    }, "plus");
+      return true;
+    }
 
     const undo = makeButton("Undo", "Undo", () => {
       if (!current().record.history.length) return;
       commit(record => ({...record, ...record.history.at(-1), history:record.history.slice(0, -1)}), false);
       paint();
       status.textContent = "Last " + label.toLowerCase() + " placement change undone.";
-      if (undo.disabled) summary.focus();
     });
 
     const remove = makeButton("", "Remove selected layer", () => {
@@ -208,8 +201,6 @@
         : {...record, selected:null, extras:record.extras.filter(layer => layer.id !== selected.id)});
       paint();
       status.textContent = "Removed " + name(selected.art) + ".";
-      if (current().selected) rows.get(current().selected.id)?.focus({preventScroll:true});
-      else document.getElementById("canvas-add-art")?.focus({preventScroll:true});
     }, "trash-2");
 
     const reset = makeButton("Reset", "Reset " + label + " artwork", () => changeSelected(null), "rotate-ccw");
@@ -243,6 +234,75 @@
       const button = makeButton(text, text, () => arrange(mode, all), icon);
       layoutButtons.push({button, all});
       arrangement.append(button);
+    }
+
+    const orderControls = document.createElement("div");
+    orderControls.className = "layer-order-controls";
+    orderControls.setAttribute("role","group");
+    orderControls.setAttribute("aria-label","Layer order");
+    const orderButtons = [
+      ["Top", "arrow-up-to-line", () => 0],
+      ["Up", "arrow-up", index => index - 1],
+      ["Down", "arrow-down", index => index + 1],
+      ["Bottom", "arrow-down-to-line", (_, count) => count - 1]
+    ].map(([label,icon,destination]) => {
+      const button = makeButton(label,label, () => {
+        const {layers,selected} = current();
+        if (!selected) return;
+        const from = layers.findLastIndex(layer => layer.id === selected.id);
+        reorder(selected.id,destination(layers.length - 1 - from,layers.length));
+        if (button.disabled) rows.get(selected.id)?.focus({preventScroll:true});
+      },icon);
+      orderControls.append(button);
+      return {button,destination};
+    });
+
+    function reorder(id, to) {
+      const topFirst = current().layers.map(layer => layer.id).reverse();
+      const from = topFirst.indexOf(id);
+      if (from < 0 || to < 0 || to >= topFirst.length || from === to) return;
+      topFirst.splice(from,1);
+      topFirst.splice(to,0,id);
+      commit(record => ({...record, selected:id, order:topFirst.reverse()}));
+      paint();
+      const row = rows.get(id);
+      const viewport = list.parentElement;
+      const rowBox = row.getBoundingClientRect();
+      const visible = viewport.getBoundingClientRect();
+      if (rowBox.top < visible.top) viewport.scrollTop += rowBox.top - visible.top - 3;
+      if (rowBox.bottom > visible.bottom) viewport.scrollTop += rowBox.bottom - visible.bottom + 3;
+      status.textContent = name(current().selected.art) + " moved to layer " + (to + 1) + " of " + topFirst.length + ".";
+    }
+
+    function registerOrderDrag(handle, row, id) {
+      let pointer;
+      let target;
+      let startY;
+      handle.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0 || list.children.length < 2) return;
+        pointer = event.pointerId;
+        startY = event.clientY;
+        handle.setPointerCapture(pointer);
+      });
+      handle.addEventListener("pointermove", event => {
+        if (event.pointerId !== pointer || Math.abs(startY - event.clientY) < 5 && !target) return;
+        const viewport = list.parentElement.getBoundingClientRect();
+        if (event.clientY < viewport.top + 22) list.parentElement.scrollTop -= 18;
+        if (event.clientY > viewport.bottom - 22) list.parentElement.scrollTop += 18;
+        const candidate = [...list.children].find(item => event.clientY < item.getBoundingClientRect().bottom) ?? list.lastElementChild;
+        target?.removeAttribute("data-drop-target");
+        target = candidate;
+        if (target !== row) target.setAttribute("data-drop-target","");
+      });
+      for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+        handle.addEventListener(type, event => {
+          if (event.pointerId !== pointer) return;
+          const to = [...list.children].indexOf(target);
+          target?.removeAttribute("data-drop-target");
+          target = pointer = undefined;
+          if (type === "pointerup" && to >= 0) reorder(id,to);
+        });
+      }
     }
 
     function registerDrag(element, id, resize = false) {
@@ -300,23 +360,35 @@
           const row = document.createElement("li");
           const button = makeButton(name(layer.art), "", () => select(layer.id));
           rows.set(layer.id, button);
-          row.append(button);
+          const handle = ShopIcons.create("grip-vertical");
+          handle.classList.add("layer-order-handle");
+          registerOrderDrag(handle,row,layer.id);
+          row.append(handle,button);
           list.append(row);
         }
         const button = rows.get(layer.id);
-        const row = button.parentElement;
-        if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
         if (button.dataset.art !== layer.art) {
           button.dataset.art = layer.art;
           const text = document.createElement("span");
           text.textContent = name(layer.art);
           const check = ShopIcons.create("check");
           check.classList.add("layer-check");
-          button.replaceChildren(...(createThumbnail ? [createThumbnail(layer.art)] : []),text,check);
+          button.replaceChildren(createThumbnail(layer.art),text,check);
         }
-        button.setAttribute("aria-label", "Select " + name(layer.art) + ", layer " + (index + 1));
+        button.setAttribute("aria-label", "Select " + name(layer.art) + ", layer " + (layers.length - index));
         button.title = button.getAttribute("aria-label");
         button.setAttribute("aria-pressed", String(active));
+      }
+      const focusedRow = list.contains(document.activeElement) ? document.activeElement : null;
+      for (const [index,layer] of [...layers].reverse().entries()) {
+        const row = rows.get(layer.id).parentElement;
+        if (list.children[index] !== row) list.insertBefore(row,list.children[index] ?? null);
+      }
+      focusedRow?.focus({preventScroll:true});
+      const position = layers.length - 1 - layers.findIndex(layer => layer.id === selected?.id);
+      for (const {button,destination} of orderButtons) {
+        const to = destination(position,layers.length);
+        button.disabled = !selected || to < 0 || to >= layers.length || to === position;
       }
       frame.hidden = grip.hidden = !selected;
       if (selected) {
@@ -331,9 +403,7 @@
       }
       controls.hidden = !selected;
       list.hidden = !selected;
-      remove.hidden = !selected;
-      picker.disabled = add.disabled = layers.length >= limit;
-      add.title = add.disabled ? "This side is full" : "Add artwork";
+      remove.disabled = !selected;
       undo.disabled = !record.history.length;
       updateScope();
       figure.dispatchEvent(new CustomEvent("tackle-layer-change", {bubbles:true}));
@@ -380,13 +450,12 @@
     });
     registerDrag(grip, null, true);
     area.append(frame, grip);
-    addControls.append(picker, add);
     const rowActions = document.createElement("div");
     rowActions.className = "layer-row-actions";
     rowActions.append(undo, remove);
-    details.append(summary, list, addControls, arrangement, rowActions);
+    details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, addControls, picker, add, directions, scale, arrangement, undo, reset, remove, status, current, limit, updateScope};
+    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, arrangement, undo, reset, remove, status, current, limit, updateScope};
     paint();
   }
 

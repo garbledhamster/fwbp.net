@@ -25,11 +25,12 @@ const controls = page => page.locator('#canvas-tools');
 test('a saved design opens its artwork side and supports editing and resuming a layered receipt', async t => {
   const page = await open(t, { width: 390, height: 844 });
   assert.equal(await sides(page).getByRole('button', { name: /Back/ }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.getByRole('button', { name: 'Select BP, layer 1' }).isVisible(), true);
+  await page.getByRole('button',{name:'Layers',exact:true}).tap();
+  assert.equal(await page.getByRole('button',{name:'Select BP, layer 1'}).isVisible(),true);
   await sides(page).getByRole('button', { name: /Front/ }).tap();
-  await page.getByRole('button', { name: 'Add artwork', exact: true }).tap();
-  let library = page.getByRole('dialog', { name: 'Add artwork' });
-  await library.getByLabel('Artwork to add').selectOption('fwbp');
+  await page.getByRole('button',{name:'Artwork',exact:true}).tap();
+  let library = page.getByRole('region',{name:'Artwork',exact:true});
+  await library.locator('[data-artwork=' + 'fwbp' + ']').click();
   await library.getByRole('button', { name: 'Add artwork', exact: true }).tap();
   await page.getByRole('button', { name: 'Size', exact: true }).tap();
   const range = controls(page).getByRole('slider', { name: /width|size/i });
@@ -68,15 +69,14 @@ test('shopper can reach the guide and Add with desktop, phone and small viewport
 test('mobile adjustment buttons stay above Add while the inspector scrolls', async t => {
   for (const [width,height] of [[390,844],[320,568]]) {
     const page = await open(t,{width,height});
-    const scroller = page.locator('#canvas-editor-scroll');
+    const scroller = page.locator('#canvas-art-gallery');
     const add = page.getByRole('button',{name:'Add to preview cart'});
     const buttons = page.getByRole('group',{name:'Adjustment',exact:true}).getByRole('button');
     const positions = () => buttons.evaluateAll(items=>items.map(item=>{
       const {x,y,width,height} = item.getBoundingClientRect();
       return {y,height,hittable:item.contains(document.elementFromPoint(x + width / 2,y + height / 2))};
     }));
-    await page.getByRole('tab',{name:'Grid'}).tap();
-    await page.getByLabel('Back grid').selectOption('4x4');
+    await page.getByRole('button',{name:'Artwork',exact:true}).tap();
     const before = await positions();
     assert.equal(before.length,3);
     const cart = await add.boundingBox();
@@ -92,4 +92,127 @@ test('mobile adjustment buttons stay above Add while the inspector scrolls', asy
     assert.deepEqual(await positions(),before);
     assert.equal(await page.evaluate(()=>window.scrollY),0);
   }
+});
+
+test('the editing dock fits a short phone and opens a searchable artwork gallery', async t => {
+  const page = await open(t,{width:320,height:568});
+  const dock = page.getByRole('group',{name:'Editing dock'});
+  const names = ['Artwork','Grid','Layers','Move','Size','Align','Remove selected layer'];
+  const dockPosition = await dock.boundingBox();
+  assert.ok(dockPosition, 'the editing dock is present');
+  for (const name of names) {
+    const button = dock.getByRole('button',{name,exact:true});
+    const rect = await button.boundingBox();
+    assert.ok(rect.width >= 44 && rect.height >= 44 && rect.x >= 0 && rect.x + rect.width <= 320, name);
+  }
+  await dock.getByRole('button',{name:'Artwork',exact:true}).tap();
+  assert.equal(await page.locator('figure:not([hidden]) .guide-area').evaluate(guide => {
+    const {x,y,width,height} = guide.getBoundingClientRect();
+    return guide.contains(document.elementFromPoint(x + width / 2,y + height / 2));
+  }),true);
+  const gallery = page.getByRole('region',{name:'Artwork',exact:true});
+  await gallery.getByRole('button',{name:'Bryan',exact:true}).tap();
+  await gallery.getByRole('searchbox').fill('portrait');
+  const tile = gallery.getByRole('button',{name:'Bryan Portrait',exact:true});
+  assert.equal(await tile.locator('img').count(),1);
+  await tile.tap();
+  await gallery.getByRole('button',{name:'Add artwork',exact:true}).tap();
+  assert.equal(await gallery.isVisible(),false);
+  assert.deepEqual(await dock.boundingBox(),dockPosition);
+  assert.equal(await page.locator('figure:not([hidden]) .print[data-art=bryan-portrait]').count(),1);
+});
+
+test('layer controls change paint order without changing geometry and undo restores the stack', async t => {
+  const page = await open(t,{width:1440,height:900});
+  const dock = page.getByRole('group',{name:'Editing dock'});
+  assert.ok(await dock.boundingBox(),'the editing dock is present');
+  await dock.getByRole('button',{name:'Artwork',exact:true}).click();
+  const gallery = page.getByRole('region',{name:'Artwork',exact:true});
+  await gallery.getByRole('button',{name:'FWBP',exact:true}).click();
+  await gallery.getByRole('button',{name:'Add artwork',exact:true}).click();
+  await dock.getByRole('button',{name:'Layers',exact:true}).click();
+  const layers = page.getByRole('region',{name:'Layers',exact:true});
+  const marks = page.locator('figure:not([hidden]) .print');
+  const order = () => marks.evaluateAll(items=>items.map(item=>item.dataset.art));
+  const geometry = () => marks.evaluateAll(items=>Object.fromEntries(items.map(item=>
+    [item.dataset.art, ['--x','--y','--size'].map(key=>item.style.getPropertyValue(key))])));
+  assert.deepEqual(await order(),['bp','fwbp']);
+  const position = await geometry();
+  await layers.getByRole('button',{name:'Bottom',exact:true}).click();
+  assert.deepEqual(await order(),['fwbp','bp']);
+  assert.deepEqual(await geometry(),position);
+  assert.equal(await layers.getByRole('button',{name:'Bottom',exact:true}).isDisabled(),true);
+  await page.getByRole('button',{name:/Undo/}).click();
+  assert.deepEqual(await order(),['bp','fwbp']);
+});
+
+test('touch dragging changes layer order and the existing cart stays a snapshot', async t => {
+  const page = await open(t,{width:390,height:844});
+  const dock = page.getByRole('group',{name:'Editing dock'});
+  const gallery = page.getByRole('region',{name:'Artwork',exact:true});
+  for (const name of ['FWBP','Walleye Catch']) {
+    await dock.getByRole('button',{name:'Artwork',exact:true}).tap();
+    await gallery.getByRole('button',{name,exact:true}).tap();
+    await gallery.getByRole('button',{name:'Add artwork',exact:true}).tap();
+  }
+  await dock.getByRole('button',{name:'Layers',exact:true}).tap();
+  const list = page.getByRole('region',{name:'Layers',exact:true});
+  await list.getByRole('button',{name:'Select FWBP, layer 2'}).tap();
+  await list.getByRole('button',{name:'Down',exact:true}).tap();
+  const marks = page.locator('figure:not([hidden]) .guide-area .print');
+  const order = () => marks.evaluateAll(items=>items.map(item=>item.dataset.art));
+  const original = ['fwbp','bp','walleye-catch'];
+  assert.deepEqual(await order(),original);
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+
+  const handles = list.locator('.layer-order-handle');
+  const from = await handles.nth(2).boundingBox();
+  const to = await handles.nth(0).boundingBox();
+  const point = box => ({x:box.x + box.width / 2,y:box.y + box.height / 2});
+  const session = await page.context().newCDPSession(page);
+  for (const [type,touchPoints] of [['touchStart',[point(from)]],['touchMove',[point(to)]],['touchEnd',[]]]) {
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints});
+  }
+  const reordered = ['bp','walleye-catch','fwbp'];
+  assert.deepEqual(await order(),reordered);
+  await list.getByRole('button',{name:'Down',exact:true}).tap();
+  assert.deepEqual(await order(),['bp','fwbp','walleye-catch']);
+  await list.getByRole('button',{name:'Up',exact:true}).tap();
+  assert.deepEqual(await order(),reordered);
+  await page.getByRole('button',{name:'Add to preview cart'}).tap();
+  const receipts = await page.evaluate(()=>state.cart.map(item=>
+    item.prints.find(print=>print.label==='Back').layers.map(layer=>layer.art)));
+  assert.deepEqual(receipts,[original,reordered]);
+});
+
+test('a long Layers list keeps its commands and focused selection visible on a short phone', async t => {
+  const page = await open(t,{width:320,height:568});
+  const dock = page.getByRole('group',{name:'Editing dock'});
+  const art = dock.getByRole('button',{name:'Artwork',exact:true});
+  const gallery = page.getByRole('region',{name:'Artwork',exact:true});
+  await art.press('Enter');
+  assert.equal(await gallery.getByRole('searchbox').evaluate(el=>el===document.activeElement),true);
+  await gallery.getByRole('searchbox').press('Escape');
+  assert.equal(await art.evaluate(el=>el===document.activeElement),true);
+  for (const name of ['FWBP','FWBP Classic','Original FWBP','Original Minnesota','Bryan Portrait','Walleye Catch']) {
+    await art.tap();
+    await gallery.getByRole('button',{name,exact:true}).tap();
+    await gallery.getByRole('button',{name:'Add artwork',exact:true}).tap();
+  }
+  await dock.getByRole('button',{name:'Layers',exact:true}).press('Enter');
+  const layers = page.getByRole('region',{name:'Layers',exact:true});
+  await layers.getByRole('button',{name:'Bottom',exact:true}).press('Enter');
+  const current = layers.getByRole('button',{name:'Select Walleye Catch, layer 7'});
+  assert.equal(await current.evaluate(el=>{
+    const box = el.getBoundingClientRect();
+    return document.activeElement === el && el.contains(document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2));
+  }),true);
+  assert.match(await page.locator('#canvas-layer-feedback').innerText(),/moved to layer 7 of 7/);
+  for (const target of [dock.getByRole('button',{name:'Move',exact:true}),page.getByRole('button',{name:'Add to preview cart'})]) {
+    assert.equal(await target.evaluate(el=>{
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2));
+    }),true);
+  }
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
 });

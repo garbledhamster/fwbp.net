@@ -11,6 +11,7 @@ test.after(() => browser.close());
 
 async function open(t) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  page.setDefaultTimeout(4000);
   t.after(() => page.close());
   await page.goto(target);
   return page;
@@ -28,23 +29,29 @@ async function tool(page, name) { await page.locator(`[data-canvas-tool="${name}
 async function add(page,key) {
   await page.locator('#canvas-add-art').click();
   const dialog=page.locator('#canvas-art-dialog');
-  await dialog.getByLabel('Artwork to add').selectOption(key);
+  await dialog.locator('[data-artwork=' + key + ']').click();
   await dialog.getByRole('button',{name:'Add artwork',exact:true}).click();
+}
+
+async function pickGrid(page,layout) {
+  const picker = page.getByRole('group',{name:'Grid layout'});
+  if (!await picker.isVisible()) await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await picker.getByRole('button',{name:layout.replace('x',' × '),exact:true}).click();
 }
 
 test('a supported full front holds independently editable artwork and saves separate arrangements', async (t) => {
   const page = await open(t);
   await product(page, async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('L'); });
   await side(page,'Front');
-  await page.getByRole('tab',{name:'Grid'}).click();
-  await page.getByLabel('Front grid').selectOption('1x1');
-  await page.getByRole('tab',{name:'Artwork'}).click();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await pickGrid(page,'1x1');
   const front=guide(page,'Front');
   assert.match(await front.locator('figcaption').innerText(),/Full front/);
   for (const key of ['bp','fwbp','walleye-catch']) await add(page,key);
   const marks=front.locator('.guide-area .print');
   assert.equal(await marks.count(),3);
   const original=await Promise.all([0,1,2].map(i=>geometry(marks.nth(i))));
+  await page.getByRole('button',{name:'Layers',exact:true}).click();
   await page.locator('#canvas-layer-list').getByRole('button',{name:'Select FWBP, layer 2'}).click();
   const frame=front.locator('.layer-selection');
   assert.equal(await frame.isVisible(),true);
@@ -85,7 +92,8 @@ test('a supported full front holds independently editable artwork and saves sepa
   assert.match(await marks.first().getAttribute('aria-label'),/FWBP/);
   await page.locator('#canvas-undo').click();
   assert.equal(await marks.first().getAttribute('aria-label'),'Black BP');
-  await page.locator('#canvas-layer-list').getByRole('button',{name:'Select BP, layer 1'}).click();
+  await page.getByRole('button',{name:'Layers',exact:true}).click();
+  await page.locator('#canvas-layer-list').getByRole('button',{name:'Select BP, layer 3'}).click();
   await tool(page,'move');
   await page.getByRole('button',{name:'Remove selected layer'}).click({timeout:3000});
   assert.equal(await marks.count(),2);
@@ -106,8 +114,8 @@ test('mug and approved default hat use the same controls with separate eligible 
   await productChange(page,'hat');
   const hat=guide(page,'Hat front');
   await page.locator('#canvas-add-art').click();
-  assert.equal(await page.locator('#canvas-art-dialog').getByLabel('Artwork to add').locator('option[value="walleye-catch"]').count(),0);
-  await page.locator('#canvas-art-dialog [data-close-dialog]').click();
+  assert.equal(await page.locator('#canvas-art-dialog').locator('[data-artwork=walleye-catch]').count(),0);
+  await page.locator('#canvas-art-dialog [data-close-panel]').click();
   await add(page,'fwbp');
   assert.equal(await hat.locator('.guide-area .print').count(),2);
   await productChange(page,'mug');
@@ -118,8 +126,8 @@ test('the full printable front remains available on Bella sizes M and L',async(t
   const page=await open(t);
   await product(page,async()=>{ await page.locator('#model').selectOption('71'); await page.locator('#size').selectOption('M'); });
   await side(page,'Front');
-  await page.getByRole('tab',{name:'Grid'}).click();
-  await page.getByLabel('Front grid').selectOption('1x1');
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await pickGrid(page,'1x1');
   assert.match(await guide(page,'Front').locator('figcaption').innerText(), /Full front · 11.5 × 13.8 in/);
   await product(page,()=>page.locator('#size').selectOption('L'));
   assert.match(await guide(page,'Front').locator('figcaption').innerText(), /Full front · 15 × 18 in/);
@@ -145,6 +153,7 @@ test('touch drag selects the touched layer and preserves the design when a row c
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x-12,y:start.y+9}]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.getByRole('button',{name:'Layers',exact:true}).tap();
   assert.equal(await page.locator('#canvas-layer-list').getByRole('button',{name:'Select FWBP, layer 2'}).getAttribute('aria-pressed'),'true');
   const moved=await snapshot();
   assert.notDeepEqual(moved[1],arrangement[1]);

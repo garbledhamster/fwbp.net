@@ -71,8 +71,8 @@ function editLayerRecord(state, context, edit, remember) {
   const current = layerRecord(state, context);
   const next = edit(current);
   if (remember) {
-    const {selected, next:sequence, baseArt, baseGeometry, extras} = current;
-    next.history = [...current.history.slice(-24), {selected, next:sequence, baseArt, baseGeometry, extras}];
+    const {selected, next:sequence, baseArt, baseGeometry, extras, order} = current;
+    next.history = [...current.history.slice(-24), {selected, next:sequence, baseArt, baseGeometry, extras, order}];
   }
   return {...state, layerRecords:{...state.layerRecords, [context.key]:next}};
 }
@@ -114,6 +114,10 @@ function printAt(state,label,slot) {
       thread:embroidery ? state.thread : null
     }))
   ];
+  if (print.layers && record.order) {
+    const positions = new Map(record.order.map((id,index) => [id,index]));
+    print.layers.sort((a,b) => (positions.get(a.id) ?? positions.size) - (positions.get(b.id) ?? positions.size));
+  }
   return print;
 }
 const renderedLayers = print => print.layers ?? (print.art ? [{...print,id:"base"}] : []);
