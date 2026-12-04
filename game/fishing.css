@@ -1829,6 +1829,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 
 .fishing-catch-popup[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   justify-items: center;
   gap: 8px;
@@ -1939,7 +1940,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   100% { opacity: .4; transform: scale(1); }
 }
 @media (max-width: 420px) {
-  .fishing-catch-popup footer { display: grid; grid-template-columns: 1fr 1fr; }
+  .fishing-catch-popup footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-height: 450px) and (orientation: landscape) {
   .fishing-catch-popup[open] { gap: 4px; padding-block: 6px; }
@@ -2227,7 +2228,7 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 .fishing-catch-popup footer button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 dialog.fishing-catch-popup button[data-reward-next]:enabled:not(:active) { --plate: var(--plate-hover); }
 @media (max-width: 420px) and (orientation: portrait) {
-  .fishing-catch-bryan { width: 190px; padding-top: 48px; --bryan-height: 94px; --bryan-width: 190px; --bryan-offset: -15px; }
+  .fishing-catch-bryan { width: min(190px, 100%); padding-top: 48px; --bryan-height: 94px; --bryan-width: 190px; --bryan-offset: -15px; }
   .fishing-catch-bryan .fishing-bryan-portrait { height: 43px; }
   .fishing-catch-bryan .fishing-starburst { min-height: 36px; font-size: 1rem; }
   .fishing-catch-popup .fishing-reward-art svg { height: 74px; }

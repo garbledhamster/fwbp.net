@@ -116,6 +116,10 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
     assert.ok(await next.evaluate(el => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Next stays in the viewport');
     await catchDialog.locator('[data-reward-video]').scrollIntoViewIfNeeded();
     assert.ok(await next.evaluate(el => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Next stays in the viewport');
+    assert.ok(await catchDialog.locator('footer button:visible').evaluateAll(buttons => buttons.every(button => {
+      const { left, right } = button.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth;
+    })), 'catch actions fit horizontally at enlarged zoom');
     assert.ok(await body.evaluate(el => el.scrollTop > 0), 'lower catch details scroll independently');
     if (process.env.FISHING_SCREENSHOTS) await page.screenshot({ path: `${process.env.FISHING_SCREENSHOTS}/phone-zoom-lower.png` });
     await page.setViewportSize({ width: 360, height: 740 });
