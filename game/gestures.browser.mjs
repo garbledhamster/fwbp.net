@@ -51,3 +51,35 @@ await withBrowser(async browser => {
   await page.close();
   console.log('PASS: Campaign touch cancellation, single jig, and modal input isolation');
 });
+
+await withBrowser(async browser => {
+  const { page, enter, tray, tick, errors } = await practicePage(browser, {
+    mobile: true, viewport: { width: 390, height: 844 },
+  });
+  const nativeInteraction = node => ({
+    selection: getComputedStyle(node).userSelect,
+    menu: node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+  });
+  const lake = page.locator('.lake');
+  assert.deepEqual(await lake.evaluate(nativeInteraction), { selection: 'auto', menu: true },
+    'the public underwater page uses ordinary browser interactions');
+  await enter('Practice');
+  assert.deepEqual(await lake.evaluate(nativeInteraction), { selection: 'none', menu: false },
+    'in an outing the water owns touch gestures');
+  const fish = lake.locator('.fishing-background-fish svg').first();
+  assert.equal(await fish.evaluate(nativeInteraction).then(result => result.menu), false);
+  assert.equal(await tray.locator('button[data-exit]').evaluate(nativeInteraction).then(result => result.menu), false);
+
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const before = await lineDepth(page);
+  await touch('touchStart', [{ x: 38, y: 195 }]);
+  await page.waitForTimeout(650); // A held finger should still control the line.
+  await touch('touchMove', [{ x: 38, y: 249 }]);
+  await touch('touchEnd');
+  await tick(100);
+  assert.ok(Math.abs(await lineDepth(page) - before) > 5, 'dragging after a hold moves the line');
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS: Practice holds and drags without browser selection or a context menu');
+});

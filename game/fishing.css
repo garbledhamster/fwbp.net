@@ -28,6 +28,12 @@ dialog:is(.fishing-picker, .fishing-frame)[open] {
   }
 }
 .fishing-tray input[name="nickname"] { font-size: max(16px, 1rem); }
+/* The active lake and its controls use game gestures, including held touches. */
+.fishing :where(.fishing-route, .fishing-route *, .fishing-tray button, .fishing-tray button *) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 html:has(body[data-campaign-camera]), body[data-campaign-camera] {
   height: 100%;
   overflow: clip;
@@ -1720,7 +1726,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 }
 
 /* Campaign catches use a Phaser rig over the existing lake and a DOM HUD. */
-.fishing[data-campaign-angler] .fishing-route { touch-action: none; user-select: none; }
+.fishing[data-campaign-angler] .fishing-route { touch-action: none; }
 .campaign-scene { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .campaign-scene canvas { display: block; }
 .fishing-route:has(.campaign-scene[data-ready]) :is(.fishing-line-path, .fishing-line-eye) { opacity: 0; }
