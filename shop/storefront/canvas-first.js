@@ -521,6 +521,8 @@
       layerLimit.hidden = !atLimit;
       layerLimit.textContent = atLimit ? count + " of " + editor.limit + " pieces. Remove one to add artwork." : "";
       addArtwork.disabled = !editor;
+      element("canvas-view-grid").disabled = !editor;
+      element("canvas-view-layers").disabled = !editor;
       undo.disabled = !editor || editor.undo.disabled;
       undo.setAttribute("aria-label", activeSide ? "Undo · " + activeSide : "Undo");
       redo.disabled = !editor || editor.redo.disabled;
@@ -715,6 +717,8 @@
       sideGroup.hidden = prints.length < 2;
       sideGroup.toggleAttribute("data-hat-panels", nextKey === "hat" && prints.length > 1);
       attachSide();
+      productButton.disabled = false;
+      ideaButton.disabled = false;
     }
 
     syncCart();

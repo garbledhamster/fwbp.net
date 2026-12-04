@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=cart-review-1">
-<link rel="stylesheet" href="canvas-first.css?v=cart-review-1">
+<link rel="stylesheet" href="customizer.css?v=cart-review-2">
+<link rel="stylesheet" href="canvas-first.css?v=cart-review-2">
 <link rel="stylesheet" href="cart-preview.css?v=1">
 <link rel="stylesheet" href="product-picker.css?v=1">
 <link rel="stylesheet" href="layers-panel.css?v=1">
@@ -38,12 +38,12 @@
 </header>
 <main class="customizer canvas-workspace" id="customizer" tabindex="-1">
   <h1 class="visually-hidden">Customize merch</h1>
-    <div class="canvas-product-actions"><button id="canvas-product" type="button" aria-haspopup="dialog">
+    <div class="canvas-product-actions"><button id="canvas-product" disabled type="button" aria-haspopup="dialog">
       <span data-shop-icon="shirt"></span>
       <span><strong id="canvas-product-name">Product</strong><small id="canvas-product-variant"></small></span>
       <span data-shop-icon="chevron-down"></span>
     </button>
-      <button type="button" id="canvas-ideas" aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span><span>Design ideas</span></button>
+      <button type="button" id="canvas-ideas" disabled aria-haspopup="dialog" aria-label="Design ideas"><span data-shop-icon="image"></span><span>Design ideas</span></button>
     </div>
     <div id="canvas-sides" role="group" aria-label="Print side"></div>
     <div id="mug-view-switch" hidden>
@@ -62,10 +62,10 @@
       </button>
     </section>
   <div class="canvas-editor-bar" id="canvas-editor-bar" role="group" aria-label="Editing dock">
-    <button id="canvas-add-art" type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Artwork</button>
-    <button id="canvas-view-grid" type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
-    <button id="canvas-view-layers" type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
-    <button id="canvas-edit-art" type="button" data-panel="size" aria-expanded="false" aria-controls="canvas-tools"><span data-shop-icon="sliders-horizontal"></span>Edit</button>
+    <button id="canvas-add-art" disabled type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Artwork</button>
+    <button id="canvas-view-grid" disabled type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
+    <button id="canvas-view-layers" disabled type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
+    <button id="canvas-edit-art" disabled type="button" data-panel="size" aria-expanded="false" aria-controls="canvas-tools"><span data-shop-icon="sliders-horizontal"></span>Edit</button>
   </div>
   <div id="canvas-edit-panel" hidden>
     <div id="canvas-editor-scroll">
@@ -131,7 +131,7 @@
 <footer class="canvas-footer">
   <div id="cart-edit-bar" hidden><span>Editing a cart item</span><button id="cancel-cart-edit" type="button" aria-label="Cancel editing cart item">Cancel</button></div>
   <p id="notice" role="status" aria-atomic="true"></p>
-  <button id="add" class="button" type="button">
+  <button id="add" disabled class="button" type="button">
     <span data-shop-icon="shopping-cart"></span> <span id="cart-add-label">Add to preview cart</span>
   </button>
 </footer>
@@ -207,15 +207,15 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=cart-review-1"></script>
-<script src="shop-icons.js?v=cart-review-1"></script>
-<script src="placement-layout.js?v=cart-review-1"></script>
-<script src="layered-editor.js?v=cart-review-1"></script>
+<script src="customizer-state.js?v=cart-review-2"></script>
+<script src="shop-icons.js?v=cart-review-2"></script>
+<script src="placement-layout.js?v=cart-review-2"></script>
+<script src="layered-editor.js?v=cart-review-2"></script>
 <script src="layers-panel.js?v=1"></script>
-<script src="canvas-first.js?v=cart-review-1"></script>
+<script src="canvas-first.js?v=cart-review-2"></script>
 <script src="design-ideas.js?v=2"></script>
 <script src="product-view.js?v=1"></script>
 <script src="product-picker.js?v=1"></script>
-<script src="customizer.js?v=cart-review-1"></script>
+<script src="customizer.js?v=cart-review-2"></script>
 </body>
 </html>
