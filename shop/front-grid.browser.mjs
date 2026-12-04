@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectAdjustment } from './editor-browser-controls.mjs';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -26,6 +27,7 @@ async function pickGrid(page,layout) {
 test('remove is reachable from Size and Undo restores the exact layer', async t => {
   const page = await open(t,390);
   const before = await page.evaluate(() => positions(state));
+  await selectAdjustment(page,'Size');
   const remove = page.getByRole('button',{name:'Remove selected layer'});
   await remove.waitFor();
   assert.equal(await remove.locator('svg').count(),1);
@@ -62,7 +64,7 @@ test('grid and cells share one print, with insertion and alignment scoped to the
   assert.deepEqual(await snapshot(),chest);
   await pickGrid(page,'3x3');
   await cell.selectOption('1:1');
-  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await selectAdjustment(page,'Align');
   await page.getByRole('button',{name:'Center',exact:true}).click();
   await page.getByRole('button',{name:'Middle',exact:true}).click();
   const aligned = await snapshot();
@@ -94,7 +96,7 @@ test('touch picks a grid cell and preserves layered artwork across sides and an 
     await library.getByRole('button',{name:'Add artwork',exact:true}).tap();
   }
   await pickGrid(page,'1x1');
-  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await selectAdjustment(page,'Align');
   await page.getByRole('button',{name:'Top',exact:true}).click();
   await pickGrid(page,'4x4');
   const front = await snapshot();
@@ -141,14 +143,14 @@ test('row and column arrange the pieces in the active cell only', async t => {
     const library = page.getByRole('region',{name:'Artwork',exact:true});
     await library.locator('[data-artwork=' + key + ']').click();
     await library.getByRole('button',{name:'Add artwork',exact:true}).click();
-    await page.getByRole('button',{name:'Size',exact:true}).click();
+    await selectAdjustment(page,'Size');
     await page.getByRole('button',{name:'Shrink Front artwork'}).click();
     await page.getByRole('button',{name:'Grid',exact:true}).click();
   }
   const artwork = () => page.evaluate(() => renderedLayers(positions(state)[0]));
   const before = await artwork();
   await page.getByLabel('Grid cell').selectOption('1:1');
-  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await selectAdjustment(page,'Align');
   for (const [layout,axis] of [['Row','y'],['Column','x']]) {
     await page.getByRole('button',{name:layout,exact:true}).click();
     const updated = await artwork();
@@ -183,7 +185,7 @@ test('the same adjustable grid works on every catalog print area', async t => {
     const box=await area.boundingBox(), mark=await added.boundingBox();
     assert.ok(mark.x >= box.x + box.width * .75 - 1);
     assert.ok(mark.y >= box.y + box.height * .75 - 1);
-    await page.getByRole('button',{name:'Align',exact:true}).click();
+    await selectAdjustment(page,'Align');
     await page.getByRole('button',{name:'Right',exact:true}).click();
     await page.getByRole('button',{name:'Bottom',exact:true}).click();
     const aligned=await added.boundingBox(), alignedArea=await area.boundingBox();
@@ -234,10 +236,10 @@ test('row bleed clips artwork to its own cell and can be reversed without moving
   await page.getByRole('button',{name:'Grid',exact:true}).click();
   await pickGrid(page,'2x2');
   await page.getByLabel('Grid cell').selectOption('0:0');
-  await page.getByRole('button',{name:'Align',exact:true}).click();
+  await selectAdjustment(page,'Align');
   await page.getByRole('button',{name:'Center',exact:true}).click();
   await page.getByRole('button',{name:'Middle',exact:true}).click();
-  await page.getByRole('button',{name:'Size',exact:true}).click();
+  await selectAdjustment(page,'Size');
   await page.getByRole('slider',{name:'Artwork width'}).press('PageUp');
   for (let i = 0; i < 6; i++) await page.getByRole('slider',{name:'Artwork width'}).press('PageUp');
   const geometry = () => page.evaluate(() => renderedLayers(positions(state).find(print=>print.label==='Back'))[0].geometry);
@@ -300,6 +302,7 @@ test('a printed background can stand alone and embroidery keeps grid spacing wit
   await page.locator('#canvas-product').tap();
   await page.locator('#product-picker').selectOption('mug');
   await page.getByRole('dialog',{name:'Product'}).getByRole('button',{name:'Done'}).tap();
+  await page.getByRole('button',{name:'Layers',exact:true}).tap();
   while (await page.getByRole('button',{name:'Remove selected layer'}).isEnabled()) {
     await page.getByRole('button',{name:'Remove selected layer'}).tap();
   }

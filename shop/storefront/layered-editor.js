@@ -11,9 +11,10 @@
   }
 
   function updatePosition(element, geometry, ratio) {
-    const {x,y,size,rotation = 0} = geometry;
+    const {x,y,size,rotation = 0,opacity = 100} = geometry;
     for (const [key, value] of Object.entries({x,y,size})) element.style.setProperty("--" + key, value + "%");
     element.style.setProperty("--rotation", rotation + "deg");
+    element.style.setProperty("--opacity", opacity / 100);
     element.style.height = size / ratio + "%";
   }
 
@@ -62,7 +63,14 @@
     angle.max = 179;
     angle.step = 1;
     angle.setAttribute("aria-label", "Artwork rotation");
-    controls.append(directions, scale, rotationControls);
+    const opacityControls = document.createElement("div");
+    opacityControls.className = "placement-opacity";
+    const opacity = document.createElement("input");
+    opacity.type = "range";
+    opacity.min = 0;
+    opacity.max = 100;
+    opacity.setAttribute("aria-label", "Artwork opacity");
+    controls.append(directions, scale, rotationControls, opacityControls);
 
     const marks = new Map();
     let ghost;
@@ -85,7 +93,7 @@
       const layers = current().layers;
       const changed = changes.some(({id, geometry}) => {
         const previous = layers.find(layer => layer.id === id)?.geometry;
-        return previous && ["x", "y", "size", "rotation"].some(key => previous[key] !== geometry[key]);
+        return previous && ["x", "y", "size", "rotation", "opacity"].some(key => previous[key] !== geometry[key]);
       });
       if (!changed) return false;
       commit(record => {
@@ -108,9 +116,9 @@
     }
 
     function announce(layer) {
-      const {x, y, size, rotation = 0} = layer.geometry;
+      const {x, y, size, rotation = 0, opacity = 100} = layer.geometry;
       status.textContent = name(layer.art) + ": " + x + "% from left, " + y + "% from top, width " + size
-        + "% of box, rotation " + rotation + " degrees.";
+        + "% of box, rotation " + rotation + " degrees, opacity " + opacity + "%.";
     }
 
     function changeSelected(delta) {
@@ -118,7 +126,8 @@
       if (!selected) return;
       const geometry = delta
         ? {x:selected.geometry.x + (delta.x ?? 0), y:selected.geometry.y + (delta.y ?? 0),
-          size:selected.geometry.size + (delta.size ?? 0), rotation:(selected.geometry.rotation ?? 0) + (delta.rotation ?? 0)}
+          size:selected.geometry.size + (delta.size ?? 0), rotation:(selected.geometry.rotation ?? 0) + (delta.rotation ?? 0),
+          opacity:(selected.geometry.opacity ?? 100) + (delta.opacity ?? 0)}
         : defaults(selected.id);
       setGeometry([{id:selected.id, geometry:bound(geometry)}]);
       announce(current().selected);
@@ -148,6 +157,7 @@
     }
     bindRange(width,"size");
     bindRange(angle,"rotation");
+    bindRange(opacity,"opacity");
 
     function arrangementLayers(layers, cell) {
       if (!cell) return layers;
@@ -248,6 +258,16 @@
       angle,
       makeButton("", "Rotate clockwise 15 degrees", () => changeSelected({rotation:15}), "rotate-cw"),
       straighten
+    );
+    const opacityValue = document.createElement("span");
+    const opacityReadout = document.createElement("span");
+    opacityReadout.className = "canvas-transform-readout";
+    opacityReadout.append("Opacity",opacityValue);
+    opacityControls.append(
+      makeButton("", "Decrease opacity 10 percent", () => changeSelected({opacity:-10}), "minus"),
+      opacity,
+      makeButton("", "Increase opacity 10 percent", () => changeSelected({opacity:10}), "plus"),
+      opacityReadout
     );
     arrangement.setAttribute("aria-label", "Align selected artwork or arrange all artwork");
     const alignCaption = document.createElement("strong");
@@ -378,6 +398,7 @@
       const ids = new Set(layers.map(layer => layer.id));
       for (const [id, mark] of marks) if (!ids.has(id)) { mark.remove(); marks.delete(id); }
       for (const [id, row] of rows) if (!ids.has(id)) { row.parentElement.remove(); rows.delete(id); }
+      let previousMark;
       for (const [index, layer] of layers.entries()) {
         const active = selected?.id === layer.id;
         let mark = marks.get(layer.id);
@@ -389,7 +410,10 @@
           registerDrag(mark, layer.id);
           marks.set(layer.id, mark);
         }
-        if (area.children[index] !== mark) area.insertBefore(mark, area.children[index]);
+        const sibling = previousMark ? previousMark.nextElementSibling : area.firstElementChild;
+        const nextMark = sibling && sibling === ghost ? ghost.nextElementSibling : sibling;
+        if (nextMark !== mark) area.insertBefore(mark, nextMark);
+        previousMark = mark;
         updatePosition(mark, layer.geometry, ratio);
         if (!rows.has(layer.id)) {
           const row = document.createElement("li");
@@ -427,7 +451,7 @@
       }
       frame.hidden = grip.hidden = !selected;
       if (selected) {
-        const {size,rotation = 0} = selected.geometry;
+        const {size,rotation = 0,opacity:alpha = 100} = selected.geometry;
         width.value = size;
         const value = Math.round(size * 10) / 10 + "%";
         sizeValue.textContent = value;
@@ -435,6 +459,9 @@
         angle.value = rotation;
         angleValue.textContent = rotation + "°";
         angle.setAttribute("aria-valuetext", rotation + " degrees");
+        opacity.value = alpha;
+        opacityValue.textContent = alpha + "%";
+        opacity.setAttribute("aria-valuetext", alpha + "% opaque");
         updatePosition(frame, selected.geometry, ratio);
       }
       controls.hidden = !selected;
@@ -449,14 +476,14 @@
       const {layers, selected} = current();
       const cell = getCell?.();
       let clippedSelection;
-      let clippedToCell = false;
+      let clippedCell = null;
       for (const {id,geometry} of layers) {
         const mark = marks.get(id);
         const clip = getClip(geometry);
         mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,clip);
         if (id === selected?.id && mark.style.clipPath) {
           clippedSelection = mark;
-          clippedToCell = Boolean(clip);
+          clippedCell = clip;
         }
       }
       if (clippedSelection && ghostSource !== clippedSelection) {
@@ -466,16 +493,18 @@
         ghost.classList.replace("print","layer-ghost");
         ghost.removeAttribute("aria-label");
         ghost.setAttribute("aria-hidden","true");
-        ghost.style.clipPath = "";
         registerDrag(ghost,selected.id);
-        area.append(ghost);
       }
       if (ghost) {
         ghost.hidden = !clippedSelection;
-        if (clippedSelection) updatePosition(ghost,selected.geometry,ratio);
+        if (clippedSelection) {
+          if (ghost.nextElementSibling !== clippedSelection) area.insertBefore(ghost,clippedSelection);
+          ghost.style.clipPath = TacklePlacement.clipPath(selected.geometry,ratio,clippedCell,true);
+          updatePosition(ghost,selected.geometry,ratio);
+        }
       }
       crop.hidden = !clippedSelection;
-      crop.textContent = clippedToCell ? "Cropped to cell" : "Cropped to print area";
+      crop.textContent = clippedCell ? "Cropped to cell" : "Cropped to print area";
       frame.classList.toggle("layer-selection-cropped",Boolean(clippedSelection));
       alignCaption.textContent = cell ? "Align selected artwork to " + cell.label.toLowerCase() : "Align selected artwork";
       groupCaption.textContent = cell ? "Artwork in this cell" : "All artwork on this side";
@@ -499,7 +528,8 @@
     rowActions.append(undo, remove);
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, rotationControls, arrangement, undo, reset, remove, status, current, limit, updateScope};
+    figure.editorControls = {list, choices, addArtwork, createThumbnail, orderControls, directions, scale, rotationControls,
+      opacityControls, arrangement, undo, reset, remove, status, current, limit, updateScope};
     paint();
   }
 

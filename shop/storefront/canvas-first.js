@@ -76,7 +76,9 @@
     const undo = element("canvas-undo");
     const layerLimit = element("canvas-layer-limit");
     const tools = element("canvas-tools");
-    const toolButtons = [...editorBar.querySelectorAll("[data-canvas-tool]")];
+    const toolButtons = [...tools.querySelectorAll("[data-canvas-tool]")];
+    const editArtwork = element("canvas-edit-art");
+    const editRemove = element("canvas-edit-remove");
     const controls = element("canvas-controls");
     const secondaryActions = document.createElement("div");
     secondaryActions.className = "canvas-secondary-actions";
@@ -355,8 +357,8 @@
     });
 
     function changePanel(panel, returnFocus = false) {
-      const opener = [...panelButtons,...toolButtons].find(button =>
-        (button.dataset.panel ?? button.dataset.canvasTool) === (panel ?? activePanel));
+      const currentPanel = panel ?? activePanel;
+      const opener = panels[currentPanel] === tools ? editArtwork : panelButtons.find(button => button.dataset.panel === currentPanel);
       activePanel = panel;
       updateSelection();
       element("canvas-editor-scroll").scrollTop = 0;
@@ -375,7 +377,7 @@
     for (const button of panelButtons) {
       button.addEventListener("click",event => {
         const panel = button.dataset.panel;
-        if (activePanel === panel) {
+        if (panels[activePanel] && panels[activePanel] === panels[panel]) {
           changePanel(null,true);
           return;
         }
@@ -395,7 +397,7 @@
       button.addEventListener("click",event => {
         const tool = button.dataset.canvasTool;
         changePanel(tool);
-        if (event.detail === 0) focusPanel[tool]()?.focus();
+        button.focus({preventScroll:true});
       });
     }
 
@@ -501,8 +503,9 @@
       editPanel.hidden = !panel;
       workspace.dataset.panel = activePanel ?? "";
       for (const button of panelButtons) {
-        button.setAttribute("aria-expanded",String(button.dataset.panel === activePanel));
+        button.setAttribute("aria-expanded",String(Boolean(panel && panels[button.dataset.panel] === panel)));
       }
+      editArtwork.disabled = !selected;
       for (const button of toolButtons) {
         button.disabled = !selected;
         button.setAttribute("aria-pressed",String(button.dataset.canvasTool === activePanel));
@@ -511,6 +514,7 @@
       editor.directions.hidden = activePanel !== "move";
       editor.scale.hidden = activePanel !== "size";
       editor.rotationControls.hidden = activePanel !== "size";
+      editor.opacityControls.hidden = activePanel !== "size";
       editor.arrangement.hidden = activePanel !== "align";
       secondaryActions.hidden = activePanel !== "move";
       if (activePanel === "artwork") syncGallery();
@@ -541,7 +545,7 @@
       layerItems.replaceChildren(editor.list);
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
-      controls.replaceChildren(editor.directions, editor.scale, editor.rotationControls, editor.arrangement, secondaryActions);
+      controls.replaceChildren(editor.directions, editor.scale, editor.rotationControls, editor.opacityControls, editor.arrangement, secondaryActions);
       element("canvas-layer-order").replaceChildren(editor.orderControls);
       if (activePanel === "artwork") {
         artCategory = "All";
@@ -609,6 +613,10 @@
       if (undo.disabled) element("canvas-view-layers").focus({preventScroll:true});
     });
     removeLayer.addEventListener("click", () => {
+      if (editor?.remove.disabled && activePanel === "layers") element("canvas-view-layers").focus({preventScroll:true});
+    });
+    editRemove.addEventListener("click", () => {
+      editor?.remove.click();
       if (editor?.remove.disabled) addArtwork.focus({preventScroll:true});
     });
     sideGroup.addEventListener("click", event => {

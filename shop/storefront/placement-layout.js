@@ -24,13 +24,14 @@
     const maxWidth = Math.min(100, 100 * ratio);
     const size = rounded(clamp(number(geometry.size, 50), Math.min(minimum, maxWidth * .22), maxWidth));
     const rotation = rotationOf(geometry.rotation);
+    const opacity = Math.round(clamp(number(geometry.opacity,100),0,100));
     // Let the center travel past the guide while keeping the piece near a printable edge.
     const inset = (overflow ? -size * .35 : footprint({size,rotation}) / 2);
     const xInset = Math.min(50,inset), yInset = Math.min(50,inset / ratio);
     return {
       x:rounded(clamp(number(geometry.x, 50), xInset, 100 - xInset)),
       y:rounded(clamp(number(geometry.y, 50), yInset, 100 - yInset)),
-      size, ...(rotation ? {rotation} : {})
+      size, ...(rotation ? {rotation} : {}), ...(opacity === 100 ? {} : {opacity})
     };
   }
 
@@ -78,9 +79,9 @@
     }})) ?? null;
   }
 
-  function clipPath({x,y,size,rotation = 0}, ratio, cell = printArea) {
+  function clipPath({x,y,size,rotation = 0}, ratio, cell = printArea, outside = false) {
     const {x:clipX,y:clipY,width,height:clipHeight} = cell ?? printArea;
-    if (rotation) {
+    if (rotation || outside) {
       const halfWidth = footprint({size,rotation}) / 2, halfHeight = halfWidth / ratio;
       if (x - halfWidth >= clipX && x + halfWidth <= clipX + width
           && y - halfHeight >= clipY && y + halfHeight <= clipY + clipHeight) return "";
@@ -92,6 +93,7 @@
         return rounded(50 + (dx * cos + dy * sin) * 100 / size) + "% "
           + rounded(50 + (dy * cos - dx * sin) * 100 / size) + "%";
       });
+      if (outside) return "polygon(evenodd,0% 0%,100% 0%,100% 100%,0% 100%,0% 0%," + [...points,points[0]].join(",") + ")";
       return "polygon(" + points.join(",") + ")";
     }
     const height = size / ratio, left = x - size / 2, top = y - height / 2;

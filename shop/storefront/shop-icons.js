@@ -20,6 +20,7 @@
     'minus': '<path d="M5 12h14"/>',
     'undo-2': '<g><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></g>',
     'move': '<path d="m5 9l-3 3l3 3M9 5l3-3l3 3m0 14l-3 3l-3-3M19 9l3 3l-3 3M2 12h20M12 2v20"/>',
+    'sliders-horizontal': '<path d="M21 4h-7m-4 0H3m18 8h-9m-4 0H3m18 8h-5m-4 0H3M14 2v4m-6 4v4m8 4v4"/>',
     'maximize-2': '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     'align-left': '<path d="M21 6H3m12 6H3m14 6H3"/>',
     'align-center': '<path d="M21 6H3m14 6H7m12 6H5"/>',

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectAdjustment } from './editor-browser-controls.mjs';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -25,7 +26,7 @@ async function product(page, fn) {
 }
 async function productChange(page, value) { await product(page, ()=>page.locator('#product-picker').selectOption(value)); }
 async function side(page, label) { await page.locator('#canvas-sides').getByRole('button',{name:new RegExp('^'+label)}).click(); }
-async function tool(page, name) { await page.locator(`[data-canvas-tool="${name}"]`).click(); }
+async function tool(page, name) { await selectAdjustment(page,name[0].toUpperCase() + name.slice(1)); }
 async function add(page,key) {
   await page.locator('#canvas-add-art').click();
   const dialog=page.locator('#canvas-art-dialog');

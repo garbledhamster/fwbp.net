@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectAdjustment } from './editor-browser-controls.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -153,7 +154,7 @@ test('each receipt keeps the position and size saved from the guide', async () =
     await openDesign(page, 'bp');
     const guide = page.locator('[data-placement="Back"]');
     const geometry = () => page.evaluate(() => positions(state).find(print => print.label === 'Back').geometry);
-    await page.getByRole('button',{name:'Size',exact:true}).click();
+    await selectAdjustment(page,'Size');
     const shrink = page.getByRole('button', { name: 'Shrink Back artwork', exact: true });
     const moveRight = page.getByRole('button', { name: 'Move Back artwork right', exact: true });
     const moveDown = page.getByRole('button', { name: 'Move Back artwork down', exact: true });
@@ -163,7 +164,7 @@ test('each receipt keeps the position and size saved from the guide', async () =
     const initial = await geometry();
     await shrink.press('Space');
     assert.equal(await shrink.evaluate(button => button === document.activeElement), true);
-    await page.locator('[data-canvas-tool=move]').click();
+    await selectAdjustment(page,'Move');
     await moveRight.press('Space');
     const first = await geometry();
     assert.ok(first.size < initial.size);

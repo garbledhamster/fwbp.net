@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectAdjustment } from './editor-browser-controls.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
@@ -49,7 +50,7 @@ try {
   assert.ok(moved.y + moved.height > area.y + area.height);
   assert.equal(await back.getByText('Cropped to print area',{exact:true}).isVisible(),true);
   assert.ok(Math.abs(moved.width / moved.height - 1) < .02);
-  await page.locator('[data-canvas-tool=size]').click();
+  await selectAdjustment(page,'Size');
   await page.getByRole('button', { name: 'Enlarge Back artwork' }).press('Space');
   const enlarged = {...after,size:75};
   assert.deepEqual(await page.evaluate(() => positions(state)[1].geometry), enlarged);
@@ -78,7 +79,7 @@ try {
   await page.locator('#mug-scale').selectOption('Small');
   assert.equal(await page.evaluate(() => positions(state)[0].geometry.size), 65);
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
-  await page.locator('[data-canvas-tool=move]').click();
+  await selectAdjustment(page,'Move');
   await page.getByRole('button', { name: 'Move Mug print artwork down' }).tap();
   assert.equal(await page.evaluate(() => positions(state)[0].geometry.y), 55);
   assert.equal(await page.locator('#product-photo .print').count(), 1);

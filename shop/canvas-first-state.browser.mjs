@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectAdjustment } from './editor-browser-controls.mjs';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -25,7 +26,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   assert.equal(await page.locator('[data-placement=Back]').isVisible(),true);
   assert.equal(await page.locator('[data-placement=Front]').isVisible(),false);
   const start = await snapshot();
-  await page.locator('[data-canvas-tool=move]').click();
+  await selectAdjustment(page,'Move');
   await page.getByRole('button',{name:'Move Back artwork right'}).click();
   const edited = await snapshot();
   assert.deepEqual(edited[0],start[0]);
@@ -41,7 +42,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   const library = page.locator('#canvas-art-dialog');
   await library.locator('[data-artwork=' + 'fwbp' + ']').click();
   await library.getByRole('button',{name:'Add artwork',exact:true}).click();
-  await page.locator('[data-canvas-tool=size]').click();
+  await selectAdjustment(page,'Size');
   await page.getByRole('button',{name:'Shrink Front artwork'}).click();
   const first = await snapshot();
   await page.locator('#add').click();
@@ -66,7 +67,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
   assert.deepEqual(await snapshot(),first, 'returning to a supported size restores geometry');
   await side('Front').click();
-  await page.locator('[data-canvas-tool=size]').click();
+  await selectAdjustment(page,'Size');
   const opener = page.getByRole('link',{name:'Preview cart 2'});
   await opener.click();
   const dialog=page.getByRole('dialog',{name:'Preview cart'});
@@ -86,7 +87,7 @@ test('boundary nudge leaves the last real edit available to Undo', async t => {
   const page=await browser.newPage({viewport:{width:800,height:900}});
   t.after(()=>page.close());
   await page.goto(target);
-  await page.getByRole('button',{name:'Move',exact:true}).click();
+  await selectAdjustment(page,'Move');
   const right=page.getByRole('button',{name:'Move Back artwork right'});
   const x=()=>page.evaluate(()=>positions(state).find(print=>print.label==='Back').geometry.x);
   for (let i = 0; i < 20; i++) await right.click();

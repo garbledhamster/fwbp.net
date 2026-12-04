@@ -9,8 +9,8 @@
 <title>Customize merch | Fishing with Bryan</title>
 <link rel="icon" href="assets/bp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="shop.css?v=tackle-counter-1">
-<link rel="stylesheet" href="customizer.css?v=editing-dock-3">
-<link rel="stylesheet" href="canvas-first.css?v=editing-dock-3">
+<link rel="stylesheet" href="customizer.css?v=editing-dock-4">
+<link rel="stylesheet" href="canvas-first.css?v=editing-dock-4">
 </head>
 <body class="canvas-first">
 <a class="skip" href="#customizer">Skip to customizer</a>
@@ -50,12 +50,7 @@
     <button id="canvas-add-art" type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Artwork</button>
     <button id="canvas-view-grid" type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
     <button id="canvas-view-layers" type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
-    <div class="canvas-tool-tabs" role="group" aria-label="Adjustment">
-      <button type="button" data-canvas-tool="move" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="move"></span>Move</button>
-      <button type="button" data-canvas-tool="size" title="Resize or rotate artwork" aria-description="Resize or rotate artwork" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="maximize-2"></span>Size</button>
-      <button type="button" data-canvas-tool="align" aria-pressed="false" aria-controls="canvas-tools"><span data-shop-icon="align-left"></span>Align</button>
-    </div>
-    <span id="canvas-remove-slot"></span>
+    <button id="canvas-edit-art" type="button" data-panel="size" aria-expanded="false" aria-controls="canvas-tools"><span data-shop-icon="sliders-horizontal"></span>Edit</button>
   </div>
   <div id="canvas-edit-panel" hidden>
     <div id="canvas-editor-scroll">
@@ -96,10 +91,22 @@
       <section id="canvas-artwork-settings" class="canvas-popout" aria-labelledby="canvas-layers-title" hidden>
         <header class="canvas-popout-header"><h2 id="canvas-layers-title">Layers</h2><button type="button" data-close-panel aria-label="Close Layers"><span data-shop-icon="x"></span></button></header>
         <nav id="canvas-layer-list" aria-label="Artwork layers"><div id="canvas-layer-items"></div><p id="canvas-layer-empty" hidden>No artwork on this side.</p></nav>
-        <div id="canvas-layer-order"></div>
+        <div class="canvas-layers-footer"><div id="canvas-layer-order"></div><span id="canvas-remove-slot"></span></div>
         <p id="canvas-layer-limit" role="status" hidden></p>
       </section>
-      <section id="canvas-tools" class="canvas-popout" aria-label="Artwork adjustments" hidden>
+      <section id="canvas-tools" class="canvas-popout" aria-labelledby="canvas-tools-title" hidden>
+        <header class="canvas-popout-header">
+          <h2 id="canvas-tools-title">Edit artwork</h2>
+          <div class="canvas-tool-header-actions">
+            <button type="button" id="canvas-edit-remove" aria-label="Remove selected layer" title="Remove selected layer"><span data-shop-icon="trash-2"></span></button>
+            <button type="button" data-close-panel aria-label="Close Edit"><span data-shop-icon="x"></span></button>
+          </div>
+        </header>
+        <div class="canvas-tool-tabs" role="group" aria-label="Adjustment">
+          <button type="button" data-canvas-tool="move" aria-pressed="false"><span data-shop-icon="move"></span>Move</button>
+          <button type="button" data-canvas-tool="size" aria-pressed="false"><span data-shop-icon="maximize-2"></span>Size</button>
+          <button type="button" data-canvas-tool="align" aria-pressed="false"><span data-shop-icon="align-left"></span>Align</button>
+        </div>
         <div id="canvas-controls"></div>
       </section>
     </div>
@@ -183,12 +190,12 @@
 <ol id="cart" role="list"></ol>
 </section>
 </dialog>
-<script src="customizer-state.js?v=editing-dock-3"></script>
-<script src="shop-icons.js?v=editing-dock-3"></script>
-<script src="placement-layout.js?v=editing-dock-3"></script>
-<script src="layered-editor.js?v=editing-dock-3"></script>
-<script src="canvas-first.js?v=editing-dock-3"></script>
+<script src="customizer-state.js?v=editing-dock-4"></script>
+<script src="shop-icons.js?v=editing-dock-4"></script>
+<script src="placement-layout.js?v=editing-dock-4"></script>
+<script src="layered-editor.js?v=editing-dock-4"></script>
+<script src="canvas-first.js?v=editing-dock-4"></script>
 <script src="design-ideas.js?v=2"></script>
-<script src="customizer.js?v=editing-dock-3"></script>
+<script src="customizer.js?v=editing-dock-4"></script>
 </body>
 </html>

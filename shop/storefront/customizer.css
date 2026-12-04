@@ -36,7 +36,7 @@
 .scene { position:relative; aspect-ratio:1; border-radius:5px; overflow:hidden; }
 .print {
   position:absolute; left:var(--x); top:var(--y); width:var(--size); height:var(--size);
-  object-fit:contain; transform:translate(-50%,-50%) rotate(var(--rotation,0deg)); mix-blend-mode:multiply;
+  object-fit:contain; transform:translate(-50%,-50%) rotate(var(--rotation,0deg)); opacity:var(--opacity,1);
 }
 .customizer figure { text-align:center; }
 .customizer figcaption { padding-top:.35rem; font-size:.86rem; font-weight:650; }
