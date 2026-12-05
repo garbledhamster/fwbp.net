@@ -1,4 +1,4 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=ice-travel';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=first-fish';
 import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=painted-fish';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));

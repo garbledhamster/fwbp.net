@@ -25,6 +25,7 @@ await withBrowser(async browser => {
   }, command);
   const migrated = await command();
   assert.deepEqual(migrated.profile, { ...legacy, version: 3, revision: 13, coins: 100, reefPermitRefunded: true,
+    owned: [...legacy.owned, 'hand-auger'], equipped: { sonar: null, camera: null, ...legacy.equipped, auger: 'hand-auger' },
     skillRanks: { lure: 0, control: 2, drilling: 1 },
     angler: { bonus: 4, ranks: { line: 2, rhythm: 0, hook: 0 } } });
   assert.equal(migrated.progress.level, 7);
@@ -48,7 +49,7 @@ await withBrowser(async browser => {
   assert.deepEqual(reset.angler, { earned: 6, spent: 0, points: 6 });
   assert.deepEqual(reset.profile.skillRanks, migrated.profile.skillRanks);
   assert.equal(reset.profile.coins, 100);
-  assert.deepEqual(reset.profile.equipped, legacy.equipped);
+  assert.deepEqual(reset.profile.equipped, migrated.profile.equipped);
   assert.equal((await command({ type: 'buy', id: 'pro-line', revision: reset.profile.revision })).status, 'locked');
   await page.evaluate(() => {
     const original = IDBDatabase.prototype.transaction;
@@ -63,7 +64,7 @@ await withBrowser(async browser => {
   assert.deepEqual(duplicate.profile, saved.profile);
   assert.deepEqual(duplicate.angler, { earned: 7, spent: 0, points: 7 });
   assert.deepEqual(saved.profile.caughtSpecies, ['perch', 'pike', 'walleye']);
-  assert.equal(saved.profile.elapsedMs, legacy.elapsedMs); assert.deepEqual(saved.profile.owned, legacy.owned);
+  assert.equal(saved.profile.elapsedMs, legacy.elapsedMs); assert.deepEqual(saved.profile.owned, migrated.profile.owned);
   const cap = await page.evaluate(async () => {
     const { applyProfile, anglerProgress, anglerSkillLimits, loadProfile } = await import('./game/profile.mjs');
     for (let index = 0; index < 5; index++) {

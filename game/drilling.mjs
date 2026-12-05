@@ -22,16 +22,18 @@ export function drillPasses(auger, depthFt) {
   }));
 }
 
-export function newDrillRound(passes) {
-  return { passes, pass: 0, taps: 0, pressedAt: null, phaseAtPress: null, started: null, lastInput: null, result: null };
+export function newDrillRound(passes, { oneHold = false } = {}) {
+  return { passes, oneHold, heldMs: 0, pass: 0, taps: 0, pressedAt: null, phaseAtPress: null, started: null, lastInput: null, result: null };
 }
 
 export function drillPhase(round) {
   if (round.result) return 'complete';
+  if (round.oneHold) return 'hold';
   return round.taps < round.passes[round.pass].taps ? 'tap' : 'hold';
 }
 
 export function drillPressure(round, now) {
+  if (round.oneHold) return Math.min(1, (round.heldMs + (round.pressedAt === null ? 0 : Math.max(0, now - round.pressedAt))) / 2400);
   if (round.pressedAt === null || round.phaseAtPress !== 'hold') return 0;
   return Math.min(1, (now - round.pressedAt) / round.passes[round.pass].holdMs);
 }
@@ -46,7 +48,11 @@ export function pressDrill(round, now) {
 
 export function advanceDrill(round, now) {
   if (round.result || round.started === null) return;
-  if (drillPressure(round, now) >= 1) {
+  if (round.oneHold && drillPressure(round, now) >= 1) {
+    round.result = 'manual';
+    return;
+  }
+  if (!round.oneHold && drillPressure(round, now) >= 1) {
     round.pass++;
     round.taps = 0;
     round.phaseAtPress = null;
@@ -64,6 +70,7 @@ export function releaseDrill(round, now, canceled = false) {
   if (round.pressedAt === null) return;
   if (!canceled && !round.result) {
     advanceDrill(round, now);
+    if (round.oneHold && !round.result) round.heldMs += Math.max(0, now - round.pressedAt);
     if (!round.result && round.phaseAtPress === 'tap') round.taps++;
     round.lastInput = now;
   }

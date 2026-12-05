@@ -5,7 +5,7 @@ const spot = 'B3';
 const candidateScenarios = ['lost-reply', 'reload-after-commit', 'reload-after-abort', 'retry', 'changed-day'];
 
 const useProfile = (page, command) => page.evaluate(async input => {
-  const { applyProfile, loadProfile } = await import('/game/profile.mjs');
+  const { applyProfile, loadProfile } = await import('./game/profile.mjs');
   return input ? applyProfile(input) : loadProfile();
 }, command);
 
@@ -87,9 +87,12 @@ async function checkArrival(browser, scenario) {
       assert.notEqual(fresh.day.id, before.day.id);
       await page.bringToFront();
       await press(retry);
-      await trip.getByRole('heading', { name: `${spot} is unavailable` }).waitFor();
+      await trip.getByRole('heading', { name: 'Fishing day changed' }).waitFor();
+      await trip.getByText(/the fishing day changed in another tab/i).waitFor();
       await press(trip.getByRole('button', { name: 'Back to map' }));
-      await page.getByText(/this day ended in another tab/i).waitFor();
+      await map.getByText(/the map shows the current day/i).waitFor();
+      assert.equal(await map.locator('[data-map-cell="A3"]').evaluate(cell => cell === document.activeElement), true);
+      assert.equal(await map.locator('[data-map-drill]').isEnabled(), true);
       assert.deepEqual(await load(), fresh, 'the stale arrival never updates the new day or wallet');
       return;
     }

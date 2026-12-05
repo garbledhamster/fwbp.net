@@ -3,33 +3,6 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
 
-// Keep the search part of the playthrough on the same controls a player uses.
-async function search(page, tray, action, mobile) {
-  const touch = mobile ? await page.context().newCDPSession(page) : null;
-  try {
-    for (let step = 0; step < 18 && await action.isDisabled(); step++) {
-      const oldY = await page.evaluate(() => scrollY);
-      if (touch) {
-        const from = Math.round((await tray.boundingBox()).y * .83);
-        const send = (type, y) => touch.send('Input.dispatchTouchEvent', {
-          type, touchPoints: y === undefined ? [] : [{ x: 150, y }],
-        });
-        await send('touchStart', from);
-        for (const distance of [45, 90, 135]) await send('touchMove', from - distance);
-        // Lift a stationary finger so a kinetic scroll does not carry the fish past the tray.
-        await page.waitForTimeout(160);
-        await send('touchEnd');
-      } else {
-        await page.keyboard.press('PageDown');
-      }
-      await page.waitForFunction(start => scrollY > start, oldY, { polling: 25 });
-    }
-    assert.ok(await action.isEnabled(), 'scroll to find the fish above the tray');
-  } finally {
-    await touch?.detach();
-  }
-}
-
 async function checkShop(browser, mobile) {
   const { leave, page, openGame, tray, action, button, enter, press, closeDialog, tick, findFish, waitForBite, errors, reelToHole, closeSavedCatch } =
     await practicePage(browser, { mobile, configure: async page => {
@@ -44,7 +17,6 @@ async function checkShop(browser, mobile) {
   const buy = stronger.getByRole('button', { name: 'Buy Stronger line' });
   const equip = item => item.getByRole('button', { name: /^Equip / });
   const balance = shop.locator('[data-shop-balance]');
-  const practiceMeter = tray.getByRole('meter');
   const feedback = page.getByRole('meter', { name: 'Reel feedback' });
   const popup = page.locator('.fishing-catch-popup[open]');
   const wallet = tray.locator('[data-wallet]');
@@ -75,6 +47,10 @@ async function checkShop(browser, mobile) {
     assert.equal(await shop.evaluate(el => el.scrollTop), 0, 'the shop opens at the title and balance');
   }
 
+  async function exitOutings() {
+    await closeDialog(picker, picker.getByRole('button', { name: 'Back to the site' }));
+  }
+
   async function startWith(species, lure, mode = 'Campaign') {
     await page.evaluate(() => {
       const rolls = [.05, .2, .5, .4, .1];
@@ -82,14 +58,7 @@ async function checkShop(browser, mobile) {
       Math.random = () => rolls[draw++ % rolls.length];
     });
     await enter(mode);
-    if (mode === 'Practice') await search(page, tray, action, mobile);
     await press(tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name: lure, exact: true }));
-    if (mode === 'Practice') {
-      await press(action);
-      await tick(700);
-      await press(action);
-      return;
-    }
     await findFish({ species });
     const tap = async () => {
       const y = (await tray.boundingBox()).y * .42;
@@ -115,16 +84,18 @@ async function checkShop(browser, mobile) {
   assert.match(await shop.locator('[data-shop-select="starter-line"]').textContent(), /Equipped/is);
   assert.match(await stronger.textContent(), /12 lb line.*fish take less line.*10 coins/is);
   assert.equal(await buy.isDisabled(), true, 'a new profile cannot spend coins it has yet to earn');
-  await press(shop.getByRole('button', { name: 'Back to outings' }));
-  await press(picker.getByRole('button', { name: 'Back to the site' }));
+  await closeDialog(shop, shop.getByRole('button', { name: 'Back to outings' }));
+  await exitOutings();
 
   await startWith('perch', 'Jig');
   await reelToHole();
   await popup.locator('.fishing-reward-art svg').waitFor();
   assert.equal(await popup.locator('h2').textContent(), 'Yellow perch');
   const credit = await popup.locator('.fishing-catch-credit').textContent();
-  assert.match(credit, /\+10 XP.*coins to collect/);
-  const reward = Number(credit.match(/(\d+) coins to collect/)[1]);
+  assert.match(credit, /\+10 Campaign XP · \+1 practice point/);
+  const rewardText = await popup.locator('.fishing-catch-reward').textContent();
+  assert.match(rewardText, /^\d+ coins available to collect in My Lake$/);
+  const reward = Number(rewardText.match(/^(\d+)/)[1]);
   assert.equal(await button('Loosen').isHidden(), true, 'reeling only needs taps in Campaign');
   assert.equal(await wallet.textContent(), '0 coins', 'catch coins wait for an explicit claim');
   assert.equal(await phase.count(), 1, 'the Campaign tray names the current light phase');
@@ -171,8 +142,8 @@ async function checkShop(browser, mobile) {
   assert.match(await stronger.textContent(), /Equipped/i);
   assert.equal(await buy.count(), 0, 'reloading does not make an owned line buyable again');
   await capture('shop');
-  await press(shop.getByRole('button', { name: 'Back to outings' }));
-  await press(picker.getByRole('button', { name: 'Back to the site' }));
+  await closeDialog(shop, shop.getByRole('button', { name: 'Back to outings' }));
+  await exitOutings();
 
   await startWith('pike', 'Spoon');
   assert.equal(await phase.textContent(), 'Dusk', 'reload preserves the light phase for the matched surge');
@@ -191,18 +162,22 @@ async function checkShop(browser, mobile) {
   });
   const beforePractice = await savedProfile();
   await startWith('perch', 'Jig', 'Practice');
-  assert.equal(await practiceMeter.evaluate(el => el.max), 8, 'Practice uses starter line even with 12 lb line equipped');
+  await press(tray.getByRole('button', { name: 'Gear', exact: true }), 'Enter');
+  const gear = page.getByRole('dialog', { name: 'Gear', exact: true });
+  assert.equal(await gear.getByRole('button', { name: 'Stronger line' }).getAttribute('aria-pressed'), 'true', 'Practice starts with the equipped line');
+  await press(gear.getByRole('button', { name: 'Resume fishing' }), 'Enter');
   assert.equal(await wallet.isHidden(), true, 'the campaign wallet stays outside Practice');
   await reelToHole();
-  await press(action);
-  await textVisible(tray, /Yellow perch.*\+10 points/i);
-  await textVisible(tray, /10 \/ 20 XP/);
+  const landing = page.locator('.fishing-landing-beat[open]');
+  if (await landing.isVisible()) await press(landing.getByRole('button', { name: 'Continue' }), 'Enter');
+  await textVisible(tray, /Yellow perch landed\. Practice only\./i);
+  assert.equal(await tray.locator('.fishing-practice-progress').isVisible(), false);
   await leave();
   const afterPractice = await savedProfile();
   for (const field of ['coins', 'owned', 'equipped', 'elapsedMs', 'awards']) {
     assert.deepEqual(afterPractice[field], beforePractice[field], `Practice preserves Campaign ${field}`);
   }
-  assert.ok(afterPractice.caughtSpecies.includes('perch'), 'Practice keeps the landed species in My Lake');
+  assert.deepEqual(afterPractice, beforePractice, 'Practice does not change the saved profile');
   assert.deepEqual(errors, []);
   await page.close();
 }

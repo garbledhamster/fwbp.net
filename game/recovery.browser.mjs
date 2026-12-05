@@ -8,7 +8,7 @@ await withBrowser(async browser => {
     const url = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
     await Promise.all([a.goto(url), b.goto(url)]);
     // Both open pages have passed their startup recovery boundary before the failed catch.
-    await Promise.all([a, b].map(page => page.evaluate(() => import('./game/fishing.mjs?v=day-recap'))));
+    await Promise.all([a, b].map(page => page.locator('.fishing-title').waitFor({ state: 'attached' })));
     const setup = await a.evaluate(async () => {
       const { applyProfile } = await import('./game/profile.mjs');
       const { loadProfile } = await import('./game/profile.mjs');
@@ -59,6 +59,15 @@ await withBrowser(async browser => {
       assert.ok(!profile.day.rosters.A3.some(fish => fish.key === entry.key));
       assert.deepEqual(profile.catchLocations['interrupted:0'], { cellId: 'A3', speciesId: entry.speciesId });
     }
+    // Equivalent to a process exit after the ledger commits and before it can
+    // acknowledge the catch: restore the exact saved journal and reopen.
+    await a.evaluate(command => localStorage.setItem('fwbp:pending-landing:' + command.key, JSON.stringify(command)), command);
+    await a.reload();
+    await a.waitForFunction(key => !localStorage.getItem('fwbp:pending-landing:' + key), command.key);
+    const recoveredCommit = await load(a);
+    for (const field of ['coins', 'awards', 'fishRewards', 'landedFish', 'day', 'goalCatches', 'campaignCatchRewards']) {
+      assert.deepEqual(recoveredCommit[field], first[field], `a committed catch stays exact after acknowledgement loss: ${field}`);
+    }
     assert.equal(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fwbp:pending-landing:')).length), 2, 'unresolved stale and malformed journals remain');
     const ended = await b.evaluate(async dayId => (await import('./game/profile.mjs')).applyProfile({ type: 'end-day', dayId }), setup.id);
     assert.equal(ended.status, 'day-ended', 'unrelated stale and malformed entries do not block this day');
@@ -79,6 +88,6 @@ await withBrowser(async browser => {
     assert.equal(await a.evaluate(() => localStorage.getItem('fwbp:pending-landing:late:0')), null, 'explicit Start over invalidates older journals');
     assert.equal(await a.evaluate(() => localStorage.getItem('fwbp:pending-landing:malformed')), null, 'explicit Start over removes unreadable journals too');
     assert.deepEqual(reset.profile.awards, {});
-    console.log('PASS: interrupted exact specimen recovers once across tabs and reload');
+    console.log('PASS: interrupted and committed specimens recover once across tabs and reload');
   } finally { await context.close(); }
 });

@@ -192,7 +192,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
         armSuccess();
       } else if (result?.status === 'rejected') {
         blockedMessage = result.message || 'This fishing spot is no longer available.';
-        showOverlay('blocked', `${cell.id} is unavailable`, blockedMessage, [back]);
+        const heading = result.reason === 'stale-day' ? 'Fishing day changed'
+          : result.reason === 'stale-save' ? 'Fishing save changed' : `${cell.id} is unavailable`;
+        showOverlay('blocked', heading, blockedMessage, [back]);
       } else {
         showOverlay('retry', `Couldn’t reach ${cell.id}`, `${result?.message || 'The arrival could not be confirmed.'} Retry this arrival or go back to the map.`, [retry, back]);
       }

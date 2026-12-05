@@ -209,16 +209,27 @@ async function checkTutorial(browser, input) {
   else await tick(1500);
   await catchDialog.waitFor();
   assert.match(await catchDialog.locator('[data-reward-goal]').textContent(), /goal complete.*pike/i);
+  const receiptText = catchDialog.locator('.fishing-catch-reward');
+  const available = await receiptText.textContent();
+  assert.match(available, /^\d+ coins available to collect in My Lake$/);
+  const amount = Number(available.split(' ')[0]);
+  const beforeClaim = (await readSave()).coins;
   await press(catchDialog.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');
   const lake = page.getByRole('dialog', { name: 'My Lake', exact: true });
   await lake.waitFor();
+  await press(lake.getByRole('button', { name: 'Collect Reward', exact: true }), 'Enter');
+  await lake.getByText(`${amount} coins collected.`, { exact: true }).waitFor();
+  await press(lake.getByRole('button', { name: 'Back to catch', exact: true }), 'Enter');
+  await catchDialog.getByText(`${amount} coins collected`, { exact: true }).waitFor();
   const saved = await readSave();
+  assert.equal(saved.coins, beforeClaim + amount);
   assert.ok(Object.keys(saved.landedFish ?? {}).length, 'the first Campaign catch is saved');
   assert.equal(saved.goalCatches.length, 1);
   await page.reload({ waitUntil: 'domcontentloaded' });
   const reloaded = await readSave();
   assert.deepEqual(reloaded.landedFish, saved.landedFish, 'the catch survives reload');
   assert.deepEqual(reloaded.goalCatches, saved.goalCatches, 'goal survives reload');
+  assert.deepEqual(reloaded.campaignCatchRewards, saved.campaignCatchRewards, 'the settled receipt survives reload');
   assert.deepEqual(errors, []);
   await page.close();
 }

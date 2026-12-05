@@ -6,6 +6,10 @@ Once you choose an outing, you fish in the lake beneath the site. The site conte
 
 Open [the game link](https://fwbp.net/play/) to go straight to the title screen. On iPhone, use **Share → Add to Home Screen** and leave **Open as Web App** on if Safari shows it. On Android, open the browser menu and choose **Install app** when offered. The Home Screen app opens at the title screen, and leaving an outing brings you back there. The installed app can keep its own save separate from the browser. The game needs a connection to load.
 
+Choose **Compare first fish** on the outing picker to try Tutorial with Bryan, Direct Campaign, or the ready starter hole at A3. Each selection creates a separate local save. Keep its URL to return to that trial. Choose **One hold** or **Multiple passes** before starting a route. One hold applies at the next undrilled hole. It adds manual drilling progress when you break through. Release to pause the cut. The assisted opening remains available if you need it. The ready hole starts before the permit and leaves the full Campaign and shop available when you move on.
+
+Escape follows the visible Back action from the loader, entry screens and map. It pauses when crossing. A stale arrival explains that the fishing day changed and returns to the current map, or the recap if the day has ended and the next one has yet to start.
+
 ## End of a Campaign day
 
 Choose **End day** from the map or Pause. When the outing finishes, choose **Day Recap**. Pick any fish to see its size, age, grade, quality, hole, XP, hook and line beside its illustration. Collect its coin reward there or by species in My Lake. Both screens use the same claims.

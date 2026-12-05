@@ -192,6 +192,22 @@ try {
   await stale.waitForURL(url => url.searchParams.get('build') === 'v999999' && !url.searchParams.has('play'));
   assert.equal(await stale.locator('.fishing-loader').isVisible(), true);
   await stale.close();
+
+  const keyboard = await browser.newPage({ reducedMotion: 'reduce' });
+  await keyboard.goto(origin, { waitUntil: 'load' });
+  const play = keyboard.locator('.mast-game');
+  const pending = keyboard.locator('.fishing-loader');
+  await play.click();
+  await pending.waitFor();
+  await keyboard.keyboard.press('Escape');
+  await pending.waitFor({ state: 'hidden' });
+  await keyboard.waitForFunction(() => document.activeElement === document.querySelector('.mast-game'));
+  await play.click();
+  const choices = await openMenu(keyboard);
+  await keyboard.keyboard.press('Escape');
+  await choices.waitFor({ state: 'hidden' });
+  await keyboard.waitForFunction(() => document.activeElement === document.querySelector('.mast-game'));
+  await keyboard.close();
   console.log(`PASS ${engine}: timed tips, smooth progress, animated jig, slow load, retry, warm-cache refresh, current-release navigation and game lettering`);
 } finally {
   await browser.close();

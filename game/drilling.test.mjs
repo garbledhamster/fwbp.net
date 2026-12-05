@@ -53,3 +53,24 @@ test('the round ends at the limit and idle input earns no finish', () => {
   advanceDrill(idle, 100 + activeDrillLimit);
   assert.equal(idle.result, 'idle');
 });
+
+test('one-hold cutting pauses on release and finishes manually after resuming', () => {
+  const round = newDrillRound(drillPasses(augers[0], 15), { oneHold: true });
+  pressDrill(round, 100);
+  advanceDrill(round, 1100);
+  assert.ok(drillPressure(round, 1100) > 0);
+  releaseDrill(round, 1100);
+  const partial = drillPressure(round, 1500);
+  assert.ok(partial > 0 && partial < 1);
+  pressDrill(round, 1600);
+  advanceDrill(round, 4000);
+  assert.equal(round.result, 'manual');
+});
+
+test('canceled one-hold input does not finish and idle times out without assistance', () => {
+  const round = newDrillRound(drillPasses(augers[0], 15), { oneHold: true });
+  pressDrill(round, 100);
+  releaseDrill(round, 700, true);
+  advanceDrill(round, 100 + activeDrillLimit);
+  assert.equal(round.result, 'idle');
+});

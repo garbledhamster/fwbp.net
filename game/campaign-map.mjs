@@ -1,4 +1,4 @@
-import { createDrillingDialog } from './drilling-dialog.mjs?v=bite';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=first-fish';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs';
 import { guestAlternative } from './guest-anglers.mjs';
@@ -172,7 +172,7 @@ const dailyNotice = dailyLead.querySelector('[data-daily-notice]');
 
 function dailyPerchSpot() {
   const { allowance, guest, opened, rosters } = context.day;
-  const available = starterSpots.filter(cell => cell.id !== guest?.cellId && context.hasAccess(cell.area));
+  const available = starterSpots.filter(cell => cell.id !== guest?.cellId && context.hasAccess(cell.area, cell));
   return available.find(cell => rosters?.[cell.id]?.some(fish => fish.speciesId === 'perch'))
     ?? available.find(cell => !opened.includes(cell.id) && opened.length < allowance)
     ?? available.find(cell => rosters?.[cell.id]?.length > 0);
@@ -228,7 +228,8 @@ function drawMap() {
   const cell = mapCells.find((c) => c.id === selected);
   const { allowance, opened, rosters } = context.day;
   const remaining = allowance - opened.length;
-  const accessible = context.hasAccess(cell.area);
+  const permitOwned = context.hasAccess(cell.area);
+  const accessible = context.hasAccess(cell.area, cell);
   const access = accessible ? 'Unlocked' : 'Locked';
   const alreadyOpen = opened.includes(cell.id);
   const roster = alreadyOpen ? rosters?.[cell.id] : undefined;
@@ -242,17 +243,18 @@ function drawMap() {
   for (const button of map.querySelectorAll('[data-map-cell]')) {
     const c = mapCells.find((c) => c.id === button.dataset.mapCell);
     const owned = context.hasAccess(c.area);
+    const spotAccess = context.hasAccess(c.area, c);
     const open = opened.includes(c.id);
     const pastCatch = pastCatches.has(c.id);
     const guest = context.day.guest?.cellId === c.id && !open;
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : spotAccess ? 'starter access' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
     if (c.id === from?.id) button.setAttribute('aria-current', 'location');
     else button.removeAttribute('aria-current');
-    button.dataset.spotAccess = owned ? 'unlocked' : 'locked';
+    button.dataset.spotAccess = spotAccess ? 'unlocked' : 'locked';
     const depthBand = c.depthFt <= 15 ? 'shallow' : c.depthFt <= 25 ? 'middle' : 'deep';
     button.dataset.depth = temperature ? 'off' : depthBand;
     button.dataset.temperature = temperature ? String(c.temperatureF) : 'off';
@@ -272,7 +274,7 @@ function drawMap() {
   accessLabel.dataset.spotAccess = accessible ? 'unlocked' : 'locked';
   accessLabel.textContent = access;
   map.querySelector('[data-map-permit-name]').textContent =
-    `Mille Lacs permit · ${accessible ? 'Owned' : 'Required'}`;
+    permitOwned ? 'Mille Lacs permit · Owned' : accessible ? 'Starter access · Get a permit to move' : 'Mille Lacs permit · Required';
   const present = new Set(roster?.map((fish) => fish.speciesId));
   const familiar = collectibleSpecies.filter(({ id }) => present.has(id) && recognized.has(id)).map(({ name }) => name);
   const fishInfo = map.querySelector('[data-map-fish]');
@@ -504,7 +506,7 @@ map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || map.querySelector('[data-map-drill]').disabled) return;
   const cell = mapCells.find((c) => c.id === selected);
   if (context.day.guest?.cellId === cell.id && !context.day.opened.includes(cell.id)) return showGuest();
-  if (!context.hasAccess(cell.area)) {
+  if (!context.hasAccess(cell.area, cell)) {
     map.close();
     return context.onPermit(cell);
   }
@@ -528,7 +530,7 @@ async function beginTrip(cell, scout, pending) {
   try { result = await context.onTravel(cell, mode, { from, scout, pending }); }
   catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
   saving = false;
-  if (result.stale) return context.onStale();
+  if (result.stale) return context.onStale(result.stale);
   if (result.result !== 'arrived') {
     showMap();
     if (result.message) map.querySelector('[data-map-message]').textContent = result.message;
@@ -545,7 +547,7 @@ async function beginTrip(cell, scout, pending) {
 function openDrill(cell) {
   if (map.open) map.close();
   drillCell = cell;
-  drilling.open(cell, context.auger, context.drillAudio);
+  drilling.open(cell, context.auger, context.drillAudio, { oneHold: context.oneHold });
 }
 
 async function save(surface, command, next) {

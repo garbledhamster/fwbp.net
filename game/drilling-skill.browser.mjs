@@ -117,20 +117,32 @@ await withBrowser(async browser => {
 
   await press(cell('C1'), 'Enter');
   assert.match(await map.locator('[data-map-permit]').textContent(), /Owned/);
-  await press(open, 'Enter');
-  await finishDrilling(page);
+  // The stale map still permits the trip, but arrival rechecks the shared day.
+  // Do not use the auto-arrival helper: this rejected trip needs Back to map.
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const trip = page.locator('.ice-travel[open]');
+  await trip.waitFor();
+  const blocked = trip.locator('[data-overlay]:not([hidden])');
+  for (let elapsed = 0; elapsed < 150000 && !await blocked.isVisible(); elapsed += 250) {
+    await page.clock.runFor(250);
+  }
+  await blocked.waitFor();
+  assert.match(await blocked.locator('[data-title]').textContent(), /C1 is unavailable/);
+  await press(blocked.getByRole('button', { name: 'Back to map' }), 'Enter');
   await map.waitFor();
   assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), ['B1', 'A3', 'E4']);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
   assert.equal(await open.isDisabled(), true);
-  assert.match(await map.locator('[data-map-message]').textContent(), /end the day/);
+  assert.match(await map.locator('[data-map-message]').textContent(), /No new holes remain today/);
   await fish('A3', false);
   await returnToMap();
   await fish('E4', false);
   await returnToMap();
   await fish('B1', false);
   const upgraded = (await profileCommand(page)).day;
-  assert.deepEqual(upgraded, thirdHole.profile.day, 'the stale fourth drill and reopening saved holes preserve the trained day');
+  assert.deepEqual(upgraded, { ...thirdHole.profile.day, currentSpot: 'B1' },
+    'the stale fourth arrival preserves the trained day while revisits update the current spot');
 
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
   await qa.openGame();

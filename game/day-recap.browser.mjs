@@ -31,8 +31,16 @@ await withBrowser(async browser => {
     const permit = await command(page, { type: 'begin-day' });
     await command(page, { type: 'buy', id: 'starter-license', revision: permit.profile.revision });
     const day = (await command(page)).day;
-    const holes = await command(page, { type: 'open-hole', dayId: day.id, cellId: 'A3' });
+    const holes = await page.evaluate(async dayId => {
+      const { applyProfile } = await import('./game/profile.mjs');
+      const random = Math.random;
+      const draws = [.05, .2, .5, .4, .1, .72, .2, .5, .4, .1, .41, .2, .5, .4, .1];
+      Math.random = () => draws.shift() ?? .05;
+      try { return await applyProfile({ type: 'open-hole', dayId, cellId: 'A3' }); }
+      finally { Math.random = random; }
+    }, day.id);
     const roster = holes.profile.day.rosters.A3;
+    assert.equal(roster[0].speciesId, roster[1].speciesId, 'both specimens are for the same species reward');
     const first = await seedCatch(page, day, 'A3', 0, roster[0], 1);
     const second = await seedCatch(page, day, 'A3', 1, roster[1], 2);
     assert.equal(first.status, 'awarded');
@@ -74,12 +82,18 @@ await withBrowser(async browser => {
     // A My Lake claim made elsewhere settles the individual recap entry too.
     const rival = await page.context().newPage();
     await rival.goto(page.url(), { waitUntil: 'domcontentloaded' });
-    const [lakeClaim, duplicate] = await Promise.all([
-      command(rival, { type: 'collect-fish', speciesId: roster[1].speciesId }),
-      command(page, { type: 'collect-catch', key: 'recap-test:1' }),
-    ]);
+    await rival.evaluate(async speciesId => {
+      const { openYourLake } = await import('./game/collection.mjs?v=first-fish');
+      openYourLake({ initialSpecies: speciesId });
+    }, roster[1].speciesId);
+    const lake = rival.getByRole('dialog', { name: 'My Lake', exact: true });
+    const remaining = (await command(rival)).fishRewards[roster[1].speciesId].coins;
+    assert.equal(remaining, second.pendingCoins, 'the species total now excludes only the first receipt');
+    await lake.getByText(`${remaining} coins to collect`, { exact: true }).waitFor();
+    await lake.getByRole('button', { name: 'Collect Reward', exact: true }).click();
+    await lake.getByText(`${remaining} coins collected.`, { exact: true }).waitFor();
+    assert.equal((await command(page, { type: 'collect-catch', key: 'recap-test:1' })).status, 'nothing-to-claim');
     await rival.close();
-    assert.deepEqual([lakeClaim.status, duplicate.status].sort(), ['claimed', 'nothing-to-claim']);
     assert.equal((await command(page)).coins, total);
 
     await press(recap.getByRole('button', { name: 'Tackle Shop', exact: true }), 'Enter');

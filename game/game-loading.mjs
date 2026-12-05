@@ -76,7 +76,7 @@ async function currentBuild(signal) {
   return false;
 }
 
-export async function prepareGame() {
+export async function prepareGame({ quick = false } = {}) {
   const dialog = document.querySelector('.fishing-loader');
   if (!dialog) return true;
   const assets = gameAssets();
@@ -110,6 +110,10 @@ export async function prepareGame() {
       event.preventDefault();
       close(false);
     }, { signal });
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      close(false);
+    }, { signal });
 
     async function load() {
       const current = attempt = Symbol();
@@ -130,7 +134,7 @@ export async function prepareGame() {
       updateProgress(0);
 
       const startedAt = performance.now();
-      const finishAt = startedAt + minimumDuration;
+      const finishAt = startedAt + (quick ? 0 : minimumDuration);
       let previousFrame = startedAt;
       let readyAt;
       let readyValue;

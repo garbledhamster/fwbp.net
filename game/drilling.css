@@ -171,7 +171,7 @@ dialog.fishing-drill[open] {
 .drill-gauges :is(progress, meter) {
   appearance: none;
   width: 100%;
-  height: clamp(7px, 1.5vmin, 16px);
+  height: clamp(9px, 1.7vmin, 16px);
   vertical-align: middle;
   border: 1px solid #ad9b73;
   border-radius: 4px;

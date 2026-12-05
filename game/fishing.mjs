@@ -1,25 +1,25 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=travel-perspective';
+import { runIceTravel } from './ice-travel.mjs?v=first-fish';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=hole-travel';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=first-fish';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot } from './profile.mjs?v=hole-travel';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=first-fish';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=ice-travel';
+import { openYourLake } from './collection.mjs?v=first-fish';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=ice-travel';
+import { openDayRecap } from './day-recap.mjs?v=first-fish';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=campaign-scouting';
+import { prepareGame } from './game-loading.mjs?v=first-fish';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
 const landingRecovery = recoverPendingLandings().then(() => true, () => false);
-const pendingTravelKey = 'fwbp:pending-travel';
+const pendingTravelKey = firstFishTrial ? `fwbp:trial-travel:${firstFishTrial.id}` : 'fwbp:pending-travel';
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
 const anglerOuting = () => (mode === 'campaign' && !audioTutorial()) || mode === 'practice';
@@ -76,6 +76,11 @@ const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)
 const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · Build ${buildVersion}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');
+const depthHint = document.createElement('p');
+depthHint.className = 'fishing-depth-hint';
+depthHint.setAttribute('aria-hidden', 'true');
+depthHint.hidden = true;
+campaignViewport.append(depthHint);
 const scenery = document.createElement('div');
 scenery.className = 'fishing-scenery';
 scenery.setAttribute('aria-hidden', 'true');
@@ -99,6 +104,11 @@ const practiceFish = lakes['mille-lacs'].fish;
 const starterPracticeGear = { line: 'starter-line', hook: 'starter-hook' };
 const practiceGearCategories = { line: 'Line', hook: 'Hooks', bait: 'Bait' };
 let practiceSpecies = practiceFish[0], practiceLoadout, practiceEntry;
+const firstFishRoutes = [
+  { id: 'tutorial', name: 'Tutorial with Bryan', copy: 'Learn on a perch, then choose one of two Campaign holes.', art: 'tutorial' },
+  { id: 'campaign', name: 'Direct Campaign', copy: 'Claim the free permit, pick a spot and drill your first hole.', art: 'campaign-map' },
+  { id: 'starter', name: 'Ready starter hole', copy: 'Drop a line at A3. Get the permit when you’re ready to move.', art: 'campaign' },
+];
 
 const categoryArt = { sonar: 'fish-finder', camera: 'underwater-camera', bait: 'waxworm-bait', line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', training: 'line-control', license: 'starter-license' };
 const titleScreen = document.createElement('dialog');
@@ -154,6 +164,7 @@ picker.innerHTML = `
       </div>
     </div>
     <form id="fishing-outing-exit" method="dialog" class="fishing-menu-footer fishing-outing-footer">
+      <button type="button" data-open-first-fish>Compare first fish</button>
       ${endpoint ? `<button type="button" data-mode="ranked" aria-description="Fish for a score on the public board.">Ranked</button>` : ''}
     </form>
   </section>
@@ -201,6 +212,25 @@ picker.innerHTML = `
     <div class="fishing-practice-fish">
       ${practiceFish.map(fish => `<button type="button" data-pick-fish="${fish.id}">
         ${illustratedFish(fish.id, 'full')}<span>${fish.name}</span>
+      </button>`).join('')}
+    </div>
+  </section>
+  <section class="fishing-menu-page fishing-first-fish" data-picker-page="first-fish" aria-labelledby="fishing-first-fish-title" hidden>
+    <nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" data-first-fish-back class="fishing-back">Back to outings</button></nav>
+    <header class="fishing-menu-masthead">
+      <h2 id="fishing-first-fish-title" tabindex="-1">Compare first fish</h2>
+      <p>Each route starts a fresh outing with its own save.</p>
+    </header>
+    <fieldset class="fishing-trial-auger">
+      <legend>Auger</legend>
+      <label><input type="radio" name="trial-auger" value="passes" checked> Multiple passes</label>
+      <label><input type="radio" name="trial-auger" value="hold"> One hold</label>
+      <p>Try your auger at the next undrilled hole.</p>
+    </fieldset>
+    <div class="fishing-first-fish-routes">
+      ${firstFishRoutes.map(route => `<button type="button" data-first-fish-route="${route.id}" aria-labelledby="trial-${route.id}" aria-describedby="trial-${route.id}-hint">
+        <img src="./assets/fishing/outings/${route.art}.webp" alt="" width="768" height="768">
+        <span><strong id="trial-${route.id}">${route.name}</strong><small id="trial-${route.id}-hint">${route.copy}</small></span>
       </button>`).join('')}
     </div>
   </section>`;
@@ -526,7 +556,7 @@ let lineTouch, wheelBurst, lurePress;
 let depthFrame, depthGoal, depthPosition, depthAt;
 let cameraLag = 0, cameraPanAt;
 let reelMotion, lineKick;
-let profile, outingSaveEpoch, outingId, catchReward, catchSaveFailed, settledCatch, catchSaveState;
+let profile, outingSaveEpoch, outingId, catchSaveFailed, settledCatch, catchSaveState;
 const catchActions = tray.querySelector('.fishing-catch-actions');
 const catchLake = tray.querySelector('[data-catch-lake]');
 const catchVideo = tray.querySelector('[data-catch-video]');
@@ -540,7 +570,10 @@ status.after(studiedCue);
 document.addEventListener('fishing:profile-changed', event => {
   if (usesLinePhysics() && !tutorial) {
     profile = event.detail.profile;
-    if (anglerOuting() && !tray.hidden) walletAmount.textContent = coinBalance(profile);
+    if (anglerOuting() && !tray.hidden) {
+      walletAmount.textContent = coinBalance(profile);
+      refreshSavedCatchReward();
+    }
   }
 });
 let permitReturn;
@@ -730,7 +763,7 @@ function showPickerPage(name, focus) {
     page.hidden = page.dataset.pickerPage !== name;
   }
   const heading = { outings: 'fishing-picker-title', tutorial: 'fishing-tutorial-title',
-    practice: 'fishing-practice-picker-title' }[name];
+    practice: 'fishing-practice-picker-title', 'first-fish': 'fishing-first-fish-title' }[name];
   if (name === 'practice') {
     picker.querySelector('[data-back-practice]').textContent = practiceEntry?.backLabel ?? 'Back to Tutorial';
     setPracticeMessage('');
@@ -1948,6 +1981,7 @@ function rigSubmerged() {
 function renderTackleControls() {
   const seeking = state?.stage === 'seek';
   const submerged = rigSubmerged();
+  if (seeking && anglerOuting() && !quietHole()) setAction(...jigAction(submerged));
   const blocked = busy || !seeking;
   const returned = seeking && !submerged && document.activeElement === reelUp;
   for (const slot of slots) slot.disabled = blocked || (submerged && mode !== 'practice');
@@ -2049,6 +2083,7 @@ function updateSearch() {
   if (tray.hidden || outingTime.suspended) return;
   renderStudiedCue();
   const searching = !failed && state?.stage === 'seek';
+  if (!searching || !state?.hole) depthHint.hidden = true;
   if (state?.hole && searching) {
     action.removeAttribute('aria-disabled');
     bobber.hidden = true;
@@ -2083,7 +2118,7 @@ function showPracticeBite(elapsed) {
     if (tutorial) {
       const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
       if (bitePhase !== phase && !outingTime.suspended) { bitePhase = phase; tutorialAudio.play(phase); }
-      setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'Missed the hook. Jig again.' : 'Now! Set hook to hook the perch.');
+      setStatus(wait ? (earlyHookFeedback ?? 'That’s a bite. Wait for the hook cue.') : passed ? 'Missed the hook. Jig again.' : touchInput ? 'Now! Tap Set hook.' : 'Now! Set hook or press R.');
       return;
     }
     const phase = wait ? 'bite' : passed ? 'miss' : 'hook';
@@ -2233,10 +2268,10 @@ function placeFish() {
   scenes[state.fish.depth ?? state.index].append(target);
 }
 
-function openOutingLake(initialSpecies) {
+function openOutingLake(initialSpecies, onClose) {
   if (busy || !usesLinePhysics() || tray.hidden || document.querySelector('#your-lake')) return;
   const release = acquireSuspension();
-  try { openYourLake({ initialSpecies, onClose: release }); }
+  try { openYourLake({ initialSpecies, onClose: () => { release(); onClose?.(); } }); }
   catch (error) { release(); throw error; }
 }
 
@@ -2280,6 +2315,13 @@ function bryanGoalClue(goal) {
 
 function quietHole() {
   return Boolean(state?.hole && state.candidates.length === 0);
+}
+
+function jigAction(submerged = rigSubmerged()) {
+  if (anglerOuting() && !submerged) return ['next', 'Lower lure'];
+  if (state?.reaction === 'slipped-hook') return ['jig', 'Try again'];
+  if (!anglerOuting()) return ['jig', 'Jig'];
+  return ['jig', mode === 'campaign' && !tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure'];
 }
 
 function lastFishAtHole() {
@@ -2353,13 +2395,15 @@ function render() {
   }
   else if (linePhysics && state?.reaction === 'spooked') cue = 'We spooked it. There it goes.';
   else if (linePhysics && state?.reaction === 'timer') {
-    cue = 'The fish swam away. Search time ran out.';
-    detail = practice ? 'Choose Fish again.' : state.stage === 'done' ? 'Open Day Recap.' : 'Choose Next fish.';
+    cue = 'Search time ran out before you set a hook.';
+    detail = practice ? 'Fish again and try another depth.' : state.stage === 'done' ? 'Open Day Recap.' : 'Try another depth on your next fish.';
+  } else if (linePhysics && state?.reaction === 'escaped') {
+    cue = 'The fish got off the line.';
+    detail = touchInput ? 'Next time, tap Reel when the line is clear.' : 'Next time, press R when the line is clear.';
   } else if (linePhysics && state?.snap) {
     cue = 'Ah, the line snapped.';
     detail = `${state.snap.tension} lb exceeded your ${state.snap.lineStrength} lb line. Loosen when the line tightens.${state.snap.lineStrength < 12 && state.snap.tension <= 12 ? ' Stronger line holds up to 12 lb next outing.' : state.snap.lineStrength < 18 && state.snap.tension <= 18 ? ' Pro line holds up to 18 lb next outing.' : ' Ease the line before the next pull.'}`;
   } else if (state?.stage === 'landed' && cue.endsWith('points')) {
-    if (campaign && Number.isFinite(catchReward)) cue += ` · ${coins(catchReward)} to collect in My Lake`;
     if (campaign && campaignMilestoneNotice) cue += '. Lake Regular! Two Campaign catches saved.';
     if (linePhysics) {
       detail = cue;
@@ -2395,7 +2439,7 @@ function render() {
   if (spokenLine.hidden) spokenLine.textContent = '';
   reviewButton.hidden = !tutorial || tutorialLanded;
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
-    seek: quietHole() ? ['next', mode === 'practice' ? 'Fish again' : 'Move hole'] : ['jig', state?.reaction === 'slipped-hook' ? 'Try again' : anglerOuting() ? (mode === 'campaign' && !tutorial && !run?.committed ? 'Jig · 1 attempt' : 'Jig lure') : 'Jig'], bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: !anglerOuting() && pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
+    seek: quietHole() ? ['next', mode === 'practice' ? 'Fish again' : 'Move hole'] : jigAction(), bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: !anglerOuting() && pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
     landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', practice ? 'Fish again' : expiredCampaignCatch() ? 'Day Recap' : lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', practice ? 'Fish again' : 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
@@ -2477,7 +2521,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   practiceError = undefined;
   const continuingPractice = selectedMode === 'practice' && mode === 'practice' && practiceLoadout;
   if (!continuingPractice) profile = savedProfile;
-  outingId = catchReward = encounterTip = undefined;
+  outingId = encounterTip = undefined;
   campaignDayId = savedProfile?.day?.id;
   campaignMilestoneNotice = false;
   settledCatch = undefined;
@@ -2598,10 +2642,43 @@ async function enter(event) {
     }
     document.body.setAttribute('data-game-session', '');
     document.title = 'Ice Fishing with Bryan';
-    if (await prepareGame()) titleScreen.showModal();
+    if (await prepareGame({ quick: Boolean(firstFishTrial) })) {
+      if (firstFishTrial) await openFirstFishRoute();
+      else if (launchParams.get('compare') === '1') showPickerPage('first-fish');
+      else titleScreen.showModal();
+    }
     else endGame();
   } finally {
     openingTitle = false;
+  }
+}
+
+async function openFirstFishRoute() {
+  const route = firstFishTrial.route;
+  if (!await landingRecovery) {
+    showOutingPicker(undefined, 'A catch is pending recovery. Reopen this outing to retry.');
+    return;
+  }
+  try {
+    if (route === 'starter') {
+      const { profile: saved } = await applyProfile({ type: 'begin-starter-day' });
+      const spot = readyStarterHole;
+      if (currentCampaignSpot(saved)?.id === spot.id && saved.day?.rosters[spot.id]?.length
+        && (saved.day.attempts?.length ?? 0) < 6 && !campaignMilestone(saved).catches) {
+        selectedHole = spot.id;
+        await startSelected('campaign', spot, saved);
+        return;
+      }
+    } else if (route === 'tutorial') {
+      const saved = await loadProfile();
+      if (!saved.day && !saved.dayRecap && !campaignMilestone(saved).catches) {
+        await startSelected('tutorial');
+        return;
+      }
+    }
+    await showLakeMap(false, undefined, starterArea, { firstChoice: route === 'tutorial' });
+  } catch {
+    showOutingPicker(undefined, 'Couldn’t open this outing. Choose Compare first fish to try again.');
   }
 }
 
@@ -2651,6 +2728,7 @@ function leave({ next = 'title' } = {}) {
   setCampaignWater();
   mapRelease?.(); mapRelease = undefined;
   tray.hidden = bobber.hidden = true;
+  depthHint.hidden = true;
   line.setAttribute('hidden', '');
   clearLineGestureMarker();
   lineTouch = wheelBurst = lurePress = undefined;
@@ -2672,10 +2750,20 @@ function leave({ next = 'title' } = {}) {
 
 function endGame() {
   practiceEntry = undefined;
+  if (firstFishTrial) {
+    location.replace(new URL('./', location.href));
+    return;
+  }
   titleScreen.close();
   picker.close();
   document.body.removeAttribute('data-game-session');
   document.title = siteTitle;
+  if (launchParams.has('compare')) {
+    launchParams.delete('compare');
+    const current = new URL(location.href);
+    current.searchParams.delete('compare');
+    history.replaceState(history.state, '', current);
+  }
   window.scrollTo({ top: previousScroll, behavior: 'instant' });
   launch?.focus({ preventScroll: true });
 }
@@ -2686,11 +2774,15 @@ for (const menu of [titleScreen, picker]) {
     endGame();
   });
 }
-titleScreen.addEventListener('cancel', event => event.preventDefault());
+titleScreen.addEventListener('cancel', event => {
+  event.preventDefault();
+  endGame();
+});
 
 document.querySelectorAll('.game-entry').forEach(entry => entry.addEventListener('click', enter));
 titleScreen.querySelector('[data-start-game]').addEventListener('click', async () => {
   const recovered = await landingRecovery;
+  if (!titleScreen.open) return;
   titleScreen.close();
   showOutingPicker(undefined, recovered ? '' : 'Recovery pending. A recovery record needs review or retry; a closed day needs a recovery decision.');
 });
@@ -2712,6 +2804,11 @@ function returnFromPractice() {
   picker.close();
   if (started) void reopen();
   else focus();
+}
+
+function closeFirstFishComparison() {
+  showOutingPicker();
+  picker.querySelector('[data-open-first-fish]').focus();
 }
 
 async function startPractice(fish, confirmed = false) {
@@ -2752,8 +2849,22 @@ picker.addEventListener('cancel', event => {
   event.preventDefault();
   if (!picker.querySelector('[data-picker-page="practice"]').hidden) returnFromPractice();
   else if (!picker.querySelector('[data-picker-page="tutorial"]').hidden) backToOutings();
+  else if (!picker.querySelector('[data-picker-page="first-fish"]').hidden) closeFirstFishComparison();
+  else endGame();
 });
 picker.addEventListener('click', event => {
+  if (event.target.closest('[data-open-first-fish]')) return showPickerPage('first-fish');
+  if (event.target.closest('[data-first-fish-back]')) return closeFirstFishComparison();
+  const trial = event.target.closest('[data-first-fish-route]');
+  if (trial) {
+    const url = new URL('./', location.href);
+    url.searchParams.set('play', '1');
+    url.searchParams.set('first-fish', trial.dataset.firstFishRoute);
+    url.searchParams.set('outing', randomId());
+    url.searchParams.set('auger', picker.querySelector('[name="trial-auger"]:checked').value);
+    location.assign(url);
+    return;
+  }
   if (event.target.closest('[data-open-tutorial]')) return showPickerPage('tutorial');
   if (event.target.closest('[data-back-outings]')) return backToOutings();
   if (event.target.closest('[data-open-practice]')) return showPickerPage('practice');
@@ -3047,7 +3158,6 @@ async function saveLanding(current) {
   if (mode !== 'campaign') return;
   const key = `${outingId}:${state.index}`;
   const speciesId = state.fish?.id;
-  catchReward = undefined;
   if (!['pending', 'closed-day', 'conflict'].includes(catchSaveState)) catchSaveState = 'unsaved';
   try {
     const location = mode === 'campaign' && state.hole
@@ -3067,7 +3177,6 @@ async function saveLanding(current) {
     if (!['awarded', 'duplicate-award'].includes(result.status)) throw new Error('Catch save rejected.');
     profile = result.profile;
     if (result.milestoneReached) campaignMilestoneNotice = true;
-    catchReward = mode === 'campaign' ? result.pendingCoins : undefined;
     catchSaveFailed = false;
     catchSaveState = 'saved';
     settledCatch = {
@@ -3349,6 +3458,7 @@ async function activatePrimary(reelEffort) {
   if (usesLinePhysics() && state.stage === 'landed' && catchSaveFailed) return persistLanding();
   if (mode === 'practice' && ['landed', 'missed'].includes(state.stage)) return begin('practice');
   if (state.stage === 'seek' && quietHole()) return mode === 'practice' ? begin('practice') : showLakeMap(true);
+  if (state.stage === 'seek' && anglerOuting() && !rigSubmerged()) return nudgeDepth(95);
   if (state.stage === 'seek' && !state.hole && !fishInView()) return updateSearch();
   const fightMove = anglerOuting() || (usesLinePhysics() && !state.fight?.pullUp) ? 'reel' : 'lift';
   const move = { seek: 'jig', bite: 'reel', fight: fightMove, landed: 'next', missed: 'next' }[state.stage];
@@ -3772,7 +3882,7 @@ function showCampaignRecap(saved) {
 }
 
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
-async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusShortcut } = {}) {
+async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusShortcut, notice } = {}) {
   if (mapOpening) return;
   mapOpening = true;
   mapRelease ??= acquireSuspension();
@@ -3789,7 +3899,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   } finally { mapOpening = false; }
   if (current !== generation) { releaseMap(); return; }
   profile = loaded;
-  let pendingTravel, travelNotice;
+  let pendingTravel, travelNotice = notice;
   if (!active && !dayId) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(pendingTravelKey));
@@ -3807,10 +3917,13 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     } catch { /* The Campaign can still open if the tab cannot read its journal. */ }
   }
   if (!active && profile.dayRecap) { releaseMap(); return showCampaignRecap(profile); }
-  function staleDay() {
+  function staleDay(status = 'stale-day') {
     releaseMap();
     if (active) leave({ next: 'outings' });
-    showOutingPicker(preferredArea, 'This day ended in another tab. Choose Campaign to open the map.');
+    const notice = status === 'stale-save'
+      ? 'Your fishing save changed in another tab. The map shows the current save.'
+      : 'The fishing day changed in another tab. The map shows the current day.';
+    void showLakeMap(false, undefined, preferredArea, { notice });
   }
   const day = profile.day;
   if (dayId && day?.id !== dayId) return staleDay();
@@ -3824,7 +3937,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   };
   if (pendingTravel) selectedHole = pendingTravel.cellId;
   else if (!active && !dayId) selectedHole = currentCampaignSpot(profile)?.id ?? selectedHole;
-  openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice, hasAccess: () => hasAreaAccess(profile),
+  openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice,
+    hasAccess: (_area, cell) => Boolean(cell && day.readyStarter === cell.id) || hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
@@ -3840,7 +3954,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       const capturedDay = day.id;
       const saveEpoch = profile.saveEpoch ?? null;
       const tripId = pending?.tripId ?? randomId();
-      let stale = false;
+      let stale;
       const arrived = () => ({
         status: 'arrived',
         creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0,
@@ -3855,19 +3969,23 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
           const result = await applyProfile(command);
           profile = result.profile;
           if (result.status === 'travel-arrived') return arrived();
-          if (result.status === 'stale-day' || result.status === 'stale-save') stale = true;
           const messages = { 'hole-quiet': 'This hole is quiet. Choose another spot to fish.',
             'guest-occupied': 'This spot is occupied. Choose another spot.',
-            'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.' };
-          return { status: 'rejected', message: messages[result.status] ?? 'This spot is no longer available. Choose another spot.' };
+            'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.',
+            'stale-day': 'The fishing day changed in another tab. Go back to the map for the current day.',
+            'stale-save': 'Your fishing save changed in another tab. Go back to the map for the current save.' };
+          if (result.status === 'stale-day' || result.status === 'stale-save') stale = result.status;
+          return { status: 'rejected', reason: stale, message: messages[result.status] ?? 'This spot is no longer available. Choose another spot.' };
         } catch {
           try {
             const saved = await loadProfile();
             const receipt = saved.travel?.receipts?.[tripId];
             if (saved.day?.id !== capturedDay || (saved.saveEpoch ?? null) !== saveEpoch) {
               profile = saved;
-              stale = true;
-              return { status: 'rejected', message: 'This fishing day or save has changed.' };
+              stale = (saved.saveEpoch ?? null) !== saveEpoch ? 'stale-save' : 'stale-day';
+              return { status: 'rejected', reason: stale, message: stale === 'stale-day'
+                ? 'The fishing day changed in another tab. Go back to the map for the current day.'
+                : 'Your fishing save changed in another tab. Go back to the map for the current save.' };
             }
             if (receipt?.dayId === capturedDay && receipt.cellId === cell.id && receipt.modeId === modeId
               && receipt.coins === coins && (receipt.saveEpoch ?? null) === saveEpoch) {
@@ -3914,7 +4032,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return result;
     },
     get canScout() { return Boolean(profile.equipped.sonar || profile.equipped.camera); },
-    day, auger: equippedAuger(profile), drillAudio: tutorialAudio, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
+    day, auger: equippedAuger(profile), drillAudio: tutorialAudio, oneHold: firstFishTrial?.oneHold, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
     phase: campaignPhase(active ? outingElapsed() : profile.elapsedMs),
     onSelect: id => { selectedHole = id; },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
@@ -4011,7 +4129,10 @@ function startCampaignSwimmers() {
 
 function renderCampaignSearch(eye) {
   eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());
-  if (quietHole()) return setStatus(mode === 'practice' ? 'The fish swam away. Choose Fish again to try another one.' : 'This hole is quiet. Try another spot.');
+  if (quietHole()) {
+    depthHint.hidden = true;
+    return setStatus(mode === 'practice' ? 'The fish swam away. Choose Fish again to try another one.' : 'This hole is quiet. Try another spot.');
+  }
   const fish = swimPositions?.fish ?? [];
   if (anglerOuting()) {
     const visible = fish.filter(swimmer => fishInView(campaignSwimmers.get(swimmer.slot)));
@@ -4019,6 +4140,12 @@ function renderCampaignSearch(eye) {
     const nearby = visible.some(swimmer => swimmer.near);
     const backedOff = visible.some(swimmer => swimmer.mood === 'away');
     const spooked = visible.some(swimmer => swimmer.mood === 'flee');
+    const closest = fish.reduce((best, swimmer) => !best || Math.abs(swimmer.y - eye.y) < Math.abs(best.y - eye.y) ? swimmer : best, undefined);
+    const direction = rigSubmerged() && closest?.y < eye.y ? 'up' : 'down';
+    const hint = approaching ? 'Fish approaching' : rigSubmerged() && nearby ? 'Jig here'
+      : direction === 'up' ? '↑ Raise toward fish' : '↓ Lower toward fish';
+    if (depthHint.textContent !== hint) depthHint.textContent = hint;
+    depthHint.hidden = !closest || spooked || backedOff;
     if (tutorial) {
       if (practiceError) return setStatus(practiceError);
       if (approaching) return setStatus('The perch is coming to the jig.');
@@ -4026,24 +4153,23 @@ function renderCampaignSearch(eye) {
       const missed = state.reaction === 'slipped-hook';
       const prefix = missed ? (hookWindowMissed ? 'The hook window passed. ' : 'It slipped the hook. ') : '';
       if (rigSubmerged() && nearby) return setStatus(`${prefix}${jig} to jig${missed ? ' again.' : '.'}`);
-      const direction = rigSubmerged() && fish[0]?.y < eye?.y ? 'up' : 'down';
-      const depth = touchInput ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
+      const depth = !rigSubmerged() ? 'Drag down or choose Lower lure'
+        : touchInput ? `Drag ${direction}` : `Drag, scroll, or press ${direction === 'up' ? '↑' : '↓'} to move ${direction}`;
       return setStatus(`${prefix}${depth} to the perch’s depth.`);
     }
-    const closest = fish.filter(swimmer => Number.isFinite(swimmer.y))
-      .sort((a, b) => Math.abs(a.y - eye.y) - Math.abs(b.y - eye.y))[0];
-    const direction = closest && closest.y < eye.y ? 'up' : 'down';
     const keyboard = !touchInput;
     const jig = keyboard ? 'Press J or click to jig.' : 'Tap to jig.';
     const ready = jig;
     const search = keyboard ? `Press the ${direction} arrow to move ${direction} toward a fish.`
       : `Drag ${direction} toward a fish.`;
-    setStatus(practiceError ?? (!rigSubmerged() ? (keyboard ? 'Choose a lure, then press the down arrow to lower it.' : 'Choose a lure, then drag down.')
+    setStatus(practiceError ?? (!rigSubmerged() ? (keyboard ? 'Drag down, choose Lower lure, or press the down arrow.' : 'Drag down or tap Lower lure.')
       : approaching ? 'It’s coming to the jig.'
         : spooked ? 'That fish spooked and swam off. Reel up to change lures.'
           : backedOff ? (keyboard ? 'It backed off. Press R to reel up and choose another lure.' : 'It backed off. Reel up to change lures.')
         : state.reaction === 'slipped-hook' ? `${hookWindowMissed ? 'The hook window passed.' : 'It slipped the hook.'} ${jig}`
-          : run.waterJig && outingTime.now() - jigAt >= 1600 ? 'No response in view. Try another depth.'
+          : run.waterJig && outingTime.now() - jigAt >= 1600 ? nearby
+            ? 'No response yet. Let the lure settle, then jig again.'
+            : 'No response in view. Try another depth.'
           : nearby ? ready : search));
     return;
   }
@@ -4232,8 +4358,18 @@ function renderCatchAdvice() {
   catchPopup.querySelector('[data-reward-skills]').hidden = Boolean(points);
 }
 function returnToCatch(preferred) {
+  refreshSavedCatchReward();
   renderCatchAdvice();
   (catchPopup.querySelector(preferred) ?? catchPopup.querySelector('[data-reward-next]'))?.focus({ preventScroll: true });
+}
+function refreshSavedCatchReward() {
+  const message = catchPopup.querySelector('.fishing-catch-reward');
+  if (!message || !settledCatch || catchPopup.dataset.key !== settledCatch.key) return;
+  const receipt = profile?.campaignCatchRewards?.[settledCatch.key];
+  const text = !receipt?.coins ? 'No new reward to collect'
+    : receipt.claimed ? `${coins(receipt.coins)} collected`
+      : `${coins(receipt.coins)} available to collect in My Lake`;
+  if (message.textContent !== text) message.textContent = text;
 }
 function renderSavedCatch() {
   if (mode !== 'campaign' || state?.stage !== 'landed' || busy || catchSaveFailed || !settledCatch || catchPopup.dataset.key === settledCatch.key) return;
@@ -4266,7 +4402,7 @@ function renderSavedCatch() {
       <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
       <p class="fishing-catch-saved" role="status">Saved to My Lake</p>
       <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
-      <p class="fishing-catch-reward">${catchReward ? `${coins(catchReward)} available to collect in My Lake` : 'No new reward to collect'}</p>
+      <p class="fishing-catch-reward"></p>
       <p data-reward-goal></p>
       <div data-reward-video></div>
     </div>
@@ -4285,6 +4421,7 @@ function renderSavedCatch() {
     if (!expired) next.textContent = state.index + 1 === state.count ? 'Finish this outing' : lastFishAtHole() ? 'Fish another hole' : 'Keep fishing';
   }
   renderSpeciesVideo(speciesId, catchPopup.querySelector('[data-reward-video]'));
+  refreshSavedCatchReward();
   renderCatchAdvice();
   catchRelease = acquireSuspension();
   catchPopup.showModal();
@@ -4297,7 +4434,17 @@ catchPopup.addEventListener('click', event => {
   const shopTip = event.target.closest('[data-advice-shop]');
   if (shopTip) void openShop({ itemId: shopTip.dataset.adviceShop, backLabel: 'Back to catch', onClose: () => returnToCatch('[data-advice-shop]') });
   if (event.target.closest('[data-reward-lake]')) {
-    openOutingLake(settledCatch.speciesId);
+    const key = settledCatch.key;
+    openOutingLake(settledCatch.speciesId, async () => {
+      try {
+        const saved = await loadProfile();
+        if (settledCatch?.key !== key || !catchPopup.open) return;
+        profile = saved;
+        walletAmount.textContent = coinBalance(saved);
+        refreshSavedCatchReward();
+        renderCatchAdvice();
+      } catch { /* The last confirmed receipt is already displayed. */ }
+    });
     document.querySelector('#your-lake [data-close]')?.replaceChildren(document.createTextNode('Back to catch'));
   }
   if (event.target.closest('[data-reward-close]')) catchPopup.close();

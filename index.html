@@ -27,11 +27,11 @@
   <link rel="stylesheet" href="./game/fishing.css?v=bryan-advice">
   <link rel="stylesheet" href="./game/illustrated-ui.css?v=targeted-practice">
   <link rel="stylesheet" href="./game/responsive-stage.css?v=game-finish">
-  <link rel="stylesheet" href="./game/entry-controls.css?v=game-finish">
+  <link rel="stylesheet" href="./game/entry-controls.css?v=first-fish">
   <link rel="stylesheet" href="./game/ice-travel.css?v=game-finish" data-ice-travel-style>
-  <link rel="stylesheet" href="./game/drilling.css?v=game-finish">
+  <link rel="stylesheet" href="./game/drilling.css?v=first-fish">
   <link rel="stylesheet" href="./game/scouting.css?v=campaign-scouting">
-  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=bryan-advice"></script>
+  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=first-fish"></script>
   <script type="module" src="./assets/live-counters.mjs"></script>
   <script type="module" src="./assets/analytics.mjs"></script>
   <script type="application/ld+json">
@@ -75,14 +75,23 @@
     {
       const loader = document.querySelector('.fishing-loader');
       const entry = new URL(location.href);
-      if (entry.searchParams.get('play') === '1') {
+      if (entry.searchParams.get('play') === '1' || (
+        ['tutorial', 'campaign', 'starter'].includes(entry.searchParams.get('first-fish'))
+        && /^[a-f0-9-]{36}$/.test(entry.searchParams.get('outing') || '')
+      )) {
         document.body.setAttribute('data-game-session', '');
         loader.showModal();
         // Play starts a session once. Refresh uses the website URL.
         entry.searchParams.delete('play');
         history.replaceState(history.state, '', entry);
       }
-      loader.addEventListener('cancel', event => event.preventDefault());
+      loader.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (!loader.hasAttribute('data-wired')) loader.querySelector('[data-load-back]').click();
+      });
+      const retry = new URL(entry);
+      retry.searchParams.set('play', '1');
+      loader.querySelector('[data-load-reload]').href = retry.href;
       document.querySelector('#fishing-runtime').addEventListener('error', () => {
         loader.querySelector('[data-load-message]').textContent = 'The game couldn’t load.';
         loader.querySelector('.fishing-loader-progress').hidden = true;

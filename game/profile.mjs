@@ -141,7 +141,13 @@ export function campaignMilestone(profile) {
 export const cheatOptions = Object.freeze(['instant', 'easy', 'fast', 'hold', 'unlimited']);
 
 const storeName = 'profile';
-const profileKey = 'campaign';
+const trialParams = new URLSearchParams(globalThis.location?.search);
+const trialRoute = trialParams.get('first-fish');
+const trialId = trialParams.get('outing');
+export const firstFishTrial = ['tutorial', 'campaign', 'starter'].includes(trialRoute)
+  && /^[a-f0-9-]{36}$/.test(trialId ?? '') ? { route: trialRoute, id: trialId, oneHold: trialParams.get('auger') === 'hold' } : null;
+export const readyStarterHole = lakeMap.cells.find(cell => cell.id === 'A3');
+const profileKey = firstFishTrial ? `trial:${firstFishTrial.id}` : 'campaign';
 let database;
 
 function starterProfile() {
@@ -262,7 +268,7 @@ async function readProfile(update) {
 
 // Keep the exact landed specimen outside the pending IndexedDB transaction. A
 // reload can retry the same award key; the transaction makes the payout once-only.
-const landingJournalPrefix = 'fwbp:pending-landing:';
+const landingJournalPrefix = firstFishTrial ? `fwbp:trial-landing:${firstFishTrial.id}:` : 'fwbp:pending-landing:';
 const withLandingLock = operation => navigator.locks
   ? navigator.locks.request('fwbp:landing-day', operation)
   : operation();
@@ -579,16 +585,25 @@ export function drillingPractice(profile) {
 
 function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
   const { day } = profile;
-  if (type === 'begin-day' || type === 'next-day') {
+  const readyStarter = type === 'begin-starter-day';
+  if (readyStarter && firstFishTrial?.route !== 'starter') return { profile, status: 'invalid' };
+  if (readyStarter || type === 'begin-day' || type === 'next-day') {
     if (type === 'next-day' && (!profile.dayRecap || profile.dayRecap.id !== dayId)) {
       return { profile, status: day ? 'day-current' : 'stale-day' };
     }
     if (day) return { profile, status: 'day-current' };
-    if (type === 'begin-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
+    if (type !== 'next-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
     const id = createSaveId();
     const guest = chooseGuest(id, campaignGoal(profile)?.speciesId, hasAreaAccess(profile) && drillingPractice(profile).holes >= 2);
     const next = { ...profile, revision: profile.revision + 1,
       day: { id, allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {}, guest } };
+    if (readyStarter && !campaignMilestone(profile).catches) {
+      const spot = readyStarterHole.id;
+      next.day.opened = [spot];
+      next.day.currentSpot = spot;
+      next.day.readyStarter = spot;
+      next.day.rosters[spot] = createCampaignRoster(readyStarterHole, profile.elapsedMs, undefined, 'perch');
+    }
     delete next.dayRecap;
     return { profile: next, status: 'day-started' };
   }
@@ -609,7 +624,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
   }
   const cell = lakeMap.cells.find(cell => cell.id === cellId);
   if (!cell) return { profile, status: 'invalid' };
-  if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
+  if (!hasAreaAccess(profile) && day.readyStarter !== cellId) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
   const roster = day.rosters[cellId];
   if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
@@ -686,7 +701,7 @@ export function applyProfile(command) {
     if (command?.type === 'complete-travel') return completeTravel(profile, command);
     if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
     if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
-    if (['begin-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
+    if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);
     if (command?.type === 'award') {
       if ((profile.saveEpoch ?? null) !== (command.saveEpoch ?? null)) return { profile, status: 'stale-save' };
