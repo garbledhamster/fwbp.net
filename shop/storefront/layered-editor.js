@@ -10,15 +10,89 @@
     return button;
   }
 
-  function updatePosition(element, geometry, ratio) {
+  function updatePosition(element, geometry, ratio, height = geometry.size / ratio) {
     const {x,y,size,rotation = 0,opacity = 100} = geometry;
     for (const [key, value] of Object.entries({x,y,size})) element.style.setProperty("--" + key, value + "%");
     element.style.setProperty("--rotation", rotation + "deg");
     element.style.setProperty("--opacity", opacity / 100);
-    element.style.height = size / ratio + "%";
+    element.style.height = height + "%";
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
+  const square = {left:0,top:0,width:1,height:1};
+  const artworkBounds = new Map();
+
+  function measureArtwork(image) {
+    const scale = Math.min(1, 256 / Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    const width = canvas.width = Math.max(1,Math.round(image.naturalWidth * scale));
+    const height = canvas.height = Math.max(1,Math.round(image.naturalHeight * scale));
+    const extent = Math.max(width,height);
+    const rectangle = (x,y,right,bottom) => ({
+      left:(extent - width + 2 * x) / (2 * extent),
+      top:(extent - height + 2 * y) / (2 * extent),
+      width:(right - x) / extent,
+      height:(bottom - y) / extent
+    });
+    try {
+      const ctx = canvas.getContext("2d",{willReadFrequently:true});
+      ctx.drawImage(image,0,0,width,height);
+      const {data} = ctx.getImageData(0,0,width,height);
+      let left = width, top = height, right = 0, bottom = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (data[4 * (y * width + x) + 3] < 12) continue;
+          left = Math.min(left,x);
+          top = Math.min(top,y);
+          right = Math.max(right,x + 1);
+          bottom = Math.max(bottom,y + 1);
+        }
+      }
+      if (right > left && bottom > top) return rectangle(left,top,right,bottom);
+    } catch {
+      // Use the image's aspect ratio if its pixels are unavailable.
+    }
+    return rectangle(0,0,width,height);
+  }
+
+  function artworkBox(source, refresh) {
+    if (!source) return square;
+    let entry = artworkBounds.get(source);
+    if (!entry) {
+      const waiting = new Set();
+      entry = {box:square,waiting};
+      artworkBounds.set(source,entry);
+      const image = new Image();
+      const finish = box => {
+        entry.box = box;
+        entry.waiting = null;
+        for (const update of waiting) update();
+      };
+      image.onload = () => finish(measureArtwork(image));
+      image.onerror = () => finish(square);
+      image.src = source;
+    }
+    if (refresh) entry.waiting?.add(refresh);
+    return entry.box;
+  }
+
+  function frameGeometry(geometry, box, ratio) {
+    const {x,y,size,rotation = 0} = geometry;
+    const radians = rotation * Math.PI / 180;
+    const cos = Math.cos(radians), sin = Math.sin(radians);
+    const offsetX = (box.left + box.width / 2 - .5) * size;
+    const offsetY = (box.top + box.height / 2 - .5) * size;
+    return {
+      x:x + offsetX * cos - offsetY * sin,
+      y:y + (offsetX * sin + offsetY * cos) / ratio,
+      size:size * box.width,
+      height:size * box.height / ratio,
+      rotation,
+      halfWidth:size * (box.width * Math.abs(cos) + box.height * Math.abs(sin)) / 2,
+      halfHeight:size * (box.width * Math.abs(sin) + box.height * Math.abs(cos)) / (2 * ratio)
+    };
+  }
+
+  function mount({figure, area, context, read, commit, createMark, createThumbnail, artSource, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
@@ -105,6 +179,19 @@
       const selected = layers.find(layer => layer.id === record.selected) ?? layers[0];
       return {layers, record, selected};
     };
+
+    function positionSelectionFrame(selected) {
+      const box = artworkBox(artSource(selected.art),updateSelectionFrame);
+      const visible = frameGeometry(selected.geometry,box,ratio);
+      updatePosition(frame,visible,ratio,visible.height);
+    }
+
+    function updateSelectionFrame() {
+      const {selected} = current();
+      if (!selected || !figure.isConnected) return;
+      positionSelectionFrame(selected);
+      updateScope();
+    }
 
     inkSelect.addEventListener("change", () => {
       const {selected} = current();
@@ -437,7 +524,11 @@
         const {selected} = current();
         const {width, height} = area.getBoundingClientRect();
         if (!width || !height) return;
-        drag = {id:event.pointerId, layer:active, x:event.clientX, y:event.clientY, width, height, origin:selected.geometry, recorded:false};
+        const box = artworkBox(artSource(selected.art));
+        const cornerX = box.left + box.width - .5;
+        const cornerY = box.top + box.height - .5;
+        drag = {id:event.pointerId, layer:active, x:event.clientX, y:event.clientY, width, height, origin:selected.geometry,
+          cornerX, cornerY, recorded:false};
         element.setPointerCapture(event.pointerId);
       });
       element.addEventListener("pointermove", event => {
@@ -448,9 +539,10 @@
         const radians = (drag.origin.rotation ?? 0) * Math.PI / 180;
         const localX = dx * Math.cos(radians) + dy * ratio * Math.sin(radians);
         const localY = dy * ratio * Math.cos(radians) - dx * Math.sin(radians);
-        const resizeDelta = Math.abs(localX) >= Math.abs(localY) ? localX : localY;
+        const cornerLengthSquared = drag.cornerX ** 2 + drag.cornerY ** 2;
+        const resizeDelta = (localX * drag.cornerX + localY * drag.cornerY) / Math.max(.01,cornerLengthSquared);
         const next = resize
-          ? {...drag.origin, size:drag.origin.size + resizeDelta * 2}
+          ? {...drag.origin, size:drag.origin.size + resizeDelta}
           : {...drag.origin, x:drag.origin.x + dx, y:drag.origin.y + dy};
         if (setGeometry([{id:drag.layer, geometry:bound(next)}], !drag.recorded)) drag.recorded = true;
       });
@@ -533,7 +625,7 @@
         opacity.value = alpha;
         opacityValue.textContent = alpha + "%";
         opacity.setAttribute("aria-valuetext", alpha + "% opaque");
-        updatePosition(frame, selected.geometry, ratio);
+        positionSelectionFrame(selected);
       }
       controls.hidden = !selected;
       list.hidden = !selected;
@@ -565,8 +657,13 @@
         const clip = getClip(geometry);
         mark.style.clipPath = TacklePlacement.clipPath(geometry,ratio,clip);
         if (id === selected?.id && mark.style.clipPath) {
-          clippedSelection = mark;
-          clippedCell = clip;
+          const visible = frameGeometry(geometry,artworkBox(artSource(selected.art)),ratio);
+          const limits = clip ?? {x:0,y:0,width:100,height:100};
+          if (visible.x - visible.halfWidth < limits.x || visible.x + visible.halfWidth > limits.x + limits.width
+              || visible.y - visible.halfHeight < limits.y || visible.y + visible.halfHeight > limits.y + limits.height) {
+            clippedSelection = mark;
+            clippedCell = clip;
+          }
         }
       }
       if (clippedSelection && ghostSource !== clippedSelection) {

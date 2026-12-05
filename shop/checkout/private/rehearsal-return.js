@@ -39,7 +39,14 @@
       ref.hidden=false;
       const paid=['paid_pending_draft','draft','fulfillment_exception','review_refund','review_dispute'].includes(order.status);
       if (paid) {
-        try {sessionStorage.removeItem(ownerPilot?'tackle-counter-owner-cart':'tackle-counter-sandbox-cart');} catch {}
+        try {
+          const selectionKey=ownerPilot?'tackle-counter-owner-cart':'tackle-counter-sandbox-cart';
+          const paidSelection=sessionStorage.getItem(selectionKey);
+          if (ownerPilot && paidSelection && localStorage.getItem('fwbp-preview-cart-v1')===paidSelection) {
+            localStorage.removeItem('fwbp-preview-cart-v1');
+          }
+          sessionStorage.removeItem(selectionKey);
+        } catch {}
         back.href='index.html#merch';
         back.textContent='Back to Merch';
       }

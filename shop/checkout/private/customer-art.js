@@ -9,7 +9,7 @@
   details.append(label,form);
   mount.append(details);
   const status=form.querySelector('[role=status]'), button=form.querySelector('button'), urls=[];
-  window.addEventListener('pagehide',()=>urls.forEach(URL.revokeObjectURL));
+  window.addEventListener('pagehide',event=>{if (!event.persisted) urls.forEach(URL.revokeObjectURL);});
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     const file=form.elements.file.files[0];
@@ -24,11 +24,19 @@
       const data=await result.json();
       const image=await fetch('/api/customer-art/uploads/'+encodeURIComponent(data.id));
       if (!image.ok) throw Error('Could not open this design.');
-      const src=URL.createObjectURL(await image.blob());
-      if (!window.TacklePrivateArtwork?.add('upload:'+data.id,{src,label:'My design',width:data.width,height:data.height})) {
+      const blob=await image.blob();
+      const id='upload:'+data.id;
+      const asset={blob,label:'My design',width:data.width,height:data.height};
+      const savedLocally=await window.TackleLocalArtwork?.save(id,asset);
+      const src=URL.createObjectURL(blob);
+      if (!window.TacklePrivateArtwork?.add(id,{...asset,src})) {
         URL.revokeObjectURL(src); throw Error('Choose the tee front and make room for another design.');
       }
-      urls.push(src); status.textContent='Your design was added privately.'; form.reset();
+      urls.push(src);
+      status.textContent=savedLocally === false
+        ? 'Artwork added. Browser storage is unavailable, so the image may be lost if you refresh.'
+        : 'Your design was added privately.';
+      form.reset();
     } catch(error) { status.textContent=error.message || 'Could not add this design.'; }
     finally {button.disabled=false;}
   });

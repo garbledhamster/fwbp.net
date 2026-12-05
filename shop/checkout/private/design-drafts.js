@@ -1,5 +1,7 @@
 (() => {
   const key = 'fwbp-design-drafts-v1';
+  const cartKey = 'fwbp-preview-cart-v1';
+  const editorKey = 'fwbp-current-editor-v1';
   const recoveryKey = 'fwbp-customizer-recovery-v1';
   const recoveryMarker = 'fwbp-design-drafts-imported-recovery-v1';
   const pack = value => JSON.stringify(value, (_key, item) => item instanceof Map ? {merchMap: [...item]} : item);
@@ -18,7 +20,9 @@
   };
   const uploadIds = value => [...new Set((pack(value).match(/upload:[a-f0-9]{32}/g) || []))];
   const urls = new Map();
-  window.addEventListener('pagehide', () => { for (const url of urls.values()) URL.revokeObjectURL(url); });
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) for (const url of urls.values()) URL.revokeObjectURL(url);
+  });
   const database = () => new Promise((resolve,reject) => {
     const request=indexedDB.open('fwbp-private-draft-art',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('art');
@@ -40,6 +44,17 @@
       });
     } finally { db.close(); }
   }
+  window.TackleLocalArtwork = {
+    async save(id, asset) {
+      try {
+        if (!['image/png','image/jpeg'].includes(asset.blob.type) || !asset.blob.size) return false;
+        await storedArt(id,asset);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  };
   async function saveUploads(editor) {
     for (const id of uploadIds(editor)) {
       if (await storedArt(id)) continue;
@@ -48,8 +63,9 @@
       const response=await fetch('/api/customer-art/uploads/'+encodeURIComponent(id.slice(7)));
       if (!response.ok) throw Error('The private upload is no longer available. Re-upload it before saving.');
       const blob=await response.blob();
-      if (!['image/png','image/jpeg'].includes(blob.type) || !blob.size) throw Error('Could not save the sanitized artwork.');
-      await storedArt(id,{blob,width:asset.width,height:asset.height,label:asset.name || 'My design'});
+      if (!await window.TackleLocalArtwork.save(id,{blob,width:asset.width,height:asset.height,label:asset.name || 'My design'})) {
+        throw Error('Could not save the sanitized artwork in this browser.');
+      }
     }
   }
   async function restoreUploads(editor) {
@@ -67,13 +83,111 @@
       if (!response.ok) throw Error('The private upload or session has expired. Re-upload the artwork and save a new design before submitting.');
     }
   }
-  const validEditor = editor => editor && editor.draft && editor.canvas && editor.draft.product && editor.draft.model;
+  const validEditor = editor => {
+    const draft=editor?.draft;
+    return Boolean(draft?.layerRecords && products[draft.product] && catalog[draft.model]?.colors[draft.color]
+      && editor.canvas?.layouts instanceof Map);
+  };
   const line = () => ({product:state.product, model:state.model, color:state.color, size:state.size, variantId:variant(state), prints:structuredClone(formattedPrints())});
   const panel = document.createElement('details');
   panel.className = 'design-drafts';
-  panel.innerHTML = '<summary>Saved designs</summary><div class="design-drafts-body"><p>Saved in this browser. Submit a saved design separately for review.</p><form><label>Design name <input name="name" maxlength="80" required></label><button type="submit">Save current design</button></form><p class="design-drafts-note">Uploaded artwork is saved in this browser. Submitting requires the original private upload to remain available.</p><ul></ul><p role="status" aria-live="polite"></p></div>';
+  panel.innerHTML = '<summary>Saved designs</summary><div class="design-drafts-body"><p>Keep a named copy of your design in this browser. Submit it separately for review.</p><form><label>Design name <input name="name" maxlength="80" required></label><button type="submit">Save current design</button></form><p class="design-drafts-note">Uploaded artwork is saved in this browser. Submitting requires the original private upload to remain available.</p><ul></ul><p role="status" aria-live="polite"></p></div>';
   document.querySelector('.canvas-product-actions').after(panel);
   const form = panel.querySelector('form'), list = panel.querySelector('ul'), status = panel.querySelector('[role=status]');
+  const backupStatus = document.createElement('p');
+  backupStatus.setAttribute('role','status');
+  backupStatus.hidden = true;
+  panel.after(backupStatus);
+  const reportBackup = message => {
+    backupStatus.textContent = message;
+    backupStatus.hidden = false;
+  };
+
+  let editorTimer;
+  let editorChanged = false;
+  function saveCurrentEditor() {
+    clearTimeout(editorTimer);
+    try {
+      sessionStorage.setItem(editorKey,pack({editor:cartEditorSnapshot(),cartEdit,seed:design}));
+    } catch {
+      reportBackup('Could not keep the current design after refresh. Try saving a named copy.');
+    }
+  }
+  persistEditor = () => {
+    editorChanged = true;
+    clearTimeout(editorTimer);
+    editorTimer = setTimeout(saveCurrentEditor,150);
+  };
+  persistCart = () => {
+    try {
+      localStorage.setItem(cartKey,pack({cart:state.cart,nextCartId:state.nextCartId}));
+    } catch {
+      reportBackup('Could not keep this cart after refresh. Your items are still here for now.');
+    }
+  };
+  window.addEventListener('pagehide', () => {
+    if (editorChanged) saveCurrentEditor();
+  });
+  function validStoredCart(saved) {
+    return Array.isArray(saved?.cart) && Number.isSafeInteger(saved.nextCartId)
+      && saved.cart.every(item => Number.isSafeInteger(item.id) && saved.nextCartId > item.id
+        && Number.isInteger(item.quantity) && item.quantity > 0 && Array.isArray(item.prints) && validEditor(item.editor));
+  }
+  async function recoverCart() {
+    const raw = localStorage.getItem(cartKey);
+    if (!raw) {
+      if (state.cart.length) persistCart();
+      return;
+    }
+    const saved = unpack(raw);
+    if (!validStoredCart(saved)) throw Error('Invalid saved cart.');
+    const uploads = uploadIds(saved.cart);
+    if (uploads.length) {
+      const restored = await Promise.allSettled(uploads.map(id=>restoreUploads(id)));
+      if (restored.some(result=>result.status === 'rejected')) {
+        reportBackup('Your cart was kept. Some uploaded images are missing from this browser.');
+      }
+    }
+    if (localStorage.getItem(cartKey) !== raw) return;
+    state = {...state,cart:saved.cart,nextCartId:saved.nextCartId};
+    renderCart();
+  }
+  async function recoverEditor() {
+    if (editorChanged) return;
+    const raw = sessionStorage.getItem(editorKey);
+    if (!raw) return;
+    const saved = unpack(raw);
+    if (design && saved?.seed !== design) return;
+    if (!validEditor(saved.editor)) throw Error('Invalid current design.');
+    if (uploadIds(saved).length) await restoreUploads(saved);
+    if (editorChanged) return;
+    if (validEditor(saved.cartEdit?.previous) && state.cart.some(item => item.id === saved.cartEdit.id)) cartEdit = saved.cartEdit;
+    restoreCartEditor(saved.editor);
+  }
+  async function recoverWorkspace() {
+    try {
+      await recoverCart();
+    } catch {
+      reportBackup('Could not restore the last cart from this browser.');
+    }
+    try {
+      await recoverEditor();
+    } catch {
+      reportBackup('Could not restore the current design. Check Saved designs for a named copy.');
+    }
+  }
+  window.addEventListener('storage', event => {
+    if (event.key !== cartKey) return;
+    if (event.newValue === null) {
+      state = {...state,cart:[],nextCartId:1};
+      if (cartEdit) finishCartEdit();
+      renderCart();
+    } else {
+      recoverCart().catch(() => reportBackup('Could not read the latest cart from this browser.'));
+    }
+  });
+  void recoverWorkspace();
+
   let drafts;
   try {
     drafts = read();
@@ -109,6 +223,7 @@
           if (!validEditor(draft.editor)) throw Error('This saved design is invalid.');
           await restoreUploads(draft.editor);
           restoreCartEditor(draft.editor);
+          persistEditor();
           form.elements.name.value = draft.name;
           status.textContent = draft.name + ' opened. Save it again after making changes.';
         } catch (error) { status.textContent = 'Could not open design: ' + error.message; }

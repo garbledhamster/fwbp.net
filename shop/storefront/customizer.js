@@ -1,6 +1,6 @@
 TackleArtworkCatalog.initialize(artwork);
 const $ = id => document.getElementById(id);
-const artName = key => artwork[key]?.name ?? "None";
+const artName = key => artwork[key]?.name ?? (key?.startsWith("upload:") ? "Artwork unavailable" : "None");
 const productPicker = $("product-picker");
 productPicker.onchange = () => run({type:"product",value:productPicker.value});
 const productButtons = Object.entries(products).map(([key,product]) => {
@@ -101,10 +101,12 @@ document.addEventListener("click", event => {
 });
 let state=initial();
 let cartEdit;
+let persistEditor, persistCart;
 function run(action) {
   const previous = state;
   state=change(state,action);
   render();
+  if (state !== previous) persistEditor?.();
   if (action.type === "swap") $("picker-status").textContent = state === previous
     ? "These layouts do not both fit on the opposite side. Your artwork stayed in place."
     : "Front and back artwork swapped.";
@@ -143,6 +145,7 @@ function cartArtworkProof(item, print) {
     pane.append(mark);
   }
   for (const layer of renderedLayers(print)) {
+    if (!artwork[layer.art]) continue;
     const {x,y,size} = layer.geometry;
     const mark = artworkMark(layer,x,y,size);
     mark.style.height = size / context.ratio + "%";
@@ -295,16 +298,26 @@ function focusCartLine(id, action = "edit") {
 }
 function startCartEdit(item) {
   if (!item.editor) return;
+  if (item.prints.some(print=>renderedLayers(print).some(layer=>layer.art?.startsWith("upload:") && !artwork[layer.art]))) {
+    const status = document.createElement("p");
+    status.setAttribute("role","status");
+    status.textContent = "A saved image for this item is missing. Upload the artwork again to create a new copy.";
+    const row = $("cart").querySelector('[data-cart-item="' + item.id + '"]');
+    if (!row?.querySelector('[role="status"]')) row?.append(status);
+    return;
+  }
   if (!cartEdit) cartEdit = {previous:cartEditorSnapshot()};
   cartEdit.id = item.id;
   cartEdit.returnToEntry = canvasEditor.leaveCart();
   restoreCartEditor(item.editor);
+  persistEditor?.();
   $("customizer").focus({preventScroll:true});
 }
 function finishCartEdit() {
   const {id,previous,returnToEntry} = cartEdit;
   cartEdit = null;
   restoreCartEditor(previous);
+  persistEditor?.();
   renderCart();
   canvasEditor.openCart(returnToEntry);
   focusCartLine(id);
@@ -321,6 +334,7 @@ $("cart").addEventListener("click",event => {
   state = change(state, action === "remove" ? {type:"cart-remove",id}
     : {type:"cart-quantity",id,delta:action === "increase" ? 1 : -1});
   renderCart();
+  persistCart?.();
   if (action === "remove") focusCartLine(state.cart[index]?.id ?? state.cart.at(-1)?.id);
   else focusCartLine(id,action);
 });
@@ -466,7 +480,7 @@ function placementFigure(print, index, garment) {
   const choices = TackleArtworkCatalog.list({product:state.product,technique:isEmbroidery(state) ? "embroidery" : "print"})
     .map(entry => ({value:entry.id,label:entry.name,category:entry.category}));
   TackleLayerEditor.mount({
-    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName, crop,
+    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, artSource:key => artwork[key]?.src, name:artName, crop,
     createThumbnail:key => {
       const image = new Image();
       image.src = artwork[key].src;
@@ -490,6 +504,7 @@ function placementFigure(print, index, garment) {
       if (oldBase !== layerRecord(state,context).baseArt) renderArtworkOptions(printLocations(state),prints,garment);
       renderPreviewLocations(prints);
       renderSummary(products[state.product],prints);
+      persistEditor?.();
     }
   });
   return figure;
@@ -735,11 +750,13 @@ function layoutChanged() {
     updateLayerPhotoCaption(prints[0]);
   }
   renderSummary(product,prints);
+  persistEditor?.();
 }
 $("add").onclick = () => {
   const previous = state;
   state = change(state,{type:cartEdit ? "update-cart-item" : "add",id:cartEdit?.id,prints:formattedPrints(),editor:cartEditorSnapshot()});
   if (state === previous) return;
+  persistCart?.();
   if (cartEdit) { finishCartEdit(); return; }
   renderCart();
   const item = state.cart.at(-1);
@@ -772,6 +789,7 @@ function useIdea(idea) {
   spinningMug = false;
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
+  persistEditor?.();
   $("canvas-layer-feedback").textContent = idea.name + " applied.";
 }
 
@@ -790,6 +808,7 @@ $("canvas-restore-design").addEventListener("click", () => {
   canvasEditor.restoreLayouts(layoutKey(state),draft.layouts);
   canvasEditor.finishIdea(positions(state).find(print => renderedLayers(print).length)?.label);
   render();
+  persistEditor?.();
   $("canvas-layer-feedback").textContent = "Previous design restored.";
 });
 
@@ -888,7 +907,7 @@ function sideThread(label) {
   };
 }
 
-const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread});
+const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread, sideChanged:()=>persistEditor?.()});
 window.TacklePrivateArtwork = {add: (id,asset) => canvasEditor.addPrivateArtwork(id,asset), register: (id,asset) => canvasEditor.registerPrivateArtwork(id,asset)};
 const productSelector = TackleProductPicker.mount({productSelect:productPicker,modelSelect:$("model"),catalog,models});
 render();

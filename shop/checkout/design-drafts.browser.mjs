@@ -12,4 +12,73 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,head
 try {const page=await browser.newPage();await page.goto(`http://127.0.0.1:${server.address().port}/customizer.html`);
 await page.evaluate(()=>{const blob=new Blob([new Uint8Array([1])],{type:'image/png'});window.TacklePrivateArtwork.add('upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',{src:URL.createObjectURL(blob),label:'My design',width:400,height:500});});
 await page.locator('.design-drafts summary').click();await page.locator('.design-drafts input').fill('Upload fixture');await page.getByRole('button',{name:'Save current design'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('saved in this browser'));assert.equal(artRequests,1);
-const expected=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));await page.reload();await page.locator('.design-drafts summary').click();await page.getByRole('button',{name:'Open Upload fixture'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('opened'));const actual=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));assert.equal(actual,expected);assert.equal(artRequests,1,'opening must not fetch or upload');assert.ok(await page.evaluate(()=>artwork['upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'].src.startsWith('blob:')));await page.getByRole('button',{name:'Submit Upload fixture for review'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('was submitted'));assert.equal(artRequests,2);assert.ok(submitted.line.prints.some(p=>p.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'||p.layers?.some(l=>l.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')));console.log('PASS sanitized upload stored, exact reload restored locally, review checked source');} finally{await browser.close();server.close();await rm(dir,{recursive:true,force:true});}
+const expected=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));await page.reload();await page.locator('.design-drafts summary').click();await page.getByRole('button',{name:'Open Upload fixture'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('opened'));const actual=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));assert.equal(actual,expected);assert.equal(artRequests,1,'opening must not fetch or upload');assert.ok(await page.evaluate(()=>artwork['upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'].src.startsWith('blob:')));await page.getByRole('button',{name:'Submit Upload fixture for review'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('was submitted'));assert.equal(artRequests,2);assert.ok(submitted.line.prints.some(p=>p.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'||p.layers?.some(l=>l.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')));console.log('PASS sanitized upload stored, exact reload restored locally, review checked source');
+
+await page.getByRole('button',{name:'Add to preview cart'}).click();
+await page.getByRole('link',{name:/Preview cart 1/}).click();
+await page.locator('[data-cart-action="increase"]').click();
+await page.reload();
+await page.locator('#canvas-cart-dialog[open]').waitFor();
+await page.waitForFunction(()=>document.querySelector('#cart-count').textContent==='2');
+assert.equal(await page.locator('#cart li').count(),1);
+assert.equal(await page.evaluate(()=>state.cart[0].quantity),2);
+assert.equal(await page.evaluate(()=>artwork['upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'].src.startsWith('blob:')),true);
+assert.equal(artRequests,2,'the workspace and cart restore uploaded artwork locally');
+await page.locator('[data-cart-action="edit"]').click();
+await page.getByRole('button',{name:'Save to preview cart'}).waitFor();
+await page.reload();
+await page.getByRole('button',{name:'Save to preview cart'}).waitFor();
+await page.getByRole('button',{name:'Save to preview cart'}).click();
+await page.locator('[data-cart-action="remove"]').click();
+await page.reload();
+assert.equal(await page.locator('#cart li').count(),0);
+const expectedStock=await page.evaluate(()=>{
+  run({type:'product',value:'sweatshirt'});
+  run({type:'color',value:'Charcoal'});
+  run({type:'size',value:'L'});
+  run({type:'art',slot:'primary',value:'fwbp-dot-net-v1'});
+  return JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v);
+});
+await page.reload();
+await page.waitForFunction(()=>state.product==='sweatshirt');
+const actualStock=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));
+assert.equal(actualStock,expectedStock,'an unnamed design survives an immediate refresh');
+console.log('PASS current design, edit mode, uploaded cart item, quantity and removal survive refresh');
+await page.getByRole('button',{name:'Continue editing'}).click();
+await page.evaluate(()=>run({type:'art',slot:'secondary',value:'fwbp-dot-net-v1'}));
+await page.locator('[data-side="Back"]').click();
+const box = page.locator('#figures [data-placement="Back"] .layer-selection');
+await box.waitFor();
+await page.waitForFunction(()=>{
+  const frame=document.querySelector('#figures [data-placement="Back"] .layer-selection');
+  return frame.offsetHeight / frame.offsetWidth < .4;
+});
+const frame = await box.boundingBox();
+assert.ok(frame.height / frame.width > .2,'the selection fits the wide logo');
+const rightEdge=await page.evaluate(async()=>{
+  const image=new Image();
+  image.src=artwork['fwbp-dot-net-v1'].src;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=image.naturalWidth;
+  canvas.height=image.naturalHeight;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(image,0,0);
+  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
+  let lastInk=0;
+  for(let y=0;y<canvas.height;y++){
+    for(let x=1990;x<canvas.width;x++){
+      if(data[4*(y*canvas.width+x)+3]>64) lastInk=Math.max(x,lastInk);
+    }
+  }
+  return canvas.width-lastInk-1;
+});
+assert.ok(rightEdge > 50 && rightEdge < 130,'the rightmost T has breathing room inside the exported mark');
+await page.reload();
+await page.locator('#figures [data-placement="Back"]:visible .layer-selection').waitFor();
+await page.goto(page.url()+'?design=ice-jig-v1');
+await page.evaluate(()=>run({type:'color',value:'White'}));
+await page.evaluate(()=>run({type:'size',value:'L'}));
+await page.reload();
+await page.waitForFunction(()=>state.size==='L');
+console.log('PASS rectangular selection, complete T, back view and linked design restore');} finally{await browser.close();server.close();await rm(dir,{recursive:true,force:true});}

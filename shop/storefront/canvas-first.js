@@ -49,7 +49,7 @@
     return cellBox(rule.grid,rule.row,column,gapFor(view,rule.grid));
   }
 
-  function create({name, layers, renderIdeas, layoutChanged, sideThread}) {
+  function create({name, layers, renderIdeas, layoutChanged, sideThread, sideChanged}) {
     const element = id => document.getElementById(id);
     const figures = element("figures");
     const sideGroup = element("canvas-sides");
@@ -724,6 +724,7 @@
       if (!button || activeSide === button.dataset.side) return;
       activeSide = button.dataset.side;
       attachSide();
+      sideChanged?.();
     });
     figures.addEventListener("tackle-layer-change", event => {
       if (event.target.dataset.placement === activeSide) updateSelection();

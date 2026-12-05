@@ -50,16 +50,16 @@ export async function buildAssets(outputPath,{ownerPilot=false}={}) {
     <button type="button" id="rehearsal-start">Continue to payment</button>`);
     const statusPage=resolve(output,'checkout.html');
     const checkout=await readFile(statusPage,'utf8');
-    await writeFile(statusPage,checkout.replace('class="rehearsal-return"','class="rehearsal-return" data-owner-pilot').replace('Checking your test order…','Checking your order…'));
+    await writeFile(statusPage,checkout.replace('rehearsal-return.js','rehearsal-return.js?v=persistent-cart-1').replace('class="rehearsal-return"','class="rehearsal-return" data-owner-pilot').replace('Checking your test order…','Checking your order…'));
     const storefront=resolve(output,'index.html');
     const home=await readFile(storefront,'utf8');
     await writeFile(storefront,home.replace('Ordering is closed.','Private custom tee checkout').replace('Ordering is closed for now. You can browse designs and try them in the merch customizer.','You can order a single white medium tee with your artwork on the front from the merch customizer.'));
   }
-  await writeFile(editor,source.replace('customizer.js?v=cart-review-2','customizer.js?v=private-drafts-1').replace('canvas-first.js?v=full-height-grid','canvas-first.js?v=private-drafts-1').replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
+  await writeFile(editor,source.replace('customizer.js?v=artwork-bounds','customizer.js?v=private-drafts-3').replace('canvas-first.js?v=full-height-grid-2','canvas-first.js?v=private-drafts-1').replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
     .replace('</head>','<link rel="stylesheet" href="rehearsal.css">\n'+(ownerPilot ? '<link rel="stylesheet" href="design-drafts.css">\n' : '')+'</head>')
     .replace(intro,`<div class="cart-intro"><span data-shop-icon="info"></span><p>${introText}</p></div>`)
     .replace('<ol id="cart" role="list"></ol>','<ol id="cart" role="list"></ol>\n'+cart)
-    .replace('</body>','<script src="rehearsal-cart.js"></script>\n<script src="customer-art.js"></script>\n'+(ownerPilot ? '<script src="design-drafts.js"></script>\n' : '')+'</body>'));
+    .replace('</body>','<script src="rehearsal-cart.js"></script>\n<script src="customer-art.js?v=private-drafts-3"></script>\n'+(ownerPilot ? '<script src="design-drafts.js?v=private-drafts-3"></script>\n' : '')+'</body>'));
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
