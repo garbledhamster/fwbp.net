@@ -1,0 +1,76 @@
+/* Keep the category strip discoverable without hiding its buttons. */
+.fishing-shop-categories { scrollbar-width: thin; scrollbar-color: #f1cb7a #17383d; }
+.fishing-shop-categories::-webkit-scrollbar { height: 7px; }
+.fishing-shop-categories::-webkit-scrollbar-thumb { background: #f1cb7a; border-radius: 6px; }
+.fishing-category-hint { flex: 0 0 auto; align-self: center; color: #fff2d8; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
+
+.fishing-first-fish {
+  max-inline-size: 650px;
+  margin-inline: auto;
+  gap: clamp(10px, 2dvh, 20px);
+}
+.fishing-first-fish .fishing-menu-masthead p { margin-block: .35rem 0; }
+.fishing-trial-auger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 2px 12px 8px;
+  border: 1px solid #77918a;
+  border-radius: 8px;
+}
+.fishing-trial-auger legend { padding-inline: 6px; font-weight: 700; color: #f6d590; }
+.fishing-trial-auger label { display: flex; align-items: center; gap: 7px; min-block-size: 44px; }
+.fishing-trial-auger input { accent-color: #f6d590; inline-size: 1em; block-size: 1em; }
+.fishing-trial-auger p { flex-basis: 100%; margin: 0; }
+.fishing-first-fish-routes { display: grid; gap: 8px; }
+dialog.fishing-outing-picker .fishing-first-fish-routes button {
+  display: grid;
+  grid-template-columns: clamp(62px, 15vw, 92px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 66px;
+  padding: 4px 12px 4px 4px;
+  text-align: start;
+  color: #fff2d8;
+  background: #17383d;
+  border: 1px solid #a18b5d;
+  border-image: var(--plate-rest) 75 80 fill / 10px stretch;
+  overflow: hidden;
+}
+.fishing-first-fish-routes button:is(:hover, :focus-visible) {
+  border-image-source: var(--plate-hover);
+}
+.fishing-first-fish-routes img { display: block; inline-size: 100%; block-size: auto; }
+.fishing-first-fish-routes :is(strong, small) { display: block; }
+.fishing-first-fish-routes strong { color: #ffe4aa; margin-block-end: 2px; }
+.fishing-first-fish-routes small { font: inherit; font-size: .95rem; line-height: 1.18; }
+
+@media (max-height: 440px) and (min-width: 575px) {
+  .fishing-first-fish { gap: 7px; }
+  .fishing-trial-auger p { flex: 1 1 14rem; align-self: center; }
+  .fishing-first-fish-routes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  dialog.fishing-outing-picker .fishing-first-fish-routes button {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 44px 1fr;
+    align-items: start;
+    gap: 4px;
+    padding: 5px;
+  }
+  .fishing-first-fish-routes img { block-size: 44px; object-fit: cover; }
+}
+
+.fishing-depth-hint {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
+  z-index: 5;
+  padding: 4px 10px;
+  margin: 0;
+  color: #fff2d8;
+  background: #17383d;
+  border: 1px solid #9abcaa;
+  border-radius: 6px;
+  font: 700 clamp(.84rem, 2.8vw, 1.05rem)/1.15 system-ui, sans-serif;
+  pointer-events: none;
+}
