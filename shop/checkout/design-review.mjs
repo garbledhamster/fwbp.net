@@ -78,9 +78,9 @@ export async function handleDesignReview(request,env,{operations=false,runtime}=
   if(uploads.length && !runtime?.service?.read) return json({error:'Upload review unavailable'},503);
   for(const art of uploads) if(!await runtime.service.read({owner,id:art.slice(7)})) return json({error:'Uploaded artwork unavailable or expired'},400);
   const keys=await Promise.all(uploads.map(art=>keyFor(owner,art.slice(7))));
-  const result=await env.CHECKOUT_DB.prepare('INSERT INTO design_reviews(id,name,line_json,owner_hash,source_keys_json,source_checked_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(id,name,line,ownerHash,JSON.stringify(keys),Date.now()).run();
+  const inserted=await env.CHECKOUT_DB.prepare('INSERT INTO design_reviews(id,name,line_json,owner_hash,source_keys_json,source_checked_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id').bind(id,name,line,ownerHash,JSON.stringify(keys),Date.now()).first();
   row=await env.CHECKOUT_DB.prepare('SELECT name,line_json,status,owner_hash FROM design_reviews WHERE id=?').bind(id).first();
   if (!row || row.name!==name || row.line_json!==line || row.owner_hash!==ownerHash) return json({error:'Design ID already submitted with different content'},409);
-  return json({id,status:row.status},result.meta.changes===1?201:200);
+  return json({id,status:row.status},inserted?201:200);
  } catch {return json({error:'Review storage unavailable'},503);}
 }
