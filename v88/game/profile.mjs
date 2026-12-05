@@ -1,0 +1,748 @@
+import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=campaign-scouting';
+import lakeMap from './lake-map-data.mjs';
+import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
+import { createSaveId } from './save-id.mjs';
+import { chooseGuest } from './guest-anglers.mjs';
+import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
+import { applyCampChange } from './ice-camp-model.mjs';
+export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
+
+// Private VPN previews can run over HTTP, where randomUUID is unavailable.
+export function randomId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+const speciesIds = new Set(lakes['mille-lacs'].fish.map(fish => fish.id));
+export const shopItems = [
+  { id: 'starter-line', category: 'line', name: 'Starter line', cost: 0, effect: '8 lb line. Adds 100 ms to set the hook with Jig.', strength: 8, lure: 'jig', windowMs: 100 },
+  { id: 'stronger-line', category: 'line', name: 'Stronger line', cost: 10, level: 2, effect: '12 lb line. Fish take less line when they run.', strength: 12 },
+  { id: 'starter-hook', category: 'hook', name: 'Standard hooks', cost: 0, effect: 'Standard hook timing with any lure.' },
+  { id: 'finesse-hook', category: 'hook', name: 'Fine-wire jig setup', cost: 15, level: 2, effect: 'Adds 200 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 200, targetDiameter: 56 },
+  { id: 'octopus-hook', category: 'hook', name: 'Octopus minnow setup', cost: 15, level: 2, effect: '200 ms more with Minnow; stock hooks and timing with Jig or Spoon.', lure: 'minnow', windowMs: 200 },
+  { id: 'line-control', category: 'training', name: 'Line Control', cost: 20, effect: 'Adds 350 ms to set the hook with any lure.', rank: 1 },
+  { id: 'starter-license', category: 'license', name: 'Mille Lacs permit', cost: 0, effect: 'Free game access to every fishing spot on Mille Lacs.', area: 'starter-shore' },
+  { id: 'pro-line', category: 'line', name: 'Pro line', cost: 100, level: 10, effect: '18 lb line. Fish take even less line when they run.', strength: 18 },
+  { id: 'pro-hook', category: 'hook', name: 'Pro jig setup', cost: 80, level: 10, effect: 'Adds 400 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 400, targetDiameter: 68 },
+  { id: 'waxworm-bait', category: 'bait', name: 'Waxworm bait', cost: 15, level: 2, effect: 'Carry with Jig for 150 ms more to set the hook.', lure: 'jig', windowMs: 150 },
+  ...augers.map(auger => ({ ...auger, category: 'auger' })),
+  { id: 'fish-finder', category: 'sonar', name: 'Fish finder', cost: 25, level: 2, effect: 'Scan an open hole for fish returns before you fish.' },
+  { id: 'underwater-camera', category: 'camera', name: 'Underwater camera', cost: 80, level: 4, effect: 'Look below an open hole before you fish.' },
+  { id: 'live-minnow', category: 'bait', name: 'Live minnow', cost: 75, level: 10, effect: 'Carry with Minnow for 250 ms more to set the hook.', lure: 'minnow', windowMs: 250 },
+];
+
+// XP is a projection of the existing, once-only Campaign payout ledger. Spending
+// coins never spends XP, and old saves require no new award or replay marker.
+export const campaignXpLevels = [0, 10, 40, 90, 160, 260, 400, 600, 850, 1200];
+export const campaignSkillCap = 100;
+export const campaignSkills = { lure: 'Lure Work', control: 'Line Control', drilling: 'Drilling' };
+const legacyTechniques = {
+  'line-control-1': ['control', 1],
+  'line-control-2': ['control', 2],
+  'lure-work-1': ['lure', 1],
+  'lure-work-2': ['lure', 2],
+  'drilling-1': ['drilling', 1],
+};
+
+export function campaignSkillRanks(profile) {
+  const ranks = { lure: 0, control: 0, drilling: 0 };
+  if (profile?.skillRanks) {
+    for (const id of Object.keys(ranks)) {
+      const rank = profile.skillRanks[id];
+      if (Number.isSafeInteger(rank)) ranks[id] = Math.max(0, Math.min(campaignSkillCap, rank));
+    }
+    return ranks;
+  }
+  for (const id of new Set(Array.isArray(profile?.techniques) ? profile.techniques : [])) {
+    const technique = Object.hasOwn(legacyTechniques, id) && legacyTechniques[id];
+    if (technique) ranks[technique[0]] += technique[1];
+  }
+  return ranks;
+}
+
+export function campaignProgress(profile) {
+  const xp = Object.values(profile?.awards ?? {}).reduce((sum, value) => sum + (Number.isSafeInteger(value) && value > 0 ? value : 0), 0);
+  const level = campaignXpLevels.filter(required => xp >= required).length;
+  const spent = Object.values(campaignSkillRanks(profile)).reduce((sum, rank) => sum + rank, 0);
+  const earned = level - 1 + Math.floor(Math.max(0, xp - campaignXpLevels.at(-1)) / 100);
+  return { xp, level, earned, points: Math.max(0, earned - spent), spent, nextXp: campaignXpLevels[level] ?? null };
+}
+
+function legacyAngler(profile) {
+  const { control, lure } = campaignSkillRanks(profile);
+  const { earned, spent } = campaignProgress(profile);
+  // Catch receipts already carry one point each. Save only the difference
+  // needed to preserve the old XP bank and refund ranks with no new equivalent.
+  return {
+    bonus: Math.max(0, Math.max(earned, spent) - campaignMilestone(profile).catches),
+    ranks: { line: control, rhythm: 0, hook: lure },
+  };
+}
+
+export function anglerSkillRanks(profile) {
+  const ranks = (profile?.angler ?? legacyAngler(profile)).ranks;
+  return Object.fromEntries(Object.entries(anglerSkillLimits).map(([id, limit]) => {
+    const value = ranks?.[id];
+    return [id, Number.isSafeInteger(value) ? Math.max(0, Math.min(limit, value)) : 0];
+  }));
+}
+
+export function anglerProgress(profile) {
+  const { bonus } = profile?.angler ?? legacyAngler(profile);
+  const earned = campaignMilestone(profile).catches + (Number.isSafeInteger(bonus) && bonus > 0 ? bonus : 0);
+  const spent = Object.values(anglerSkillRanks(profile)).reduce((sum, rank) => sum + rank, 0);
+  return { earned, spent, points: Math.max(0, earned - spent) };
+}
+
+export function campaignTraining(profile, ranks = campaignSkillRanks(profile)) {
+  const control = ranks.control + Number(Boolean(profile?.owned?.includes('line-control')));
+  return {
+    hookEarlyMs: ranks.lure ? 125 + Math.min(2, ranks.lure - 1) * 65 + Math.floor(Math.max(0, ranks.lure - 3) * 45 / 97) : 0,
+    hookLateMs: control ? 350 + Math.min(2, control - 1) * 175 + Math.min(100, Math.max(0, control - 3)) * 4 : 0,
+    aimBonus: ranks.lure ? 2 + Math.floor(ranks.lure / 10) : 0,
+    drillReduction: Math.floor(ranks.drilling / 20),
+  };
+}
+export function shopAvailability(profile, item) {
+  const level = item.level ?? 1;
+  const owned = profile?.owned?.includes(item.id);
+  const equipped = profile?.equipped?.[item.category] === item.id;
+  const locked = !owned && campaignProgress(profile).level < level;
+  const shortfall = profile?.cheats?.unlimited ? 0 : Math.max(0, item.cost - (profile?.coins ?? 0));
+  return { level, owned, equipped, locked, shortfall, status: owned ? equipped ? 'equipped' : 'owned' : locked ? 'locked' : shortfall ? 'unaffordable' : 'available' };
+}
+
+export function areaPermit() {
+  return shopItems.find(item => item.id === 'starter-license');
+}
+
+export function hasAreaAccess(profile) {
+  return Boolean(profile?.owned.includes(areaPermit().id));
+}
+
+// Each goal receipt is the catch key, in the same order as the goals. Old saves begin at the first.
+export function campaignGoal(profile) {
+  return campaignGoals[profile?.goalCatches?.length ?? 0];
+}
+
+// The payout ledger holds Campaign awards only; Practice collection credit lives separately.
+export function campaignMilestone(profile) {
+  const catches = Object.values(profile?.awards ?? {}).filter(value => Number.isSafeInteger(value) && value > 0).length;
+  return {
+    id: 'lake-regular', name: 'Lake Regular', catches, goal: 2, earned: catches >= 2,
+    description: 'Land and save two Campaign catches. A badge with no tackle or coin bonus.',
+  };
+}
+
+export const cheatOptions = Object.freeze(['instant', 'easy', 'fast', 'hold', 'unlimited']);
+
+const storeName = 'profile';
+const trialParams = new URLSearchParams(globalThis.location?.search);
+const trialRoute = trialParams.get('first-fish');
+const trialId = trialParams.get('outing');
+export const firstFishTrial = ['tutorial', 'campaign', 'starter'].includes(trialRoute)
+  && /^[a-f0-9-]{36}$/.test(trialId ?? '') ? { route: trialRoute, id: trialId, oneHold: trialParams.get('auger') === 'hold' } : null;
+export const readyStarterHole = lakeMap.cells.find(cell => cell.id === 'A3');
+const profileKey = firstFishTrial ? `trial:${firstFishTrial.id}` : 'campaign';
+let database;
+
+function starterProfile() {
+  return {
+    version: 1,
+    revision: 0,
+    coins: 0,
+    owned: ['starter-line', 'starter-hook', starterAuger.id],
+    equipped: { line: 'starter-line', hook: 'starter-hook', auger: starterAuger.id, sonar: null, camera: null },
+    awards: {},
+    catchLocations: {},
+    elapsedMs: 0,
+  };
+}
+
+function openDatabase() {
+  database ??= new Promise((resolve, reject) => {
+    const preview = globalThis.location?.pathname.startsWith('/audio-preview/');
+    const request = indexedDB.open(preview ? 'fwbp-audio-preview' : 'fwbp-campaign', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const connection = request.result;
+      const opening = database;
+      const clearConnection = () => {
+        if (database === opening) database = undefined;
+      };
+      connection.onclose = clearConnection;
+      connection.onversionchange = () => {
+        connection.close();
+        clearConnection();
+      };
+      resolve(connection);
+    };
+  }).catch(error => {
+    database = undefined;
+    throw error;
+  });
+  return database;
+}
+
+function collectionProfile(stored) {
+  const profile = stored ?? starterProfile();
+  // Additional fields need no IndexedDB version change. Preserve unrelated save fields.
+  const caughtSpecies = [...new Set((Array.isArray(profile.caughtSpecies) ? profile.caughtSpecies : []).filter(id => speciesIds.has(id)))];
+  const studiedSpecies = [...new Set((Array.isArray(profile.studiedSpecies) ? profile.studiedSpecies : []).filter(id => caughtSpecies.includes(id)))];
+  const collectionAwards = profile.collectionAwards && typeof profile.collectionAwards === 'object'
+    && !Array.isArray(profile.collectionAwards) ? profile.collectionAwards : {};
+  const { day: savedDay } = profile;
+  const knownAugers = augers.filter(auger => profile.owned.includes(auger.id));
+  const migrateAuger = !profile.owned.includes(starterAuger.id) || !knownAugers.some(auger => auger.id === profile.equipped.auger);
+  const refund = profile.owned.includes('deep-reef-license') && !profile.reefPermitRefunded;
+  const migrateSkills = Array.isArray(profile.techniques) && !profile.skillRanks;
+  const angler = profile.angler ?? { ...legacyAngler(profile), ranks: anglerSkillRanks(profile) };
+  // A saved day gains the extra slot when its roster storage is first added.
+  const day = savedDay && !savedDay.rosters ? {
+    ...savedDay,
+    allowance: [1, 2].includes(savedDay.allowance) ? savedDay.allowance + 1 : savedDay.allowance,
+    rosters: {},
+  } : savedDay;
+  const sameIds = (saved, normalized) => Array.isArray(saved)
+    && saved.length === normalized.length && saved.every((id, index) => id === normalized[index]);
+  if (profile.version >= 3 && sameIds(profile.caughtSpecies, caughtSpecies)
+    && sameIds(profile.studiedSpecies, studiedSpecies) && collectionAwards === profile.collectionAwards
+    && day === profile.day && angler === profile.angler && !refund && !migrateSkills && !migrateAuger
+    && Object.hasOwn(profile.equipped, 'sonar') && Object.hasOwn(profile.equipped, 'camera')) return profile;
+  return {
+    ...profile,
+    version: Math.max(3, profile.version ?? 1),
+    revision: (profile.revision ?? 0) + (stored ? 1 : 0),
+    caughtSpecies,
+    studiedSpecies,
+    collectionAwards,
+    angler,
+    equipped: { sonar: null, camera: null, ...profile.equipped,
+      ...(migrateAuger && { auger: knownAugers.some(auger => auger.id === profile.equipped.auger) ? profile.equipped.auger : starterAuger.id }) },
+    ...(day && { day }),
+    ...(migrateAuger && {
+      owned: [...new Set([...profile.owned, starterAuger.id])],
+    }),
+    ...(refund && { coins: profile.coins + 25, reefPermitRefunded: true }),
+    ...(migrateSkills && { skillRanks: campaignSkillRanks(profile) }),
+  };
+}
+
+async function readProfile(update) {
+  const opening = openDatabase();
+  const connection = await opening;
+  // Reads also perform the once-only legacy migration under the same tab-safe lock.
+  let transaction;
+  try {
+    transaction = connection.transaction(storeName, 'readwrite');
+  } catch (error) {
+    if (error.name !== 'InvalidStateError') throw error;
+    // The browser can close a cached connection before a transaction starts.
+    if (database === opening) database = undefined;
+    transaction = (await openDatabase()).transaction(storeName, 'readwrite');
+  }
+  return new Promise((resolve, reject) => {
+    const store = transaction.objectStore(storeName);
+    const request = store.get(profileKey);
+    let result, failure;
+    request.onsuccess = () => {
+      try {
+        const profile = collectionProfile(request.result);
+        result = update ? update(profile) : profile;
+        const next = update ? result.profile : result;
+        if (next !== request.result) store.put(next, profileKey);
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
+    };
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('The campaign save was interrupted.'));
+  });
+}
+
+// Keep the exact landed specimen outside the pending IndexedDB transaction. A
+// reload can retry the same award key; the transaction makes the payout once-only.
+const landingJournalPrefix = firstFishTrial ? `fwbp:trial-landing:${firstFishTrial.id}:` : 'fwbp:pending-landing:';
+const withLandingLock = operation => navigator.locks
+  ? navigator.locks.request('fwbp:landing-day', operation)
+  : operation();
+
+export async function saveLandingWithRecovery(command, onJournaled = () => {}) {
+  return withLandingLock(async () => {
+    const journalKey = landingJournalPrefix + command.key;
+    localStorage.setItem(journalKey, JSON.stringify(command));
+    onJournaled();
+    const result = await applyProfile(command);
+    if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(journalKey);
+    return result;
+  });
+}
+
+export async function recoverPendingLandings() {
+  const pending = [];
+  let unresolved = false;
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(landingJournalPrefix)) pending.push(key);
+  }
+  for (const key of pending) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      const command = JSON.parse(raw);
+      if (command?.type !== 'award' || key !== landingJournalPrefix + command.key) { unresolved = true; continue; }
+      const result = await applyProfile(command);
+      if (['awarded', 'duplicate-award', 'stale-save'].includes(result.status)) localStorage.removeItem(key);
+      else unresolved = true;
+    } catch { unresolved = true; }
+  }
+  if (unresolved) throw new Error('A landed fish is still pending recovery.');
+}
+
+// The profile transaction serializes this check against award and end-day writes.
+// An older runtime can still close the day, so stale journals must remain intact.
+function hasPendingDayLanding(profile, dayId) {
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index);
+    if (!key?.startsWith(landingJournalPrefix)) continue;
+    let command;
+    try { command = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+    if (command?.type !== 'award' || command.mode !== 'campaign' || command.dayId !== dayId
+      || key !== landingJournalPrefix + command.key || (command.saveEpoch ?? null) !== (profile.saveEpoch ?? null)) continue;
+    if (award(profile, command).status === 'awarded') return true;
+  }
+  return false;
+}
+
+export function loadProfile() {
+  return readProfile();
+}
+
+const chicagoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' });
+const lakeQuest = { speciesId: 'perch', target: 2, coins: 15 };
+
+export function dailyLakeQuest(profile, now = new Date()) {
+  const day = chicagoDate.format(now);
+  const saved = profile?.dailyQuest;
+  const current = saved?.day === day ? saved : { day, count: 0, claimed: false };
+  return { ...lakeQuest, ...current };
+}
+
+export function campaignDayCatch(profile, key) {
+  const record = profile.campaignCatchRewards?.[key];
+  if (!record) return;
+  return {
+    key, ...record,
+    fish: profile.landedFish?.[key],
+    cellId: profile.catchLocations?.[key]?.cellId,
+    xp: profile.awards[key],
+  };
+}
+
+function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign', dayId, cellId, fishKey }) {
+  const points = fish?.points;
+  const localMode = mode === 'campaign' || mode === 'practice';
+  // An omitted species remains compatible with already-open older releases.
+  const validSpecies = speciesIds.has(speciesId);
+  const hasSpecimen = mode === 'campaign' && fish?.quality !== undefined;
+  const validSpecimen = validSpecies && fish?.speciesId === speciesId && Number.isFinite(fish.quality) && fish.quality > 0
+    && Number.isFinite(fish.length) && fish.length > 0 && Number.isSafeInteger(fish.age) && fish.age > 0
+    && Number.isSafeInteger(fish.offense) && fish.offense > 0
+    && ['Standard', 'Trophy', 'Record'].includes(fish.grade)
+    && typeof fish.hook?.id === 'string' && typeof fish.hook?.name === 'string'
+    && typeof fish.line?.id === 'string' && typeof fish.line?.name === 'string';
+  if (!localMode || outcome !== 'landed' || typeof key !== 'string' || !/^.+:\d+$/.test(key)
+    || (speciesId !== undefined && !validSpecies) || (mode === 'practice' && !validSpecies)
+    || (hasSpecimen && !validSpecimen) || !Number.isSafeInteger(points) || points <= 0) {
+    return { profile, status: 'no-award' };
+  }
+  // Old numeric payout keys cannot be replayed to invent collection history.
+  if (Object.hasOwn(profile.awards, key) || Object.hasOwn(profile.collectionAwards, key)) {
+    return { profile, status: 'duplicate-award' };
+  }
+  const hasLocation = mode === 'campaign' && (dayId !== undefined || cellId !== undefined || fishKey !== undefined);
+  let remaining;
+  if (hasLocation) {
+    if (!validSpecies || typeof dayId !== 'string' || !dayId || typeof cellId !== 'string' || !cellId
+      || typeof fishKey !== 'string' || !fishKey) return { profile, status: 'no-award' };
+    const { day } = profile;
+    if (day?.id !== dayId) return { profile, status: 'stale-day' };
+    const roster = day.rosters[cellId];
+    if (!day.opened.includes(cellId) || !Array.isArray(roster)) return { profile, status: 'no-award' };
+    const entry = roster.find(entry => entry.key === fishKey);
+    if (!entry) return { profile, status: 'hole-fish-gone' };
+    if (entry.speciesId !== speciesId) return { profile, status: 'no-award' };
+    remaining = roster.filter(entry => entry.key !== fishKey);
+  }
+  const goal = mode === 'campaign' && validSpecies ? campaignGoal(profile) : undefined;
+  const completesGoal = Boolean(goal && goal.speciesId === speciesId);
+  const earned = goal && !completesGoal ? Math.max(1, Math.floor(points / 2)) : points;
+  const discovery = validSpecies && !profile.caughtSpecies.includes(speciesId);
+  const caughtSpecies = discovery ? [...profile.caughtSpecies, speciesId] : profile.caughtSpecies;
+  const creditedCoins = mode === 'campaign' && !hasSpecimen ? earned : 0;
+  if (!Number.isSafeInteger(profile.coins + creditedCoins)) return { profile, status: 'no-award' };
+  const priorReward = profile.fishRewards?.[speciesId];
+  const base = hasSpecimen ? Math.max(1, Math.round(fish.quality * 12)) : 0;
+  const pendingCoins = base + (discovery ? Math.ceil(base / 2) : 0);
+  const pendingTotal = (priorReward?.coins ?? 0) + pendingCoins;
+  if (hasSpecimen && !Number.isSafeInteger(pendingTotal)) return { profile, status: 'no-award' };
+  const quest = hasSpecimen ? dailyLakeQuest(profile) : undefined;
+  const advancesQuest = quest && quest.speciesId === speciesId;
+  const dailyQuest = advancesQuest ? { day: quest.day, count: Math.min(quest.count + 1, quest.target), claimed: quest.claimed } : undefined;
+  return {
+    profile: {
+      ...profile,
+      revision: profile.revision + 1,
+      coins: profile.coins + creditedCoins,
+      awards: mode === 'campaign' ? { ...profile.awards, [key]: earned } : profile.awards,
+      collectionAwards: mode === 'practice' ? { ...profile.collectionAwards, [key]: speciesId } : profile.collectionAwards,
+      caughtSpecies,
+      ...(hasSpecimen && {
+        landedFish: { ...profile.landedFish, [key]: structuredClone(fish) },
+        fishRewards: {
+          ...profile.fishRewards,
+          [speciesId]: { coins: pendingTotal, discovery: discovery || priorReward?.discovery === true },
+        },
+      }),
+      ...(dailyQuest && { dailyQuest }),
+      ...(hasLocation && {
+        day: { ...profile.day, rosters: { ...profile.day.rosters, [cellId]: remaining },
+          catchKeys: [...(profile.day.catchKeys ?? []), key] },
+        campaignCatchRewards: { ...profile.campaignCatchRewards,
+          [key]: { speciesId, coins: hasSpecimen ? pendingCoins : creditedCoins, discovery: hasSpecimen && discovery, claimed: !hasSpecimen } },
+
+        catchLocations: { ...profile.catchLocations, [key]: { cellId, speciesId } },
+      }),
+      ...(completesGoal && { goalCatches: [...(profile.goalCatches ?? []), key] }),
+    },
+    status: 'awarded',
+    earned: mode === 'campaign' ? earned : 0,
+    ...(hasSpecimen && { pendingCoins }),
+    milestoneReached: mode === 'campaign' && campaignMilestone(profile).catches === 1,
+  };
+}
+
+function claimLakeReward(profile, { type, speciesId, key }) {
+  const quest = type === 'collect-quest' ? dailyLakeQuest(profile) : undefined;
+  const catchReward = type === 'collect-catch' && Object.hasOwn(profile.campaignCatchRewards ?? {}, key)
+    ? profile.campaignCatchRewards[key] : undefined;
+  const catchClaim = type === 'collect-catch';
+  if (catchClaim && (!catchReward || catchReward.claimed)) return { profile, status: 'nothing-to-claim' };
+  if (catchClaim) speciesId = catchReward.speciesId;
+  const fish = !quest && speciesIds.has(speciesId) ? profile.fishRewards?.[speciesId] : undefined;
+  const coins = quest ? (quest.count === quest.target && !quest.claimed ? quest.coins : 0)
+    : catchClaim ? catchReward.coins : fish?.coins ?? 0;
+  if (!Number.isSafeInteger(coins) || coins < 1) return { profile, status: 'nothing-to-claim' };
+  if (!Number.isSafeInteger(profile.coins + coins) || (!quest && coins > (fish?.coins ?? 0))) {
+    return { profile, status: 'invalid' };
+  }
+  let reward;
+  if (quest) {
+    reward = { dailyQuest: { day: quest.day, count: quest.count, claimed: true } };
+  } else {
+    const receipts = { ...profile.campaignCatchRewards };
+    for (const [catchKey, entry] of Object.entries(receipts)) {
+      if (entry.speciesId === speciesId && !entry.claimed && (!catchClaim || key === catchKey)) {
+        receipts[catchKey] = { ...entry, claimed: true };
+      }
+    }
+    const remaining = fish.coins - coins;
+    reward = {
+      fishRewards: { ...profile.fishRewards, [speciesId]: {
+        coins: remaining,
+        discovery: remaining > 0 && fish.discovery && !catchReward?.discovery,
+      } },
+      ...(profile.campaignCatchRewards && { campaignCatchRewards: receipts }),
+    };
+  }
+  return {
+    profile: { ...profile, ...reward, revision: profile.revision + 1, coins: profile.coins + coins },
+    status: 'claimed',
+    coins,
+  };
+}
+
+function study(profile, speciesId) {
+  if (!speciesIds.has(speciesId)) return { profile, status: 'invalid' };
+  if (!profile.caughtSpecies.includes(speciesId)) return { profile, status: 'not-caught' };
+  if (profile.studiedSpecies.includes(speciesId)) return { profile, status: 'already-studied' };
+  return {
+    profile: { ...profile, revision: profile.revision + 1, studiedSpecies: [...profile.studiedSpecies, speciesId] },
+    status: 'studied',
+  };
+}
+
+function shop(profile, { type, id, revision }) {
+  if (profile.revision !== revision) return { profile, status: 'stale' };
+  const item = shopItems.find(item => item.id === id);
+  if (!item) return { profile, status: 'invalid' };
+  const owned = profile.owned.includes(id);
+  if (type === 'buy') {
+    if (owned) return { profile, status: 'already-owned' };
+    if (shopAvailability(profile, item).locked) return { profile, status: 'locked' };
+    if (!profile.cheats?.unlimited && profile.coins < item.cost) return { profile, status: 'unaffordable' };
+    return {
+      profile: { ...profile, revision: profile.revision + 1, coins: profile.coins - (profile.cheats?.unlimited ? 0 : item.cost), owned: [...profile.owned, id] },
+      status: 'bought',
+    };
+  }
+  if (!Object.hasOwn(profile.equipped, item.category)) return { profile, status: 'invalid' };
+  if (!owned) return { profile, status: 'not-owned' };
+  if (profile.equipped[item.category] === id) return { profile, status: 'already-equipped' };
+  return {
+    profile: { ...profile, revision: profile.revision + 1, equipped: { ...profile.equipped, [item.category]: id } },
+    status: 'equipped',
+  };
+}
+
+function saveClock(profile, { elapsedMs, dayId }) {
+  if (dayId !== undefined && profile.day?.id !== dayId) return { profile, status: 'stale-day' };
+  if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) return { profile, status: 'invalid' };
+  if (elapsedMs <= profile.elapsedMs) return { profile, status: 'clock-current' };
+  return { profile: { ...profile, elapsedMs }, status: 'clock-saved' };
+}
+
+export function currentCampaignSpot(profile) {
+  const day = profile.day;
+  if (!day) return;
+  // Recover the last known location for days saved before arrivals stored it directly.
+  const spotId = day.currentSpot ?? Object.values(profile.travel?.receipts ?? {})
+    .findLast(receipt => receipt.dayId === day.id && (receipt.saveEpoch ?? null) === (profile.saveEpoch ?? null))?.cellId
+    ?? day.opened.at(-1);
+  return lakeMap.cells.find(cell => cell.id === spotId);
+}
+
+// Store the location, receipt and wallet credit together in the same transaction.
+export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout }) {
+  if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
+  const day = profile.day;
+  if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
+  const cell = lakeMap.cells.find(item => item.id === cellId);
+  const vehicle = vehicleById(modeId);
+  const travel = profile.travel ?? { owned: ['walk'], equipped: 'walk', receipts: {} };
+  const receipts = travel.receipts ?? {};
+  if (!cell || !vehicle || typeof tripId !== 'string' || !tripId.trim() || tripId.length > 128
+    || !Number.isSafeInteger(coins) || coins < 0 || !Number.isSafeInteger(profile.coins)
+    || !Number.isSafeInteger(profile.coins + coins)) return { profile, status: 'invalid-travel' };
+  const receipt = Object.hasOwn(receipts, tripId) ? receipts[tripId] : undefined;
+  if (receipt) {
+    return { profile, status: receipt.dayId === dayId && receipt.cellId === cellId
+      && receipt.modeId === modeId && receipt.coins === coins && receipt.saveEpoch === (saveEpoch ?? null)
+      ? 'travel-arrived' : 'invalid-travel' };
+  }
+  if (!(modeId === 'walk' || travel.owned?.includes(modeId))) return { profile, status: 'invalid-travel' };
+  const route = routeFor(cell, modeId);
+  if (!route || !Number.isSafeInteger(route.maxCoins) || coins > route.maxCoins) return { profile, status: 'invalid-travel' };
+  if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
+  const alreadyOpen = day.opened.includes(cellId);
+  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
+  if (scout !== true && alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
+  if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
+  return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
+    day: { ...day, currentSpot: cellId }, coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
+      [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null } } } } };
+}
+
+export function changeVehicle(profile, { type, vehicleId, saveEpoch }) {
+  if (saveEpoch !== undefined && (profile.saveEpoch ?? null) !== saveEpoch) return { profile, status: 'stale-save' };
+  const vehicle = vehicleById(vehicleId);
+  if (!vehicle) return { profile, status: 'invalid-vehicle' };
+  const travel = profile.travel ?? { owned: ['walk'], equipped: 'walk', receipts: {} };
+  const owned = vehicleId === 'walk' || travel.owned?.includes(vehicleId);
+  if (type === 'buy-vehicle') {
+    if (owned) return { profile, status: 'already-owned' };
+    if (vehicleId !== 'snowdog' && !travel.owned?.includes('snowdog')) {
+      return { profile, status: 'vehicle-locked', reason: 'snowdog-required' };
+    }
+    if (!Number.isSafeInteger(profile.coins) || profile.coins < 0) return { profile, status: 'invalid-vehicle' };
+    const cost = profile.cheats?.unlimited ? 0 : vehicle.cost;
+    if (profile.coins < cost) return { profile, status: 'unaffordable' };
+    return { status: 'vehicle-bought', profile: { ...profile, revision: profile.revision + 1,
+      coins: profile.coins - cost, travel: { ...travel, owned: [...new Set(['walk', ...(travel.owned ?? []), vehicleId])] } } };
+  }
+  if (type === 'equip-vehicle') {
+    if (!owned) return { profile, status: 'not-owned' };
+    if (travel.equipped === vehicleId) return { profile, status: 'already-equipped' };
+    return { status: 'vehicle-equipped', profile: { ...profile, revision: profile.revision + 1,
+      travel: { ...travel, equipped: vehicleId } } };
+  }
+  return { profile, status: 'invalid-vehicle' };
+}
+
+export function drillingPractice(profile) {
+  const raw = profile?.drilledHoles;
+  const holes = Number.isSafeInteger(raw) && raw > 0 ? raw : 0;
+  const rank = drillPracticeMilestones.filter(target => holes >= target).length;
+  const legacy = Math.min(drillPracticeMilestones.length, Math.floor(campaignSkillRanks(profile).drilling / 20));
+  return { holes, rank, allowance: 2 + Math.max(legacy, rank), next: drillPracticeMilestones[rank] };
+}
+
+function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
+  const { day } = profile;
+  const readyStarter = type === 'begin-starter-day';
+  if (readyStarter && firstFishTrial?.route !== 'starter') return { profile, status: 'invalid' };
+  if (readyStarter || type === 'begin-day' || type === 'next-day') {
+    if (type === 'next-day' && (!profile.dayRecap || profile.dayRecap.id !== dayId)) {
+      return { profile, status: day ? 'day-current' : 'stale-day' };
+    }
+    if (day) return { profile, status: 'day-current' };
+    if (type !== 'next-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
+    const id = createSaveId();
+    const guest = chooseGuest(id, campaignGoal(profile)?.speciesId, hasAreaAccess(profile) && drillingPractice(profile).holes >= 2);
+    const next = { ...profile, revision: profile.revision + 1,
+      day: { id, allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {}, guest } };
+    if (readyStarter && !campaignMilestone(profile).catches) {
+      const spot = readyStarterHole.id;
+      next.day.opened = [spot];
+      next.day.currentSpot = spot;
+      next.day.readyStarter = spot;
+      next.day.rosters[spot] = createCampaignRoster(readyStarterHole, profile.elapsedMs, undefined, 'perch');
+    }
+    delete next.dayRecap;
+    return { profile: next, status: 'day-started' };
+  }
+  if (!day || day.id !== dayId) {
+    return { profile, status: type === 'end-day' && profile.dayRecap?.id === dayId ? 'day-ended' : 'stale-day' };
+  }
+  if (type === 'end-day') {
+    if (hasPendingDayLanding(profile, dayId)) return { profile, status: 'recovery-pending' };
+    const catchKeys = day.catchKeys ?? [];
+    const earned = catchKeys.reduce((sum, key) => sum + (campaignDayCatch(profile, key)?.coins ?? 0), 0);
+    const next = {
+      ...profile, revision: profile.revision + 1,
+      dayRecap: { id: day.id, catchKeys, earned },
+      bestDayCoins: Math.max(profile.bestDayCoins ?? 0, earned),
+    };
+    delete next.day;
+    return { profile: next, status: 'day-ended' };
+  }
+  const cell = lakeMap.cells.find(cell => cell.id === cellId);
+  if (!cell) return { profile, status: 'invalid' };
+  if (!hasAreaAccess(profile) && day.readyStarter !== cellId) return { profile, status: 'permit-required' };
+  const alreadyOpen = day.opened.includes(cellId);
+  const roster = day.rosters[cellId];
+  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
+  if (alreadyOpen && Array.isArray(roster)) return { profile, status: roster.length ? 'hole-current' : 'hole-quiet' };
+  if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
+  const currentElapsed = Number.isSafeInteger(elapsedMs) && elapsedMs >= 0 ? elapsedMs : profile.elapsedMs;
+  const goal = campaignGoal(profile);
+  const newRoster = createCampaignRoster(cell, currentElapsed, undefined, goal?.speciesId);
+  return {
+    profile: {
+      ...profile,
+      revision: profile.revision + 1,
+      ...(!alreadyOpen && drilled === true && { drilledHoles: drillingPractice(profile).holes + 1 }),
+      day: {
+        ...day,
+        opened: alreadyOpen ? day.opened : [...day.opened, cellId],
+        rosters: { ...day.rosters, [cellId]: newRoster },
+      },
+    },
+    status: alreadyOpen ? 'hole-current' : 'hole-opened',
+  };
+}
+
+// The fishing day is manually ended, not a calendar-day quota. Serialize
+// first-Jig receipts so another tab cannot spend the same remaining slot.
+function commitAttempt(profile, { dayId, key, index }) {
+  const day = profile.day;
+  if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
+  if (typeof key !== 'string' || !key || !Number.isInteger(index) || index < 0 || index >= 6) return { profile, status: 'invalid' };
+  const receipts = day.attempts ?? [];
+  if (receipts[index] === key) return { profile, status: 'attempt-current' };
+  if (receipts.length !== index) return { profile, status: 'attempt-stale' };
+  return { profile: { ...profile, revision: profile.revision + 1,
+    day: { ...day, attempts: [...receipts, key] } }, status: 'attempt-committed' };
+}
+
+function train(profile, { type, id, revision, betweenOutings }) {
+  if (profile.revision !== revision) return { profile, status: 'stale' };
+  if (!betweenOutings) return { profile, status: 'outing-active' };
+  if (type === 'reset-skills') return { profile: { ...profile, revision: profile.revision + 1, skillRanks: {} }, status: 'reset' };
+  if (!Object.hasOwn(campaignSkills, id)) return { profile, status: 'invalid' };
+  const skillRanks = campaignSkillRanks(profile);
+  if (skillRanks[id] >= campaignSkillCap) return { profile, status: 'capped' };
+  if (!campaignProgress(profile).points) return { profile, status: 'unaffordable' };
+  skillRanks[id]++;
+  return { profile: { ...profile, revision: profile.revision + 1, skillRanks }, status: 'learned' };
+}
+
+function trainAngler(profile, { type, id, revision, betweenOutings }) {
+  if (profile.revision !== revision) return { profile, status: 'stale' };
+  if (!betweenOutings) return { profile, status: 'outing-active' };
+  const ranks = anglerSkillRanks(profile);
+  const reset = type === 'reset-angler';
+  if (reset) {
+    for (const skill of Object.keys(ranks)) ranks[skill] = 0;
+  } else {
+    if (!Object.hasOwn(anglerSkillLimits, id)) return { profile, status: 'invalid' };
+    if (ranks[id] >= anglerSkillLimits[id]) return { profile, status: 'capped' };
+    if (!anglerProgress(profile).points) return { profile, status: 'unaffordable' };
+    ranks[id]++;
+  }
+  return {
+    profile: { ...profile, revision: profile.revision + 1, angler: { ...profile.angler, ranks } },
+    status: reset ? 'reset' : 'learned',
+  };
+}
+
+export function applyProfile(command) {
+  const update = () => readProfile(profile => {
+    if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
+    if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
+    if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
+    if (command?.type === 'clock') return saveClock(profile, command);
+    if (command?.type === 'complete-travel') return completeTravel(profile, command);
+    if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
+    if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
+    if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
+    if (command?.type === 'study') return study(profile, command.speciesId);
+    if (command?.type === 'award') {
+      if ((profile.saveEpoch ?? null) !== (command.saveEpoch ?? null)) return { profile, status: 'stale-save' };
+      return award(profile, command);
+    }
+    if (command?.type === 'start-over') {
+      if (profile.revision !== command.revision) return { profile, status: 'stale' };
+      return { profile: { ...collectionProfile(), revision: profile.revision + 1, saveEpoch: createSaveId() }, status: 'restarted' };
+    }
+    if (command?.type === 'enable-cheats') {
+      if (profile.cheats?.enabled) return { profile, status: 'cheats-enabled' };
+      if (profile.revision !== command.revision) return { profile, status: 'stale' };
+      return { profile: { ...profile, revision: profile.revision + 1, cheats: { enabled: true } }, status: 'cheats-enabled' };
+    }
+    if (['cheat-option', 'unlock-gear'].includes(command?.type)) {
+      if (!profile.cheats?.enabled || profile.saveEpoch !== command.saveEpoch) return { profile, status: 'stale' };
+      if (command.type === 'unlock-gear') {
+        const owned = [...new Set([...profile.owned, ...shopItems.map(item => item.id)])];
+        return { profile: { ...profile, revision: profile.revision + 1, owned }, status: 'gear-unlocked' };
+      }
+      if (!cheatOptions.includes(command.id) || typeof command.enabled !== 'boolean') return { profile, status: 'invalid' };
+      return { profile: { ...profile, revision: profile.revision + 1,
+        cheats: { ...profile.cheats, [command.id]: command.enabled } }, status: 'cheats-updated' };
+    }
+    if (['collect-fish', 'collect-catch', 'collect-quest'].includes(command?.type)) return claimLakeReward(profile, command);
+    if (command?.type === 'buy' || command?.type === 'equip') return shop(profile, command);
+    return { profile, status: 'invalid' };
+  });
+  if (command?.type === 'end-day') return withLandingLock(update);
+  if (command?.type === 'start-over') return withLandingLock(async () => {
+    const result = await update();
+    if (result.status === 'restarted') {
+      // The confirmed reset discards old journals, including unreadable ones.
+      try {
+        for (let index = localStorage.length - 1; index >= 0; index--) {
+          const key = localStorage.key(index);
+          if (key?.startsWith(landingJournalPrefix)) localStorage.removeItem(key);
+        }
+      } catch { /* The new save epoch still prevents old valid journals from paying out. */ }
+    }
+    return result;
+  });
+  return update();
+}
