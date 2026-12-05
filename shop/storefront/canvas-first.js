@@ -1,9 +1,9 @@
 (() => {
   const grids = {"1x1":[1,1], "1x3":[1,3], "2x2":[2,2], "3x3":[3,3], "4x4":[4,4]};
-  function gridDimensions(side, grid) {
+  function gridDimensions(grid) {
     const [rows,columns] = grids[grid];
     const width = 100 / columns;
-    const height = side === "Front" && grid === "1x3" ? 100 / 3 : 100 / rows;
+    const height = 100 / rows;
     return {rows,columns,width,height};
   }
 
@@ -13,13 +13,13 @@
     return view?.rowRules.findLast(rule => y >= rule.top && y < rule.bottom);
   }
 
-  function rowRange(side, grid, row) {
-    const {height} = gridDimensions(side,grid);
+  function rowRange(grid, row) {
+    const {height} = gridDimensions(grid);
     return {top:row * height,bottom:(row + 1) * height};
   }
 
-  function cellBox(side, grid, row, column, gap = 0) {
-    const {rows,columns,width,height} = gridDimensions(side,grid);
+  function cellBox(grid, row, column, gap = 0) {
+    const {rows,columns,width,height} = gridDimensions(grid);
     const halfX = width * gap / 200, halfY = height * gap / 200;
     const left = column ? halfX : 0, top = row ? halfY : 0;
     return {
@@ -32,7 +32,7 @@
   function makeView(side, preset) {
     if (preset) {
       const {grid,gap,clippedRows} = preset;
-      const rowRules = clippedRows.map(row=>({clip:true,grid,row,...rowRange(side,grid,row)}));
+      const rowRules = clippedRows.map(row=>({clip:true,grid,row,...rowRange(grid,row)}));
       return {grid,row:0,column:0,anchor:[100 / 6,50],gaps:new Map([[grid,gap]]),
         fills:new Map(),rowRules,zoomed:false};
     }
@@ -41,12 +41,12 @@
       gaps:new Map(),fills:new Map(),rowRules:[],zoomed:false};
   }
 
-  function layoutClip(side, view, geometry) {
+  function layoutClip(_side, view, geometry) {
     const rule = ruleAt(view,Math.max(0,Math.min(99.999,geometry.y)));
     if (!rule?.clip) return null;
-    const {columns,width} = gridDimensions(side,rule.grid);
+    const {columns,width} = gridDimensions(rule.grid);
     const column = Math.max(0,Math.min(columns - 1,Math.floor(geometry.x / width)));
-    return cellBox(side,rule.grid,rule.row,column,gapFor(view,rule.grid));
+    return cellBox(rule.grid,rule.row,column,gapFor(view,rule.grid));
   }
 
   function create({name, layers, renderIdeas, layoutChanged, sideThread}) {
@@ -132,8 +132,8 @@
     let artCategory = "All";
     let gridView;
 
-    function rowStatus(side, view, row) {
-      const {top,bottom} = rowRange(side,view.grid,row);
+    function rowStatus(view, row) {
+      const {top,bottom} = rowRange(view.grid,row);
       const edges = [top,bottom];
       for (const rule of view.rowRules) {
         for (const edge of [rule.top,rule.bottom]) if (edge > top && edge < bottom) edges.push(edge);
@@ -145,9 +145,8 @@
 
     function describeCell(side, row, column) {
       const {grid} = gridView;
-      const {columns} = gridDimensions(side,grid);
-      return {...cellBox(side,grid,row,column), row, column, label:cellName(side,row,column,columns),
-        inset:cellBox(side,grid,row,column,gapFor(gridView,grid))};
+      return {...cellBox(grid,row,column), row, column, label:cellName(side,grid,row,column),
+        inset:cellBox(grid,row,column,gapFor(gridView,grid))};
     }
 
     function getCell(side = activeSide) {
@@ -157,7 +156,7 @@
 
     function getArtworkCell(side, {x,y}) {
       if (side !== activeSide || !gridView) return null;
-      const {rows,columns,width,height} = gridDimensions(side,gridView.grid);
+      const {rows,columns,width,height} = gridDimensions(gridView.grid);
       if (x < 0 || x > 100 || y < 0 || y > rows * height) return null;
       return describeCell(side,Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)));
     }
@@ -187,18 +186,18 @@
       }
     }
 
-    function fillsFor(side, view) {
+    function fillsFor(view) {
       return [...view.fills.values()].sort((a,b)=>Number(b.grid === "1x1") - Number(a.grid === "1x1"))
-        .map(fill=>({...fill,...cellBox(side,fill.grid,fill.row,fill.column,gapFor(view,fill.grid))}));
+        .map(fill=>({...fill,...cellBox(fill.grid,fill.row,fill.column,gapFor(view,fill.grid))}));
     }
 
-    function selectedFill(side, view) {
+    function selectedFill(view) {
       const {grid,row,column} = view;
       const exact = view.fills.get(grid + ":" + row + ":" + column);
       if (exact || grid === "1x1") return exact;
-      const {x,y,width,height} = cellBox(side,grid,row,column,gapFor(view,grid));
+      const {x,y,width,height} = cellBox(grid,row,column,gapFor(view,grid));
       const centerX = x + width / 2, centerY = y + height / 2;
-      return fillsFor(side,view).findLast(fill=>fill.grid !== "1x1" && centerX >= fill.x && centerX < fill.x + fill.width
+      return fillsFor(view).findLast(fill=>fill.grid !== "1x1" && centerX >= fill.x && centerX < fill.x + fill.width
         && centerY >= fill.y && centerY < fill.y + fill.height);
     }
 
@@ -209,15 +208,15 @@
       const gap = gapFor(view,grid);
       const clipping = rowRules.filter(rule=>rule.clip || rowRules.some(other=>other.clip
         && rule.top < other.bottom && rule.bottom > other.top)).map(rule=>({...rule,gap:gapFor(view,rule.grid)}));
-      const backgrounds = fillsFor(side,view).map(({grid,row,column,color,x,y,width,height})=>({
-        cell:grid === "1x1" ? "Full area" : cellName(side,row,column,gridDimensions(side,grid).columns),
+      const backgrounds = fillsFor(view).map(({grid,row,column,color,x,y,width,height})=>({
+        cell:grid === "1x1" ? "Full area" : cellName(side,grid,row,column),
         color,x,y,width,height
       }));
       return gap || clipping.length || backgrounds.length ? {grid,gap,clipping,backgrounds} : null;
     }
 
-    function cellName(side, row, column, columns) {
-      if (side === "Front" && row === 0 && columns === 3) return ["Right chest","Center chest","Left chest"][column];
+    function cellName(side, grid, row, column) {
+      if (side === "Front" && grid === "3x3" && row === 0) return ["Right chest","Center chest","Left chest"][column];
       return "Row " + (row + 1) + ", column " + (column + 1);
     }
 
@@ -237,25 +236,25 @@
     function paintGrid(figure = figures.querySelector("figure:not([hidden])")) {
       if (!figure) return;
       const {grid,row,column} = gridView;
-      const {rows,columns} = gridDimensions(activeSide,grid);
+      const {rows,columns} = gridDimensions(grid);
       const spacing = gapFor(gridView,grid);
       const optionsKey = activeSide + grid;
       if (cellPicker.dataset.grid !== optionsKey) {
         cellPicker.replaceChildren();
         cellPicker.dataset.grid = optionsKey;
         for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < columns; c++) cellPicker.add(new Option(cellName(activeSide,r,c,columns), r + ":" + c));
+          for (let c = 0; c < columns; c++) cellPicker.add(new Option(cellName(activeSide,grid,r,c), r + ":" + c));
         }
       }
       const cellId = row + ":" + column;
-      const fill = selectedFill(activeSide,gridView);
-      const rowClips = rowStatus(activeSide,gridView,row);
+      const fill = selectedFill(gridView);
+      const rowClips = rowStatus(gridView,row);
       const embroidery = figure.hasAttribute("data-embroidery");
       element("canvas-grid-label").textContent = activeSide + " grid";
       for (const preset of gridPicker.children) {
         preset.setAttribute("aria-pressed",String(preset.dataset.grid === grid));
         if (preset.dataset.grid === "1x1") preset.title = fullAreaName();
-        if (preset.dataset.grid === "1x3") preset.title = activeSide === "Front" ? "Chest row" : "Three columns";
+        if (preset.dataset.grid === "1x3") preset.title = "Three columns";
       }
       cellPicker.value = cellId;
       cellPicker.parentElement.hidden = grid === "1x1";
@@ -300,14 +299,14 @@
         cells.append(tile);
         return tile;
       }
-      for (const fill of fillsFor(activeSide,gridView)) {
+      for (const fill of fillsFor(gridView)) {
         tileAt(fill,"grid-cell-fill").style.backgroundColor = fill.color;
       }
       if (grid !== "1x1") {
         for (let r = 0; r < rows; r++) {
-          const clipped = rowStatus(activeSide,gridView,r).clipped;
+          const clipped = rowStatus(gridView,r).clipped;
           for (let c = 0; c < columns; c++) {
-            const tile = tileAt(cellBox(activeSide,grid,r,c,spacing),"grid-cell-guide");
+            const tile = tileAt(cellBox(grid,r,c,spacing),"grid-cell-guide");
             tile.classList.toggle("grid-cell-clipped",clipped);
             tile.classList.toggle("grid-cell-selected",r === row && c === column);
           }
@@ -330,7 +329,7 @@
       button.addEventListener("click",() => {
         if (!gridView || gridView.grid === grid) return;
         gridView.grid = grid;
-        const {rows,columns,width,height} = gridDimensions(activeSide,grid);
+        const {rows,columns,width,height} = gridDimensions(grid);
         const [x,y] = gridView.anchor;
         setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
         layoutChanged();
@@ -340,7 +339,7 @@
     cellPicker.addEventListener("change", () => setCell(...cellPicker.value.split(":").map(Number)));
     bleed.addEventListener("change", () => {
       const {grid,row,rowRules} = gridView;
-      const range = rowRange(activeSide,grid,row);
+      const range = rowRange(grid,row);
       gridView.rowRules = rowRules.filter(rule=>rule.top < range.top || rule.bottom > range.bottom);
       if (!bleed.checked || gridView.rowRules.some(rule=>rule.clip && rule.top < range.bottom && rule.bottom > range.top)) {
         gridView.rowRules.push({grid,row,...range,clip:!bleed.checked});
@@ -357,7 +356,7 @@
       const {grid,row,column,fills} = gridView;
       if (value) fills.set(grid + ":" + row + ":" + column,{grid,row,column,color:value});
       else {
-        const fill = selectedFill(activeSide,gridView);
+        const fill = selectedFill(gridView);
         if (fill) fills.delete(fill.grid + ":" + fill.row + ":" + fill.column);
       }
       paintGrid();
@@ -380,7 +379,7 @@
       const area = event.target.closest('figure:not([hidden]) .guide-area');
       if (!area || event.target !== area || !getCell()) return;
       const box = area.getBoundingClientRect();
-      const {rows,columns,width,height} = gridDimensions(activeSide,gridView.grid);
+      const {rows,columns,width,height} = gridDimensions(gridView.grid);
       const row = Math.floor((event.clientY - box.top) * 100 / (box.height * height));
       const column = Math.floor((event.clientX - box.left) * 100 / (box.width * width));
       if (row >= 0 && row < rows && column >= 0 && column < columns) {

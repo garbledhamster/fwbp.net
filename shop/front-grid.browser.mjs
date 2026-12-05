@@ -73,8 +73,30 @@ test('grid and cells share one print, with insertion and alignment scoped to the
   await page.locator('#add').click();
   await pickGrid(page,'1x1');
   assert.deepEqual(await snapshot(),aligned);
-  assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),aligned);
+  assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),
+    aligned.map(layer=>({...layer,artworkVersion:1})));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+});
+
+test('Front 1 × 3 reaches the bottom of the print guide and selects each column there', async t => {
+  const page = await open(t,390);
+  await page.getByRole('button',{name:/^Front,/}).tap();
+  await pickGrid(page,'1x3');
+  const guide = page.locator('figure[data-placement="Front"] .guide-area');
+  const tiles = guide.locator('.grid-cell-guide');
+  assert.deepEqual(await tiles.evaluateAll(els=>els.map(el=>[el.style.top,el.style.height])),
+    [['0%','100%'],['0%','100%'],['0%','100%']]);
+  const {width,height} = await guide.boundingBox();
+  const selector = page.getByLabel('Grid cell');
+  for (const column of [0,1,2]) {
+    await guide.tap({position:{x:width * (column + .5) / 3,y:height * .9}});
+    assert.equal(await selector.inputValue(),'0:' + column);
+  }
+  await page.getByLabel('Cell background').fill('#267059');
+  assert.equal(await guide.locator('.grid-cell-fill').evaluate(el=>el.style.height),'100%');
+  await pickGrid(page,'3x3');
+  assert.deepEqual((await selector.locator('option').allTextContents()).slice(0,3),
+    ['Right chest','Center chest','Left chest']);
 });
 
 test('touch picks a grid cell and preserves layered artwork across sides and an incompatible swap', async t => {
@@ -428,5 +450,6 @@ test('Fill cell sizes every layer in the selected artwork’s own cell and keeps
   const restored = await snapshot();
   assert.ok(restored.slice(1).every(layer => Math.abs(layer.geometry.size - 6.667) < .004));
   await page.locator('#add').click();
-  assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),restored);
+  assert.deepEqual(await page.evaluate(() => renderedLayers(state.cart[0].prints[0])),
+    restored.map(layer=>({...layer,artworkVersion:1})));
 });
