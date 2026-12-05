@@ -2,6 +2,7 @@
 (() => {
   const entries = [];
   const additions = [
+    {id:'fwbp-dot-net-v1',name:'FWBP.NET',printAsset:'assets/fwbp-dot-net.png',category:'Logos'},
     {id:'ice-jig-v1',name:'Ice Jig',printAsset:'assets/ice-jig.svg',category:'Fishing'},
     {id:'sunburst-spoon-v1',name:'Sunburst Spoon',printAsset:'assets/sunburst-spoon.svg',category:'Fishing'},
     {id:'river-stripe-spoon-v1',name:'River Stripe Spoon',printAsset:'assets/river-stripe-spoon.svg',category:'Fishing'},

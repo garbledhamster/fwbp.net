@@ -759,13 +759,17 @@
     }
 
     syncCart();
-    function addPrivateArtwork(id, asset) {
-      if (!editor || productKey !== "tee" || activeSide !== "Front" || !id.startsWith("upload:") || !asset?.src || !asset?.label) return false;
+    function registerPrivateArtwork(id, asset) {
+      if (!editor || !/^upload:[a-f0-9]{32}$/.test(id) || !asset?.src || !asset?.label) return false;
       artwork[id] = {name:asset.label,src:asset.src,logo:false,privateUpload:true,width:asset.width,height:asset.height};
       if (!editor.choices.some(choice => choice.value === id)) editor.choices.push({value:id,label:asset.label,category:"Private"});
+      return true;
+    }
+    function addPrivateArtwork(id, asset) {
+      if (productKey !== "tee" || activeSide !== "Front" || !registerPrivateArtwork(id,asset)) return false;
       return editor.addArtwork(id);
     }
-    return {render, openCart, leaveCart, addPrivateArtwork,
+    return {render, openCart, leaveCart, addPrivateArtwork, registerPrivateArtwork,
       getDraft:() => ({layouts:structuredClone(gridViews),side:activeSide,productKey}),
       setDraft:draft => {
         gridViews.clear();

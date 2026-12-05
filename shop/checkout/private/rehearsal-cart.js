@@ -23,6 +23,8 @@
     const response=await fetch('/api/checkout/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body});
     if (response.status===400) {
       const result=shippingForm ? await response.json() : null;
+      const selection=state.cart[0];
+      if (shippingForm && (state.cart.length !== 1 || selection?.product !== 'tee' || selection?.model !== 108 || selection?.color !== 'White' || selection?.size !== 'M' || selection?.variantId !== 4874)) throw new Error('This item is not available for checkout yet. Open it in the editor, then save and submit it for review.');
       throw new Error(result?.error || 'This design is not eligible for the rehearsal. Check the shirt, front placement and image size.');
     }
     if (response.status===409) {

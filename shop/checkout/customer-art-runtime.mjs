@@ -119,12 +119,16 @@ export function createD1ArtRetention(db,bucket,{now=Date.now}={}) {
       return Boolean(await db.prepare('SELECT 1 FROM customer_art_order_sources WHERE order_ref=? AND object_key=?').bind(orderRef,key).first());
     },
     async cleanup() {
-      const {results}=await db.prepare("SELECT object_key FROM customer_art_objects WHERE expires_at<=? AND state IN ('pending','ready','deleting') AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=customer_art_objects.object_key) LIMIT 100").bind(now()).all();
+      // Older databases have no review table. Once migrated, every cleanup
+      // claim checks review holds in the same atomic D1 update.
+      const reviewHolds=Boolean(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='design_review_sources'").bind().first());
+      const held=reviewHolds ? ' AND NOT EXISTS (SELECT 1 FROM design_review_sources WHERE object_key=customer_art_objects.object_key)' : '';
+      const {results}=await db.prepare("SELECT object_key FROM customer_art_objects WHERE expires_at<=? AND state IN ('pending','ready','deleting') AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=customer_art_objects.object_key)"+held+" LIMIT 100").bind(now()).all();
       for (const {object_key:key} of results) {
-        const result=await db.prepare("UPDATE customer_art_objects SET state='deleting' WHERE object_key=? AND expires_at<=? AND state IN ('pending','ready','deleting') AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=?)").bind(key,now(),key).run();
+        const result=await db.prepare("UPDATE customer_art_objects SET state='deleting' WHERE object_key=? AND expires_at<=? AND state IN ('pending','ready','deleting') AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=?)"+held).bind(key,now(),key).run();
         if(result.meta.changes!==1) continue;
         await bucket.delete(key);
-        await db.prepare("DELETE FROM customer_art_objects WHERE object_key=? AND state='deleting' AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=?)").bind(key,key).run();
+        await db.prepare("DELETE FROM customer_art_objects WHERE object_key=? AND state='deleting' AND NOT EXISTS (SELECT 1 FROM customer_art_order_sources WHERE object_key=?)"+held).bind(key,key).run();
       }
       await db.prepare('DELETE FROM customer_art_upload_rate WHERE day < ?').bind(Math.floor(now()/86400000)-1).run();
       await db.prepare('DELETE FROM customer_art_render_rate WHERE day < ?').bind(Math.floor(now()/86400000)-1).run();

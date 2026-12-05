@@ -9,6 +9,7 @@ import { handleRenderTransfer } from './render-transfer.mjs';
 import { createConfiguredCustomDraft } from './custom-draft.mjs';
 import { createConfiguredCustomPrint } from './custom-template.mjs';
 import { getInvoice } from './invoices.mjs';
+import { handleDesignReview } from './design-review.mjs';
 
 const draftTimeout = 20_000;
 const stageHeaders = {
@@ -200,12 +201,19 @@ export function createStage({fetcher=globalThis.fetch,customerArtRuntime,customP
         return await handleRenderTransfer(request,{db:env.CHECKOUT_DB,renders:runtime?.renders,secret:env.CUSTOMER_ART_TRANSFER_SECRET}) ?? new Response('Not found',{status:404});
       }
       const store=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB);
+      if (url.pathname === '/private/operations/design-reviews' || url.pathname.startsWith('/private/operations/design-reviews/')) return handleDesignReview(request,env,{operations:true});
       if (url.pathname.startsWith('/private/operations/')) {
         const readableStore=env.CHECKOUT_DB && operationsStore(env.CHECKOUT_DB,order=>lookupFulfillment(env,fetcher,order));
         return handleOperations(request,env,{store:readableStore,retryDraft:id=>dispatchDraft(env,id,fetcher,{manual:true,customDraft:draftHandler}),readSource:runtime?.readPaidSource});
       }
       if (!await hasBrowserAccess(request,env.STAGE_ACCESS_PASSWORD)) {
         return new Response('Private merch rehearsal',{status:401,headers:{...stageHeaders,'WWW-Authenticate':'Basic realm="Private merch rehearsal", charset="UTF-8"'}});
+      }
+      if (url.pathname === '/api/design-reviews') {
+        const response=await handleDesignReview(request,env,{runtime});
+        const privateResponse=new Response(response.body,response);
+        for (const [name,value] of Object.entries(stageHeaders)) privateResponse.headers.set(name,value);
+        return privateResponse;
       }
       const uploadResponse=await handleCustomerArt(request,{origin:env.CHECKOUT_ORIGIN,runtime});
       if (uploadResponse) {

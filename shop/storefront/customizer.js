@@ -889,7 +889,7 @@ function sideThread(label) {
 }
 
 const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, renderIdeas, layoutChanged, sideThread});
-window.TacklePrivateArtwork = {add: (id,asset) => canvasEditor.addPrivateArtwork(id,asset)};
+window.TacklePrivateArtwork = {add: (id,asset) => canvasEditor.addPrivateArtwork(id,asset), register: (id,asset) => canvasEditor.registerPrivateArtwork(id,asset)};
 const productSelector = TackleProductPicker.mount({productSelect:productPicker,modelSelect:$("model"),catalog,models});
 render();
 renderCart();

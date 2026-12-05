@@ -1,0 +1,9 @@
+.design-drafts { position: relative; margin: .5rem 1rem; max-width: 42rem; }
+.design-drafts summary { cursor: pointer; font-weight: 700; }
+.design-drafts-body { padding: .75rem; background: #fff; color: #202020; border: 1px solid #aaa; border-radius: .5rem; }
+.design-drafts form, .design-drafts li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.design-drafts label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.design-drafts input { min-width: 0; max-width: 100%; }
+.design-drafts ul { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.design-drafts li strong { flex: 1 1 10rem; overflow-wrap: anywhere; }
+.design-drafts-note { font-size: .9em; }

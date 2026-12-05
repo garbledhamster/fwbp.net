@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {prepareCustomerPrint} from './customer-print.mjs';
+import {readStockPrint} from './print-stock.mjs';
 
 const owner='a'.repeat(64), id='b'.repeat(32);
 const cart=()=>({product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,placement:'front',layers:[{art:'upload:'+id,geometry:{x:50,y:50,size:50,rotation:0,opacity:100}}]});
@@ -61,4 +63,20 @@ test('custom and approved stock layers keep their order, while quote never write
   assert.deepEqual(d.saved.get(paid.renderDigest),new Uint8Array([1,5]));
   input.layers[1].artworkVersion=2;
   await assert.rejects(prepareCustomerPrint({owner,line:input,...d,stock,composite}),/Artwork unavailable/);
+});
+
+test('the fixed gold FWBP.NET overlay uses the same image in the picker and print quote',async()=>{
+  const origin='https://owner.example';
+  const path='/assets/fwbp-dot-net.png';
+  const bytes=await readFile(new URL('../storefront'+path,import.meta.url));
+  const env={CHECKOUT_ORIGIN:origin,ASSETS:{async fetch(request){
+    assert.equal(request.url,origin+path);
+    return new Response(bytes);
+  }}};
+  const mark=await readStockPrint('fwbp-dot-net-v1',env);
+  assert.deepEqual([mark.width,mark.height,mark.version],[2400,768,1]);
+  const line=cart();
+  line.layers.push({art:'fwbp-dot-net-v1',artworkVersion:1,geometry:{x:50,y:14,size:60,rotation:0,opacity:100}});
+  const result=await prepareCustomerPrint({owner,line,...deps(),stock:id=>readStockPrint(id,env),validateOnly:true});
+  assert.deepEqual(result,{quoteReady:true});
 });

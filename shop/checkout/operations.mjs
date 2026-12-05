@@ -4,7 +4,7 @@ const prefix = '/private/operations';
 const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff' };
 const json = (status, body) => new Response(JSON.stringify(body), {status, headers});
 
-async function authorized(request, secret) {
+export async function authorizedOperations(request, secret) {
   if (typeof secret !== 'string' || new TextEncoder().encode(secret).length < 32) return false;
   const match = /^Bearer ([\x21-\x7e]{1,512})$/.exec(request.headers.get('authorization') || '');
   if (!match) return false;
@@ -46,7 +46,7 @@ async function parseBody(request) {
 }
 
 export async function handleOperations(request, env, {store, retryDraft, readSource} = {}) {
-  if (!await authorized(request, env?.OPERATIONS_TOKEN)) return json(401, {error:'Unauthorized'});
+  if (!await authorizedOperations(request, env?.OPERATIONS_TOKEN)) return json(401, {error:'Unauthorized'});
   const url = new URL(request.url);
   if (url.search || !url.pathname.startsWith(`${prefix}/`)) return json(404, {error:'Not found'});
   if (!store) return json(503, {error:'Operations storage unavailable'});
