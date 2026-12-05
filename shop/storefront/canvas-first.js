@@ -443,7 +443,7 @@
       changePanel(null,true);
     });
 
-    for (const category of ["All","Logos","Bryan","Fish"]) {
+    for (const category of ["All","Logos","Bryan","Fish","Fishing"]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = category;

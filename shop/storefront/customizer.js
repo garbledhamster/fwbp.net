@@ -463,7 +463,7 @@ function placementFigure(print, index, garment) {
   figure.append(sceneWindow,caption);
   const choices = Object.entries(artwork)
     .filter(([,asset]) => !isEmbroidery(state) || asset.logo)
-    .map(([value,asset]) => ({value,label:asset.name,category:asset.logo ? "Logos" : ["walleye-catch","northern-pike","walleye-portrait"].includes(value) ? "Fish" : "Bryan"}));
+    .map(([value,asset]) => ({value,label:asset.name,category:asset.category ?? (asset.logo ? "Logos" : ["walleye-catch","northern-pike","walleye-portrait"].includes(value) ? "Fish" : "Bryan")}));
   TackleLayerEditor.mount({
     figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, name:artName, crop,
     createThumbnail:key => {

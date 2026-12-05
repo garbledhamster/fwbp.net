@@ -9,7 +9,7 @@ try {
   await page.goto(pathToFileURL(`${root}/index.html`).href);
   const bg = await page.locator('.collection').evaluate(el => getComputedStyle(el).backgroundColor);
   assert.equal(bg, 'rgb(242, 234, 215)', 'the artwork shelf has the approved light surface');
-  assert.equal(await page.locator('.merch-grid .design-card').count(),16);
+  assert.equal(await page.locator('.merch-grid .design-card').count(),18);
   assert.equal(await page.locator('.merch-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),6,'six artwork cards fit across desktop');
   assert.ok(await page.getByText('Ordering is closed.',{exact:true}).isVisible());
   assert.equal(await page.getByRole('link', { name: 'Tackle', exact: true }).count(), 0);
@@ -44,5 +44,5 @@ try {
   assert.ok(await failed.isVisible(), 'the unavailable image retains its named action');
   assert.ok((await failed.getAttribute('href')).includes('underwater-camera'));
   assert.ok(await failed.getByText('Artwork preview unavailable').isVisible(), 'missing artwork has a visible fallback');
-  console.log('Storefront checks passed: 16 design destinations, 1440/768/390/320 layouts, focus and missing image');
+  console.log('Storefront checks passed: 18 design destinations, 1440/768/390/320 layouts, focus and missing image');
 } finally { await browser.close(); }
