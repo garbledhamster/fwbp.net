@@ -5,7 +5,7 @@ await withBrowser(async browser => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1200, height: 720 }]) {
     const page = await browser.newPage({ viewport, hasTouch: viewport.width < 500, reducedMotion: 'reduce' });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto('http://127.0.0.1:9879/');
+    await page.goto(process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9879/');
     await page.evaluate(async () => {
       const { openTentPuzzle } = await import('/game/tent-puzzle-view.mjs');
       const { applyTentAction } = await import('/game/tent-puzzle.mjs');

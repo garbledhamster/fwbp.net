@@ -171,6 +171,31 @@ const dailySpot = dailyLead.querySelector('[data-daily-spot]');
 const dailyClaim = dailyLead.querySelector('[data-daily-claim]');
 const dailyNotice = dailyLead.querySelector('[data-daily-notice]');
 
+export function openWalkingLeadMap(lead, destination) {
+  const cell = mapCells.find(item => item.id === lead.cellId);
+  if (!cell) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fishing-picker fishing-frame fishing-walking-lead';
+  dialog.setAttribute('aria-labelledby', 'walking-lead-title');
+  dialog.innerHTML = `<h2 id="walking-lead-title"></h2><p data-lead-message></p>
+    <div class="fishing-walking-lead-map"><img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs map" width="500" height="500"><span aria-hidden="true"></span></div>
+    <p data-lead-destination></p><button type="button" autofocus>Back to crossing</button>`;
+  dialog.querySelector('h2').textContent = `${lead.label ?? 'Fishing lead'} · ${cell.id}`;
+  dialog.querySelector('[data-lead-message]').textContent = lead.message;
+  dialog.querySelector('[data-lead-destination]').textContent = `Still walking to ${destination}.`;
+  const marker = dialog.querySelector('span');
+  marker.style.left = `${cell.x / 5}%`;
+  marker.style.top = `${cell.y / 5}%`;
+  marker.textContent = cell.id;
+  dialog.querySelector('button').onclick = () => dialog.close();
+  document.body.append(dialog);
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener('close', () => {
+    dialog.remove();
+    resolve();
+  }, { once: true }));
+}
+
 function residentAt(cellId) {
   const anglers = context.anglers ?? (context.day.guest ? [context.day.guest] : []);
   return anglers.find(angler => angler.cellId === cellId && !context.day.opened.includes(cellId));

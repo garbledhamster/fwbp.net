@@ -260,11 +260,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       encounterContinue.textContent = 'Continue';
       (showMap.hidden ? encounterContinue : showMap).focus();
     });
-    showMap.addEventListener('click', () => {
+    showMap.addEventListener('click', async () => {
       if (!currentLead?.cellId || typeof onShowLead !== 'function') return;
-      onShowLead(currentLead);
-      showMap.hidden = true;
-      encounterMessage.textContent = `${currentLead.message} The map will show this spot after your crossing.`;
+      await onShowLead(currentLead);
       encounterContinue.focus();
     });
     help.addEventListener('click', async () => {

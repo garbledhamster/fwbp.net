@@ -350,13 +350,14 @@ function cellUsable(profile, cell, roster) {
   return Array.isArray(roster) && roster.length > 0;
 }
 
-export function dailyQuestLead(profile, now = new Date()) {
+export function dailyQuestLead(profile, now = new Date(), eligibleRoster = (_cell, roster) => roster) {
   const quest = dailyLakeQuest(profile, now);
   if (quest.count >= quest.target) return { message: 'Your daily perch quest is complete.' };
   const day = profile?.day;
   const spot = lakeMap.cells.find(cell => {
     const roster = day?.rosters?.[cell.id] ?? (day?.rare?.cellId === cell.id ? day.rare.roster : day?.questProspect?.cellId === cell.id ? day.questProspect.roster : undefined);
-    return cellUsable(profile, cell, roster) && roster.some(fish => fish.speciesId === quest.speciesId);
+    const available = eligibleRoster(cell, roster);
+    return cellUsable(profile, cell, available) && available.some(fish => fish.speciesId === quest.speciesId);
   });
   return spot ? { message: `Still after yellow perch? Try ${spot.id}.`, cellId: spot.id, label: 'Daily perch lead' }
     : { message: 'No available yellow perch spot is known right now.' };

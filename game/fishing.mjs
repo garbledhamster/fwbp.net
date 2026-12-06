@@ -3,7 +3,7 @@ import { runIceTravel } from './ice-travel.mjs?v=walking-encounters';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=walking-encounters';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
 import { campDecor, campState } from './ice-camp-model.mjs';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
+import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
@@ -4030,11 +4030,12 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   if (preferredArea) {
     if (!day.opened.includes(selectedHole)) selectedHole = day.opened[0] ?? firstShoreHole;
   }
-  const eligibleRoster = cell => {
-    const roster = profile.day.rosters[cell.id] ?? [];
+  const eligibleRoster = (cell, roster = profile.day.rosters[cell.id] ?? []) => {
     const candidates = active && run?.holes?.[cell.id]?.candidates;
-    return candidates ? roster.filter(fish => candidates.some(candidate => candidate.key === fish.key && !candidate.motion?.fled)) : roster;
+    return candidates ? roster.filter(fish => candidates.some(candidate => candidate.key === fish.key
+      && !candidate.motion?.fled && !candidate.motion?.flee)) : roster;
   };
+  const questLead = saved => dailyQuestLead(saved, undefined, (cell, roster) => eligibleRoster(cell, roster ?? []));
   if (pendingTravel) selectedHole = pendingTravel.cellId;
   else if (!active && !dayId) selectedHole = currentCampaignSpot(profile)?.id ?? selectedHole;
   let retryReturn;
@@ -4045,11 +4046,11 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
     get currentSpot() { return currentCampaignSpot(profile); },
     get anglers() { return campaignDayAnglers(profile.day); },
-    get questLead() { return dailyQuestLead(profile); },
+    get questLead() { return questLead(profile); },
     get walkingLead() {
       if (!walkingLead || walkingLead.dayId !== profile.day?.id
         || walkingLead.saveEpoch !== (profile.saveEpoch ?? null)) return;
-      const lead = walkingLead.kind === 'rare' ? dailyRareLead(profile) : dailyQuestLead(profile);
+      const lead = walkingLead.kind === 'rare' ? dailyRareLead(profile) : questLead(profile);
       if (lead?.cellId === walkingLead.cellId) return lead;
     },
     reachedSpot: cellId => reachedCampaignSpot(profile, cellId),
@@ -4123,7 +4124,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         const readQuestLead = async () => {
           const latest = await loadProfile();
           return latest.day?.id === capturedDay && (latest.saveEpoch ?? null) === saveEpoch
-            ? { ...dailyQuestLead(latest), kind: 'quest' } : staleLead;
+            ? { ...questLead(latest), kind: 'quest' } : staleLead;
         };
         const tentAct = async request => {
           const result = await applyProfile({ ...request, type: 'tent-choice', dayId: capturedDay, saveEpoch });
@@ -4142,7 +4143,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
             return { ...lead, kind: 'rare' };
           },
           onShowLead: lead => {
-            if (lead?.cellId) walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
+            walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
+            return openWalkingLeadMap(lead, cell.id);
           },
           openTentPuzzle: () => openTentPuzzle({ act: tentAct }),
         });
@@ -4285,6 +4287,7 @@ function startCampaignSwimmers() {
       if (!reducedMotion()) swimmer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
     }
     swimmer.dataset.candidate = fish.slot;
+    swimmer.toggleAttribute('data-daily-rare', fish.key === run.campaign?.rareFishKey);
     swimmer.toggleAttribute('data-studied', Boolean(profile?.studiedSpecies?.includes(fish.id)));
     campaignSwimmers.set(fish.slot, swimmer);
   }

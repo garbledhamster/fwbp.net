@@ -20,9 +20,10 @@ export async function openTentPuzzle({ act }) {
     .tent-puzzle [data-notice] { min-height:1.4em; }
   </style>
   <h2 id="tent-puzzle-title">Tackle tent</h2>
-  <p data-intro>Help set up the tent for 5 coins, or ask where to find today’s rare fish. Choose one for this fishing day.</p>
-  <div data-actions><button type="button" data-start>Help set up</button><button type="button" data-hint>Ask for a lead</button></div>
+  <p data-intro>Help set up the tent for 5 coins. Starting the puzzle uses your tent choice for this fishing day.</p>
+  <div data-actions><button type="button" data-start>Help set up</button></div>
   <p data-progress></p><p data-instructions hidden>Select two neighboring shapes to swap them and match three. Leave anytime and return to this board today.</p>
+  <img data-built src="./assets/fishing/travel/tent.webp" width="94" height="94" alt="" hidden>
   <div data-board aria-label="Tent setup board"></div>
   <div data-actions><button type="button" data-reshuffle hidden>Reshuffle board</button><button type="button" data-close>Return to walk</button></div>
   <p data-notice role="status" aria-live="polite"></p>`;
@@ -38,8 +39,11 @@ export async function openTentPuzzle({ act }) {
   const render = result => {
     state = result?.profile?.day?.tentChoice ?? null;
     const help = state?.branch === 'help';
-    get('[data-start]').hidden = help;
-    get('[data-hint]').hidden = help;
+    const hint = state?.branch === 'hint';
+    const unavailable = result?.status === 'stale-day' || result?.status === 'stale-save';
+    get('[data-start]').hidden = help || hint || unavailable;
+    get('[data-intro]').hidden = help || hint || unavailable;
+    get('[data-built]').hidden = !state?.won;
     get('[data-instructions]').hidden = !help || state.won;
     get('[data-reshuffle]').hidden = !help || state.won;
     get('[data-progress]').textContent = help ? (state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} shapes cleared · reward: 5 coins`) : '';
@@ -64,7 +68,7 @@ export async function openTentPuzzle({ act }) {
       'invalid-wallet': 'Could not save the reward. Please return and try again.',
       'won': 'The tent is ready and your 5 coins are saved.'
     };
-    notice.textContent = result?.lead?.message ?? messages[result?.status] ?? '';
+    notice.textContent = unavailable ? messages[result.status] : hint ? messages['hint-locked'] : messages[result?.status] ?? '';
   };
   async function run(command) {
     if (busy || closed) return;
@@ -75,7 +79,6 @@ export async function openTentPuzzle({ act }) {
     finally { busy = false; dialog.removeAttribute('aria-busy'); }
   }
   get('[data-start]').addEventListener('click', () => run({ action: 'start' }));
-  get('[data-hint]').addEventListener('click', () => run({ action: 'hint' }));
   get('[data-reshuffle]').addEventListener('click', () => { selected = null; run({ action: 'reshuffle', revision: state.revision }); });
   board.addEventListener('click', event => {
     const tile = event.target.closest('[data-tile]');

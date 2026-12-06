@@ -2216,6 +2216,29 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
   color: #c1ffe3;
   font-weight: 700;
 }
+.fishing-walking-lead { width: min(92vw, 27rem); }
+.fishing-walking-lead-map { position: relative; max-width: 20rem; margin-inline: auto; }
+.fishing-walking-lead-map img { display: block; width: 100%; height: auto; }
+.fishing-walking-lead-map span {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 2px solid #e9fff2;
+  color: #132821;
+  background: #a0f4d2;
+  font-weight: 800;
+}
+:is(.fishing-swimmer, .fishing-target)[data-daily-rare]::after {
+  position: absolute;
+  inset: -1.25rem 0 auto;
+  content: '★';
+  color: #fff1ae;
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 1px 4px #152e36;
+}
 .fishing-map-cells button[data-guest]::after {
   content: '●'; position: absolute; right: -4px; top: -8px;
   color: #ffd271; background: #683e1d; border-radius: 50%; font-size: 13px; line-height: 16px; width: 16px;
