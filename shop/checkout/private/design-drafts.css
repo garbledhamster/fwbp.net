@@ -7,3 +7,6 @@
 .design-drafts ul { display: grid; gap: .5rem; padding: 0; list-style: none; }
 .design-drafts li strong { flex: 1 1 10rem; overflow-wrap: anywhere; }
 .design-drafts-note { font-size: .9em; }
+.designer-print-proof { display: grid; justify-items: start; gap: .4rem; }
+.designer-print-proof button { min-height: 2.75rem; }
+.designer-print-proof p { margin: 0; }

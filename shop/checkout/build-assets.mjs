@@ -56,11 +56,14 @@ export async function buildAssets(outputPath,{ownerPilot=false}={}) {
     const home=await readFile(storefront,'utf8');
     await writeFile(storefront,home.replace('Ordering is closed.','Private custom tee checkout').replace('Ordering is closed for now. You can browse designs and try them in the merch customizer.','You can order a single white medium tee with your artwork on the front from the merch customizer.'));
   }
-  await writeFile(editor,source.replace('customizer.js?v=shape-ink','customizer.js?v=private-shapes-2').replace('canvas-first.js?v=shape-sizing','canvas-first.js?v=private-shapes-2').replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
+  const privateSource=ownerPilot
+    ? source.replace(/((?:customizer(?:-state)?|layered-editor|canvas-first|product-view|placement-layout|print-quality|print-text|layers-panel|artwork-catalog)\.(?:js|css))(?:\?v=[^"]+)?"/g,'$1?v=designer-hotfix-1"')
+    : source;
+  await writeFile(editor,privateSource.replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
     .replace('</head>','<link rel="stylesheet" href="rehearsal.css">\n'+(ownerPilot ? '<link rel="stylesheet" href="design-drafts.css">\n' : '')+'</head>')
     .replace(intro,`<div class="cart-intro"><span data-shop-icon="info"></span><p>${introText}</p></div>`)
     .replace('<ol id="cart" role="list"></ol>','<ol id="cart" role="list"></ol>\n'+cart)
-    .replace('</body>','<script src="rehearsal-cart.js"></script>\n<script src="customer-art.js?v=private-shapes-1"></script>\n'+(ownerPilot ? '<script src="design-drafts.js?v=private-shapes-1"></script>\n' : '')+'</body>'));
+    .replace('</body>','<script src="rehearsal-cart.js"></script>\n<script src="customer-art.js?v=private-shapes-1"></script>\n'+(ownerPilot ? '<script src="design-drafts.js?v=designer-hotfix-1"></script>\n<script src="print-export.js?v=designer-hotfix-1"></script>\n<script src="designer-print-proof.js?v=designer-hotfix-1"></script>\n' : '')+'</body>'));
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
