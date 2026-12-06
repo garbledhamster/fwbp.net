@@ -2381,7 +2381,9 @@ function renderHoleReport() {
   if (holeReport.hidden) return;
   const recognized = lakes['mille-lacs'].fish.filter(fish =>
     profile.caughtSpecies.includes(fish.id) && roster.some(entry => entry.speciesId === fish.id));
-  const text = !roster.length ? 'This hole is quiet for today.'
+  const rareHere = state.candidates?.some(fish => fish.key === run?.campaign?.rareFishKey);
+  const text = rareHere ? 'The day’s rare fish is here. Look for the star.'
+    : !roster.length ? 'This hole is quiet for today.'
     : recognized.length ? `Recognized here · ${recognized.map(fish => fish.name).join(', ')}`
       : 'No familiar fish spotted here yet.';
   if (holeReport.textContent !== text) holeReport.textContent = text;

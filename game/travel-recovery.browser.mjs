@@ -57,14 +57,19 @@ async function checkArrival(browser, scenario) {
     await campaign();
     const map = page.locator('.fishing-map[open]');
     await press(map.locator(`[data-map-cell="${spot}"]`));
+    await map.locator('[data-travel-mode]').selectOption('walk');
     const before = await load();
     assert.equal(before.elapsedMs, 14_000);
     assert.deepEqual(before.day.attempts, ['earlier-attempt:0']);
     await interruptArrival(page, scenario);
     await press(map.locator('[data-map-drill]'));
     await trip.waitFor();
-    for (let tick = 0; tick < 64 && !await trip.locator('[data-overlay]').isVisible(); tick++) {
+    for (let tick = 0; tick < 180 && !await trip.locator('[data-overlay]').isVisible(); tick++) {
       await page.clock.runFor(500);
+      const pass = trip.locator('[data-encounter-continue]:visible');
+      if (await pass.count()) await press(pass);
+      const pull = trip.locator('[data-recovery-pull]:visible');
+      if (await pull.count()) await press(pull);
     }
 
     const pending = trip.getByRole('heading', { name: `Arriving at ${spot}` });

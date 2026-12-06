@@ -1,7 +1,5 @@
 // The course uses normalized positions so the same layout works at every speed.
-
-
-export function createTravelState({ durationMs, maxCoins, distance = 0, cellId = "", modeId }) {
+export function createTravelState({ durationMs, distance = 0, cellId = "", modeId }) {
   let seed = 2166136261;
   for (const c of String(cellId)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -63,6 +61,9 @@ export function advanceTravel(state, deltaMs) {
   const contact = state.objects.find(object => !object.resolved && object.lane === state.lane &&
     (object.kind === 'thin-ice' || (state.modeId && ['hole', 'camp'].includes(object.kind))) &&
     object.at >= before && object.at <= nextElapsed / state.durationMs);
+  // Exact contacts are consumed even if converting elapsed time back to a
+  // normalized position rounds to just before the object.
+  if (contact) contact.resolved = true;
   const falling = contact?.kind === 'thin-ice' ? contact : null;
 
   let remaining = 0;

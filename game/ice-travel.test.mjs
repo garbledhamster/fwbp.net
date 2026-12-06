@@ -38,6 +38,19 @@ test('a bump causes a brief recoverable slowdown', () => {
   assert.equal(state.bumpMs, 0);
 });
 
+test('declining a tent cannot reopen it at the same crossing position', () => {
+  const state = createTravelState({ durationMs: 6410, modeId: 'walk', cellId: 'A3' });
+  state.objects = [{ kind: 'camp', lane: 1, at: .64, resolved: false }];
+  advanceTravel(state, 5000);
+  assert.equal(state.encounter.kind, 'camp');
+  state.encounter = null;
+  advanceTravel(state, 2000);
+  assert.equal(state.encounter, null);
+  assert.equal(state.arrived, false);
+  advanceTravel(state, 500);
+  assert.equal(state.arrived, true);
+});
+
 test('each spot has a repeatable course with a clear opening', () => {
   const a = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });
   const again = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });

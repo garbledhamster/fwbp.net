@@ -372,7 +372,7 @@ export function dailyRareLead(profile) {
     return { message: 'There is no reachable rare fish lead right now.' };
   }
   const name = lakes['mille-lacs'].fish.find(fish => fish.id === rare.speciesId)?.name ?? 'fish';
-  return { message: `Look for a trophy ${name} at ${cell.id}.`, cellId: cell.id, label: 'Rare catch lead' };
+  return { message: `Look for the starred trophy ${name} at ${cell.id}.`, cellId: cell.id, label: 'Rare catch lead' };
 }
 
 function dayHash(value) {

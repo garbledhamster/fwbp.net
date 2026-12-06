@@ -8,7 +8,7 @@ await withBrowser(async browser => {
     const start = Date.UTC(2026, 0, 1);
     await page.clock.install({ time: start });
     await page.clock.pauseAt(start + 1000);
-    await page.goto('http://127.0.0.1:9878/game/ice-travel.css');
+    await page.goto(new URL('game/ice-travel.css', process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9878/').href);
     await page.evaluate(async () => {
       const { runIceTravel } = await import('/game/ice-travel.mjs');
       window.calls = [];
