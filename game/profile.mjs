@@ -2,7 +2,6 @@ import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from '.
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
-import { chooseGuest } from './guest-anglers.mjs';
 import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
 import { applyCampChange } from './ice-camp-model.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
@@ -203,11 +202,12 @@ function collectionProfile(stored) {
   const migrateSkills = Array.isArray(profile.techniques) && !profile.skillRanks;
   const angler = profile.angler ?? { ...legacyAngler(profile), ranks: anglerSkillRanks(profile) };
   // A saved day gains the extra slot when its roster storage is first added.
-  const day = savedDay && !savedDay.rosters ? {
+  let day = savedDay && !savedDay.rosters ? {
     ...savedDay,
     allowance: [1, 2].includes(savedDay.allowance) ? savedDay.allowance + 1 : savedDay.allowance,
     rosters: {},
   } : savedDay;
+  if (day && !Object.hasOwn(day, 'rare')) day = prepareCampaignDay({ ...profile, day }, false);
   const sameIds = (saved, normalized) => Array.isArray(saved)
     && saved.length === normalized.length && saved.every((id, index) => id === normalized[index]);
   if (profile.version >= 3 && sameIds(profile.caughtSpecies, caughtSpecies)
@@ -334,6 +334,103 @@ export function dailyLakeQuest(profile, now = new Date()) {
   return { ...lakeQuest, ...current };
 }
 
+// A location is useful only when the same saved roster can actually be fished.
+export function campaignDayAnglers(day) {
+  const all = [day?.guest, ...(Array.isArray(day?.anglers) ? day.anglers : [])].filter(a => a?.cellId);
+  return all.filter((a, index) => all.findIndex(other => other.cellId === a.cellId) === index);
+}
+
+function cellUsable(profile, cell, roster) {
+  const day = profile?.day;
+  if (!day || !cell || (day.attempts?.length ?? 0) >= 6 || !routeFor(cell, 'walk')) return false;
+  if (!hasAreaAccess(profile) && day.readyStarter !== cell.id) return false;
+  if (campaignDayAnglers(day).some(a => a.cellId === cell.id) && !day.opened.includes(cell.id)) return false;
+  if (!day.opened.includes(cell.id) && day.opened.length >= day.allowance) return false;
+  return Array.isArray(roster) && roster.length > 0;
+}
+
+export function dailyQuestLead(profile, now = new Date()) {
+  const quest = dailyLakeQuest(profile, now);
+  if (quest.count >= quest.target) return { message: 'Your daily perch quest is complete.' };
+  const day = profile?.day;
+  const spot = lakeMap.cells.find(cell => {
+    const roster = day?.rosters?.[cell.id] ?? (day?.rare?.cellId === cell.id ? day.rare.roster : day?.questProspect?.cellId === cell.id ? day.questProspect.roster : undefined);
+    return cellUsable(profile, cell, roster) && roster.some(fish => fish.speciesId === quest.speciesId);
+  });
+  return spot ? { message: `Still after yellow perch? Try ${spot.id}.`, cellId: spot.id, label: spot.id }
+    : { message: 'No available yellow perch spot is known right now.' };
+}
+
+export function dailyRareLead(profile) {
+  const rare = profile?.day?.rare;
+  if (rare?.landedKey) return { message: 'You already landed this day’s rare fish.' };
+  const cell = lakeMap.cells.find(item => item.id === rare?.cellId);
+  const roster = profile?.day?.rosters?.[rare?.cellId] ?? rare?.roster;
+  if (!rare || !cellUsable(profile, cell, roster) || !roster.some(fish => fish.key === rare.fishKey)) {
+    return { message: 'There is no reachable rare fish lead right now.' };
+  }
+  const name = lakes['mille-lacs'].fish.find(fish => fish.id === rare.speciesId)?.name ?? 'fish';
+  return { message: `Look for a trophy ${name} at ${cell.id}.`, cellId: cell.id, label: cell.id };
+}
+
+function dayHash(value) {
+  let hash = 2166136261;
+  for (const char of value) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
+function populateAnglers(day) {
+  const existing = campaignDayAnglers(day);
+  const cap = Math.max(0, (day.allowance ?? 0) - 1);
+  const target = Math.min(cap, 1 + 2 * (day.manualDrills ?? 0));
+  const protectedIds = new Set(['A3', 'E4', ...(day.opened ?? []), day.currentSpot, day.rare?.cellId, day.questProspect?.cellId, ...existing.map(a => a.cellId)]);
+  const options = lakeMap.cells.filter(cell => !protectedIds.has(cell.id) && routeFor(cell, 'walk'))
+    .sort((a, b) => dayHash(`${day.id}:${a.id}`) - dayHash(`${day.id}:${b.id}`));
+  // Leave enough unoccupied cells to use the remaining allowance, in addition to the rare cell.
+  const freeNeeded = Math.max(0, day.allowance - day.opened.length - (day.rare && !day.opened.includes(day.rare.cellId) ? 1 : 0));
+  const count = Math.min(Math.max(0, target - existing.length), Math.max(0, options.length - freeNeeded));
+  day.anglers = [...(day.anglers ?? []), ...options.slice(0, count).map(cell => ({ cellId: cell.id, speciesId: null }))];
+}
+
+// Never rewrite an existing roster. An unopened reservation stores its entire roster.
+function prepareCampaignDay(profile, populate) {
+  const day = { ...profile.day };
+  if (Object.hasOwn(day, 'rare')) return day;
+  const occupied = new Set(campaignDayAnglers(day).map(a => a.cellId));
+  const existing = lakeMap.cells.filter(cell => day.opened.includes(cell.id)).flatMap(cell => (day.rosters[cell.id] ?? [])
+    .filter(fish => fish.sizeRoll >= .86).map(fish => ({ cell, fish })));
+  const candidate = existing.find(({ cell }) => !occupied.has(cell.id));
+  if (candidate) day.rare = { cellId: candidate.cell.id, fishKey: candidate.fish.key, speciesId: candidate.fish.speciesId };
+  else if (day.opened.length < day.allowance) {
+    const cells = lakeMap.cells.filter(cell => !day.opened.includes(cell.id) && !occupied.has(cell.id) && routeFor(cell, 'walk'))
+      .sort((a, b) => dayHash(`${day.id}:rare:${a.id}`) - dayHash(`${day.id}:rare:${b.id}`));
+    const cell = cells[0];
+    if (cell) {
+      const roster = createCampaignRoster(cell, profile.elapsedMs, undefined, campaignGoal(profile)?.speciesId);
+      roster[0] = { ...roster[0], sizeRoll: .93 };
+      day.rare = { cellId: cell.id, fishKey: roster[0].key, speciesId: roster[0].speciesId, roster };
+    }
+  }
+  if (!Object.hasOwn(day, 'rare')) day.rare = null;
+  const prepared = prepareQuestProspect(profile, day);
+  if (populate) { prepared.manualDrills = 0; populateAnglers(prepared); }
+  return prepared;
+}
+
+function prepareQuestProspect(profile, day) {
+  const occupied = new Set(campaignDayAnglers(day).map(a => a.cellId));
+  const knownPerch = lakeMap.cells.some(cell => {
+    const roster = day.rosters[cell.id] ?? (day.rare?.cellId === cell.id ? day.rare.roster
+      : day.questProspect?.cellId === cell.id ? day.questProspect.roster : []);
+    return !occupied.has(cell.id) && roster?.some(fish => fish.speciesId === 'perch');
+  });
+  if (knownPerch || day.opened.length >= day.allowance) return day;
+  const cell = lakeMap.cells.find(cell => cell.habitat === 'Weed edge' && !day.opened.includes(cell.id)
+    && cell.id !== day.rare?.cellId && !occupied.has(cell.id));
+  return cell ? { ...day, questProspect: { cellId: cell.id,
+    roster: createCampaignRoster(cell, profile.elapsedMs, undefined, 'perch') } } : day;
+}
+
 export function campaignDayCatch(profile, key) {
   const record = profile.campaignCatchRewards?.[key];
   if (!record) return;
@@ -345,7 +442,7 @@ export function campaignDayCatch(profile, key) {
   };
 }
 
-function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign', dayId, cellId, fishKey }) {
+export function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign', dayId, cellId, fishKey }) {
   const points = fish?.points;
   const localMode = mode === 'campaign' || mode === 'practice';
   // An omitted species remains compatible with already-open older releases.
@@ -412,8 +509,9 @@ function award(profile, { key, outcome, catch: fish, speciesId, mode = 'campaign
       }),
       ...(dailyQuest && { dailyQuest }),
       ...(hasLocation && {
-        day: { ...profile.day, rosters: { ...profile.day.rosters, [cellId]: remaining },
-          catchKeys: [...(profile.day.catchKeys ?? []), key] },
+        day: prepareQuestProspect(profile, { ...profile.day, rosters: { ...profile.day.rosters, [cellId]: remaining },
+          ...(profile.day.rare?.cellId === cellId && profile.day.rare?.fishKey === fishKey && { rare: { ...profile.day.rare, landedKey: key } }),
+          catchKeys: [...(profile.day.catchKeys ?? []), key] }),
         campaignCatchRewards: { ...profile.campaignCatchRewards,
           [key]: { speciesId, coins: hasSpecimen ? pendingCoins : creditedCoins, discovery: hasSpecimen && discovery, claimed: !hasSpecimen } },
 
@@ -568,7 +666,7 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
   if (!route || !Number.isSafeInteger(route.maxCoins) || coins > route.maxCoins) return { profile, status: 'invalid-travel' };
   if (!hasAreaAccess(profile)) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
-  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
+  if (!alreadyOpen && campaignDayAnglers(day).some(angler => angler.cellId === cellId)) return { profile, status: 'guest-occupied' };
   if (scout !== true && alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
@@ -610,7 +708,7 @@ export function drillingPractice(profile) {
   return { holes, rank, allowance: 2 + Math.max(legacy, rank), next: drillPracticeMilestones[rank] };
 }
 
-function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot }) {
+export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot }) {
   const { day } = profile;
   const readyStarter = type === 'begin-starter-day';
   if (readyStarter && firstFishTrial?.route !== 'starter') return { profile, status: 'invalid' };
@@ -621,9 +719,8 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCu
     if (day) return { profile, status: 'day-current' };
     if (type !== 'next-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
     const id = createSaveId();
-    const guest = chooseGuest(id, campaignGoal(profile)?.speciesId, hasAreaAccess(profile) && drillingPractice(profile).holes >= 2);
     const next = { ...profile, revision: profile.revision + 1,
-      day: { id, allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {}, guest } };
+      day: { id, allowance: drillingPractice(profile).allowance, drillReduction: 0, opened: [], rosters: {} } };
     if (readyStarter && !campaignMilestone(profile).catches) {
       const spot = readyStarterHole.id;
       next.day.opened = [spot];
@@ -631,6 +728,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCu
       next.day.readyStarter = spot;
       next.day.rosters[spot] = createCampaignRoster(readyStarterHole, profile.elapsedMs, undefined, 'perch');
     }
+    next.day = prepareCampaignDay(next, true);
     delete next.dayRecap;
     return { profile: next, status: 'day-started' };
   }
@@ -655,22 +753,24 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCu
   if (!hasAreaAccess(profile) && day.readyStarter !== cellId) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
   const roster = day.rosters[cellId];
-  if (!alreadyOpen && day.guest?.cellId === cellId) return { profile, status: 'guest-occupied' };
+  if (!alreadyOpen && campaignDayAnglers(day).some(angler => angler.cellId === cellId)) return { profile, status: 'guest-occupied' };
   if (alreadyOpen && Array.isArray(roster)) return { profile, status: roster.length ? 'hole-current' : 'hole-quiet' };
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   const currentElapsed = Number.isSafeInteger(elapsedMs) && elapsedMs >= 0 ? elapsedMs : profile.elapsedMs;
   const goal = campaignGoal(profile);
-  const newRoster = createCampaignRoster(cell, currentElapsed, undefined, goal?.speciesId);
+  const newRoster = (day.rare?.cellId === cellId && day.rare.roster)
+    || (day.questProspect?.cellId === cellId && day.questProspect.roster)
+    || createCampaignRoster(cell, currentElapsed, undefined, goal?.speciesId);
+  const nextDay = { ...day, opened: alreadyOpen ? day.opened : [...day.opened, cellId],
+    rosters: { ...day.rosters, [cellId]: newRoster },
+    ...(!alreadyOpen && drilled === true && { manualDrills: (day.manualDrills ?? 0) + 1 }) };
+  if (!alreadyOpen && drilled === true) populateAnglers(nextDay);
   return {
     profile: {
       ...profile,
       revision: profile.revision + 1,
       ...(!alreadyOpen && drilled === true && { drilledHoles: drillingPractice(profile).holes + 1 }),
-      day: {
-        ...day,
-        opened: alreadyOpen ? day.opened : [...day.opened, cellId],
-        rosters: { ...day.rosters, [cellId]: newRoster },
-      },
+      day: nextDay,
     },
     status: alreadyOpen ? 'hole-current' : 'hole-opened',
   };
