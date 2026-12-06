@@ -5,7 +5,8 @@
   function path(ctx,clip,w,h) {
     const x=clip.x*w/100,y=clip.y*h/100,cw=clip.width*w/100,ch=clip.height*h/100;
     ctx.beginPath();
-    if (clip.shape==='circle') ctx.ellipse(x+cw/2,y+ch/2,cw/2,ch/2,0,0,Math.PI*2);
+    // Match the editor's 96-point circle so the crop boundary is shared.
+    if (clip.shape==='circle') {for(let i=0;i<96;i++){const a=-Math.PI/2+i*Math.PI*2/96,px=x+cw*(1+Math.cos(a))/2,py=y+ch*(1+Math.sin(a))/2;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();}
     else if (clip.shape==='diamond') {ctx.moveTo(x+cw/2,y);ctx.lineTo(x+cw,y+ch/2);ctx.lineTo(x+cw/2,y+ch);ctx.lineTo(x,y+ch/2);ctx.closePath();}
     else if (!clip.shape || clip.shape==='box') ctx.rect(x,y,cw,ch);
     else throw Error('Unsupported clip shape');
