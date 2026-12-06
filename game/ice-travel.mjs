@@ -1,8 +1,8 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
-import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs';
-import { paintIceTravel } from './ice-travel-art.mjs?v=travel-perspective';
+import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs?v=live-qa';
+import { paintIceTravel } from './ice-travel-art.mjs?v=live-qa';
 
-const stylesheet = new URL('./ice-travel.css', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=live-qa', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -28,7 +28,7 @@ function loadTravelArt(route, modeId) {
 }
 
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
-export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival }) {
+export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, claimFavor }) {
   const route = routeFor(cell, modeId, from);
   const vehicle = vehicleById(modeId);
   if (!route || !vehicle || !Number.isFinite(route.durationMs) || route.durationMs <= 0) {
@@ -70,6 +70,19 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
         </div>
       </section>
     </div>
+    <div class="ice-travel-overlay" data-encounter hidden>
+      <section class="ice-travel-card ice-travel-encounter" aria-labelledby="ice-encounter-title">
+        <img data-encounter-portrait alt="" />
+        <h2 id="ice-encounter-title" data-encounter-title></h2>
+        <p data-encounter-message role="status"></p>
+        <div class="ice-travel-card-actions">
+          <button type="button" data-encounter-talk>Ask about fishing</button>
+          <button type="button" data-encounter-help>Help pack tackle</button>
+          <button type="button" data-encounter-retry hidden>Retry reward</button>
+          <button type="button" data-encounter-continue>Continue</button>
+        </div>
+      </section>
+    </div>
   </div>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector);
@@ -83,6 +96,15 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
   const { controls, overlay, title, message, resume, retry, back, continue: onward,
     left, right, pause: pauseButton, cue, feedback, counter, count, percent } = elements;
   const progressBar = $('progress');
+  const encounterPanel = $('[data-encounter]');
+  const encounterTitle = $('[data-encounter-title]');
+  const encounterMessage = $('[data-encounter-message]');
+  const encounterPortrait = $('[data-encounter-portrait]');
+  const talk = $('[data-encounter-talk]');
+  const help = $('[data-encounter-help]');
+  const favorRetry = $('[data-encounter-retry]');
+  const encounterContinue = $('[data-encounter-continue]');
+  let encounterBusy = false;
   $('[data-destination]').textContent = `To ${cell.id}`;
   $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
   cue.textContent = modeId === 'walk' ? 'Steer around anglers, camps and pale cracks.' : 'Steer around camps and anglers. Pick up coins on the way.';
@@ -151,12 +173,14 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
         event.stopPropagation();
         if (phase === 'travel') pause();
         else if (phase === 'paused') unpause();
+        else if (phase === 'encounter' && !encounterBusy) leaveEncounter();
         return;
       }
       if (phase !== 'travel') {
         event.stopPropagation();
         if (event.key !== 'Tab') return;
-        const available = [resume, retry, onward, back].filter(button => !button.hidden);
+        const available = (phase === 'encounter' ? [talk, help, favorRetry, encounterContinue]
+          : [resume, retry, onward, back]).filter(button => !button.hidden && !button.disabled);
         event.preventDefault();
         const index = available.indexOf(document.activeElement);
         const next = index < 0 ? (event.shiftKey ? available.at(-1) : available[0])
@@ -176,6 +200,73 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
       steerTravel(state, direction);
       cue.hidden = true;
     }
+
+    function showEncounter() {
+      const visitor = state.encounter;
+      if (!visitor || phase !== 'travel') return;
+      phase = 'encounter';
+      controls.inert = true;
+      encounterPanel.hidden = false;
+      const tent = visitor.kind === 'camp';
+      encounterTitle.textContent = tent ? 'A visitor at the tent' : 'An angler on the ice';
+      encounterMessage.textContent = tent
+        ? 'Marnie is packing up her tackle. Want to lend a hand or ask about the fishing?'
+        : 'An angler is fishing nearby. “Taking a look at the lake today?”';
+      encounterPortrait.src = new URL(tent ? '../assets/fishing/marnie.webp' : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
+      talk.hidden = false;
+      help.hidden = !tent || typeof claimFavor !== 'function';
+      favorRetry.hidden = true;
+      encounterContinue.hidden = false;
+      encounterContinue.textContent = tent ? 'No thanks' : 'Continue';
+      talk.focus();
+    }
+
+    function leaveEncounter() {
+      if (phase !== 'encounter' || encounterBusy) return;
+      state.encounter = null;
+      phase = 'travel';
+      last = null;
+      encounterPanel.hidden = true;
+      controls.inert = false;
+      left.focus();
+    }
+
+    talk.addEventListener('click', () => {
+      if (phase !== 'encounter' || encounterBusy) return;
+      // This describes the destination from the actual map, not a fish sighting.
+      encounterMessage.textContent = `“${cell.id} is ${cell.depthFt} feet deep at the ${cell.habitat.toLowerCase()}. That’s where you’re headed.”`;
+      talk.hidden = true;
+      encounterContinue.textContent = 'Continue';
+      (help.hidden ? encounterContinue : help).focus();
+    });
+
+    async function completeFavor() {
+      if (phase !== 'encounter' || encounterBusy || typeof claimFavor !== 'function') return;
+      encounterBusy = true;
+      talk.hidden = help.hidden = favorRetry.hidden = true;
+      encounterContinue.disabled = true;
+      encounterMessage.textContent = 'Checking your reward…';
+      let result;
+      try { result = await claimFavor({ visitorId: state.encounter.visitorId }); }
+      catch { result = { status: 'retry' }; }
+      encounterBusy = false;
+      encounterContinue.disabled = false;
+      encounterContinue.textContent = 'Continue';
+      if (result?.status === 'claimed') {
+        encounterMessage.textContent = `“Thanks for helping!” ${result.creditedCoins} coins added${Number.isFinite(result.balance) ? ` · ${result.balance} in your wallet` : ''}.`;
+      } else if (result?.status === 'already-claimed') {
+        encounterMessage.textContent = '“Thanks again!” You already received this reward today.';
+      } else if (result?.status === 'stale-day' || result?.status === 'stale-save') {
+        encounterMessage.textContent = 'Your fishing day or save changed. Continue; the map will refresh when you arrive.';
+      } else {
+        encounterMessage.textContent = 'Couldn’t confirm the reward. Retry or continue.';
+        favorRetry.hidden = false;
+      }
+      (favorRetry.hidden ? encounterContinue : favorRetry).focus();
+    }
+    help.addEventListener('click', completeFavor);
+    favorRetry.addEventListener('click', completeFavor);
+    encounterContinue.addEventListener('click', leaveEncounter);
 
     async function arrive() {
       if (!state.arrived || !['travel', 'retry'].includes(phase)) return;
@@ -283,6 +374,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival })
       if (phase === 'travel' && !document.hidden) {
         advanceTravel(state, dt);
         updateDisplay(now);
+        if (state.encounter) showEncounter();
         const nearContact = state.objects.some(object => !object.resolved &&
           (object.at - travelProgress(state)) * route.durationMs < 180);
         state.visualLane = motion.matches || nearContact || state.recovery

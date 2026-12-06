@@ -1,25 +1,32 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=first-fish';
+import { runIceTravel } from './ice-travel.mjs?v=live-qa';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=first-fish';
+import { campDecor, campState } from './ice-camp-model.mjs';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=live-qa';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=first-fish';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=live-qa';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=first-fish';
+import { openYourLake } from './collection.mjs?v=live-qa';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=first-fish';
+import { openDayRecap } from './day-recap.mjs?v=live-qa';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=first-fish';
+import { prepareGame } from './game-loading.mjs?v=live-qa';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
 const landingRecovery = recoverPendingLandings().then(() => true, () => false);
 const pendingTravelKey = firstFishTrial ? `fwbp:trial-travel:${firstFishTrial.id}` : 'fwbp:pending-travel';
+function matchesTravelReceipt(receipt, travel) {
+  return Boolean(receipt && receipt.dayId === travel.dayId && receipt.cellId === travel.cellId && receipt.modeId === travel.modeId
+    && receipt.coins === travel.coins && (receipt.saveEpoch ?? null) === (travel.saveEpoch ?? null)
+    && Boolean(receipt.shortcut) === Boolean(travel.shortcut));
+}
+const newerArrivalNotice = spot => `Another tab reached ${spot.id}. The map shows your current spot.`;
 const outingTime = createSuspensionClock();
 let campaignScene, campaignPointer, depthVelocity;
 const anglerOuting = () => (mode === 'campaign' && !audioTutorial()) || mode === 'practice';
@@ -99,7 +106,11 @@ const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
-const itemArt = item => tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
+const itemArt = item => item.category === 'ride'
+  ? `<img class="tackle-art" src="./assets/fishing/travel/${item.id}.webp" alt="" width="96" height="76">`
+  : item.category === 'decor'
+    ? `<span class="ice-camp-prop shop-decor-art" data-item="${item.id}" aria-hidden="true"></span>`
+    : tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
 const practiceFish = lakes['mille-lacs'].fish;
 const starterPracticeGear = { line: 'starter-line', hook: 'starter-hook' };
 const practiceGearCategories = { line: 'Line', hook: 'Hooks', bait: 'Bait' };
@@ -115,7 +126,7 @@ const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
 titleScreen.innerHTML = `
-  <img class="fishing-title-bryan" src="./assets/branding/bryan-pike.webp" alt="" width="850" height="1243">
+  <img class="fishing-title-bryan" src="./assets/branding/bryan-full-body-jig.webp" alt="" width="400" height="640">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions" id="fishing-title-actions">
     <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>
@@ -164,7 +175,7 @@ picker.innerHTML = `
       </div>
     </div>
     <form id="fishing-outing-exit" method="dialog" class="fishing-menu-footer fishing-outing-footer">
-      <button type="button" data-open-first-fish>Compare first fish</button>
+      <button type="button" data-open-first-fish aria-label="Compare first fish">Compare first fish <small>· test routes</small></button>
       ${endpoint ? `<button type="button" data-mode="ranked" aria-description="Fish for a score on the public board.">Ranked</button>` : ''}
     </form>
   </section>
@@ -751,7 +762,14 @@ function finishCampaignDay() {
 
 const coins = amount => `${amount} ${amount === 1 ? 'coin' : 'coins'}`;
 const coinBalance = saved => saved.cheats?.unlimited ? '∞ coins' : coins(saved.coins);
-const shopLabels = { sonar: 'Fish finder', camera: 'Camera', bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses' };
+const shopLabels = { sonar: 'Fish finder', camera: 'Camera', bait: 'Bait', line: 'Fishing line', hook: 'Hooks', auger: 'Augers', training: 'Training', license: 'Licenses', ride: 'Rides', decor: 'Decorations' };
+const shopCatalog = [
+  ...shopItems,
+  ...travelVehicles.map(ride => ({ ...ride, category: 'ride', name: ride.label,
+    effect: ride.id === 'walk' ? 'Cross the ice on foot.' : 'Use this ride for crossings that start at the ramp.' })),
+  ...campDecor.map(decor => ({ ...decor, category: 'decor', name: decor.label,
+    effect: `Place it in your shelter at the fishing hole. Slots: ${decor.slots.join(', ')}.` })),
+];
 const shopBalance = shop.querySelector('[data-shop-balance]');
 const shopPractice = shop.querySelector('[data-shop-practice]');
 const shopMessage = shop.querySelector('[data-shop-message]');
@@ -841,6 +859,16 @@ permitShop.addEventListener('click', () => {
 
 
 function shopItemState(item) {
+  if (item.category === 'ride' || item.category === 'decor') {
+    const ride = item.category === 'ride';
+    const owned = ride ? travelOptions(profile).some(option => option.id === item.id) : campState(profile).ownedDecor.includes(item.id);
+    const equipped = ride && (profile.travel?.equipped ?? 'walk') === item.id;
+    const locked = ride && !owned && item.id !== 'snowdog' && !profile.travel?.owned?.includes('snowdog');
+    const shortfall = profile.cheats?.unlimited ? 0 : Math.max(0, item.cost - profile.coins);
+    const status = equipped ? 'Default ride' : owned ? 'Owned' : locked ? 'Snowdog required'
+      : shortfall ? `Need ${coins(shortfall)}` : 'Available';
+    return { owned, equipped, canEquip: ride, locked, shortfall, status };
+  }
   const availability = shopAvailability(profile, item);
   const { owned, equipped, shortfall, locked, level } = availability;
   const canEquip = Object.hasOwn(profile.equipped, item.category);
@@ -858,34 +886,36 @@ let shopSelection = 'stronger-line';
 let shopPane = 'grid';
 let shopGridScroll = 0;
 function renderShop() {
-  const selected = shopItems.find(item => item.id === shopSelection) ?? shopItems[0];
+  const selected = shopCatalog.find(item => item.id === shopSelection) ?? shopCatalog[0];
+  const selectedState = shopItemState(selected);
   shopSelection = selected.id;
   const previousGrid = shopList.querySelector('[data-shop-grid]');
   if (previousGrid?.offsetHeight) shopGridScroll = previousGrid.scrollTop;
   shopBalance.textContent = coinBalance(profile);
   shop.dataset.pane = shopPane;
   shop.querySelector('[data-shop-categories]').innerHTML = '<span class="fishing-category-hint" aria-hidden="true">Categories · scroll →</span>' + Object.entries(shopLabels).map(([id, label]) =>
-    `<button type="button" data-shop-category="${id}">${tackleArt(categoryArt[id])} ${label}</button>`).join('');
-  shopList.innerHTML = `<div class="fishing-shop-grid" data-shop-grid>` +
+    `<button type="button" data-shop-category="${id}">${categoryArt[id] ? tackleArt(categoryArt[id]) : ''} ${label}</button>`).join('');
+  shopList.innerHTML = `<section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected item">
+      <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3>${selectedState.owned ? '' : `<p>${selectedState.status}</p>`}</div></div>
+      <p>${selected.effect}</p></div>
+      <button type="button" data-shop-grid-back>Browse items</button>
+      <div class="fishing-shop-grid" data-shop-grid>` +
     Object.entries(shopLabels).map(([category, label]) => {
-      const items = shopItems.filter(item => item.category === category);
+      const items = shopCatalog.filter(item => item.category === category);
       if (!items.length) return '';
       return `<section aria-labelledby="shop-${category}" data-category="${category}"><h3 id="shop-${category}" tabindex="-1">${label}</h3>
         <div class="fishing-item-grid">${items.map(item => {
           const state = shopItemState(item);
-          return `<button type="button" data-shop-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === shopSelection}">
-            ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${state.owned ? state.status : `${coins(item.cost)} · ${state.status}`}</small></span></button>`;
+          return `<button type="button" data-shop-select="${item.id}" data-face="${item.id}" ${categoryArt[item.category] ? `data-menu-help="${item.id}"` : ''} aria-pressed="${item.id === shopSelection}">
+            ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${state.owned ? (state.equipped ? 'Equipped' : 'In your inventory') : `${coins(item.cost)} · ${state.status}`}</small></span></button>`;
         }).join('')}</div></section>`;
-    }).join('') + `</div><section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected tackle">
-      <button type="button" data-shop-grid-back>Back to tackle</button>
-      <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3><p>${shopItemState(selected).owned ? 'In your gear' : shopItemState(selected).status}</p></div></div>
-      <p>${selected.effect}</p><p>${['sonar', 'camera'].includes(selected.category) ? 'Equipped scouting tools are available at open holes.' : selected.category === 'auger' ? 'Auger changes apply when you drill your next new hole.' : 'Equipment changes apply to your next Campaign outing.'}</p></div>
+    }).join('') + `</div>
       <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
 }
 function shopPurchase(item) {
   const { owned, equipped, canEquip, shortfall, locked } = shopItemState(item);
-  if (owned) return equipped ? `<strong>${['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
+  if (owned) return equipped ? `<strong>${item.category === 'ride' ? 'Default ride' : ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
     ? `<span>Owned</span><button type="button" data-shop-action="equip" aria-label="Equip ${item.name}">Equip</button>` : '<strong>Owned</strong>';
   return `<button type="button" data-shop-action="buy" aria-label="Buy ${item.name}" ${shortfall || locked ? 'disabled' : ''}>Buy · ${coins(item.cost)}</button>`;
 }
@@ -902,8 +932,8 @@ shop.addEventListener('click', event => {
   if (tile) selectShopItem(tile.dataset.shopSelect);
   if (event.target.closest('[data-shop-grid-back]') && !shopBusy) {
     shopPane = 'grid';
-    renderShop();
-    shopList.querySelector(`[data-shop-select="${shopSelection}"]`)?.focus({ preventScroll: true });
+    shop.dataset.pane = shopPane;
+    shopList.querySelector(`[data-shop-select="${shopSelection}"]`)?.focus();
   }
 });
 
@@ -984,7 +1014,13 @@ function renderGear() {
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
     <p>Equipment and newly bought bait apply next Campaign outing.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
-    ${Object.entries(shopLabels).map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
+    ${Object.entries(shopLabels).filter(([category]) => category !== 'ride' && category !== 'decor').map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
+    ${['ride', 'decor'].map(category => {
+      const owned = shopCatalog.filter(item => item.category === category && shopItemState(item).owned);
+      return `<section><h3>${shopLabels[category]}</h3>${owned.length
+        ? `<ul>${owned.map(item => `<li>${item.name} · ${shopItemState(item).status}</li>`).join('')}</ul>`
+        : '<p>None owned yet.</p>'}</section>`;
+    }).join('')}
     <div data-gear-milestone></div>
     </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected gear">
       <button type="button" data-gear-grid-back>Back to inventory</button>
@@ -1104,11 +1140,19 @@ pause.addEventListener('cancel', event => {
   if (pausePanel === 'gear' && gearPane === 'details' && compactTackle.matches) { event.preventDefault(); returnToGearGrid(); return; }
   if (pausePanel !== 'menu' && !pauseFromGear) { event.preventDefault(); returnToPauseMenu(); }
 });
+let confirmedOutingAction = false;
 pause.addEventListener('click', async event => {
+  const confirmed = confirmedOutingAction;
+  confirmedOutingAction = false;
   const control = event.target.closest('[data-action]');
   if (!control || shopBusy || leavingOuting) return;
   const current = ++pauseGeneration;
   const destination = control.dataset.action;
+  if (!confirmed && mode === 'campaign' && campaignDayId && (destination === 'leave' || destination === 'end-day')) {
+    const title = destination === 'leave' ? 'Leave outing?' : 'End day?';
+    askSettings({ type: 'outing-action', action: destination }, title, pause.querySelector('#pause-day-consequence').textContent);
+    return;
+  }
   if (destination === 'settings') void showSettings(control);
   if (destination === 'resume') pause.close();
   if (destination === 'back') returnToPauseMenu();
@@ -1217,7 +1261,7 @@ export async function openShop({ itemId, onClose, backLabel = 'Back', view, focu
     const loaded = await loadProfile();
     if (current !== shopGeneration || !shop.open) return;
     profile = loaded;
-    const targeted = shopItems.find(item => item.id === itemId);
+    const targeted = shopCatalog.find(item => item.id === itemId);
     shopSelection = targeted?.id ?? 'stronger-line';
     shopPane = view?.pane ?? (targeted ? 'details' : 'grid');
     shopGridScroll = view?.scroll ?? 0;
@@ -1268,10 +1312,7 @@ shop.addEventListener('close', () => {
   }
 });
 shop.addEventListener('cancel', event => {
-  if (shopBusy) { event.preventDefault(); return; }
-  if (shopPane === 'details' && compactTackle.matches) {
-    event.preventDefault(); shop.querySelector('[data-shop-grid-back]').click();
-  }
+  if (shopBusy) event.preventDefault();
 });
 shop.addEventListener('submit', event => { if (shopBusy) event.preventDefault(); });
 shop.querySelector('[data-shop-resume]').addEventListener('click', () => { if (!shopBusy) { shopResumeRequested = true; shop.close(); } });
@@ -1283,19 +1324,25 @@ async function changeShopItem(event) {
   const current = shopGeneration;
   const id = control.closest('[data-item]').dataset.item;
   const type = control.dataset.shopAction;
+  const item = shopCatalog.find(item => item.id === id);
+  const saveEpoch = profile.saveEpoch ?? null;
+  const command = item.category === 'ride' ? { type: `${type}-vehicle`, vehicleId: id, saveEpoch }
+    : item.category === 'decor' ? { type: 'buy-decor', itemId: id, saveEpoch }
+      : { type, id, revision: profile.revision };
   const message = source === shop ? shopMessage : pause.querySelector('[data-gear-message]');
   setShopBusy(true);
   message.textContent = 'Saving tackle…';
   source.querySelectorAll('[data-shop-action], [data-item-details], [data-view-shop], [data-shop-category], [data-shop-select], [data-shop-grid-back]')
     .forEach(button => { button.disabled = true; });
   try {
-    const result = await applyProfile({ type, id, revision: profile.revision });
+    const result = await applyProfile(command);
     if (source === shop && (current !== shopGeneration || !shop.open)) return;
     profile = result.profile;
     if (source === shop) renderShop(); else renderGear();
-    const item = shopItems.find(item => item.id === id);
     const notices = {
       bought: `${item.name} purchased.`, equipped: `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
+      'vehicle-bought': `${item.name} purchased.`, 'vehicle-equipped': `${item.name} is your default ride.`,
+      'decor-bought': `${item.name} purchased. Place it in Fishing camp.`,
       stale: 'Your tackle changed in another tab. Check your updated gear and balance.',
       unaffordable: 'You need more coins for that purchase.', 'already-owned': 'You already own that item.',
       'already-equipped': 'That item is already equipped.',
@@ -3200,6 +3247,8 @@ function presentLanding() {
   const fish = practice ? state.catch : settledCatch?.fish;
   if (tutorial || catchSaveFailed || !fish) return Promise.resolve();
   const speciesId = practice ? state.fish.id : settledCatch.speciesId;
+  // The showcase itself is the immediate result when the player prefers still visuals.
+  if (!practice && speciesId === 'pike' && reducedMotion()) return Promise.resolve();
   const measuredLength = Number(fish.length);
   const length = Number.isFinite(measuredLength) && measuredLength > 0 ? measuredLength : 12;
   const holeDiameter = 8;
@@ -3208,11 +3257,13 @@ function presentLanding() {
   landingBeat.style.setProperty('--landing-ice-scale', .86 * holeDiameter / length);
   landingBeat.dataset.species = speciesId;
   landingBeat.dataset.fishKey = state.activeFishKey ?? '';
+  landingBeat.toggleAttribute('data-showcase-landing', !practice && speciesId === 'pike');
   landingBeat.toggleAttribute('data-still', reducedMotion());
   const picture = landingBeat.querySelector('.fishing-landing-fish');
   picture.innerHTML = target?.innerHTML || illustratedFish(speciesId, 'swim');
   picture.classList.toggle('gilded', Boolean(fish.gilded));
   landingBeat.querySelector('[data-landing-label]').textContent = `${fish.name} · ${fish.length} in · ${fish.grade} · ${practice ? 'Practice only' : 'Saved'}`;
+  landingBeat.querySelector('[data-landing-continue]').textContent = !practice && speciesId === 'pike' ? 'Skip to catch' : 'Continue';
   landingBeat.hidden = false;
   landingBeat.showModal();
   return new Promise(resolve => {
@@ -3710,6 +3761,16 @@ settings.innerHTML = `
   <nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-settings-close>Back</button></nav>
   <h2 id="fishing-settings-title" tabindex="-1">Settings</h2>
   <div class="fishing-settings-grid">
+    <section class="fishing-settings-card fishing-settings-journey" data-settings-journey hidden>
+      <h3>Outing</h3>
+      <button type="button" data-settings-action="controls">Controls</button>
+      <p data-settings-consequence></p>
+      <div class="fishing-settings-exits">
+        <button type="button" data-settings-action="leave">Leave outing</button>
+        <button type="button" data-settings-action="end-day">End day</button>
+        <button type="button" data-settings-action="end-game">End game</button>
+      </div>
+    </section>
     <section class="fishing-settings-card">
       <h3>Sound</h3>
       <label><input type="checkbox" data-settings-sound> Game sound</label>
@@ -3717,7 +3778,7 @@ settings.innerHTML = `
       <button type="button" data-settings-lesson aria-describedby="settings-cue-description">Sound and cue practice</button>
       <p id="settings-cue-description">Preview the line tension cues here.</p>
     </section>
-    <section class="fishing-settings-card">
+    <section class="fishing-settings-card fishing-settings-dev">
       <h3>Dev mode</h3>
       <p data-cheat-note>Enabling Dev mode permanently marks this save. Assists apply in Campaign.</p>
       <button type="button" data-enable-cheats>Enable Dev mode</button>
@@ -3726,8 +3787,8 @@ settings.innerHTML = `
         <button type="button" data-unlock-gear>Unlock all gear</button>
       </fieldset>
     </section>
-    <section class="fishing-settings-card">
-      <h3>Save</h3>
+    <section class="fishing-settings-card fishing-settings-reset">
+      <h3>Reset progress</h3>
       <p>Start a fresh game on this browser. Sound preferences carry over.</p>
       <button type="button" data-start-over>Start over</button>
     </section>
@@ -3771,6 +3832,10 @@ async function showSettings(opener) {
   settingsProfile = undefined;
   settingsMessage.textContent = '';
   settings.querySelector('[data-settings-close]').textContent = pause.contains(opener) ? 'Back to Pause' : 'Back to outings';
+  const fromPause = pause.open && pause.contains(opener);
+  settings.querySelector('[data-settings-journey]').hidden = !fromPause;
+  settings.querySelector('[data-settings-action="end-day"]').hidden = !fromPause || pause.querySelector('[data-pause-end]').hidden;
+  settings.querySelector('[data-settings-consequence]').textContent = fromPause ? pause.querySelector('#pause-day-consequence').textContent : '';
   renderSettings();
   settings.showModal();
   settings.querySelector('h2').focus();
@@ -3837,6 +3902,17 @@ settings.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.hasAttribute('data-settings-close')) settings.close();
+  const action = button.dataset.settingsAction;
+  if (action === 'controls' && pause.open) { settings.close(); showPausePanel('controls'); }
+  if (action && action !== 'controls' && pause.open) {
+    const messages = {
+      leave: 'Leave this outing? ' + pause.querySelector('#pause-day-consequence').textContent,
+      'end-day': 'End this day and open Day Recap? ' + pause.querySelector('#pause-day-consequence').textContent,
+      'end-game': 'End the game? ' + pause.querySelector('#pause-day-consequence').textContent,
+    };
+    const titles = { leave: 'Leave outing?', 'end-day': 'End day?', 'end-game': 'End game?' };
+    askSettings({ type: 'outing-action', action }, titles[action], messages[action]);
+  }
   if (button.hasAttribute('data-settings-lesson')) showSoundLesson(button);
   if (button.hasAttribute('data-enable-cheats')) askSettings({ type: 'enable-cheats' }, 'Enable Dev mode?', 'Dev mode changes the Campaign experience. It stays on until you start over with a fresh save.');
   if (button.hasAttribute('data-start-over')) askSettings({ type: 'start-over' }, 'Start over?', 'This erases fishing progress, catches, skills, coins, gear and Dev mode in this browser.');
@@ -3850,7 +3926,17 @@ settings.addEventListener('change', event => {
     type: 'cheat-option', id: event.target.dataset.cheatOption, enabled: event.target.checked,
   });
 });
-confirmControl.addEventListener('click', () => void saveSettings(settingsCommand));
+confirmControl.addEventListener('click', () => {
+  if (settingsCommand?.type === 'outing-action') {
+    const action = settingsCommand.action;
+    confirmSettings.close();
+    if (settings.open) settings.close();
+    confirmedOutingAction = true;
+    pause.querySelector(`[data-action="${action}"]`)?.click();
+    return;
+  }
+  void saveSettings(settingsCommand);
+});
 confirmSettings.querySelector('[data-settings-keep]').addEventListener('click', () => { if (!settingsBusy) confirmSettings.close(); });
 
 function startTimedCatch() {
@@ -3872,7 +3958,11 @@ function showCampaignRecap(saved) {
   if (!saved?.dayRecap) return showOutingPicker(undefined, 'This day ended in another tab.');
   openDayRecap(saved, {
     onMap: next => {
-      selectedHole = firstShoreHole;
+      const goal = campaignGoal(next);
+      const suggested = mapCells.find(cell => goal && cell.habitat === goal.habitat
+        && (!goal.area || cell.area === goal.area) && cell.id !== next.day.guest?.cellId
+        && hasAreaAccess(next));
+      selectedHole = suggested?.id ?? firstShoreHole;
       void showLakeMap(false, next.day.id);
     },
     onExit: () => showOutingPicker(),
@@ -3907,7 +3997,14 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         && mapCells.some(cell => cell.id === saved.cellId)
         && travelVehicles.some(vehicle => vehicle.id === saved.modeId)
         && typeof saved.tripId === 'string' && Number.isSafeInteger(saved.coins) && saved.coins >= 0) {
-        pendingTravel = saved;
+        const currentSpot = currentCampaignSpot(profile);
+        const receipt = profile.travel?.receipts?.[saved.tripId];
+        if (currentSpot && currentSpot.id !== saved.cellId && matchesTravelReceipt(receipt, saved)) {
+          sessionStorage.removeItem(pendingTravelKey);
+          travelNotice = newerArrivalNotice(currentSpot);
+        } else {
+          pendingTravel = saved;
+        }
       } else if (saved) {
         sessionStorage.removeItem(pendingTravelKey);
         if (saved.dayId !== profile.day?.id || saved.saveEpoch !== (profile.saveEpoch ?? null)) {
@@ -3937,12 +4034,14 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   };
   if (pendingTravel) selectedHole = pendingTravel.cellId;
   else if (!active && !dayId) selectedHole = currentCampaignSpot(profile)?.id ?? selectedHole;
+  let retryReturn;
   openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice,
     hasAccess: (_area, cell) => Boolean(cell && day.readyStarter === cell.id) || hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
     get currentSpot() { return currentCampaignSpot(profile); },
+    reachedSpot: cellId => reachedCampaignSpot(profile, cellId),
     allTravelModes: travelVehicles, get travelCoins() { return profile.coins; },
     onTravelChange: async (type, vehicleId) => {
       const result = await applyProfile({ type, vehicleId, saveEpoch: profile.saveEpoch ?? null });
@@ -3950,18 +4049,23 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return result;
     },
     travelRoute: routeFor, formatTravelTime,
-    onTravel: async (cell, modeId, { from, scout, pending }) => {
+    onTravel: async (cell, modeId, { from, scout, pending, shortcut }) => {
+      if (!pending && shortcut && retryReturn?.cellId === cell.id) pending = retryReturn;
       const capturedDay = day.id;
       const saveEpoch = profile.saveEpoch ?? null;
       const tripId = pending?.tripId ?? randomId();
-      let stale;
-      const arrived = () => ({
-        status: 'arrived',
-        creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0,
-        balance: profile.coins,
-      });
-      const trip = await runIceTravel({ cell, from, modeId, arrivalCoins: pending?.coins, applyArrival: async ({ coins }) => {
-        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch, scout };
+      let stale, newerSpot;
+      const arrived = () => {
+        const currentSpot = currentCampaignSpot(profile);
+        if (currentSpot && currentSpot.id !== cell.id) {
+          newerSpot = currentSpot;
+          return { status: 'rejected', message: newerArrivalNotice(currentSpot) };
+        }
+        return { status: 'arrived', creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0, balance: profile.coins };
+      };
+      async function saveArrival({ coins }) {
+        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch, scout, shortcut };
+        if (shortcut) retryReturn = command;
         // Keep an unacknowledged arrival in its own tab across a reload.
         try { sessionStorage.setItem(pendingTravelKey, JSON.stringify(command)); }
         catch { /* The current crossing can still retry through the saved profile. */ }
@@ -3972,6 +4076,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
           const messages = { 'hole-quiet': 'This hole is quiet. Choose another spot to fish.',
             'guest-occupied': 'This spot is occupied. Choose another spot.',
             'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.',
+            'unvisited-hole': 'This spot has no confirmed arrival today. Choose it again to start a crossing.',
             'stale-day': 'The fishing day changed in another tab. Go back to the map for the current day.',
             'stale-save': 'Your fishing save changed in another tab. Go back to the map for the current save.' };
           if (result.status === 'stale-day' || result.status === 'stale-save') stale = result.status;
@@ -3987,20 +4092,47 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
                 ? 'The fishing day changed in another tab. Go back to the map for the current day.'
                 : 'Your fishing save changed in another tab. Go back to the map for the current save.' };
             }
-            if (receipt?.dayId === capturedDay && receipt.cellId === cell.id && receipt.modeId === modeId
-              && receipt.coins === coins && (receipt.saveEpoch ?? null) === saveEpoch) {
+            if (matchesTravelReceipt(receipt, command)) {
               profile = saved;
               return arrived();
             }
           } catch { /* Retry with the same receipt when storage is available. */ }
           return { status: 'retry', message: 'Couldn’t confirm the trip.' };
         }
-      } });
+      }
+      let trip;
+      if (shortcut) {
+        const outcome = await saveArrival({ coins: 0 });
+        if (outcome.status === 'retry') {
+          return { result: 'rejected', message: 'Couldn’t confirm the return. Choose this hole again to retry.' };
+        }
+        trip = { result: outcome.status, message: outcome.message };
+      } else {
+        trip = await runIceTravel({ cell, from, modeId, arrivalCoins: pending?.coins, applyArrival: saveArrival,
+          goal: campaignGoal(profile),
+          claimFavor: async ({ visitorId }) => {
+            try {
+              const result = await applyProfile({ type: 'claim-travel-favor', dayId: capturedDay, cellId: cell.id, visitorId, saveEpoch });
+              profile = result.profile;
+              return { status: result.status, creditedCoins: result.creditedCoins, balance: profile.coins };
+            } catch { return { status: 'retry' }; }
+          },
+        });
+      }
+      retryReturn = undefined;
       try { sessionStorage.removeItem(pendingTravelKey); }
       catch { /* Receipt retries remain idempotent if the journal outlives the tab's access to storage. */ }
-      if (stale) return { ...trip, stale: true };
+      if (stale) return { ...trip, stale };
+      if (trip.result === 'arrived' && !shortcut) {
+        // During the arrival card, another tab can reach a different spot.
+        try { profile = await loadProfile(); }
+        catch { return { result: 'rejected', message: 'Couldn’t verify the current spot. Open the map and try again.' }; }
+        if ((profile.saveEpoch ?? null) !== saveEpoch) return { ...trip, stale: 'stale-save' };
+        if (profile.day?.id !== capturedDay) return { ...trip, stale: 'stale-day' };
+        arrived();
+      }
       if (profile.day?.id === capturedDay) Object.assign(day, profile.day);
-      return trip;
+      return newerSpot ? { result: 'rejected', currentSpot: newerSpot, message: newerArrivalNotice(newerSpot) } : trip;
     },
     onCamp: async ({ close, firstChoice }) => {
       close();
@@ -4060,11 +4192,16 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     async function fishAfterScan() {
       try { profile = await loadProfile(); } catch { return onMap(); }
       if (profile.day?.id !== day.id) return staleDay();
+      const currentSpot = currentCampaignSpot(profile);
+      if (currentSpot && currentSpot.id !== cell.id) {
+        selectedHole = currentSpot.id;
+        return showLakeMap(active, day.id, undefined, { notice: newerArrivalNotice(currentSpot) });
+      }
       if (!eligibleRoster(cell).length) return onMap();
       fishHole(cell);
     }
     try {
-      const { openScouting } = await import('./scouting.mjs?v=campaign-scouting');
+      const { openScouting } = await import('./scouting.mjs?v=live-qa');
       openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped, onFish: fishAfterScan, onMap });
     } catch { return onMap(); }
   }
@@ -4360,7 +4497,8 @@ function renderCatchAdvice() {
 function returnToCatch(preferred) {
   refreshSavedCatchReward();
   renderCatchAdvice();
-  (catchPopup.querySelector(preferred) ?? catchPopup.querySelector('[data-reward-next]'))?.focus({ preventScroll: true });
+  const visible = [...catchPopup.querySelectorAll(preferred)].find(control => !control.hidden && !control.closest('[hidden]'));
+  (visible ?? catchPopup.querySelector('[data-reward-next]'))?.focus();
 }
 function refreshSavedCatchReward() {
   const message = catchPopup.querySelector('.fishing-catch-reward');
@@ -4381,15 +4519,45 @@ function renderSavedCatch() {
   catchPopup.dataset.key = key;
   catchPopup.dataset.grade = fish.grade.toLowerCase();
   catchPopup.toggleAttribute('data-campaign-finale', finale);
+  const pike = speciesId === 'pike';
+  catchPopup.toggleAttribute('data-pike-showcase', pike);
   const stats = [
     ['Size', `${fish.length} in`], ['Age', `${fish.age} yr`], ['Quality', fish.quality.toFixed(2)],
     ['Grade', fish.grade], ['Hook', fish.hook.name], ['Line', fish.line.name],
   ];
-  catchPopup.innerHTML = `
+  const statRows = entries => entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  const cheer = fish.grade === 'Standard' ? 'Nice catch!' : fish.grade === 'Trophy' ? 'Trophy catch!' : 'Record catch!';
+  const mainActions = `<button type="button" data-reward-next>${expired ? 'Day Recap' : state.index + 1 === state.count ? 'Finish outing' : lastFishAtHole() ? 'Move hole' : 'Next fish'}</button>
+      <button type="button" data-reward-lake>My Lake</button>`;
+  const otherActions = `<button type="button" data-reward-skills>Angler Skills</button>
+      <button type="button" data-reward-close>Back</button>`;
+  const advice = '<section class="fishing-bryan-advice" data-bryan-advice aria-label="Bryan’s advice" hidden></section>';
+  const saved = '<p class="fishing-catch-saved" role="status">Saved to My Lake</p>';
+  const details = `<p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
+      <p class="fishing-catch-reward"></p>
+      <p data-reward-goal></p>
+      <div data-reward-video></div>`;
+  catchPopup.innerHTML = pike ? `
+    <div data-reward-body tabindex="0" role="region" aria-label="Catch details">
+      <div class="pike-showcase">
+        <div class="pike-bryan"><strong class="fishing-starburst">${cheer}</strong></div>
+        <h2 class="pike-title" id="fishing-reward-title" tabindex="-1">${fish.name}</h2>
+        <div class="pike-mount" role="img" aria-label="Illustrated northern pike on a carved wooden mount"></div>
+        <dl class="fishing-catch-stats pike-plaque">${statRows(stats.slice(0, 4))}</dl>
+        <p class="fishing-catch-saved pike-saved" role="status">Saved to My Lake</p>
+        <dl class="fishing-catch-stats pike-gear">${statRows(stats.slice(4))}</dl>
+        <div class="pike-actions">${mainActions}</div>
+      </div>
+      <div class="pike-showcase-details">
+        ${details}
+        ${advice}
+        <footer>${otherActions}</footer>
+      </div>
+    </div>` : `
     <header class="fishing-catch-header">
       <div class="fishing-catch-bryan">
         <span class="fishing-bryan-portrait"><img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="240" height="168"></span>
-        <strong class="fishing-starburst">${fish.grade === 'Standard' ? 'Nice catch!' : fish.grade === 'Trophy' ? 'Trophy catch!' : 'Record catch!'}</strong>
+        <strong class="fishing-starburst">${cheer}</strong>
       </div>
       <h2 id="fishing-reward-title" tabindex="-1">${fish.name}</h2>
     </header>
@@ -4398,19 +4566,14 @@ function renderSavedCatch() {
         ${illustratedFish(state.fish.id, 'full')}
         <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </div>
-      <section class="fishing-bryan-advice" data-bryan-advice aria-label="Bryan’s advice" hidden></section>
-      <dl class="fishing-catch-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <p class="fishing-catch-saved" role="status">Saved to My Lake</p>
-      <p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
-      <p class="fishing-catch-reward"></p>
-      <p data-reward-goal></p>
-      <div data-reward-video></div>
+      ${advice}
+      <dl class="fishing-catch-stats">${statRows(stats)}</dl>
+      ${saved}
+      ${details}
     </div>
     <footer>
-      <button type="button" data-reward-next>${expired ? 'Day Recap' : state.index + 1 === state.count ? 'Finish outing' : lastFishAtHole() ? 'Move hole' : 'Next fish'}</button>
-      <button type="button" data-reward-lake>My Lake</button>
-      <button type="button" data-reward-skills>Angler Skills</button>
-      <button type="button" data-reward-close>Back</button>
+      ${mainActions}
+      ${otherActions}
     </footer>`;
   catchPopup.querySelector('[data-reward-goal]').textContent = finale
     ? 'Bryan’s goals complete. You landed perch, northern pike and walleye on Mille Lacs. All three are saved in My Lake.'
@@ -4430,7 +4593,9 @@ function renderSavedCatch() {
 catchPopup.addEventListener('cancel', event => event.stopPropagation());
 catchPopup.addEventListener('close', () => { catchRelease?.(); catchRelease = undefined; action.focus({ preventScroll: true }); });
 catchPopup.addEventListener('click', event => {
-  if (event.target.closest('[data-advice-skills], [data-reward-skills]')) void openCampaignSkills({ onClose: () => returnToCatch('[data-advice-skills]') });
+  if (event.target.closest('[data-advice-skills], [data-reward-skills]')) {
+    void openCampaignSkills({ onClose: () => returnToCatch('[data-advice-skills], [data-reward-skills]') });
+  }
   const shopTip = event.target.closest('[data-advice-shop]');
   if (shopTip) void openShop({ itemId: shopTip.dataset.adviceShop, backLabel: 'Back to catch', onClose: () => returnToCatch('[data-advice-shop]') });
   if (event.target.closest('[data-reward-lake]')) {

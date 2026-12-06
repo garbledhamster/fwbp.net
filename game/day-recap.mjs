@@ -1,4 +1,4 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=first-fish';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=live-qa';
 import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=painted-fish';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));
@@ -17,7 +17,10 @@ recap.innerHTML = `
   </header>
   <div class="recap-body">
     <p data-recap-empty hidden>No fish caught today.</p>
-    <div class="recap-catch-list" data-recap-list role="group" aria-label="Today’s catches"></div>
+    <section class="recap-rewards" aria-label="Today’s fish rewards" data-recap-rewards hidden>
+      <h3>Today’s fish rewards</h3>
+      <div class="recap-catch-list" data-recap-list role="group" aria-label="Today’s catches"></div>
+    </section>
     <section class="recap-inspection" data-recap-inspection hidden>
       <div class="recap-fish-art" data-recap-art></div>
       <div class="recap-fish-details">
@@ -89,6 +92,7 @@ function render(saved, { keepTotal = false } = {}) {
   get('[data-recap-points]').textContent = anglerProgress(saved).points;
   get('[data-recap-empty]').hidden = Boolean(catches.length);
   list.hidden = !catches.length;
+  get('[data-recap-rewards]').hidden = !catches.length;
   const scroll = list.scrollLeft;
   list.innerHTML = catches.map((entry, index) =>
     `<button type="button" data-recap-catch="${index}" aria-label="${species.get(entry.speciesId).name}, catch ${index + 1}">

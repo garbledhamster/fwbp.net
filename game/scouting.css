@@ -2,6 +2,10 @@ dialog.scouting-dialog { box-sizing: border-box; width: min(92vw, 720px); max-he
 .scouting-dialog::backdrop { background: #071117cc; }
 .scouting-dialog h2 { margin: 0 0 .2em; font: 32px var(--sign-lettering); }
 .scouting-dialog p { margin: 0 0 .45em; line-height: 1.15; }
+.scouting-dialog h3 { margin: 8px 0; font: 23px var(--sign-lettering); }
+.scouting-camera-help { margin: 12px 0; }
+.scouting-camera-help [data-camera-help] { background: #263436; color: #f4e0b9; }
+.scouting-camera-help p { margin: 8px 0 0; }
 .scouting-tabs, .scouting-pan, .scouting-dialog footer { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .scouting-pan[hidden] { display: none; }
 .scouting-dialog footer { justify-content: space-between; }

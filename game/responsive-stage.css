@@ -1,7 +1,7 @@
 /* Main game destinations occupy the viewport. Their existing internal scroll
    regions remain responsible for content on small screens. */
 body dialog:is(.fishing-picker, .fishing-frame, .fishing-map):is(
-  .fishing-title, .fishing-outing-picker, .fishing-map, .fishing-shop,
+  .fishing-title, .fishing-outing-picker, .fishing-map,
   .fishing-campaign-skills, .fishing-day-recap,
   .fishing-pause
 )[open],
@@ -126,7 +126,6 @@ dialog:is(.fishing-picker, .fishing-frame) button.fishing-back {
 .fishing-outing-footer:not(:has(button)) { display: none; }
 .fishing-picker [data-picker-page="outings"]:has([data-mode="ranked"]) { grid-template-rows: auto minmax(0, 1fr) auto; }
 body dialog.fishing-outing-picker [data-picker-page="tutorial"]:not([hidden]) { align-content: start; }
-body dialog.fishing-shop[open] { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
 .fishing-shop [data-shop-message]:empty { display: block; margin: 0; min-height: 0; }
 .fishing-campaign-skills footer:has(> :only-child) { justify-content: start; }
 

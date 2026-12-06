@@ -1,4 +1,4 @@
-import { travelDistance, travelProgress } from './ice-travel-engine.mjs';
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=live-qa';
 
 const halfStride = 1.45;
 const atlas = { width: 224, height: 448, columns: 4 };

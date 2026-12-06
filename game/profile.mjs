@@ -518,8 +518,32 @@ export function currentCampaignSpot(profile) {
   return lakeMap.cells.find(cell => cell.id === spotId);
 }
 
+export function reachedCampaignSpot(profile, cellId) {
+  return Boolean(profile.day && Object.values(profile.travel?.receipts ?? {}).some(receipt =>
+    receipt.cellId === cellId && receipt.dayId === profile.day.id &&
+    (receipt.saveEpoch ?? null) === (profile.saveEpoch ?? null)));
+}
+
+export function claimTravelFavor(profile, { dayId, saveEpoch, cellId, visitorId }) {
+  if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
+  const { day } = profile;
+  if (day?.id !== dayId || !day) return { profile, status: 'stale-day' };
+  const creditedCoins = 5;
+  if (!lakeMap.cells.some(cell => cell.id === cellId) || typeof visitorId !== 'string'
+    || !visitorId.startsWith(`${cellId}:camp:`) || !/^\d{1,3}$/.test(visitorId.split(':').at(-1))
+    || visitorId.split(':').length !== 3 || !Number.isSafeInteger(profile.coins + creditedCoins)) {
+    return { profile, status: 'invalid-favor' };
+  }
+  const completed = day.travelFavors ?? [];
+  if (completed.includes(visitorId)) return { profile, status: 'already-claimed', creditedCoins: 0 };
+  return { status: 'claimed', creditedCoins, profile: {
+    ...profile, revision: profile.revision + 1, coins: profile.coins + creditedCoins,
+    day: { ...day, travelFavors: [...completed, visitorId] },
+  } };
+}
+
 // Store the location, receipt and wallet credit together in the same transaction.
-export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout }) {
+export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout, shortcut = false }) {
   if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
   const day = profile.day;
   if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
@@ -534,8 +558,11 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
   if (receipt) {
     return { profile, status: receipt.dayId === dayId && receipt.cellId === cellId
       && receipt.modeId === modeId && receipt.coins === coins && receipt.saveEpoch === (saveEpoch ?? null)
+      && Boolean(receipt.shortcut) === shortcut
       ? 'travel-arrived' : 'invalid-travel' };
   }
+  if (shortcut && (modeId !== 'walk' || coins !== 0)) return { profile, status: 'invalid-travel' };
+  if (shortcut && !reachedCampaignSpot(profile, cellId)) return { profile, status: 'unvisited-hole' };
   if (!(modeId === 'walk' || travel.owned?.includes(modeId))) return { profile, status: 'invalid-travel' };
   const route = routeFor(cell, modeId);
   if (!route || !Number.isSafeInteger(route.maxCoins) || coins > route.maxCoins) return { profile, status: 'invalid-travel' };
@@ -546,7 +573,7 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
     day: { ...day, currentSpot: cellId }, coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
-      [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null } } } } };
+      [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null, ...(shortcut && { shortcut }) } } } } };
 }
 
 export function changeVehicle(profile, { type, vehicleId, saveEpoch }) {
@@ -583,7 +610,7 @@ export function drillingPractice(profile) {
   return { holes, rank, allowance: 2 + Math.max(legacy, rank), next: drillPracticeMilestones[rank] };
 }
 
-function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
+function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot }) {
   const { day } = profile;
   const readyStarter = type === 'begin-starter-day';
   if (readyStarter && firstFishTrial?.route !== 'starter') return { profile, status: 'invalid' };
@@ -624,6 +651,7 @@ function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled }) {
   }
   const cell = lakeMap.cells.find(cell => cell.id === cellId);
   if (!cell) return { profile, status: 'invalid' };
+  if (requireCurrentSpot && currentCampaignSpot(profile)?.id !== cellId) return { profile, status: 'spot-changed' };
   if (!hasAreaAccess(profile) && day.readyStarter !== cellId) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
   const roster = day.rosters[cellId];
@@ -699,6 +727,7 @@ export function applyProfile(command) {
     if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
     if (command?.type === 'clock') return saveClock(profile, command);
     if (command?.type === 'complete-travel') return completeTravel(profile, command);
+    if (command?.type === 'claim-travel-favor') return claimTravelFavor(profile, command);
     if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
     if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
     if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);

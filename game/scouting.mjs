@@ -1,5 +1,6 @@
 import Phaser from '../assets/vendor/phaser-4.2.1.esm.js';
 import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=campaign-scouting';
+import { shopItems } from './profile.mjs?v=live-qa';
 
 // One projection feeds both instruments; the roster remains the saved day's source.
 export function scoutingReturns(cell, roster) {
@@ -12,14 +13,21 @@ export function scoutingReturns(cell, roster) {
 
 export function openScouting({ cell, roster, equipped, onFish, onMap }) {
   const returns = scoutingReturns(cell, roster ?? []);
+  const bothTools = equipped.sonar && equipped.camera;
+  const cameraItem = shopItems.find(item => item.category === 'camera');
   const dialog = document.createElement('dialog');
   dialog.className = 'fishing-frame scouting-dialog';
   dialog.setAttribute('aria-labelledby', 'scouting-title');
   dialog.innerHTML = `<header><h2 id="scouting-title">Hole ${cell.id} · ${cell.depthFt} ft</h2><p>Look before you fish. Scanning uses no attempt.</p></header>
-    <div class="scouting-tabs" role="group" aria-label="Scouting tools">
-      ${equipped.sonar ? '<button type="button" data-tool="sonar">Fish finder</button>' : ''}
-      ${equipped.camera ? '<button type="button" data-tool="camera">Underwater camera</button>' : ''}
-    </div><div class="scouting-pan" hidden aria-label="Camera direction"><button type="button" data-pan="-1">Look left</button><button type="button" data-pan="1">Look right</button></div><div class="scouting-screen" aria-label="Scouting display"></div><p data-scout-summary role="status"></p>
+    ${bothTools ? `<div class="scouting-tabs" role="group" aria-label="Scouting tools">
+      <button type="button" data-tool="sonar">Fish finder</button>
+      <button type="button" data-tool="camera">Underwater camera</button>
+    </div>` : `<h3 tabindex="-1">${equipped.sonar ? 'Fish finder' : 'Underwater camera'}</h3>`}
+    <div class="scouting-pan" hidden aria-label="Camera direction"><button type="button" data-pan="-1">Look left</button><button type="button" data-pan="1">Look right</button></div><div class="scouting-screen" aria-label="Scouting display"></div><p data-scout-summary role="status"></p>
+    ${equipped.sonar && !equipped.camera && cameraItem ? `<div class="scouting-camera-help">
+      <button type="button" data-camera-help aria-expanded="false" aria-controls="scouting-camera-requirements"><span aria-hidden="true">🔒</span> Underwater camera</button>
+      <p id="scouting-camera-requirements" role="status" hidden></p>
+    </div>` : ''}
     <footer><button type="button" data-scout-map>Move to map</button><button type="button" data-scout-fish ${returns.length ? '' : 'disabled'}>Fish this hole</button></footer>`;
   document.body.append(dialog);
   const screen = dialog.querySelector('.scouting-screen');
@@ -78,6 +86,13 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
   }
   function close(next) { dialog.close(); game?.destroy(true); dialog.remove(); next(); }
   dialog.querySelectorAll('[data-tool]').forEach(button => button.onclick = () => show(button.dataset.tool));
+  const cameraHelp = dialog.querySelector('[data-camera-help]');
+  if (cameraHelp) cameraHelp.onclick = () => {
+    const requirements = dialog.querySelector('#scouting-camera-requirements');
+    requirements.hidden = !requirements.hidden;
+    cameraHelp.setAttribute('aria-expanded', String(!requirements.hidden));
+    requirements.textContent = requirements.hidden ? '' : `Equip the camera from Tackle Shop. It costs ${cameraItem.cost} coins${cameraItem.level ? ` and unlocks at level ${cameraItem.level}` : ''}.`;
+  };
   dialog.querySelectorAll('[data-pan]').forEach(button => button.onclick = () => {
     pan = Math.max(0, Math.min(240, pan + Number(button.dataset.pan) * 100));
     screen.dataset.pan = String(pan);
@@ -88,5 +103,5 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(onMap); });
   dialog.showModal();
   show(equipped.sonar ? 'sonar' : 'camera');
-  dialog.querySelector('[data-tool]').focus();
+  dialog.querySelector('[data-tool], h3').focus();
 }

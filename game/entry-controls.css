@@ -74,3 +74,26 @@ dialog.fishing-outing-picker .fishing-first-fish-routes button {
   font: 700 clamp(.84rem, 2.8vw, 1.05rem)/1.15 system-ui, sans-serif;
   pointer-events: none;
 }
+
+/* Anchor Bryan's boots on the ice in the same cutaway scene at each viewport. */
+body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
+  inset: auto 9% clamp(46%, calc(25% + 14.7vw), 60%) auto;
+  width: min(35vw, 340px);
+  height: min(40dvh, 350px);
+  object-position: bottom right;
+  filter: drop-shadow(0 4px 3px #00181e99);
+}
+@media (max-width: 600px) and (min-height: 421px) {
+  body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
+    right: 10%; bottom: 46%; width: 58%; height: 38%;
+  }
+}
+/* The comparison is an optional test, separate from the Campaign card. */
+.fishing-outing-picker .fishing-outing-footer [data-open-first-fish] small {
+  font: inherit; font-size: .8em;
+}
+.fishing-loader-jig span { animation-name: fishing-loader-smooth-jig; }
+@keyframes fishing-loader-smooth-jig {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}

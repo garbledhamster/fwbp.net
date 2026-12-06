@@ -239,6 +239,7 @@ function drawMap() {
   const temperature = map.querySelector('[data-map-temperature]').checked;
   const from = context.currentSpot;
   const alreadyHere = from?.id === cell.id;
+  const returning = !alreadyHere && context.reachedSpot?.(cell.id);
 
   for (const button of map.querySelectorAll('[data-map-cell]')) {
     const c = mapCells.find((c) => c.id === button.dataset.mapCell);
@@ -296,13 +297,14 @@ function drawMap() {
     `${context.budget ?? 6} of 6 fishing attempts remain. Your first Jig starts an attempt and a separate search countdown. The outing clock advances while fishing and pauses on this map. Returning to an open hole uses no drilling allowance.`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
   const mode = from ? 'walk' : map.querySelector('[data-travel-mode]').value;
-  const route = alreadyHere ? null : context.travelRoute?.(cell, mode, from);
+  const route = alreadyHere || returning ? null : context.travelRoute?.(cell, mode, from);
   updateBuyEstimate();
   const estimate = route ? context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec` : '';
   map.querySelector('[data-travel-estimate]').textContent = alreadyHere ? 'You’re here.'
+    : returning ? 'You reached this spot earlier today. Return directly.'
     : from ? `Walk from ${from.id} · about ${estimate}` : estimate ? `From the ramp · about ${estimate}` : '';
   map.querySelector('[data-map-trip-summary]').textContent =
-    [cell.id, `${cell.depthFt} ft`, cell.habitat, alreadyHere ? 'You’re here' : from ? `Walk · ${estimate}` : estimate].filter(Boolean).join(' · ');
+    [cell.id, `${cell.depthFt} ft`, cell.habitat, alreadyHere ? 'You’re here' : returning ? 'Return directly' : from ? `Walk · ${estimate}` : estimate].filter(Boolean).join(' · ');
 
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes available today.`;
   const scout = map.querySelector('[data-map-scout]');
@@ -523,15 +525,20 @@ async function beginTrip(cell, scout, pending) {
     if (context.day.opened.includes(cell.id)) return openHole(map, cell);
     return openDrill(cell);
   }
-  const mode = pending?.modeId ?? (from ? 'walk' : map.querySelector('[data-travel-mode]').value);
+  const shortcut = pending ? pending.shortcut === true : Boolean(context.reachedSpot?.(cell.id));
+  const mode = pending?.modeId ?? (from || shortcut ? 'walk' : map.querySelector('[data-travel-mode]').value);
   saving = true;
   map.close();
   let result;
-  try { result = await context.onTravel(cell, mode, { from, scout, pending }); }
+  try { result = await context.onTravel(cell, mode, { from, scout, pending, shortcut }); }
   catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
   saving = false;
   if (result.stale) return context.onStale(result.stale);
   if (result.result !== 'arrived') {
+    if (result.currentSpot) {
+      selected = result.currentSpot.id;
+      context.onSelect?.(selected);
+    }
     showMap();
     if (result.message) map.querySelector('[data-map-message]').textContent = result.message;
     return;
@@ -566,6 +573,10 @@ async function save(surface, command, next) {
       next();
     } else {
       context.day = profile.day;
+      if (status === 'spot-changed' && context.currentSpot) {
+        selected = context.currentSpot.id;
+        context.onSelect?.(selected);
+      }
       if (surface === drill) {
         drill.close();
         showMap();
@@ -576,6 +587,9 @@ async function save(surface, command, next) {
         focusSelectedCell();
       } else if (status === 'guest-occupied') {
         showGuest();
+      } else if (status === 'spot-changed') {
+        mapMessage.textContent = 'Your location changed in another tab. The map shows your current spot.';
+        focusSelectedCell();
       } else if (status === 'recovery-pending') {
         mapMessage.textContent = 'A catch is pending recovery. Reload to retry it before ending the day.';
       } else if (status !== 'daily-limit') {
@@ -595,7 +609,7 @@ async function save(surface, command, next) {
 }
 
 function openHole(surface, cell, drilled = false) {
-  return save(surface, { type: 'open-hole', cellId: cell.id, drilled }, () => context.onFish(cell));
+  return save(surface, { type: 'open-hole', cellId: cell.id, drilled, requireCurrentSpot: true }, () => context.onFish(cell));
 }
 
 function backToMap() {

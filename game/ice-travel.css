@@ -141,3 +141,11 @@ dialog.ice-travel {
   .ice-travel-cue,
   .ice-travel-feedback { bottom: max(18px, env(safe-area-inset-bottom)); max-width: 50%; }
 }
+
+.ice-travel-encounter [data-encounter-portrait] {
+  display: block;
+  width: min(112px, 25vw);
+  max-height: 22dvh;
+  object-fit: contain;
+  margin: 0 auto 8px;
+}

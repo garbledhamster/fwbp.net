@@ -1,4 +1,4 @@
-import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=first-fish';
+import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=live-qa';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { spriteHref } from './lake-sprites.mjs';

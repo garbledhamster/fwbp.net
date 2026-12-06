@@ -7,7 +7,7 @@ const augers = ['brushless-auger', 'cordless-auger', 'hand-auger'];
 const tackle = [...augers, 'finesse-hook', 'jig', 'line-control', 'minnow', 'octopus-hook', 'pro-hook',
   'pro-line', 'spoon', 'starter-hook', 'starter-license', 'starter-line', 'stronger-line', 'waxworm-bait'];
 const art = {
-  branding: ['bryan-front-facing', 'bryan-headshot', 'bryan-pike', 'bryan-walleye-portrait', 'tent-cutaway'],
+  branding: ['bryan-front-facing', 'bryan-full-body-jig', 'bryan-headshot', 'bryan-pike', 'bryan-walleye-portrait', 'tent-cutaway'],
   'fishing/augers': [...augers, 'ice-lip'],
   'fishing/fish': species,
   'fishing/lake': ['cutaway-dusk', 'cutaway-midday', 'deep-reef', 'mille-lacs-deep-basin', 'under-the-ice', 'weed-edge'],
@@ -50,7 +50,7 @@ function gameAssets() {
     ...performance.getEntriesByType('resource').map(entry => entry.name)
       .filter(url => url.startsWith(gameFolder) && /\.mjs(?:\?|$)/.test(url)),
     new URL('./campaign-scene.mjs?v=equipped-rig', import.meta.url).href,
-    new URL('./scouting.mjs?v=campaign-scouting', import.meta.url).href,
+    new URL('./scouting.mjs?v=live-qa', import.meta.url).href,
     new URL('../assets/vendor/phaser-4.2.1.esm.js', import.meta.url).href,
     new URL('../assets/fish-profiles.js', import.meta.url).href,
   ]);
@@ -79,6 +79,8 @@ async function currentBuild(signal) {
 export async function prepareGame({ quick = false } = {}) {
   const dialog = document.querySelector('.fishing-loader');
   if (!dialog) return true;
+  // The visible guide should start fetching as soon as loading begins.
+  dialog.querySelector('.fishing-loader-guide img').loading = 'eager';
   const assets = gameAssets();
   const loaded = new Set();
   const gauge = dialog.querySelector('progress');
