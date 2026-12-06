@@ -4,15 +4,39 @@ import {authorizedOperations} from './operations.mjs';
 // Private owner-pilot review snapshots only. This route never creates an order.
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const known=new Set(['bp','fwbp','fwbp-classic','original-fwbp-05','original-fwbp-06','original-fwbp-07','original-fwbp-08','bryan-thumbs-up','walleye-catch','northern-pike','kayak-bryan','underwater-camera','keep-on-jigging','over-the-shoulder','on-the-jig','walleye-portrait','bryan-portrait','face-to-face','leaning-in','welcome-bryan','jig','ice-jig-v1','sunburst-spoon-v1','river-stripe-spoon-v1','bryan-ice-outfit-v1','bryan-kayak-outfit-v1','fwbp-dot-net-v1']);
-for (const id of ['shape-circle-v1', 'shape-square-v1', 'shape-oval-v1', 'shape-diamond-v1', 'shape-triangle-v1', 'shape-half-circle-v1', 'shape-half-ring-v1', 'shape-rectangle-v1', 'shape-arrow-v1']) known.add(id);
+for (const id of ['shape-circle-v1', 'shape-square-v1', 'shape-oval-v1', 'shape-diamond-v1', 'shape-triangle-v1', 'shape-half-circle-v1', 'shape-half-ring-v1', 'shape-rectangle-v1', 'shape-arrow-v1', 'shape-border-v1', 'shape-splash-v1']) known.add(id);
 const products=new Set(['tee','sweatshirt','longsleeve','hoodie','hat','beanie','mug','tumbler','bottle','sticker']);
 const str=(s,n)=>typeof s==='string' && s.length>0 && s.length<=n && !/[\u0000-\u001f\u007f]/u.test(s);
 const num=(x,min,max)=>typeof x==='number' && Number.isFinite(x) && x>=min && x<=max;
+const uploadId=/^upload:[a-f0-9]{32}$/;
+const validSource=source=>known.has(source) || (typeof source==='string' && uploadId.test(source));
+const color=value=>typeof value==='string' && /^#[a-f0-9]{6}$/i.test(value);
+function validLetters(x) {
+ if (x.art!=='designer-text-v1' || typeof x.text!=='string' || x.text.length>200 || !x.text.trim()
+   || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(x.text)
+   || !color(x.style?.color) || x.style.fontFamily!=='sans-serif'
+   || !Array.isArray(x.artRanges) || x.artRanges.length>40) return false;
+ let offset=0;
+ const boundaries=new Set([0]);
+ for(const character of x.text) { offset+=character.length; boundaries.add(offset); }
+ let end=0;
+ return x.artRanges.every(range=>{
+  if (!range || !boundaries.has(range.start) || !boundaries.has(range.end)
+    || range.start<end || range.start>=range.end || !validSource(range.art)) return false;
+  end=range.end;
+  return true;
+ });
+}
 function layer(x) {
- if (!x || !(known.has(x.art) || /^upload:[a-f0-9]{32}$/.test(x.art||'')) || (x.artworkVersion!==undefined && x.artworkVersion!==1)) return false;
+ if (!x || (x.kind==='text' ? !validLetters(x) : x.kind!==undefined || !validSource(x.art))
+   || (x.artworkVersion!==undefined && x.artworkVersion!==1) || (x.tint!=null && !color(x.tint))) return false;
  const g=x.geometry;
  // Preserve intentional edge cropping for staff to assess in review.
- return g && num(g.x,-35,135) && num(g.y,-35,135) && num(g.size,0.01,100) && (g.height===undefined || num(g.height,0.01,300)) && (g.rotation===undefined || num(g.rotation,-360,360)) && (g.opacity===undefined || num(g.opacity,0,100)) && (x.ink==null || str(x.ink,40)) && (x.id===undefined || str(x.id,80));
+ return g && num(g.x,-35,135) && num(g.y,-35,135) && num(g.size,0.01,200)
+   && (g.height===undefined || num(g.height,0.01,600))
+   && (g.parentCell===undefined || g.parentCell==='area' || /^r[1-4]c[1-4]$/.test(g.parentCell))
+   && (g.rotation===undefined || num(g.rotation,-360,360)) && (g.opacity===undefined || num(g.opacity,0,100))
+   && (x.ink==null || str(x.ink,40)) && (x.id===undefined || str(x.id,80));
 }
 // Grid metadata is bounded JSON, and cannot carry embedded files or URLs.
 function safeGrid(x,depth=0) {
@@ -30,7 +54,7 @@ function valid(input) {
  for (const p of l.prints) {
   if (!p || !str(p.label,40) || (p.gridSettings!==undefined && !safeGrid(p.gridSettings))) return false;
   const layers=p.layers ?? (p.art ? [p] : []);
-  if (!Array.isArray(layers) || layers.length>8 || !layers.every(layer)) return false;
+  if (!Array.isArray(layers) || layers.length>20 || !layers.every(layer)) return false;
   count+=layers.length;
   if (p.art && !layer(p)) return false;
  }
@@ -69,7 +93,8 @@ export async function handleDesignReview(request,env,{operations=false,runtime}=
  let body;try {body=await readBody(request);}catch{return json({error:'Invalid request'},400);}
  if (!valid(body)) return json({error:'Invalid design'},400);
  const id=body.id.toLowerCase(),name=body.name.trim(),line=JSON.stringify(body.line);
- const uploads=[...new Set(body.line.prints.flatMap(p=>[p.art,...(p.layers||[]).map(x=>x.art)]).filter(a=>/^upload:[a-f0-9]{32}$/.test(a||'')))].sort();
+ const uploads=[...new Set(body.line.prints.flatMap(p=>[p.art,...(p.layers ?? []).flatMap(x=>
+  [x.art,...(x.kind==='text' ? x.artRanges.map(range=>range.art) : [])])]).filter(a=>uploadId.test(a)))].sort();
  const owner=uploads.length ? customerArtOwner(request) : null;
  if(uploads.length && !owner) return json({error:'Upload session required'},401);
  const ownerHash=owner ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner))),x=>x.toString(16).padStart(2,'0')).join('') : null;

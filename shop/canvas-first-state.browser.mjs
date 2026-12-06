@@ -44,7 +44,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   await library.getByRole('button',{name:'Add artwork',exact:true}).click();
   await selectAdjustment(page,'Size');
   await page.getByRole('button',{name:'Shrink Front artwork'}).click();
-  const first = await snapshot();
+  const first = await page.evaluate(()=>formattedPrints());
   await page.locator('#add').click();
   const guide = page.locator('[data-placement=Front] .guide-area');
   const largeWidth = (await guide.boundingBox()).width;

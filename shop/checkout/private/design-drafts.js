@@ -1,14 +1,17 @@
 (() => {
-  const key = 'fwbp-design-drafts-v1';
-  const cartKey = 'fwbp-preview-cart-v1';
-  const editorKey = 'fwbp-current-editor-v1';
+  const key = 'fwbp-design-drafts-v2';
+  const legacyKey = 'fwbp-design-drafts-v1';
+  const cartKey = 'fwbp-preview-cart-v2';
+  const legacyCartKey = 'fwbp-preview-cart-v1';
+  const editorKey = 'fwbp-current-editor-v2';
+  const legacyEditorKey = 'fwbp-current-editor-v1';
   const recoveryKey = 'fwbp-customizer-recovery-v1';
   const recoveryMarker = 'fwbp-design-drafts-imported-recovery-v1';
   const draftVersion = 2;
   const pack = value => JSON.stringify(value, (_key, item) => item instanceof Map ? {merchMap: [...item]} : item);
   const unpack = value => JSON.parse(value, (_key, item) => item && typeof item === 'object' && Object.keys(item).length === 1 && Array.isArray(item.merchMap) ? new Map(item.merchMap) : item);
   const read = () => {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(key) ?? localStorage.getItem(legacyKey);
     if (!raw) return [];
     const result = unpack(raw);
     if (!Array.isArray(result)) throw Error('Saved designs could not be read.');
@@ -136,8 +139,9 @@
       && saved.cart.every(item => Number.isSafeInteger(item.id) && saved.nextCartId > item.id
         && Number.isInteger(item.quantity) && item.quantity > 0 && Array.isArray(item.prints) && validEditor(item.editor));
   }
+  const storedCart = () => localStorage.getItem(cartKey) ?? localStorage.getItem(legacyCartKey);
   async function recoverCart() {
-    const raw = localStorage.getItem(cartKey);
+    const raw = storedCart();
     if (!raw) {
       if (state.cart.length) persistCart();
       return;
@@ -151,13 +155,13 @@
         reportBackup('Your cart was kept. Some uploaded images are missing from this browser.');
       }
     }
-    if (localStorage.getItem(cartKey) !== raw) return;
+    if (storedCart() !== raw) return;
     state = {...state,cart:saved.cart,nextCartId:saved.nextCartId};
     renderCart();
   }
   async function recoverEditor() {
     if (editorRevision) return;
-    const raw = sessionStorage.getItem(editorKey);
+    const raw = sessionStorage.getItem(editorKey) ?? sessionStorage.getItem(legacyEditorKey);
     if (!raw) return;
     const saved = unpack(raw);
     if (design && saved?.seed !== design) return;
@@ -180,8 +184,8 @@
     }
   }
   window.addEventListener('storage', event => {
-    if (event.key !== cartKey) return;
-    if (event.newValue === null) {
+    if (event.key !== cartKey && (event.key !== legacyCartKey || localStorage.getItem(cartKey) !== null)) return;
+    if (storedCart() === null) {
       state = {...state,cart:[],nextCartId:1};
       if (cartEdit) finishCartEdit();
       renderCart();
@@ -285,7 +289,7 @@
     finally { button.disabled=false; }
   };
   window.addEventListener('storage', event => {
-    if (event.key !== key || event.storageArea !== localStorage) return;
+    if (event.storageArea !== localStorage || (event.key !== key && (event.key !== legacyKey || localStorage.getItem(key) !== null))) return;
     try { drafts = read(); renderList(); }
     catch { status.textContent='Could not read the latest saved designs.'; }
   });

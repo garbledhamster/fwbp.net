@@ -530,7 +530,7 @@
     const redo = makeButton("Redo", "Redo", () => traverseHistory(false));
 
     function resetPlacement(previousLayout) {
-      commit(record => ({...record,selected:null,baseArt:'',baseGeometry:null,extras:[],order:[],colors:{},
+      commit(record => ({...record,selected:null,baseArt:'',baseGeometry:null,extras:[],order:[],colors:{},tints:{},thread:undefined,
         history:[...record.history.slice(-24),{...layerSnapshot(record),layout:previousLayout}],future:[]}),false);
       paint();
     }
@@ -543,9 +543,11 @@
       if (!selected) return;
       commit(record => {
         const colors = {...record.colors};
+        const tints = {...record.tints};
         delete colors[selected.id];
-        return selected.id === "base" ? {...record,colors,selected:null,baseArt:"",baseGeometry:null}
-          : {...record,colors,selected:null,extras:record.extras.filter(layer=>layer.id !== selected.id)};
+        delete tints[selected.id];
+        return selected.id === "base" ? {...record,colors,tints,selected:null,baseArt:"",baseGeometry:null}
+          : {...record,colors,tints,selected:null,extras:record.extras.filter(layer=>layer.id !== selected.id)};
       });
       paint();
       status.textContent = "Removed " + name(selected.art) + ".";

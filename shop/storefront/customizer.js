@@ -360,6 +360,13 @@ const frontGuides = {
 const textImages = new Map();
 let printFontLoaded = false;
 const printFontReady = document.fonts.load("900 16px TacklePrintFont").then(() => { printFontLoaded = true; });
+function sizeLettering(canvas,{size,height = size}) {
+  const scale = 1000 / Math.max(size,height);
+  const width = Math.max(1,Math.round(size * scale));
+  const pixels = Math.max(1,Math.round(height * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== pixels) canvas.height = pixels;
+}
 function updateArtworkInk(mark,print) {
   if (print.kind === "text") {
     mark.currentTextLayer = print;
@@ -367,6 +374,8 @@ function updateArtworkInk(mark,print) {
       printFontReady.then(() => updateArtworkInk(mark,mark.currentTextLayer));
       return;
     }
+    sizeLettering(mark,print.geometry);
+    mark.style.objectFit = "fill";
     const ctx = mark.getContext("2d");
     const images = {};
     for (const range of print.artRanges ?? []) {
@@ -407,12 +416,11 @@ function updateArtworkInk(mark,print) {
 }
 function artworkMark(print, x, y, size) {
   if (!print.art) return null;
-  const art = artwork[print.art];
   const mark = document.createElement(print.kind === "text" ? "canvas" : "span");
-  if (print.kind === "text") { mark.width=1000; mark.height=1000; }
   mark.className = "print";
   updateArtworkInk(mark,print);
   for (const [key,value] of Object.entries({x,y,size})) mark.style.setProperty("--"+key,value+"%");
+  if (print.geometry?.height) mark.style.setProperty("--art-stretch",print.geometry.height / print.geometry.size);
   mark.style.setProperty("--rotation",(print.geometry?.rotation ?? 0) + "deg");
   mark.style.setProperty("--opacity",(print.geometry?.opacity ?? 100) / 100);
   return mark;
@@ -789,16 +797,48 @@ function qualitySource(key) {
   }
   return item;
 }
+let printFontLoad;
+function assessLetterArt(productVariant,print,layer) {
+  const plane = TacklePrintQuality.template(productVariant,print.label);
+  const textResult = {label:print.label,name:"Lettering",status:plane ? "vector" : "unverified"};
+  if (!plane || !layer.artRanges?.length) return [textResult];
+  const raster = layer.artRanges.map(range=>({range,source:qualitySource(range.art)})).filter(item=>!item.source?.vector);
+  if (!raster.length) return [textResult];
+  if (![...document.fonts].some(font=>font.family==="TacklePrintFont" && font.status==="loaded")) {
+    printFontLoad ??= printFontReady.then(()=>renderSummary(products[state.product],positions(state))).catch(()=>{});
+    return [{...textResult,status:"unverified"}];
+  }
+  const ready = raster.filter(item=>item.source?.width && item.source?.height);
+  const missing = raster.length - ready.length;
+  const pixels = plane.width * TacklePrintQuality.minDpi / 100;
+  const {size,height = size} = layer.geometry;
+  const ctx = document.createElement("canvas").getContext("2d");
+  try {
+    const measured = TacklePrintText.sourceDpi(ctx,{
+      text:layer.text, style:layer.style, artRanges:ready.map(item=>item.range),
+      artImages:Object.fromEntries(ready.map(item=>[item.range.art,item.source]))
+    },size * pixels,height * pixels,TacklePrintQuality.minDpi);
+    return [
+      ...(missing ? [{...textResult,status:"unverified"}] : []),
+      ...measured.map(r=>({label:print.label,name:artName(r.art)+" inside letters",
+        status:r.dpi < TacklePrintQuality.minDpi ? "low" : "adequate",dpi:r.dpi}))
+    ];
+  } catch {
+    return [{...textResult,status:"unverified"}];
+  }
+}
 function renderPrintQuality(prints) {
   const layers = prints.flatMap(print => renderedLayers(print).map(layer => ({print,layer})));
   const note = $("print-quality");
   note.hidden = !layers.length;
   if (!layers.length) return;
-  const results = layers.map(({print,layer}) => ({label:print.label, name:artName(layer.art), ...TacklePrintQuality.assess({variant:variant(state),placement:print.label,source:qualitySource(layer.art),geometry:layer.geometry,embroidery:isEmbroidery(state)})}));
+  const productVariant = variant(state);
+  const results = layers.flatMap(({print,layer}) => layer.kind === "text" ? assessLetterArt(productVariant,print,layer) : [{
+    label:print.label,name:artName(layer.art),
+    ...TacklePrintQuality.assess({variant:productVariant,placement:print.label,source:qualitySource(layer.art),geometry:layer.geometry,embroidery:isEmbroidery(state)})
+  }]);
   const low = results.filter(result => result.status === "low");
-  // Letter textures are raster sources even though their text mask is vector.
-  // Until their physical-size assessment is integrated, never claim they pass.
-  const unknown = results.some(result => result.status === "unverified") || layers.some(({layer}) => layer.kind === "text" && layer.artRanges?.length);
+  const unknown = results.some(result => result.status === "unverified");
   if (low.length) {
     note.textContent = "Print resolution may be below 200 dpi: " + low.map(result => result.label + " · " + result.name + " (about " + Math.floor(result.dpi) + " dpi)").join(", ") + ". Shrink the artwork or use a larger original. You can still preview or request review." + (unknown ? " Other placements still need a production template check." : "") + " The editor is a guide; final print size must be verified.";
   } else if (unknown) {
@@ -985,11 +1025,13 @@ async function updateMugView() {
         const image = new Image(); image.src = source;
         await image.decode(); artImages[range.art] = image;
       }
-      const canvas = document.createElement("canvas"); canvas.width=canvas.height=1000;
-      TacklePrintText.draw(canvas.getContext("2d"),{...layer,style:{...layer.style,color:layer.tint ?? layer.style?.color ?? "#ffffff"},artImages},1000,1000);
+      const canvas = document.createElement("canvas");
+      sizeLettering(canvas,layer.geometry);
+      TacklePrintText.draw(canvas.getContext("2d"),{...layer,style:{...layer.style,color:layer.tint ?? layer.style?.color ?? "#ffffff"},artImages},canvas.width,canvas.height);
       src = canvas.toDataURL();
     }
-    return {src,geometry:layer.geometry,ink:layer.kind === "text" ? null : (layer.tint ?? inkColors[layer.ink]),clip:canvasEditor.getClip(layoutKey(state),print.label,layer.geometry)};
+    return {src,geometry:layer.geometry,preSized:layer.kind === "text",
+      ink:layer.kind === "text" ? null : (layer.tint ?? inkColors[layer.ink]),clip:canvasEditor.getClip(layoutKey(state),print.label,layer.geometry)};
   })).catch(() => null);
   if (request !== mugViewRequest || !spinningMug) return;
   if (!layers) { $("mug-view-label").textContent = "Preview unavailable · Edit wrap"; return; }

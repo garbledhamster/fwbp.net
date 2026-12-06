@@ -8,7 +8,7 @@
   const panel = document.createElement('div');
   panel.className = 'designer-print-proof';
   panel.append(action,status);
-  document.getElementById('print-quality').after(panel);
+  document.querySelector('.design-drafts').after(panel);
 
   async function getImage(key) {
     const asset = artwork[key];

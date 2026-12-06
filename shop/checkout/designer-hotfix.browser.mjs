@@ -5,17 +5,18 @@ import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {extname,join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {buildAssets} from './build-assets.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const liveOrigin=process.env.FWBP_DESIGNER_LIVE === '1' ? 'https://order.fwbp.net' : null;
+const olderAssets=process.env.FWBP_OLDER_OWNER_ASSETS;
 const files=await mkdtemp(join(tmpdir(),'designer-hotfix-test-'));
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
+let useOlderAssets=false;
 const server=createServer(async (request,response)=>{
   try {
     const path=new URL(request.url,'http://localhost').pathname;
-    const source=await readFile(join(files,path === '/customizer' ? 'customizer.html' : path));
+    const source=await readFile(join(useOlderAssets ? olderAssets : files,path === '/customizer' ? 'customizer.html' : path));
     response.writeHead(200,{'content-type':mime[extname(path)] ?? (path === '/customizer' ? 'text/html' : 'application/octet-stream')});
     response.end(source);
   } catch {
@@ -25,7 +26,7 @@ const server=createServer(async (request,response)=>{
 
 async function saveDraft(page,name) {
   const saved=page.locator('.design-drafts');
-  if (!(await saved.getAttribute('open')) && await saved.getAttribute('open') === null) await saved.locator('summary').click();
+  if (await saved.getAttribute('open') === null) await saved.locator('summary').click();
   await saved.getByRole('textbox',{name:'Design name'}).fill(name);
   await saved.getByRole('button',{name:'Save current design'}).click();
   await saved.getByText(name+' saved in this browser.').waitFor();
@@ -99,7 +100,12 @@ try {
     const onBoard=page.getByRole('textbox',{name:'Edit text on canvas'});
     if (!await onBoard.isVisible()) await edit.getByRole('button',{name:'Edit on canvas'}).click();
     await onBoard.fill('AB');
-    await onBoard.evaluate(input=>input.setSelectionRange(0,1));
+    await onBoard.press('Escape');
+    await edit.getByLabel('Text on design').evaluate(input=>{
+      input.focus();
+      input.setSelectionRange(0,1);
+      input.dispatchEvent(new Event('select'));
+    });
     await edit.getByLabel('Artwork for selected letters').selectOption('fwbp-dot-net-v1');
     await edit.getByRole('button',{name:'Fill selected letters'}).click();
     const snapshot=()=>page.evaluate(()=>JSON.stringify(formattedPrints()));
@@ -112,6 +118,8 @@ try {
     const [front,back]=JSON.parse(await snapshot());
     assert.equal(front.layers?.length ?? Number(Boolean(front.art)),0);
     assert.deepEqual(back,JSON.parse(design)[1]);
+    const closeGrid=page.getByRole('button',{name:'Close Grid'});
+    if (await closeGrid.isVisible()) await closeGrid.click();
     await page.getByRole('button',{name:/^Undo/}).click();
     assert.equal(await snapshot(),design);
 
@@ -140,7 +148,22 @@ try {
     assert.deepEqual(attemptedWrites,[]);
     assert.deepEqual(errors,[]);
     if(process.env.FWBP_DESIGNER_EVIDENCE) await page.screenshot({path:join(process.env.FWBP_DESIGNER_EVIDENCE,'designer-'+width+'.png'),fullPage:true});
-    console.log('PASS '+width+' px: composed sides, exact Undo, authenticated/local draft reopen, and 200 DPI PNG transparency');
+    console.log('PASS '+width+' px: composed sides, exact Undo, draft reopen, and 200 DPI PNG transparency');
+    if (olderAssets && !liveOrigin) {
+      try {
+        useOlderAssets=true;
+        await page.reload();
+        const openCandidate=page.getByRole('button',{name:'Open Council design'});
+        assert.equal(await openCandidate.count(),0,'the older editor cannot overwrite an advanced draft');
+        await saveDraft(page,'Council design');
+      } finally { useOlderAssets=false; }
+      await page.reload();
+      await page.locator('.design-drafts summary').click();
+      await page.getByRole('button',{name:'Open Council design'}).click();
+      await page.getByText('Council design opened. Save it again after making changes.').waitFor();
+      assert.equal(await snapshot(),design);
+      console.log('PASS '+width+' px: the candidate reopens after rollback and a legacy same-name save');
+    }
     await context.close();
   }
 } finally {

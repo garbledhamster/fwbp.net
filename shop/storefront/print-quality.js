@@ -22,5 +22,6 @@
     const dpi = Math.min(Math.max(width,height) / square, Math.max(width,height) / squareHeight);
     return {status:dpi >= minDpi ? 'adequate' : 'low', dpi, maxSquareInches:Math.max(width,height) / minDpi};
   }
-  globalThis.TacklePrintQuality = {assess,minDpi};
+  const template = (variant,placement) => templates[`${variant}:${placement}`];
+  globalThis.TacklePrintQuality = {assess,minDpi,template};
 })();

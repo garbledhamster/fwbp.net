@@ -14,13 +14,14 @@ await page.evaluate(()=>{const blob=new Blob([new Uint8Array([1])],{type:'image/
 await page.locator('.design-drafts summary').click();await page.locator('.design-drafts input').fill('Upload fixture');await page.getByRole('button',{name:'Save current design'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('saved in this browser'));assert.equal(artRequests,1);
 const expected=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));await page.reload();await page.locator('.design-drafts summary').click();await page.getByRole('button',{name:'Open Upload fixture'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('opened'));const actual=await page.evaluate(()=>JSON.stringify(cartEditorSnapshot(),(_k,v)=>v instanceof Map?{merchMap:[...v]}:v));assert.equal(actual,expected);assert.equal(artRequests,1,'opening must not fetch or upload');assert.ok(await page.evaluate(()=>artwork['upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'].src.startsWith('blob:')));await page.getByRole('button',{name:'Submit Upload fixture for review'}).click();await page.waitForFunction(()=>document.querySelector('.design-drafts [role=status]').textContent.includes('was submitted'));assert.equal(artRequests,2);assert.ok(submitted.line.prints.some(p=>p.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'||p.layers?.some(l=>l.art==='upload:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')));console.log('PASS sanitized upload stored, exact reload restored locally, review checked source');
 
-const draftStorageKey='fwbp-design-drafts-v1';
+const draftStorageKey='fwbp-design-drafts-v2';
 const savedDrafts=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),draftStorageKey);
 assert.equal(savedDrafts[0].version,2);
 await page.evaluate(key=>{
   const drafts=JSON.parse(localStorage.getItem(key));
   delete drafts[0].version;
-  localStorage.setItem(key,JSON.stringify(drafts));
+  localStorage.setItem('fwbp-design-drafts-v1',JSON.stringify(drafts));
+  localStorage.removeItem(key);
 },draftStorageKey);
 await page.reload();
 await page.locator('.design-drafts summary').click();
@@ -121,7 +122,7 @@ await page.getByRole('button',{name:'Add Artwork',exact:true}).click();
 await page.getByRole('button',{name:'Shapes',exact:true}).click();
 const gallery = page.getByRole('group',{name:'Available artwork'});
 assert.deepEqual(await gallery.locator('button span:first-of-type').allTextContents(),
-  ['Circle','Square','Oval','Diamond','Triangle','Half circle','Half-ring','Rectangle','Arrow']);
+  ['Circle','Square','Oval','Diamond','Triangle','Half circle','Half-ring','Rectangle','Arrow','Paint splash','Border']);
 await gallery.getByRole('button',{name:'Half-ring',exact:true}).click();
 await page.locator('#canvas-art-controls').getByRole('button',{name:'Add artwork',exact:true}).click();
 if (!await page.getByRole('region',{name:'Edit artwork'}).isVisible()) await page.locator('#canvas-edit-art').click();

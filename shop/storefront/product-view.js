@@ -156,6 +156,19 @@
       return images.get(src);
     }
 
+    function traceCell(cell,width,height) {
+      const x=cell.x*width/100,y=cell.y*height/100,w=cell.width*width/100,h=cell.height*height/100;
+      ctx.beginPath();
+      if(cell.shape==='circle') ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);
+      else if(cell.shape==='diamond') {
+        ctx.moveTo(x+w/2,y);
+        ctx.lineTo(x+w,y+h/2);
+        ctx.lineTo(x+w/2,y+h);
+        ctx.lineTo(x,y+h/2);
+        ctx.closePath();
+      } else ctx.rect(x,y,w,h);
+    }
+
     async function refresh(options) {
       const id = ++request;
       const {area,color,layers,backgrounds} = options;
@@ -168,15 +181,16 @@
       const height = texture.height = Math.round(width * area.height / area.width);
       for (const fill of backgrounds) {
         ctx.fillStyle = fill.color;
-        ctx.fillRect(fill.x * width / 100,fill.y * height / 100,fill.width * width / 100,fill.height * height / 100);
+        traceCell(fill,width,height);
+        ctx.fill();
       }
-      layers.forEach(({geometry,clip,ink},index) => {
+      layers.forEach(({geometry,clip,ink,preSized},index) => {
         const image = artwork[index];
         if (!image) return;
         const size = width * geometry.size / 100;
         const scale = size / Math.max(image.naturalWidth,image.naturalHeight);
-        const w = image.naturalWidth * scale;
-        const h = image.naturalHeight * scale * (geometry.height ?? geometry.size) / geometry.size;
+        const w = preSized ? size : image.naturalWidth * scale;
+        const h = (preSized ? size : image.naturalHeight * scale) * (geometry.height ?? geometry.size) / geometry.size;
         let mark = image;
         if (ink) {
           tint.width = Math.ceil(w); tint.height = Math.ceil(h);
@@ -188,8 +202,7 @@
         }
         ctx.save();
         if (clip) {
-          ctx.beginPath();
-          ctx.rect(clip.x * width / 100,clip.y * height / 100,clip.width * width / 100,clip.height * height / 100);
+          traceCell(clip,width,height);
           ctx.clip();
         }
         ctx.translate(geometry.x * width / 100,geometry.y * height / 100);

@@ -48,9 +48,26 @@ test('shape review preserves independent sizing and rejects invalid heights',asy
  const {env,app,sql}=setup(t);
  const draft=structuredClone(input);
  draft.line.prints[0]={label:'Front',art:'shape-half-ring-v1',artworkVersion:1,ink:'Gold',geometry:{x:50,y:50,size:70,height:31}};
- for(const invalid of [0,-1,301,'31']) {
+ for(const invalid of [0,-1,601,'31']) {
   assert.equal((await app.fetch(req({...draft,line:{...draft.line,prints:[{...draft.line.prints[0],geometry:{...draft.line.prints[0].geometry,height:invalid}}]}}),env)).status,400);
  }
+ assert.equal((await app.fetch(req(draft),env)).status,201);
+ assert.deepEqual(JSON.parse(sql.prepare('SELECT line_json FROM design_reviews').get().line_json),draft.line);
+});
+
+test('review keeps oversized masked artwork and requires ownership of letter textures',async t=>{
+ const {env,app,sql}=setup(t);
+ const draft=structuredClone(input);
+ const text={kind:'text',id:'l2',art:'designer-text-v1',text:'AB',style:{fontFamily:'sans-serif',color:'#ffffff'},
+  artRanges:[{start:0,end:1,art:'bp'}],geometry:{x:50,y:40,size:190,height:190,parentCell:'r1c1'}};
+ draft.line.prints[0]={label:'Front',layers:[
+  {id:'l1',art:'shape-splash-v1',tint:'#000000',geometry:{x:50,y:50,size:200,parentCell:'area'}},text]};
+ const nestedUpload=structuredClone(draft);
+ nestedUpload.line.prints[0].layers[1].artRanges[0].art='upload:'+'a'.repeat(32);
+ assert.equal((await app.fetch(req(nestedUpload),env)).status,401);
+ const invalid=structuredClone(draft);
+ invalid.line.prints[0].layers[1].artRanges[0].end=3;
+ assert.equal((await app.fetch(req(invalid),env)).status,400);
  assert.equal((await app.fetch(req(draft),env)).status,201);
  assert.deepEqual(JSON.parse(sql.prepare('SELECT line_json FROM design_reviews').get().line_json),draft.line);
 });
