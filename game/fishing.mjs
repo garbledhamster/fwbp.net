@@ -10,13 +10,13 @@ import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, adv
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=walking-encounters';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=live-qa';
+import { openYourLake } from './collection.mjs?v=walking-encounters';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=live-qa';
+import { openDayRecap } from './day-recap.mjs?v=walking-encounters';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=live-qa';
+import { prepareGame } from './game-loading.mjs?v=walking-encounters';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
@@ -4233,7 +4233,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       fishHole(cell);
     }
     try {
-      const { openScouting } = await import('./scouting.mjs?v=live-qa');
+      const { openScouting } = await import('./scouting.mjs?v=walking-encounters');
       openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped, onFish: fishAfterScan, onMap });
     } catch { return onMap(); }
   }
