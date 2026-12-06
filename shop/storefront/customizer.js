@@ -142,6 +142,8 @@ function cartArtworkProof(item, print) {
       mark.style[key] = value + "%";
     }
     mark.style.background = fill.color;
+    if (fill.shape === 'circle') mark.style.borderRadius = '50%';
+    if (fill.shape === 'diamond') mark.style.clipPath = 'polygon(50% 0%,100% 50%,50% 100%,0% 50%)';
     pane.append(mark);
   }
   for (const layer of renderedLayers(print)) {
@@ -502,6 +504,10 @@ function placementFigure(print, index, garment) {
       ? {label:"Thread color",options:Object.keys(threadColors)}
       : {label:artwork[key].shape ? "Shape color" : "Logo color",options:Object.keys(inkColors)} : null,
     getClip:geometry => canvasEditor.getClip(layoutKey(state),context.label,geometry),
+    getLayout:() => canvasEditor.getLayout(),
+    setLayout:view => canvasEditor.setLayout(view),
+    parentCells:() => canvasEditor.parentCells(),
+    selectParentCell:value => canvasEditor.selectParentCell(value),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;
       state = editLayerRecord(state,context,edit,remember);
@@ -533,6 +539,8 @@ function refreshPhotoArtwork() {
     tile.hidden = !image.complete || !image.naturalWidth;
     tile.setAttribute("aria-hidden","true");
     tile.style.backgroundColor = fill.color;
+    if (fill.shape === 'circle') tile.style.borderRadius = '50%';
+    if (fill.shape === 'diamond') tile.style.clipPath = 'polygon(50% 0%,100% 50%,50% 100%,0% 50%)';
     tile.style.left = x + (fill.x - 50) * extent / 100 + "%";
     tile.style.top = y + (fill.y - 50) * extent * ratio / 100 + "%";
     tile.style.width = fill.width * extent / 100 + "%";

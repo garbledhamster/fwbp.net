@@ -1,9 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import './storefront/placement-layout.js';
+import './storefront/canvas-first.js';
 
 const { bound, arrange } = globalThis.TacklePlacement;
 const layer = (id,x,y,size) => ({id,geometry:{x,y,size}});
+
+test('overflow dimensions allow twice the prior limits and retain parent cell', () => {
+  assert.deepEqual(bound({x:50,y:50,size:200,height:120,parentCell:'r1c2'},0.6,2,true),
+    {x:50,y:50,size:200,height:120,parentCell:'r1c2'});
+});
+
+test('an explicit parent remains fixed while artwork moves, and area removes the cell clip', () => {
+  const view = {grid:'2x2',gaps:new Map(),rowRules:[],shapes:new Map([['2x2:0:1','circle']])};
+  const clip = geometry => globalThis.TackleCanvas.clipInView('Front',view,geometry);
+  const expected = {x:50,y:0,width:50,height:50,shape:'circle'};
+  assert.deepEqual(clip({x:10,y:90,parentCell:'r1c2'}),expected);
+  assert.deepEqual(clip({x:90,y:10,parentCell:'r1c2'}),expected);
+  assert.equal(clip({x:90,y:10,parentCell:'area'}),null);
+});
+
+test('a circle or diamond parent produces a shaped clip even when artwork covers it', () => {
+  const {clipPath} = globalThis.TacklePlacement;
+  for (const shape of ['circle','diamond']) {
+    assert.match(clipPath({x:50,y:50,size:150},1,{x:25,y:25,width:50,height:50,shape}),/^polygon\(/);
+    assert.match(clipPath({x:50,y:50,size:150},1,{x:25,y:25,width:50,height:50,shape},true),/^polygon\(evenodd,/);
+  }
+});
 
 test('bounds clamp the whole artwork in square and wide print areas', () => {
   assert.deepEqual(bound({x:105,y:-20,size:70}),{x:65,y:35,size:70});

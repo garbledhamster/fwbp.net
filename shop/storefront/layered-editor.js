@@ -93,7 +93,7 @@
     };
   }
 
-  function mount({figure, area, context, read, commit, createMark, updateMarkInk, createThumbnail, artSource, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
+  function mount({figure, area, context, read, commit, createMark, updateMarkInk, createThumbnail, artSource, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop, getLayout, setLayout, parentCells, selectParentCell}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
@@ -127,6 +127,19 @@
     fillPicker.append(fillPrompt,...[["Full",1],["¾",.75],["½",.5],["¼",.25]]
       .map(([text,value])=>new Option(text,value)));
     cellSize.append(fillPicker,ShopIcons.create("chevron-down"));
+    const parentLabel = document.createElement('label');
+    parentLabel.textContent = 'Parent cell';
+    const parentSelect = document.createElement('select');
+    parentSelect.setAttribute('aria-label','Parent cell');
+    parentLabel.append(parentSelect);
+    cellSize.append(parentLabel);
+    parentSelect.addEventListener('change',() => {
+      const selected = current().selected;
+      if (selected) {
+        selectParentCell?.(parentSelect.value);
+        setGeometry([{id:selected.id,geometry:bound({...selected.geometry,parentCell:parentSelect.value})}]);
+      }
+    });
     const directions = document.createElement("div");
     directions.className = "placement-directions";
     const scale = document.createElement("div");
@@ -232,7 +245,7 @@
       const layers = current().layers;
       const changed = changes.some(({id, geometry}) => {
         const previous = layers.find(layer => layer.id === id)?.geometry;
-        return previous && ["x", "y", "size", "height", "rotation", "opacity"].some(key => previous[key] !== geometry[key]);
+        return previous && ["x", "y", "size", "height", "rotation", "opacity", "parentCell"].some(key => previous[key] !== geometry[key]);
       });
       if (!changed) return false;
       commit(record => {
@@ -269,7 +282,7 @@
       if (!selected) return;
       const geometry = selected.geometry;
       let next = delta
-        ? {x:geometry.x + (delta.x ?? 0), y:geometry.y + (delta.y ?? 0), size:geometry.size,
+        ? {...geometry,x:geometry.x + (delta.x ?? 0), y:geometry.y + (delta.y ?? 0), size:geometry.size,
           ...(geometry.height === undefined ? {} : {height:geometry.height}),
           rotation:(geometry.rotation ?? 0) + (delta.rotation ?? 0),
           opacity:(geometry.opacity ?? 100) + (delta.opacity ?? 0)}
@@ -404,13 +417,26 @@
       const to = undoing ? "future" : "history";
       const record = current().record;
       if (!record[from].length) return;
-      commit(value => ({...value, ...value[from].at(-1),
-        [from]:value[from].slice(0,-1), [to]:[...value[to],layerSnapshot(value)]}),false);
+      const entry = record[from].at(-1);
+      const inverse = {...layerSnapshot(record),...(entry.layout ? {layout:getLayout()} : {})};
+      if (entry.layout) setLayout(entry.layout);
+      const {layout, ...snapshot} = entry;
+      commit(value => ({...value, ...snapshot,
+        [from]:value[from].slice(0,-1), [to]:[...value[to],inverse]}),false);
       paint();
       status.textContent = (undoing ? "Undid " : "Redid ") + "the last " + label.toLowerCase() + " artwork change.";
     }
     const undo = makeButton("Undo", "Undo", () => traverseHistory(true));
     const redo = makeButton("Redo", "Redo", () => traverseHistory(false));
+
+    function resetPlacement(previousLayout) {
+      commit(record => ({...record,selected:null,baseArt:'',baseGeometry:null,extras:[],order:[],colors:{},
+        history:[...record.history.slice(-24),{...layerSnapshot(record),layout:previousLayout}],future:[]}),false);
+      paint();
+    }
+    function rememberLayout(previousLayout) {
+      commit(record => ({...record,history:[...record.history.slice(-24),{...layerSnapshot(record),layout:previousLayout}],future:[]}),false);
+    }
 
     const remove = makeButton("", "Remove selected layer", () => {
       const {selected} = current();
@@ -657,6 +683,9 @@
       }
       frame.hidden = !selected;
       if (selected) {
+        parentSelect.replaceChildren(new Option('Legacy position',''),new Option('Whole print area','area'),
+          ...(parentCells?.() ?? []).map(cell => new Option(cell.label,cell.value)));
+        parentSelect.value = selected.geometry.parentCell ?? '';
         const {size,height:vertical = size,rotation = 0,opacity:alpha = 100} = selected.geometry;
         for (const [field, value] of [[width,size],[height,vertical]]) {
           field.control.value = value;
@@ -756,7 +785,7 @@
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
     figure.editorControls = {list, choices, addArtwork, replaceArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
-      opacityControls, inkControls, arrangement, undo, redo, reset, remove, status, current, limit, updateScope};
+      opacityControls, inkControls, arrangement, undo, redo, reset, remove, status, current, limit, updateScope, resetPlacement, rememberLayout, paint};
     paint();
   }
 

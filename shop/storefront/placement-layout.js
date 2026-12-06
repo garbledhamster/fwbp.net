@@ -26,8 +26,8 @@
   function bound(geometry, ratio = 1, minimum = 20, overflow = false) {
     ratio = aspect(ratio);
     const separate = Number.isFinite(geometry.height);
-    const maxWidth = separate ? 100 : Math.min(100, 100 * ratio);
-    const maxHeight = Math.min(300,100 * ratio);
+    const maxWidth = (separate ? 100 : Math.min(100, 100 * ratio)) * (overflow ? 2 : 1);
+    const maxHeight = Math.min(300,100 * ratio) * (overflow ? 2 : 1);
     const size = rounded(clamp(number(geometry.size, 50), Math.min(minimum, maxWidth * .22), maxWidth));
     const height = separate ? rounded(clamp(geometry.height,Math.min(minimum,maxHeight * .22),maxHeight)) : size;
     const rotation = rotationOf(geometry.rotation);
@@ -39,7 +39,8 @@
     return {
       x:rounded(clamp(number(geometry.x, 50), xInset, 100 - xInset)),
       y:rounded(clamp(number(geometry.y, 50), yInset, 100 - yInset)),
-      size, ...(separate ? {height} : {}), ...(rotation ? {rotation} : {}), ...(opacity === 100 ? {} : {opacity})
+      size, ...(separate ? {height} : {}), ...(rotation ? {rotation} : {}), ...(opacity === 100 ? {} : {opacity}),
+      ...(geometry.parentCell === 'area' || /^r[1-9]\d*c[1-9]\d*$/.test(geometry.parentCell ?? '') ? {parentCell:geometry.parentCell} : {})
     };
   }
 
@@ -107,6 +108,19 @@
 
   function clipPath({x,y,size,height:layerHeight = size,rotation = 0}, ratio, cell = printArea, outside = false) {
     const {x:clipX,y:clipY,width,height:clipHeight} = cell ?? printArea;
+    if (cell?.shape === 'circle' || cell?.shape === 'diamond') {
+      const {cos,sin} = turn(rotation);
+      const count = cell.shape === 'circle' ? 96 : 4;
+      const points = Array.from({length:count},(_,i) => {
+        const angle = -Math.PI / 2 + i * Math.PI * 2 / count;
+        const dx = clipX + width * (1 + Math.cos(angle)) / 2 - x;
+        const dy = (clipY + clipHeight * (1 + Math.sin(angle)) / 2 - y) * ratio;
+        return rounded(50 + (dx * cos + dy * sin) * 100 / size) + '% '
+          + rounded(50 + (dy * cos - dx * sin) * 100 / layerHeight) + '%';
+      });
+      if (outside) return 'polygon(evenodd,0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,' + [...points,points[0]].join(',') + ')';
+      return 'polygon(' + points.join(',') + ')';
+    }
     if (rotation || outside) {
       const extent = footprint({size,height:layerHeight,rotation});
       const halfWidth = extent.width / 2, halfHeight = extent.height / (2 * ratio);

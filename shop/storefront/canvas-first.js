@@ -42,6 +42,17 @@
   }
 
   function layoutClip(_side, view, geometry) {
+    if (geometry.parentCell === 'area') return null;
+    const parent = /^r([1-9]\d*)c([1-9]\d*)$/.exec(geometry.parentCell ?? '');
+    if (parent && view && grids[view.grid]) {
+      const row = Number(parent[1]) - 1, column = Number(parent[2]) - 1;
+      const {rows,columns} = gridDimensions(view.grid);
+      if (row < rows && column < columns) {
+        const shape = view.shapes?.get(view.grid + ':' + row + ':' + column) ?? 'box';
+        return {...cellBox(view.grid,row,column,gapFor(view,view.grid)),shape};
+      }
+      return null;
+    }
     const rule = ruleAt(view,Math.max(0,Math.min(99.999,geometry.y)));
     if (!rule?.clip) return null;
     const {columns,width} = gridDimensions(rule.grid);
@@ -71,6 +82,13 @@
     const gridSettings = element("canvas-grid-settings");
     const gridPicker = element("canvas-grid");
     const cellPicker = element("canvas-grid-cell");
+    const shapeLabel = document.createElement('label');
+    shapeLabel.textContent = 'Cell shape';
+    const shapePicker = document.createElement('select');
+    shapePicker.setAttribute('aria-label','Cell shape');
+    for (const value of ['box','circle','diamond']) shapePicker.add(new Option(value[0].toUpperCase() + value.slice(1),value));
+    shapeLabel.append(shapePicker);
+    cellPicker.parentElement.after(shapeLabel);
     const bleed = element("canvas-grid-bleed");
     const gap = element("canvas-grid-gap");
     const gapValue = element("canvas-grid-gap-value");
@@ -188,7 +206,8 @@
 
     function fillsFor(view) {
       return [...view.fills.values()].sort((a,b)=>Number(b.grid === "1x1") - Number(a.grid === "1x1"))
-        .map(fill=>({...fill,...cellBox(fill.grid,fill.row,fill.column,gapFor(view,fill.grid))}));
+        .map(fill=>({...fill,...cellBox(fill.grid,fill.row,fill.column,gapFor(view,fill.grid)),
+          shape:view.shapes?.get(fill.grid + ':' + fill.row + ':' + fill.column) ?? 'box'}));
     }
 
     function selectedFill(view) {
@@ -208,9 +227,9 @@
       const gap = gapFor(view,grid);
       const clipping = rowRules.filter(rule=>rule.clip || rowRules.some(other=>other.clip
         && rule.top < other.bottom && rule.bottom > other.top)).map(rule=>({...rule,gap:gapFor(view,rule.grid)}));
-      const backgrounds = fillsFor(view).map(({grid,row,column,color,x,y,width,height})=>({
+      const backgrounds = fillsFor(view).map(({grid,row,column,color,x,y,width,height,shape})=>({
         cell:grid === "1x1" ? "Full area" : cellName(side,grid,row,column),
-        color,x,y,width,height
+        color,x,y,width,height,...(shape === 'box' ? {} : {shape})
       }));
       return gap || clipping.length || backgrounds.length ? {grid,gap,clipping,backgrounds} : null;
     }
@@ -257,6 +276,7 @@
         if (preset.dataset.grid === "1x3") preset.title = "Three columns";
       }
       cellPicker.value = cellId;
+      shapePicker.value = gridView.shapes?.get(grid + ':' + row + ':' + column) ?? 'box';
       cellPicker.parentElement.hidden = grid === "1x1";
       element("canvas-grid-spacing").hidden = grid === "1x1";
       element("canvas-grid-row-name").textContent = "Row " + (row + 1) + (rowClips.mixed ? " · mixed" : "");
@@ -300,7 +320,10 @@
         return tile;
       }
       for (const fill of fillsFor(gridView)) {
-        tileAt(fill,"grid-cell-fill").style.backgroundColor = fill.color;
+        const tile = tileAt(fill,"grid-cell-fill");
+        tile.style.backgroundColor = fill.color;
+        if (fill.shape === 'circle') tile.style.borderRadius = '50%';
+        if (fill.shape === 'diamond') tile.style.clipPath = 'polygon(50% 0%,100% 50%,50% 100%,0% 50%)';
       }
       if (grid !== "1x1") {
         for (let r = 0; r < rows; r++) {
@@ -328,15 +351,29 @@
       button.append(diagram,grid.replace("x"," × "));
       button.addEventListener("click",() => {
         if (!gridView || gridView.grid === grid) return;
+        const previous = structuredClone(gridView);
+        gridView = makeView(activeSide);
         gridView.grid = grid;
-        const {rows,columns,width,height} = gridDimensions(grid);
-        const [x,y] = gridView.anchor;
-        setCell(Math.min(rows - 1,Math.floor(y / height)),Math.min(columns - 1,Math.floor(x / width)),false);
+        gridView.row = 0;
+        gridView.column = 0;
+        gridView.anchor = [50 / gridDimensions(grid).columns,50 / gridDimensions(grid).rows];
+        gridViews.set(layoutProduct + ':' + activeSide,gridView);
+        editor?.resetPlacement(previous);
+        paintGrid();
         layoutChanged();
       });
       gridPicker.append(button);
     }
     cellPicker.addEventListener("change", () => setCell(...cellPicker.value.split(":").map(Number)));
+    shapePicker.addEventListener('change',() => {
+      const previous = structuredClone(gridView);
+      gridView.shapes ??= new Map();
+      gridView.shapes.set(gridView.grid + ':' + gridView.row + ':' + gridView.column,shapePicker.value);
+      editor?.rememberLayout(previous);
+      paintGrid();
+      editor?.paint();
+      layoutChanged();
+    });
     bleed.addEventListener("change", () => {
       const {grid,row,rowRules} = gridView;
       const range = rowRange(grid,row);
@@ -771,6 +808,20 @@
       return editor.addArtwork(id);
     }
     return {render, openCart, leaveCart, addPrivateArtwork, registerPrivateArtwork,
+      getLayout:() => structuredClone(gridView),
+      parentCells:() => {
+        if (!gridView) return [];
+        const {rows,columns} = gridDimensions(gridView.grid);
+        return Array.from({length:rows * columns},(_,i) => {
+          const row = Math.floor(i / columns), column = i % columns;
+          return {value:`r${row + 1}c${column + 1}`,label:cellName(activeSide,gridView.grid,row,column)};
+        });
+      },
+      selectParentCell:value => {
+        const cell = /^r([1-9]\d*)c([1-9]\d*)$/.exec(value);
+        if (cell) setCell(Number(cell[1]) - 1,Number(cell[2]) - 1);
+      },
+      setLayout:view => { gridView = structuredClone(view); gridViews.set(layoutProduct + ':' + activeSide,gridView); paintGrid(); layoutChanged(); },
       getDraft:() => ({layouts:structuredClone(gridViews),side:activeSide,productKey}),
       setDraft:draft => {
         gridViews.clear();
