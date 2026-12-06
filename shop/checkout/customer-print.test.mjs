@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {prepareCustomerPrint} from './customer-print.mjs';
 import {readStockPrint} from './print-stock.mjs';
+import {approvedTemplate} from './custom-template.mjs';
 
 const owner='a'.repeat(64), id='b'.repeat(32);
 const cart=()=>({product:'tee',model:108,color:'White',size:'M',variantId:4874,quantity:1,placement:'front',layers:[{art:'upload:'+id,geometry:{x:50,y:50,size:50,rotation:0,opacity:100}}]});
@@ -28,6 +29,17 @@ test('rejects unowned uploads, unsupported variants, invalid bounds and insuffic
  for(const change of [l=>l.variantId=1,l=>l.layers[0].geometry.x=0,l=>l.layers[0].geometry.size=0]){const line=cart();change(line);await assert.rejects(prepareCustomerPrint({owner,line,...d}));}
  const small=deps(); small.art.read=async()=>({bytes:new Uint8Array([1]),width:100,height:100,contentType:'image/png'});
  await assert.rejects(prepareCustomerPrint({owner,line:cart(),...small}));
+});
+
+test('production template permits 200 effective dpi and rejects a pixel below it',async()=>{
+ const line=cart();
+ const d=deps();
+ d.template={...approvedTemplate,version:'production-200dpi'};
+ let pixels=1199;
+ d.art.read=async()=>({bytes:new Uint8Array([1]),width:pixels,height:pixels,contentType:'image/png'});
+ await assert.rejects(prepareCustomerPrint({owner,line,...d,validateOnly:true}),/resolution/);
+ pixels=1200;
+ assert.deepEqual(await prepareCustomerPrint({owner,line,...d,validateOnly:true}),{quoteReady:true});
 });
 
 test('stored render must still match the paid digest before handoff',async()=>{

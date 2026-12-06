@@ -82,3 +82,9 @@ CURL
 ```
 
 Read controls after a change. `confirmationPaused` is always `true`: this candidate has no Printful confirmation path. Reopening checkout, resuming drafts, real provider use and a paid pilot remain subject to the recorded approvals and environment gates. Keep existing paid orders available for reconciliation when intake is closed. Document the revision, time, operator, redacted references and any outstanding evidence in the launch proof.
+
+## Prepared owner sweatshirt
+
+The private `/owner-sweatshirt.html` page orders one specific Charcoal L Gildan 18000, Printful variant `16884`. Set the owner offer's price and verified front and back file IDs and hashes in `OWNER_SWEATSHIRT_OFFER_JSON`. Match the file IDs in the fulfillment Worker's `OWNER_SWEATSHIRT_FILES_JSON` and enable `OWNER_SWEATSHIRT_DRAFT_ENABLED` there. Before opening checkout, verify that both Printful files report 2400 × 3200 and 200 dpi and that the variant accepts them as front and back. `OWNER_SWEATSHIRT_ONLY=true` limits new private checkout to this prepared sweatshirt. D1 stores the exact file IDs and hashes before opening Stripe, plus the invoice once Stripe confirms payment.
+
+After leaving Stripe, the buyer can re-enter the same shipping address to resume the same open session. Expired, paid and ambiguous sessions require operator reconciliation. Once a paid order reaches Draft, open its external reference in Printful and compare both file IDs with the saved order before any approval to print. Leave the provider proof labeled “Do Not Fulfill” in draft.

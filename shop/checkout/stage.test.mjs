@@ -225,9 +225,10 @@ test('paid custom render reaches one draft through the internal binding, without
 
 test('paid owner sweatshirt dispatches only the pinned offer and never twice',async t=>{
  const {db,sql}=database(t); const offerId='owner-sweatshirt-charcoal-l-v1';
- sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{offerId,quantity:1}]),JSON.stringify(fakeShipping));
+ const ownerPrint={variantId:16884,dpi:200,front:{id:101},back:{id:202}};
+ sql.prepare("INSERT INTO checkout_orders(ref,payment_intent,cart_json,address_json,quantity,amount,currency,status) VALUES (?,'pi_fixture',?,?,1,3295,'usd','paid_pending_draft')").run(id,JSON.stringify([{offerId,quantity:1,ownerPrint}]),JSON.stringify(fakeShipping));
  const env={CHECKOUT_DB:db,FULFILLMENT_URL:'https://example.test/draft',MERCH_FULFILLMENT_SECRET:'an-internal-fulfillment-secret-fixture'};
- let calls=0;const send=async (_url,{body})=>{calls++;assert.deepEqual(JSON.parse(body),{id,offerId,quantity:1,recipient:{name:'Test Buyer',address1:'123 Test',city:'Austin',state_code:'TX',zip:'78701',country_code:'US'}});return Response.json({id:110,status:'draft',externalId:id});};
+ let calls=0;const send=async (_url,{body})=>{calls++;assert.deepEqual(JSON.parse(body),{id,offerId,quantity:1,pinnedFiles:{front:101,back:202},recipient:{name:'Test Buyer',address1:'123 Test',city:'Austin',state_code:'TX',zip:'78701',country_code:'US'}});return Response.json({id:110,status:'draft',externalId:id});};
  assert.equal(await stage.dispatchDraft(env,id,send),null);await stage.operationsStore(db).setDraftsPaused(false);
  assert.equal((await stage.dispatchDraft(env,id,send)).id,'110');assert.equal(await stage.dispatchDraft(env,id,send),null);assert.equal(calls,1);
 });

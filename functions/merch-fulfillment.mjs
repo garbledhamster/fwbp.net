@@ -27,7 +27,7 @@ function validate(order, config) {
   const seasonal=christmasOfferIds.has(operation);
   const owner=config.allowOwnerSweatshirt===true && operation===ownerSweatshirtOffer;
   const custom=config.allowCustom===true && operation==='custom-white-m' && providerId(order.fileId);
-  const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : custom ? 'fileId,id,offerId,quantity,recipient' : 'id,offerId,quantity,recipient';
+  const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : custom ? 'fileId,id,offerId,quantity,recipient' : owner ? 'id,offerId,pinnedFiles,quantity,recipient' : 'id,offerId,quantity,recipient';
   if (!order || Object.keys(order).sort().join(',') !== keys || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) ||
     (operation !== 'classic-white-m' && !seasonal && !custom && !owner) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5 || (owner && order.quantity!==1)) fail('invalid_order', false, 400);
   const address = order.recipient;
@@ -37,6 +37,7 @@ function validate(order, config) {
     let ids;
     try { ids=JSON.parse(config.ownerSweatshirtFiles); } catch { fail('configuration_error', false, 503); }
     if (!ids || typeof ids!=='object' || Array.isArray(ids) || Object.keys(ids).sort().join(',')!=='back,front' || !providerId(ids.front) || !providerId(ids.back) || ids.front===ids.back) fail('configuration_error', false, 503);
+    if (order.pinnedFiles?.front!==ids.front || order.pinnedFiles?.back!==ids.back || Object.keys(order.pinnedFiles).length!==2) fail('configuration_error', false, 503);
     return {variant:16884,files:[{type:'front',id:ids.front},{type:'back',id:ids.back}]};
   }
   if (custom) return {variant:4874,files:[{type:'front',id:order.fileId}]};
@@ -60,6 +61,7 @@ function verifyDraft(draft, order, spec) {
     Object.entries(order.recipient).some(([key,value])=>draft.recipient?.[key]!==value)) fail('draft_mismatch');
   if (item.discontinued || item.out_of_stock) fail('variant_unavailable');
   if (printFiles.some(artwork=>artwork.status==='failed')) fail('artwork_rejected');
+  if (spec.variant===16884 && printFiles.some(artwork=>artwork.status!=='ok' || artwork.width!==2400 || artwork.height!==3200 || artwork.dpi<200 || !Number.isFinite(artwork.dpi))) fail('artwork_rejected');
   return {id:draft.id,status:'draft',externalId:order.id};
 }
 

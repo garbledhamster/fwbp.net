@@ -12,8 +12,10 @@ const ownerOfferId='owner-sweatshirt-charcoal-l-v1';
 function ownerSweatshirt(cart,env) {
   if (!Array.isArray(cart) || cart.length!==1 || !cart[0] || Object.keys(cart[0]).sort().join(',')!=='offerId,quantity' || cart[0].offerId!==ownerOfferId || cart[0].quantity!==1) throw Error('Unsupported cart');
   let c; try { c=JSON.parse(env.OWNER_SWEATSHIRT_OFFER_JSON); } catch { throw Error('Offer unavailable'); }
-  if (c?.enabled!==true || ![c.unitCents,c.shippingCents,c.taxCents].every(n=>Number.isSafeInteger(n) && n>=0 && n<=100000) || c.unitCents<1 || ![c.frontFileId,c.backFileId].every(n=>Number.isSafeInteger(n) && n>0) || ![c.frontDigest,c.backDigest].every(s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s))) throw Error('Offer unavailable');
-  return {name:'Fishing with Bryan Sweatshirt',style:'Gildan 18000',color:'Charcoal',size:'L',artwork:'Bryan portrait front · FWBP back',quantity:1,unitCents:c.unitCents,shippingCents:c.shippingCents,taxCents:c.taxCents,currency:'usd',amount:c.unitCents+c.shippingCents+c.taxCents};
+  if (c?.enabled!==true || ![c.unitCents,c.shippingCents,c.taxCents].every(n=>Number.isSafeInteger(n) && n>=0 && n<=100000) || c.unitCents<1 || ![c.frontFileId,c.backFileId].every(n=>Number.isSafeInteger(n) && n>0) || c.frontFileId===c.backFileId || ![c.frontDigest,c.backDigest].every(s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s))) throw Error('Offer unavailable');
+  const price={name:'Fishing with Bryan Sweatshirt',style:'Gildan 18000',color:'Charcoal',size:'L',artwork:'Bryan portrait front · FWBP back',quantity:1,unitCents:c.unitCents,shippingCents:c.shippingCents,taxCents:c.taxCents,currency:'usd',amount:c.unitCents+c.shippingCents+c.taxCents};
+  const print={variantId:16884,dpi:200,width:2400,height:3200,front:{id:c.frontFileId,digest:c.frontDigest},back:{id:c.backFileId,digest:c.backDigest}};
+  return {price,print};
 }
 const holdTypes = new Map([['charge.refunded','review_refund'],['charge.dispute.created','review_dispute']]);
 
@@ -56,6 +58,14 @@ async function stripe(env,fetcher,path,options={}) {
   if (!response.ok) throw Error('Stripe unavailable');
   return response.json();
 }
+async function resumeOwnerPayment(db,env,fetcher,shipping) {
+  const existing=await db.prepare("SELECT ref,session_id,amount,currency FROM checkout_orders WHERE status='awaiting_payment' AND address_json=? AND json_extract(cart_json,'$[0].offerId')=?")
+    .bind(JSON.stringify(shipping),ownerOfferId).first();
+  if (!/^cs_live_[A-Za-z0-9_]+$/.test(existing?.session_id || '')) return null;
+  const session=await stripe(env,fetcher,'checkout/sessions/'+encodeURIComponent(existing.session_id));
+  if (session.id!==existing.session_id || session.client_reference_id!==existing.ref || session.livemode!==true || session.status!=='open' || session.payment_status!=='unpaid' || session.amount_total!==existing.amount || session.currency!==existing.currency || !/^https:\/\/checkout\.stripe\.com\//.test(session.url || '')) return null;
+  return json({orderRef:existing.ref,checkoutUrl:session.url});
+}
 export async function getOrder(db, id) {
   const row=await db.prepare('SELECT * FROM checkout_orders WHERE ref = ?').bind(id).first();
   return row && {ref:row.ref,sessionId:row.session_id,paymentIntent:row.payment_intent,cart:JSON.parse(row.cart_json),address:row.address_json ? JSON.parse(row.address_json):null,quantity:row.quantity,amount:row.amount,currency:row.currency,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at};
@@ -94,12 +104,17 @@ async function checkout(request,env,fetcher,now,customPrint) {
     cart=input.cart;
     if (live) {
       ownerSweatshirtOrder=cart?.[0]?.offerId===ownerOfferId;
+      if (!ownerSweatshirtOrder && env.OWNER_SWEATSHIRT_ONLY==='true') return failure('Only the prepared Charcoal L sweatshirt can be ordered in this private checkout.',409);
       if (!ownerSweatshirtOrder && (cart?.[0]?.quantity!==1 || typeof customPrint?.insertOrder!=='function')) return failure('This checkout is for one tee with your uploaded artwork.');
       if (!isQuote) {
         shipping=pilotShipping(input.shipping,env.OWNER_PILOT_POSTAL_CODE);
         if (!shipping) return failure('Enter a complete Minnesota shipping address in ZIP '+env.OWNER_PILOT_POSTAL_CODE+'.');
       }
-      if (ownerSweatshirtOrder) q=ownerSweatshirt(cart,env);
+      if (ownerSweatshirtOrder) {
+        const selected=ownerSweatshirt(cart,env);
+        q=selected.price;
+        cart[0].ownerPrint=selected.print;
+      }
       else ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id));
     } else seasonal=cartChristmasDrop(cart);
     if (seasonal) {
@@ -122,7 +137,7 @@ async function checkout(request,env,fetcher,now,customPrint) {
     delete cart[0].invoicePrice;
     if (prepared) cart[0].customPrint=prepared;
     if (live) cart[0].invoicePrice=snapshotInvoicePrice(q);
-  } catch { return failure(ownerSweatshirtOrder?'This sweatshirt offer is unavailable or the selection was changed.':live?'Use one white medium tee with your uploaded design entirely within the front print area. Check that the image is sharp enough to print.':'Unsupported cart'); }
+  } catch { return failure(ownerSweatshirtOrder?'This sweatshirt offer is unavailable or the selection was changed.':live?'Use one white medium tee with your upload entirely inside the front print area and at least 200 dpi at the selected print size.':'Unsupported cart'); }
   if (isQuote) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   if (prepared && customPrint.insertOrder) {
     const upload=prepared.snapshot.layers.find(layer=>layer.art.startsWith('upload:'))?.art.slice(7);
@@ -132,7 +147,13 @@ async function checkout(request,env,fetcher,now,customPrint) {
   } else if (ownerSweatshirtOrder) {
     const inserted=await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref,cart_json,address_json,quantity,amount,currency,status) SELECT ?,?,?,?,?,?,'awaiting_payment' WHERE NOT EXISTS (SELECT 1 FROM checkout_orders WHERE json_extract(cart_json,'$[0].offerId') = ?)")
       .bind(id,JSON.stringify(cart),JSON.stringify(shipping),q.quantity,q.amount,q.currency,ownerOfferId).run();
-    if (inserted.meta.changes!==1) return failure('An order for this sweatshirt already exists. Return to the existing checkout or contact the shop.',409);
+    if (inserted.meta.changes!==1) {
+      try {
+        const previous=await resumeOwnerPayment(env.CHECKOUT_DB,env,fetcher,shipping);
+        if (previous) return previous;
+      } catch { return failure('The existing sweatshirt checkout is temporarily unavailable.',502); }
+      return failure('An order for this sweatshirt already exists. Return to the existing checkout or contact the shop.',409);
+    }
   } else {
     await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')")
       .bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();

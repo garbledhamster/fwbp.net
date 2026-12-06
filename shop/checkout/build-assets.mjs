@@ -28,8 +28,8 @@ export async function buildAssets(outputPath,{ownerPilot=false}={}) {
   if (!source.includes(intro) || !source.includes('<ol id="cart" role="list"></ol>')) throw Error('Private cart source changed');
   let introText='Private rehearsal. The fixed Classic tee uses a Stripe test card. The rest of the catalog is available to preview.';
   if (ownerPilot) {
-    introText='Order one white medium tee with your uploaded design on the front.';
-    cart=cart.replace('</section>','  <p><a href="owner-sweatshirt.html">Review the prepared Charcoal L sweatshirt</a></p>\n</section>');
+    introText='Review the items in your cart or open the prepared sweatshirt order.';
+    cart='  <p><a href="owner-sweatshirt.html">Review the prepared Charcoal L sweatshirt</a></p>\n'+cart;
     cart=cart.replace('class="rehearsal-cart"','class="rehearsal-cart" data-owner-pilot')
       .replace('Sandbox checkout','Custom tee checkout')
       .replace('Review a single eligible white tee in medium. The total shows whether your design is eligible for this private rehearsal.','Add a single white medium Next Level tee to your cart. Use Add Artwork to upload your PNG or JPEG.')

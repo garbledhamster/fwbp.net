@@ -50,11 +50,11 @@ test('seasonal service verifies immutable bytes and creates an unconfirmed draft
 });
 
 test('owner sweatshirt creates and reconciles only the pinned two-placement draft',async()=>{
- const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1'};
+ const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1',pinnedFiles:{front:101,back:202}};
  const settings={...env,OWNER_SWEATSHIRT_DRAFT_ENABLED:'true',OWNER_SWEATSHIRT_FILES_JSON:JSON.stringify({front:101,back:202})};
  let saved,posts=0;
  const app=createFixedDraftService({fetcher:async(url,options={})=>{
-  if(options.method==='POST') {posts++;assert.equal(url,'https://api.printful.com/orders?confirm=false');const sent=JSON.parse(options.body);assert.deepEqual(sent.items,[{variant_id:16884,quantity:1,files:[{type:'front',id:101},{type:'back',id:202}]}]);saved={...sent,id:42,status:'draft'};return Response.json({result:saved});}
+  if(options.method==='POST') {posts++;assert.equal(url,'https://api.printful.com/orders?confirm=false');const sent=JSON.parse(options.body);assert.deepEqual(sent.items,[{variant_id:16884,quantity:1,files:[{type:'front',id:101},{type:'back',id:202}]}]);saved={...sent,id:42,status:'draft'};saved.items[0].files=saved.items[0].files.map(f=>({...f,type:f.type==='front'?'default':f.type,status:'ok',width:2400,height:3200,dpi:200}));return Response.json({result:saved});}
   return saved?Response.json({result:saved}):new Response('',{status:404});
  }});
  assert.equal((await app.fetch(req(owner),env)).status,400);
@@ -65,17 +65,19 @@ test('owner sweatshirt creates and reconciles only the pinned two-placement draf
 });
 
 test('owner sweatshirt rejects untrusted files, wrong quantity and invalid configuration before provider access',async()=>{
- const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1'};
+ const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1',pinnedFiles:{front:101,back:202}};
  const settings={...env,OWNER_SWEATSHIRT_DRAFT_ENABLED:'true',OWNER_SWEATSHIRT_FILES_JSON:'{"front":101,"back":202}'};
  const app=createFixedDraftService({fetcher:async()=>assert.fail('provider called')});
  for(const body of [{...owner,quantity:2},{...owner,fileId:101},{...owner,files:[101,202]}]) assert.equal((await app.fetch(req(body),settings)).status,400);
  for(const value of ['bad','{"front":101}','{"front":101,"back":101}','{"front":"101","back":202}','{"front":101,"back":202,"variant":16884}']) assert.equal((await app.fetch(req(owner),{...settings,OWNER_SWEATSHIRT_FILES_JSON:value})).status,503);
+ assert.equal((await app.fetch(req({...owner,pinnedFiles:{front:101,back:303}}),settings)).status,503);
 });
 
 test('owner sweatshirt rejects mismatched provider draft details and failed artwork',async()=>{
- const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1'};
+ const owner={...order,offerId:'owner-sweatshirt-charcoal-l-v1',pinnedFiles:{front:101,back:202}};
  const settings={...env,OWNER_SWEATSHIRT_DRAFT_ENABLED:'true',OWNER_SWEATSHIRT_FILES_JSON:'{"front":101,"back":202}'};
- const good=()=>({id:42,external_id:ref,status:'draft',recipient,items:[{variant_id:16884,quantity:1,files:[{type:'front',id:101,status:'ok'},{type:'back',id:202,status:'ok'}]}]});
- const mutations=[d=>d.status='pending',d=>d.items[0].variant_id=4874,d=>d.items[0].quantity=2,d=>d.items[0].files.reverse().forEach((f,i)=>f.type=i?'back':'front'),d=>d.items[0].files.pop(),d=>d.items[0].files.push({type:'sleeve',id:303}),d=>d.items[0].files[1].status='failed'];
+ const metadata={status:'ok',width:2400,height:3200,dpi:200};
+ const good=()=>({id:42,external_id:ref,status:'draft',recipient,items:[{variant_id:16884,quantity:1,files:[{type:'front',id:101,...metadata},{type:'back',id:202,...metadata}]}]});
+ const mutations=[d=>d.status='pending',d=>d.items[0].variant_id=4874,d=>d.items[0].quantity=2,d=>d.items[0].files.reverse().forEach((f,i)=>f.type=i?'back':'front'),d=>d.items[0].files.pop(),d=>d.items[0].files.push({type:'sleeve',id:303}),d=>d.items[0].files[1].status='failed',d=>d.items[0].files[1].dpi=199,d=>d.items[0].files[1].width=1800];
  for(const mutate of mutations){const draft=good();mutate(draft);const app=createFixedDraftService({fetcher:async()=>Response.json({result:draft})});const result=await app.fetch(req(owner),settings);assert.equal(result.status,409);}
 });

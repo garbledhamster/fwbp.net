@@ -29,17 +29,19 @@ function stripeFixture(sessions, url, init, live) {
   if (url.pathname==='/v1/checkout/sessions' && init.method==='POST') {
     const form=new URLSearchParams(init.body);
     const id=`cs_${live?'live':'test'}_fixture_${sessions.size+1}`;
-    const row={id,mode:'payment',livemode:live,client_reference_id:form.get('client_reference_id'),payment_status:'unpaid',
-      amount_total:Number(form.get('line_items[0][quantity]'))*2800+495,currency:'usd',success:form.get('success_url'),cancel:form.get('cancel_url'),
+    const amount=Number(form.get('line_items[0][quantity]'))*Number(form.get('line_items[0][price_data][unit_amount]'))+Number(form.get('line_items[1][price_data][unit_amount]') ?? form.get('shipping_options[0][shipping_rate_data][fixed_amount][amount]'));
+    const row={id,mode:'payment',livemode:live,client_reference_id:form.get('client_reference_id'),payment_status:'unpaid',status:'open',
+      amount_total:amount,currency:'usd',success:form.get('success_url'),cancel:form.get('cancel_url'),
       url:'https://checkout.stripe.com/c/pay/'+id};
     sessions.set(id,row);
     return Response.json(row);
   }
+  const amount=[...sessions.values()].find(row=>row.payment_intent==='pi_fixture_paid')?.amount_total ?? 3295;
   if (url.pathname==='/v1/payment_intents/pi_fixture_paid') return Response.json({
-    id:'pi_fixture_paid',livemode:live,status:'succeeded',amount:3295,amount_received:3295,currency:'usd',latest_charge:'ch_fixture_paid'
+    id:'pi_fixture_paid',livemode:live,status:'succeeded',amount,amount_received:amount,currency:'usd',latest_charge:'ch_fixture_paid'
   });
   if (url.pathname==='/v1/charges/ch_fixture_paid') return Response.json({
-    id:'ch_fixture_paid',livemode:live,payment_intent:'pi_fixture_paid',amount:3295,currency:'usd',paid:true,captured:true,amount_refunded:0,disputed:false
+    id:'ch_fixture_paid',livemode:live,payment_intent:'pi_fixture_paid',amount,currency:'usd',paid:true,captured:true,amount_refunded:0,disputed:false
   });
   const session=sessions.get(url.pathname.split('/').at(-1));
   if (session) return Response.json(session);
@@ -56,12 +58,13 @@ function printFixture(drafts,url,init={}) {
   assert.equal(init.method,'POST');
   const order=JSON.parse(init.body);
   const draft={...order,id:drafts.size+1,status:'draft'};
+  if (draft.items[0].variant_id===16884) draft.items[0].files=draft.items[0].files.map(file=>({...file,status:'ok',width:2400,height:3200,dpi:200}));
   assert.equal(drafts.has(order.external_id),false,'one printed draft per verified order');
   drafts.set(order.external_id,draft);
   return Response.json({result:draft});
 }
 
-async function setup(t,{custom=false,live=false}={}) {
+async function setup(t,{custom=false,live=false,sweatshirt=false}={}) {
   const root=mkdtempSync(join(tmpdir(),'fwbp-checkout-journey-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   await buildAssets(root,{ownerPilot:live});
@@ -88,7 +91,7 @@ async function setup(t,{custom=false,live=false}={}) {
     if (url.origin==='https://fulfillment.test' && url.pathname==='/draft') {
       const result=await handleFulfillment({method:init.method,authorization:init.headers.Authorization,
         query:Object.fromEntries(url.searchParams),body:init.body?JSON.parse(init.body):undefined},
-        fulfillmentConfig,(provider,options)=>printFixture(drafts,provider,options));
+        sweatshirt?{...fulfillmentConfig,allowOwnerSweatshirt:true,ownerSweatshirtFiles:'{"front":101,"back":202}'}:fulfillmentConfig,(provider,options)=>printFixture(drafts,provider,options));
       return Response.json(result.body,{status:result.status});
     }
     throw Error('Unexpected outbound target '+url.hostname);
@@ -106,6 +109,7 @@ async function setup(t,{custom=false,live=false}={}) {
     }}
   };
   if (live) Object.assign(env,{CHECKOUT_MODE:'owner-pilot',OWNER_PILOT_POSTAL_CODE:'55113',STRIPE_SECRET_KEY:'rk_live_fixture_only'});
+  if (sweatshirt) Object.assign(env,{OWNER_SWEATSHIRT_ONLY:'true',OWNER_SWEATSHIRT_OFFER_JSON:JSON.stringify({enabled:true,unitCents:2512,shippingCents:919,taxCents:0,frontFileId:101,backFileId:202,frontDigest:'a'.repeat(64),backDigest:'b'.repeat(64)})});
   const store=operationsStore(db);
   await store.setOrderIntakeOpen(true);
   await store.setDraftsPaused(false);
@@ -128,7 +132,7 @@ async function setup(t,{custom=false,live=false}={}) {
       if (existing) return {id:existing.id,status:'draft',externalId:id};
       assert.equal(reservations.has(customPrint.renderDigest),true);
       const bytes=await readVerifiedRender(artifacts,customPrint.renderDigest);
-      assert.deepEqual(await inspectImage(Buffer.from(bytes)),{format:'png',width:1800,height:2400});
+      assert.deepEqual(await inspectImage(Buffer.from(bytes)),{format:'png',width:2400,height:3200});
       const draft={id:1,status:'draft',file:'custom',quantity,recipient,digest:customPrint.renderDigest,layers:customPrint.snapshot.layers};
       drafts.set(id,draft);
       return {id:draft.id,status:'draft',externalId:id};
@@ -279,7 +283,7 @@ for (const live of [false,true]) test(`shopper uploads art and places it with a 
   Object.assign(session,{payment_status:'paid',payment_intent:'pi_fixture_paid',collected_information:{shipping_details:{name:'Test Buyer',address:{line1:'123 Test',city:'Austin',state:'TX',postal_code:'78701',country:'US'}}}});
   await signedPayment(session);
   await signedPayment(session);
-  await page.getByText(live?'Payment received. Your shirt is awaiting print approval.':'Test payment verified. The Printful draft is unconfirmed.').waitFor();
+  await page.getByText(live?'Payment received. Your order is awaiting print approval.':'Test payment verified. The Printful draft is unconfirmed.').waitFor();
   assert.equal(drafts.size,1);
   assert.equal(renders.size,1);
   const accepted=[...drafts.values()][0];
@@ -297,4 +301,55 @@ for (const live of [false,true]) test(`shopper uploads art and places it with a 
     assert.deepEqual(billing.adjustments,[]);
     assert.equal(JSON.stringify(billing).includes('Fixture Road'),false);
   }
+});
+
+test('prepared 200 dpi sweatshirt uses one checkout, one invoice and one two-sided draft',async t=>{
+  const {dispatch,sessions,drafts,signedPayment}=await setup(t,{sweatshirt:true,live:true});
+  const playwright=await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+  const browser=await playwright.chromium.launch({executablePath:process.env.CHROME_PATH});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(7000);
+  await page.route('**/*',async route=>{
+    const intercepted=route.request();
+    const url=new URL(intercepted.url());
+    if (url.origin===target) {
+      const request=new Request(intercepted.url(),{method:intercepted.method(),headers:{...await intercepted.allHeaders(),...browserAuth},body:intercepted.postDataBuffer() ?? undefined});
+      const response=await dispatch(request);
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+    }
+    if (url.origin==='https://checkout.stripe.com') {
+      const session=sessions.get(url.pathname.split('/').at(-1));
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><a href="'+session.success+'">Return after test payment</a>'});
+    }
+    return route.abort();
+  });
+  assert.equal((await dispatch(new Request(target+'/owner-sweatshirt.html'))).status,401);
+  await page.goto(target+'/customizer.html#preview-cart');
+  await page.getByRole('link',{name:'Review the prepared Charcoal L sweatshirt'}).click();
+  await page.getByRole('img',{name:'Front and back proof of the sweatshirt artwork'}).waitFor();
+  await page.getByRole('button',{name:'Review order total'}).click();
+  await page.getByText('$34.31',{exact:true}).waitFor();
+  for (const [label,value] of Object.entries({'Full name':'Sweatshirt Test','Street address':'123 Fixture Road','City':'Roseville','ZIP code':'55113'})) {
+    await page.getByLabel(label,{exact:true}).fill(value);
+  }
+  await page.getByRole('button',{name:'Continue to payment'}).click();
+  await page.getByRole('link',{name:'Return after test payment'}).click();
+  await page.getByText('Waiting for Stripe to confirm your payment.').waitFor();
+  assert.equal(sessions.size,1);
+  const session=[...sessions.values()][0];
+  Object.assign(session,{payment_status:'paid',payment_intent:'pi_fixture_paid'});
+  await signedPayment(session);
+  await signedPayment(session);
+  await page.getByText('Payment received. Your order is awaiting print approval.').waitFor();
+  assert.equal(drafts.size,1);
+  const draft=[...drafts.values()][0];
+  assert.equal(draft.items[0].variant_id,16884);
+  assert.equal(draft.items[0].quantity,1);
+  assert.deepEqual(draft.items[0].files.map(({type,id,dpi})=>({type,id,dpi})),[{type:'front',id:101,dpi:200},{type:'back',id:202,dpi:200}]);
+  const billing=await dispatch(new Request(target+'/private/operations/orders/'+session.client_reference_id+'/invoice',{headers:operatorAuth}));
+  assert.equal(billing.status,200);
+  const invoice=(await billing.json()).invoice;
+  assert.equal(invoice.total_cents,3431);
+  assert.match(invoice.description,/Gildan 18000.*Charcoal L/);
 });

@@ -141,9 +141,12 @@ export async function dispatchDraft(env,id,fetcher=fetch,{manual=false,customDra
       const seasonal=order.cart?.[0]?.seasonalPrint;
       if (seasonal && 'FULFILLMENT_SERVICE' in env && env.BOUND_SEASONAL_DRAFTS_ENABLED!=='true') {reason='configuration_error';return null;}
       const offerId=order.cart?.[0]?.offerId === 'owner-sweatshirt-charcoal-l-v1' ? order.cart[0].offerId : seasonal?.artwork[0]?.id ?? 'classic-white-m';
+      const ownerPrint=order.cart?.[0]?.ownerPrint;
+      const owner=offerId==='owner-sweatshirt-charcoal-l-v1';
+      if (owner && (!ownerPrint || ownerPrint.variantId!==16884 || ownerPrint.dpi!==200)) {reason='configuration_error';return null;}
       const response=await fulfillmentFetch(env,fetcher,target,{method:'POST',redirect:'error',signal:AbortSignal.timeout(draftTimeout),
         headers:{Authorization:'Bearer '+env.MERCH_FULFILLMENT_SECRET,'Content-Type':'application/json'},
-        body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address),...(seasonal ? {seasonalFrontFile:seasonal.frontFile} : {})})});
+        body:JSON.stringify({id,offerId,quantity:order.quantity,recipient:recipientDetails(order.address),...(seasonal ? {seasonalFrontFile:seasonal.frontFile} : {}),...(owner ? {pinnedFiles:{front:ownerPrint.front.id,back:ownerPrint.back.id}} : {})})});
       draft=await response.json(); ok=response.ok;
     }
     if (ok && draft?.status==='draft' && draft.externalId===id && /^\d+$/.test(String(draft.id))) {

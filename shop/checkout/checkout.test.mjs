@@ -365,18 +365,20 @@ test('custom checkout cannot start without reserving its source for the new orde
 test('owner sweatshirt is an immutable, one-order live offer with invoice and replay-safe payment',async t=>{
  const f=setup(t);
  Object.assign(f.env,{CHECKOUT_MODE:'owner-pilot',OWNER_PILOT_POSTAL_CODE:'55113',STAGE_ACCESS_PASSWORD:'fixture-password-more-than-32-characters',STRIPE_SECRET_KEY:'rk_live_fixture',OWNER_SWEATSHIRT_OFFER_JSON:JSON.stringify({enabled:true,unitCents:2800,shippingCents:495,taxCents:0,frontFileId:42,backFileId:43,frontDigest:'a'.repeat(64),backDigest:'b'.repeat(64)})});
- Object.assign(f.session,{id:'cs_live_123',livemode:true}); f.paymentIntent.livemode=true; f.charge.livemode=true;
+ Object.assign(f.session,{id:'cs_live_123',livemode:true,status:'open',payment_status:'unpaid',url:'https://checkout.stripe.com/c/pay/test'}); f.paymentIntent.livemode=true; f.charge.livemode=true;
  const cart=[{offerId:'owner-sweatshirt-charcoal-l-v1',quantity:1}],shipping={name:'Buyer',line1:'123 Fixture',city:'Roseville',postalCode:'55113'};
  for (const bad of [[{...cart[0],quantity:2}],[{...cart[0],size:'M'}],[cart[0],cart[0]]]) assert.equal((await f.start(bad,{shipping})).status,400);
  assert.equal((await f.start(cart,{path:'quote'})).status,200);
  const started=await f.start(cart,{shipping}); assert.equal(started.status,200);const {orderRef}=await started.json();
  assert.match(f.created().get('line_items[0][price_data][product_data][name]'),/Gildan 18000.*Charcoal L/);
- assert.equal((await f.start(cart,{shipping})).status,409);
+ const resumed=await f.start(cart,{shipping});assert.equal(resumed.status,200);assert.equal((await resumed.json()).orderRef,orderRef);
+ assert.equal((await f.start(cart,{shipping:{...shipping,line1:'124 Fixture'}})).status,409);
  f.sqlite.prepare("UPDATE checkout_orders SET status='expired' WHERE ref=?").run(orderRef);
  assert.equal((await f.start(cart,{shipping})).status,409);
  f.session.payment_status='paid'; assert.equal((await f.event('evt_owner_sweatshirt','checkout.session.completed',{livemode:true})).status,200);
  assert.equal((await f.event('evt_owner_sweatshirt','checkout.session.completed',{livemode:true})).status,200);
  const order=await module.getOrder(f.env.CHECKOUT_DB,orderRef);assert.equal(order.status,'paid_pending_draft');
+ assert.deepEqual(order.cart[0].ownerPrint,{variantId:16884,dpi:200,width:2400,height:3200,front:{id:42,digest:'a'.repeat(64)},back:{id:43,digest:'b'.repeat(64)}});
  assert.match(f.sqlite.prepare('SELECT description FROM checkout_invoices WHERE order_ref=?').get(orderRef).description,/Gildan 18000.*Charcoal L/);
  assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM checkout_invoices').get().n,1);
 });

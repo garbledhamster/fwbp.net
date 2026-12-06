@@ -30,6 +30,7 @@
     review_refund:'The shop is reviewing the refund.',
     review_dispute:'The shop is reviewing the payment dispute.'
   });
+  if (sweatshirt) labels.expired='This checkout expired. Contact the shop to reopen your sweatshirt order.';
   async function read(attempt) {
     try {
       const response=await fetch('/api/checkout/orders/'+id,{cache:'no-store'});
@@ -52,7 +53,7 @@
         back.href='index.html#merch';
         back.textContent='Back to Merch';
       }
-      status.textContent=canceled && order.status==='awaiting_payment'?(ownerPilot?'You left Stripe before paying. Contact the shop if you need to reopen checkout.':'You left test checkout. Your cart is ready when you return.'):labels[order.status] || 'Check with the shop operator for the latest status.';
+      status.textContent=canceled && order.status==='awaiting_payment'?(sweatshirt?'You left Stripe before paying. Return to the sweatshirt and enter the same shipping address to resume.':ownerPilot?'You left Stripe before paying. Contact the shop if you need to reopen checkout.':'You left test checkout. Your cart is ready when you return.'):labels[order.status] || 'Check with the shop operator for the latest status.';
       if (!canceled && attempt<20 && ['awaiting_payment','paid_pending_draft'].includes(order.status)) setTimeout(()=>read(attempt+1),1600);
     } catch {
       status.textContent='Order status is unavailable. Try refreshing this page.';

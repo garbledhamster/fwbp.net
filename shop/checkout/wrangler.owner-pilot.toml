@@ -24,7 +24,7 @@ BOUND_CUSTOM_DRAFTS_ENABLED = "false"
 CHRISTMAS_CHECKOUT_ENABLED = "false"
 REVIEWS_ENABLED = "false"
 REVIEW_MAIL_ENABLED = "false"
-CUSTOMER_ART_TEMPLATE_JSON = '{"variantId":4874,"placement":"front","technique":"dtg","widthInches":12,"heightInches":16,"widthPixels":1800,"heightPixels":2400,"minDpi":150,"zipSha256":"998bb55b9bd741ed4d62630d1415386a3f58010e311b2ba7c6554616c5b47a3e","pngSha256":"28f834b13177b509a06604b8efb16dc11fb5a17011084dbd84816867d7ad8ea1"}'
+CUSTOMER_ART_TEMPLATE_JSON = '{"variantId":4874,"placement":"front","technique":"dtg","widthInches":12,"heightInches":16,"widthPixels":2400,"heightPixels":3200,"minDpi":200,"zipSha256":"998bb55b9bd741ed4d62630d1415386a3f58010e311b2ba7c6554616c5b47a3e","pngSha256":"28f834b13177b509a06604b8efb16dc11fb5a17011084dbd84816867d7ad8ea1"}'
 
 [[d1_databases]]
 binding = "CHECKOUT_DB"
