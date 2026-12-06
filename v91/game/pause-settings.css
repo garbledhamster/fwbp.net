@@ -1,0 +1,102 @@
+/* Game-specific illustrated surfaces for Pause and Settings. */
+.fishing-pause [data-pause-panel="menu"] { padding: clamp(12px, 2vmin, 24px); }
+.fishing-pause .fishing-menu-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1vmin, 15px); }
+.fishing-pause .fishing-menu-actions button[data-action] {
+  min-height: clamp(90px, 15vmin, 170px);
+  padding: 15px;
+  border: 2px solid #b99655;
+  border-radius: 5px;
+  border-image: none;
+  background-color: #19342e;
+  background-image: linear-gradient(#061a1a44, #061a1aea), var(--pause-art);
+  background-size: cover;
+  background-position: center;
+  color: #fff1ce;
+  font: 400 clamp(1rem, 2.3vmin, 1.6rem)/1.15 "Carter One", Georgia, serif;
+  text-align: center;
+  text-shadow: 0 2px 4px #00100e;
+  overflow-wrap: anywhere;
+}
+.fishing-pause .fishing-menu-actions button[data-action="skills"] { --pause-art: url('../assets/fishing/pause-art/skills.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="gear"] { --pause-art: url('../assets/fishing/pause-art/gear.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="shop"] { --pause-art: url('../assets/fishing/pause-art/shop.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="your-lake"] { --pause-art: url('../assets/fishing/pause-art/lake.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="settings"] { --pause-art: url('../assets/fishing/pause-art/settings.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="controls"] { --pause-art: url('../assets/fishing/pause-art/controls.png'); }
+.fishing-pause .fishing-menu-actions button[data-action="change-fish"] { --pause-art: url('../assets/fishing/pause-art/lake.png'); }
+.fishing-pause button[data-action="leave"], .fishing-settings button[data-settings-action="leave"] { --pause-art: url('../assets/fishing/pause-art/leave.png'); }
+.fishing-pause button[data-action="end-day"], .fishing-settings button[data-settings-action="end-day"] { --pause-art: url('../assets/fishing/pause-art/end-day.png'); }
+.fishing-pause button[data-action="end-game"], .fishing-settings button[data-settings-action="end-game"] { --pause-art: url('../assets/fishing/pause-art/end-game.png'); }
+.fishing-pause .fishing-menu-actions button:is([data-action="leave"], [data-action="end-day"], [data-action="end-game"]) {
+  grid-column: auto;
+  margin: 0;
+}
+.fishing-pause .fishing-page-nav button[data-action="resume"] {
+  border: 1px solid #b99655;
+  border-image: none;
+  background: linear-gradient(#061a1a55, #061a1ad9), url('../assets/fishing/pause-art/resume.png') center / cover;
+  color: #fff1ce;
+}
+.fishing-pause .fishing-menu-actions .tackle-icon { display: none; }
+.fishing-pause .fishing-menu-actions button:is(:hover, :focus-visible) { border-color: #fff0bc; filter: brightness(1.15); }
+.fishing-pause .fishing-menu-actions button:focus-visible,
+.fishing-settings :is(button, input, select):focus-visible { outline: 3px solid #bdeee5; outline-offset: 3px; }
+.fishing-settings [hidden], .fishing-pause [hidden] { display: none !important; }
+body dialog.fishing-settings[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding: clamp(14px, 2.5vmin, 28px);
+}
+.fishing-settings .fishing-page-nav { position: static; }
+.fishing-settings-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  overflow-y: auto;
+  padding: 5px;
+  box-sizing: border-box;
+  scroll-padding: 5px;
+}
+.fishing-settings [data-settings-message]:empty { display: none; }
+.fishing-settings-card { padding: clamp(16px, 2.2vmin, 28px); }
+.fishing-settings-card:is(.fishing-settings-dev, .fishing-settings-reset) {
+  border: 1px solid #a98951;
+  border-image: none;
+  padding-top: clamp(130px, 20vmin, 200px);
+  background-position: center top;
+  background-size: 100% 100%, cover;
+  background-repeat: no-repeat;
+}
+.fishing-settings-dev { background-image: linear-gradient(to bottom, transparent 0, #102826 190px), url('../assets/fishing/pause-art/dev.png'); }
+.fishing-settings-reset { background-image: linear-gradient(to bottom, transparent 0, #102826 190px), url('../assets/fishing/pause-art/reset.png'); }
+.fishing-settings-journey { grid-column: 1 / -1; }
+.fishing-settings .fishing-settings-journey button[data-settings-action="controls"] {
+  min-height: 80px;
+  border: 2px solid #b99655;
+  border-image: none;
+  background: linear-gradient(#061a1a66, #061a1ad9), url('../assets/fishing/pause-art/controls.png') center / cover;
+  color: #fff1ce;
+  font-weight: 700;
+}
+.fishing-settings-exits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fishing-settings .fishing-settings-exits button {
+  min-height: 66px;
+  border: 1px solid #b99655;
+  border-image: none;
+  background: linear-gradient(#061a1a55, #061a1aea), var(--pause-art) center / cover;
+  color: #fff1ce;
+}
+body dialog.fishing-campaign-skills[open] {
+  --skills-inset: clamp(28px, 4vmin, 44px);
+  padding: max(var(--skills-inset), env(safe-area-inset-top)) max(var(--skills-inset), env(safe-area-inset-right))
+    max(var(--skills-inset), env(safe-area-inset-bottom)) max(var(--skills-inset), env(safe-area-inset-left));
+}
+.fishing-campaign-skills .fishing-skill-level article {
+  min-width: 0;
+  padding: clamp(12px, 2vmin, 20px);
+}
+@media (max-width: 599px) {
+  .fishing-pause .fishing-menu-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fishing-settings-grid { grid-template-columns: minmax(0, 1fr); }
+  .fishing-settings-exits { grid-template-columns: minmax(0, 1fr); }
+}
