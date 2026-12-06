@@ -101,6 +101,7 @@ await withBrowser(async browser => {
 
   await press(tray.locator('[data-exit]'), 'Enter');
   await press(page.locator('.fishing-pause [data-action="leave"]'), 'Enter');
+  await press(page.locator('.fishing-settings-confirm[open] [data-settings-confirm]'), 'Enter');
   await tray.waitFor({ state: 'hidden' });
   assert.equal((await profileCommand(page)).day, undefined);
   await campaignMap();

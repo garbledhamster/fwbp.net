@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
-import { chooseGuest } from './guest-anglers.mjs';
 
 const command = (page, input) => page.evaluate(async input => {
   const api = await import('./game/profile.mjs');
@@ -59,14 +58,15 @@ await withBrowser(async browser => {
       await press(map.locator('[data-map-end]'), 'Enter');
       await packStarterGear(page, press);
       await page.locator('.fishing-day-recap[open]').waitFor();
-      const ids = Array.from({ length: 20 }, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
-      const id = ids.find(candidate => chooseGuest(candidate, 'perch', true));
+      const id = '00000000-0000-4000-8000-000000000017';
       await Promise.all([page, second].map(tab => tab.evaluate(id => { crypto.randomUUID = () => id; }, id)));
       const next = { type: 'next-day', dayId: before.day.id };
       const results = await Promise.all([page, second].map(tab => command(tab, next)));
       assert.deepEqual(results.map(x => x.status).sort(), ['day-current', 'day-started']);
       assert.ok(results.every(x => x.profile.day.id === id));
-      assert.deepEqual(results[0].profile.day.guest, chooseGuest(id, 'perch', true));
+      const [{ cellId }] = results[0].profile.day.anglers;
+      assert.equal(results[0].profile.day.anglers.length, 1);
+      assert.ok(!['A3', 'E4', results[0].profile.day.rare?.cellId].includes(cellId));
       assert.deepEqual(results[1].profile.day, results[0].profile.day);
     }
     await second.close();
