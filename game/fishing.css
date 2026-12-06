@@ -27,13 +27,18 @@ dialog:is(.fishing-picker, .fishing-frame)[open] {
     touch-action: manipulation;
   }
 }
-.fishing-tray input[name="nickname"] { font-size: max(16px, 1rem); }
-/* The active lake and its controls use game gestures, including held touches. */
-.fishing :where(.fishing-route, .fishing-route *, .fishing-tray button, .fishing-tray button *) {
+/* An active game includes the loader, menus and dialogs as well as the lake. */
+body[data-game-session],
+body[data-game-session] :where(button, button *) {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
+body[data-game-session] :where(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fishing-tray input[name="nickname"] { font-size: max(16px, 1rem); }
 html:has(body[data-campaign-camera]), body[data-campaign-camera] {
   height: 100%;
   overflow: clip;

@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./brands.css?v=angler-1">
   <script type="module" src="./brands.js?v=painted-fish"></script>
   <script type="module" src="./site.js?v=camera-clips"></script>
-  <link rel="stylesheet" href="./game/fishing.css?v=live-qa">
+  <link rel="stylesheet" href="./game/fishing.css?v=native-input">
   <link rel="stylesheet" href="./game/illustrated-ui.css?v=live-qa">
   <link rel="stylesheet" href="./game/responsive-stage.css?v=live-qa">
   <link rel="stylesheet" href="./game/entry-controls.css?v=live-qa">
@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="./game/scouting.css?v=live-qa">
   <link rel="stylesheet" href="./game/pike-showcase.css?v=live-qa">
   <link rel="stylesheet" href="./game/pause-settings.css?v=live-qa">
-  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=live-qa"></script>
+  <script id="fishing-runtime" type="module" src="./game/fishing.mjs?v=native-input"></script>
   <script type="module" src="./assets/live-counters.mjs"></script>
   <script type="module" src="./assets/analytics.mjs"></script>
   <script type="application/ld+json">
@@ -77,6 +77,9 @@
     {
       const loader = document.querySelector('.fishing-loader');
       const entry = new URL(location.href);
+      document.addEventListener('contextmenu', event => {
+        if (document.body.hasAttribute('data-game-session')) event.preventDefault();
+      }, { capture: true });
       if (entry.searchParams.get('play') === '1' || (
         ['tutorial', 'campaign', 'starter'].includes(entry.searchParams.get('first-fish'))
         && /^[a-f0-9-]{36}$/.test(entry.searchParams.get('outing') || '')

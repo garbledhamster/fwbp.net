@@ -491,14 +491,13 @@ announcement.className = 'fishing-announcement';
 announcement.setAttribute('role', 'status');
 document.body.append(titleScreen, picker, pause, shop, itemDetails, permitDialog, tray, celebration, landingBeat, announcement);
 
-function preventNativePlayfieldAction(event) {
+function preventNativePlayfieldDrag(event) {
   if (!document.body.classList.contains('fishing')) return;
   if (event.currentTarget === tray && !event.target.closest('button')) return;
   event.preventDefault();
 }
 for (const surface of [campaignViewport, tray]) {
-  surface.addEventListener('contextmenu', preventNativePlayfieldAction);
-  surface.addEventListener('dragstart', preventNativePlayfieldAction);
+  surface.addEventListener('dragstart', preventNativePlayfieldDrag);
 }
 
 let celebrationTimer;
