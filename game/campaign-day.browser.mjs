@@ -126,8 +126,8 @@ await withBrowser(async browser => {
   const beforeEnd = (await profileCommand(page, open('E4', third.id))).profile;
   await press(page.locator('[data-map-cell="A3"]'), 'Enter');
   await press(page.locator('[data-map-drill]'), 'Enter');
-  await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
+  assert.equal(await page.locator('.fishing-drill[open]').count(), 0, 'the previously opened A3 hole needs no new drilling');
   await press(tray.locator('[data-open-map]'), 'Enter');
   await page.locator('.fishing-map[open]').waitFor();
   assert.match(await page.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);

@@ -1,6 +1,6 @@
 const footprints = { auger: [3, 1], line: [2, 1], hook: [1, 1], bait: [1, 1], sonar: [2, 2], camera: [2, 1] };
 
-export function createGearPacking(owned, catalog) {
+export function createGearPacking(dayId, owned, catalog) {
   const items = catalog.filter(({ id, category }) => owned.includes(id) && Object.hasOwn(footprints, category))
     .map(({ id, category }) => {
       const [width, height] = footprints[category];
@@ -21,12 +21,14 @@ export function createGearPacking(owned, catalog) {
     used += width;
     shelf = Math.max(shelf, height);
   }
-  return { items, columns, rows: Math.max(3, rows + shelf), placements: {} };
+  return { dayId, items, columns, rows: Math.max(3, rows + shelf), placements: {} };
 }
 
 export function pendingGearPacking(profile) {
+  if (profile.gearPacking) return profile.gearPacking;
+  // The first private preview stored the case inside the recap.
   const packing = profile.dayRecap?.packing;
-  return packing?.finished ? undefined : packing;
+  if (packing && !packing.finished) return { ...packing, dayId: profile.dayRecap.id };
 }
 
 export function gearFootprint(item, rotated) {
@@ -48,17 +50,27 @@ export function gearFits(packing, item, { x, y, rotated }) {
 }
 
 export function updateGearPacking(profile, { dayId, action, itemId, x, y, rotated }) {
-  const recap = profile.dayRecap;
-  if (!recap || recap.id !== dayId) return { profile, status: 'stale-day' };
   const packing = pendingGearPacking(profile);
-  if (!packing) return { profile, status: recap.packing?.finished ? 'packing-finished' : 'stale-day' };
+  if (!packing || packing.dayId !== dayId) {
+    return { profile, status: action === 'finish' && profile.packedGear?.dayId === dayId ? 'packing-finished' : 'stale-day' };
+  }
 
-  const save = (next, status, extra) => ({
-    profile: { ...profile, ...extra, revision: profile.revision + 1, dayRecap: { ...recap, packing: next } }, status,
-  });
+  function save(next, status) {
+    const updated = { ...profile, revision: profile.revision + 1, gearPacking: next };
+    const recap = profile.dayRecap;
+    if (recap?.id === dayId && recap.packing) {
+      updated.dayRecap = { ...recap };
+      delete updated.dayRecap.packing;
+    }
+    if (status === 'packing-finished') {
+      updated.packedGear = next;
+      delete updated.gearPacking;
+    }
+    return { profile: updated, status };
+  }
   if (action === 'finish') {
     if (!packing.items.every(({ id }) => Object.hasOwn(packing.placements, id))) return { profile, status: 'packing-incomplete' };
-    return save({ ...packing, finished: true }, 'packing-finished', { packedGear: { ...packing, dayId } });
+    return save(packing, 'packing-finished');
   }
   if (action === 'reset') return save({ ...packing, placements: {} }, 'packing-updated');
   const item = packing.items.find(({ id }) => id === itemId);

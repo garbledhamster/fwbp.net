@@ -14,11 +14,12 @@ const endDay = saved => updateDay(saved, { type: 'end-day', dayId });
 const change = (saved, action, details) => updateDay(saved, { type: 'pack-gear', dayId, action, ...details });
 const place = (saved, itemId, x, y, rotated = false) => change(saved, 'place', { itemId, x, y, rotated });
 const nextDay = saved => updateDay(saved, { type: 'next-day', dayId });
+const packingFor = saved => saved.gearPacking;
 
 test('ending the day snapshots owned gear and blocks the next day until it is packed', () => {
   const ended = endDay(profile([...starter, 'starter-license', 'line-control'])).profile;
   assert.equal(ended.day, undefined);
-  assert.deepEqual(ended.dayRecap.packing.items.map(item => item.id), starter);
+  assert.deepEqual(packingFor(ended).items.map(item => item.id), starter);
   assert.equal(nextDay(ended).status, 'packing-pending');
   const partlyPacked = place(ended, 'starter-line', 0, 0).profile;
   assert.equal(endDay(partlyPacked).profile, partlyPacked, 'retrying End Day preserves packing progress');
@@ -42,7 +43,7 @@ test('ending the day snapshots owned gear and blocks the next day until it is pa
 
 test('every current gear item can fit in one actual Campaign case', () => {
   const full = endDay(profile(shopItems.map(item => item.id))).profile;
-  assert.equal(full.dayRecap.packing.items.length, 14);
+  assert.equal(packingFor(full).items.length, 14);
   const layout = [
     ['fish-finder', 0, 0], ['hand-auger', 2, 0], ['cordless-auger', 2, 1],
     ['starter-hook', 5, 0], ['finesse-hook', 5, 1], ['octopus-hook', 5, 2],
@@ -66,8 +67,23 @@ test('old recaps can start the next day and clearing or taking out gear retains 
   const line = place(ended, 'starter-line', 0, 0).profile;
   const both = place(line, 'starter-hook', 3, 0).profile;
   const removed = change(both, 'remove', { itemId: 'starter-line' }).profile;
-  assert.deepEqual(Object.keys(removed.dayRecap.packing.placements), ['starter-hook']);
+  assert.deepEqual(Object.keys(packingFor(removed).placements), ['starter-hook']);
   const cleared = change(removed, 'reset').profile;
-  assert.deepEqual(cleared.dayRecap.packing.items.map(item => item.id), starter);
-  assert.deepEqual(cleared.dayRecap.packing.placements, {});
+  assert.deepEqual(packingFor(cleared).items.map(item => item.id), starter);
+  assert.deepEqual(packingFor(cleared).placements, {});
+});
+
+test('packing survives an older build advancing and discarding the recap', () => {
+  const ended = endDay(profile(starter)).profile;
+  const startedPacking = place(ended, 'starter-line', 0, 0).profile;
+  const next = { ...startedPacking, day: profile(starter).day };
+  next.day.id = 'newer-day';
+  delete next.dayRecap;
+  assert.deepEqual(packingFor(next).placements['starter-line'], { x: 0, y: 0, rotated: false });
+  const withHook = place(next, 'starter-hook', 3, 0).profile;
+  const withAuger = place(withHook, 'hand-auger', 0, 1).profile;
+  const finished = change(withAuger, 'finish').profile;
+  assert.equal(finished.day.id, 'newer-day');
+  assert.equal(finished.gearPacking, undefined);
+  assert.equal(finished.packedGear.dayId, dayId);
 });

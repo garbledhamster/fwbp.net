@@ -4031,7 +4031,10 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       }
     } catch { /* The Campaign can still open if the tab cannot read its journal. */ }
   }
-  if (!active && profile.dayRecap) { releaseMap(); return showCampaignRecap(profile); }
+  if (!active && (profile.dayRecap || pendingGearPacking(profile))) {
+    releaseMap();
+    return showCampaignRecap(profile);
+  }
   function staleDay(status = 'stale-day') {
     releaseMap();
     if (active) leave({ next: 'outings' });

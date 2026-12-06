@@ -10,9 +10,9 @@ const feedback = {
 
 export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
   if (document.querySelector('.fishing-gear-packing[open]')) return;
-  const dayId = saved.dayRecap.id;
   let packing = pendingGearPacking(saved);
   if (!packing) return onComplete(saved);
+  const { dayId } = packing;
   let selected;
   let rotated = false;
   let saving = false;
@@ -132,7 +132,7 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
     try {
       const result = await applyProfile({ type: 'pack-gear', dayId, action, ...fields });
       const next = pendingGearPacking(result.profile);
-      if (result.profile.dayRecap?.id !== dayId || !next) {
+      if (next?.dayId !== dayId) {
         dialog.close();
         dialog.remove();
         onComplete(result.profile);

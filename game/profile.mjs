@@ -736,7 +736,7 @@ export function updateDay(profile, command) {
       return { profile, status: day ? 'day-current' : 'stale-day' };
     }
     if (day) return { profile, status: 'day-current' };
-    if (type === 'next-day' && pendingGearPacking(profile)) return { profile, status: 'packing-pending' };
+    if (pendingGearPacking(profile)) return { profile, status: 'packing-pending' };
     if (type !== 'next-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
     const id = createSaveId();
     const next = { ...profile, revision: profile.revision + 1,
@@ -757,12 +757,14 @@ export function updateDay(profile, command) {
   }
   if (type === 'end-day') {
     if (hasPendingDayLanding(profile, dayId)) return { profile, status: 'recovery-pending' };
+    if (pendingGearPacking(profile)) return { profile, status: 'packing-pending' };
     const catchKeys = day.catchKeys ?? [];
     const earned = catchKeys.reduce((sum, key) => sum + (campaignDayCatch(profile, key)?.coins ?? 0), 0);
-    const packing = createGearPacking(profile.owned, shopItems);
+    const gearPacking = createGearPacking(day.id, profile.owned, shopItems);
     const next = {
       ...profile, revision: profile.revision + 1,
-      dayRecap: { id: day.id, catchKeys, earned, ...(packing && { packing }) },
+      dayRecap: { id: day.id, catchKeys, earned },
+      ...(gearPacking && { gearPacking }),
       bestDayCoins: Math.max(profile.bestDayCoins ?? 0, earned),
     };
     delete next.day;

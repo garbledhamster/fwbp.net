@@ -84,7 +84,8 @@ function renderCatch() {
 
 function render(saved, { keepTotal = false } = {}) {
   profile = saved;
-  get('[data-recap-location]').textContent = saved.dayRecap?.packing?.finished ? 'Mille Lacs Lake · Gear packed' : 'Mille Lacs Lake';
+  const packed = saved.packedGear && saved.dayRecap?.id === saved.packedGear.dayId || saved.dayRecap?.packing?.finished;
+  get('[data-recap-location]').textContent = packed ? 'Mille Lacs Lake · Gear packed' : 'Mille Lacs Lake';
   const records = saved.dayRecap?.catchKeys ?? [];
   catches = records.map(key => campaignDayCatch(saved, key)).filter(entry => species.has(entry?.speciesId));
   if (!catches.some(({ key }) => key === selection)) selection = catches[0]?.key;
