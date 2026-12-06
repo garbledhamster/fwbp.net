@@ -77,6 +77,9 @@
     {
       const loader = document.querySelector('.fishing-loader');
       const entry = new URL(location.href);
+      document.addEventListener('contextmenu', event => {
+        if (document.body.hasAttribute('data-game-session')) event.preventDefault();
+      }, { capture: true });
       if (entry.searchParams.get('play') === '1' || (
         ['tutorial', 'campaign', 'starter'].includes(entry.searchParams.get('first-fish'))
         && /^[a-f0-9-]{36}$/.test(entry.searchParams.get('outing') || '')
