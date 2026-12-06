@@ -1,0 +1,142 @@
+dialog.fishing-gear-packing[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: .65rem;
+  width: min(940px, calc(100% - 18px));
+  max-height: calc(100dvh - 18px);
+  margin: auto;
+  padding: clamp(14px, 3vw, 32px);
+  overflow: hidden;
+}
+.fishing-gear-packing::backdrop { background: #061719e6; }
+.packing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding: .75rem 1rem;
+  border: 1px solid #91764c;
+  background: linear-gradient(90deg, #102524 10%, #142722b0 52%, #1f2f3159),
+    url('../assets/fishing/recap/shelter-at-dusk.webp') center 58% / cover;
+}
+.fishing-gear-packing .packing-header p {
+  margin: 0 0 .15rem;
+  color: #ffe0a1;
+  font: 600 1rem/1 var(--sign-caption);
+}
+.fishing-gear-packing .packing-header h2 { margin: 0; font-size: clamp(1.28rem, 3vw, 2.35rem); }
+dialog.fishing-gear-packing #packing-title:focus-visible { outline: none; }
+.packing-body {
+  display: grid;
+  grid-template-columns: minmax(225px, 1fr) minmax(230px, .92fr);
+  align-items: start;
+  gap: .65rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.packing-workbench {
+  padding: .55rem;
+  border: 1px solid #b1905d;
+  border-radius: .5rem;
+  background: linear-gradient(130deg, #695c3c, #282d25);
+}
+.packing-board {
+  display: grid;
+  grid-template-columns: repeat(var(--packing-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--packing-rows), minmax(0, 1fr));
+  gap: 3px;
+  aspect-ratio: var(--packing-columns) / var(--packing-rows);
+  min-height: calc(var(--packing-rows) * 32px);
+  max-height: 48dvh;
+  padding: .35rem;
+  background: #101e1e;
+  border: 2px solid #261e17;
+  border-radius: .25rem;
+}
+dialog.fishing-gear-packing button[data-packing-cell],
+dialog.fishing-gear-packing button.packing-placed {
+  min-height: 0;
+  min-width: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #526359;
+  border-image: none;
+  border-radius: 3px;
+  background: #253e33;
+  opacity: 1;
+}
+dialog.fishing-gear-packing button[data-packing-cell]:enabled {
+  border-color: #97ba93;
+  background: #395841;
+  cursor: pointer;
+}
+dialog.fishing-gear-packing button[data-packing-cell]:enabled:hover { background: #52764f; }
+dialog.fishing-gear-packing button.packing-placed {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-color: #d29a54;
+  background: #314437;
+  overflow: hidden;
+}
+.packing-placed img.tackle-art {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+.packing-placed[data-rotated] img { rotate: 90deg; scale: 1.25; }
+.packing-placed[data-packing-kind="auger"] img { rotate: -90deg; scale: 1.6; }
+.packing-placed[data-packing-kind="auger"][data-rotated] img { rotate: none; scale: none; }
+.packing-board.packing-placing button.packing-placed[aria-pressed="true"] {
+  pointer-events: none;
+  opacity: .48;
+}
+.fishing-gear-packing .packing-count { margin: .4rem 0 0; text-align: center; color: #fff1cc; }
+.packing-tray { padding: .5rem; background: #112d29; border: 1px solid #597064; }
+.fishing-gear-packing .packing-tray p { margin: 0 0 .45rem; text-align: left; }
+.packing-pieces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: .32rem;
+}
+dialog.fishing-gear-packing .packing-pieces button {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 .28rem;
+  padding: .25rem .4rem;
+  border: 1px solid #677a60;
+  border-image: none;
+  border-radius: .22rem;
+  background: #253e33;
+  color: #fff1cc;
+  text-align: left;
+  font: 600 .85rem/1.13 system-ui, sans-serif;
+}
+.packing-pieces button .tackle-art { grid-row: span 2; width: 35px; height: 32px; object-fit: contain; }
+.packing-pieces small { color: #d7c28f; line-height: 1; }
+dialog.fishing-gear-packing .packing-pieces button[aria-pressed="true"] { border-color: #f2c171; background: #506248; }
+.fishing-gear-packing .packing-feedback { margin: 0; min-height: 1.2em; text-align: left; color: #ffe0a1; }
+.packing-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.packing-actions button { flex: 1 1 auto; }
+dialog.fishing-gear-packing [data-packing-action="finish"]:enabled { --plate: var(--plate-hover); }
+dialog.fishing-gear-packing button:focus-visible { outline: 2px solid #ffe1a1; outline-offset: -2px; }
+
+@media (max-width: 600px) {
+  .packing-body { display: block; }
+  .packing-workbench { margin-bottom: .45rem; }
+  .packing-board { max-height: 39dvh; }
+  .packing-header { padding: .45rem .55rem; }
+  .packing-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 430px) and (min-width: 601px) {
+  dialog.fishing-gear-packing[open] { gap: .35rem; padding-block: 12px; }
+  .packing-header { padding-block: .35rem; }
+  .packing-body { grid-template-columns: minmax(175px, .65fr) minmax(240px, 1fr); }
+  .packing-workbench { padding: .3rem; }
+  .packing-board { max-height: 34dvh; margin-inline: auto; }
+  .fishing-gear-packing .packing-count { margin-top: .2rem; }
+}

@@ -1,4 +1,4 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=walking-encounters';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=gear-packing';
 import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=painted-fish';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));
@@ -8,7 +8,7 @@ recap.className = 'fishing-picker fishing-frame fishing-day-recap';
 recap.setAttribute('aria-labelledby', 'fishing-recap-title');
 recap.innerHTML = `
   <header class="recap-header">
-    <div><button type="button" class="fishing-back" data-recap-exit aria-label="Outings">Outings</button><p>Mille Lacs Lake</p><h2 id="fishing-recap-title" tabindex="-1">Day Recap</h2></div>
+    <div><button type="button" class="fishing-back" data-recap-exit aria-label="Outings">Outings</button><p data-recap-location>Mille Lacs Lake</p><h2 id="fishing-recap-title" tabindex="-1">Day Recap</h2></div>
     <dl class="recap-totals">
       <div><dt>Catch coins earned</dt><dd data-recap-total></dd></div>
       <div><dt>Best day</dt><dd data-recap-best></dd></div>
@@ -84,6 +84,7 @@ function renderCatch() {
 
 function render(saved, { keepTotal = false } = {}) {
   profile = saved;
+  get('[data-recap-location]').textContent = saved.dayRecap?.packing?.finished ? 'Mille Lacs Lake · Gear packed' : 'Mille Lacs Lake';
   const records = saved.dayRecap?.catchKeys ?? [];
   catches = records.map(key => campaignDayCatch(saved, key)).filter(entry => species.has(entry?.speciesId));
   if (!catches.some(({ key }) => key === selection)) selection = catches[0]?.key;

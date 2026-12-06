@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function check(browser, durable, nextDay = false) {
   let context;
@@ -71,6 +71,12 @@ async function check(browser, durable, nextDay = false) {
           const { applyProfile } = await import(module);
           const ended = await applyProfile({ type: 'end-day', dayId });
           if (ended.status !== 'day-ended') throw Error(ended.status);
+          for (const [itemId, x, y] of [['starter-line', 0, 0], ['starter-hook', 3, 0], ['hand-auger', 0, 1]]) {
+            const placed = await applyProfile({ type: 'pack-gear', dayId, action: 'place', itemId, x, y });
+            if (placed.status !== 'packing-updated') throw Error(placed.status);
+          }
+          const finished = await applyProfile({ type: 'pack-gear', dayId, action: 'finish' });
+          if (finished.status !== 'packing-finished') throw Error(finished.status);
           const next = await applyProfile({ type: 'next-day', dayId });
           return next.profile.day.id;
         }, { module: new URL('./game/profile.mjs', page.url()).href, dayId: pending.dayId });
@@ -85,7 +91,10 @@ async function check(browser, durable, nextDay = false) {
       await press(tray.getByRole('button', { name: 'Day Recap', exact: true }));
     }
     if (nextDay) await page.getByText('This day ended in another tab.', { exact: true }).waitFor();
-    else await page.getByRole('dialog', { name: 'Day Recap' }).getByRole('heading', { name: 'Yellow perch', exact: true }).waitFor();
+    else {
+      await packStarterGear(page, press);
+      await page.getByRole('dialog', { name: 'Day Recap' }).getByRole('heading', { name: 'Yellow perch', exact: true }).waitFor();
+    }
     const saved = await page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
     assert.deepEqual(Object.keys(saved.awards), [pending.key]);
     assert.deepEqual(saved.landedFish[pending.key], pending.catch);

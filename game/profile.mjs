@@ -5,6 +5,7 @@ import { createSaveId } from './save-id.mjs';
 import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
 import { applyCampChange } from './ice-camp-model.mjs';
 import { applyTentAction } from './tent-puzzle.mjs?v=walking-encounters';
+import { createGearPacking, pendingGearPacking, updateGearPacking } from './gear-packing.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=walking-encounters';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
@@ -724,8 +725,10 @@ export function drillingPractice(profile) {
   return { holes, rank, allowance: 2 + Math.max(legacy, rank), next: drillPracticeMilestones[rank] };
 }
 
-export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot }) {
+export function updateDay(profile, command) {
+  const { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot } = command;
   const { day } = profile;
+  if (type === 'pack-gear') return updateGearPacking(profile, command);
   const readyStarter = type === 'begin-starter-day';
   if (readyStarter && firstFishTrial?.route !== 'starter') return { profile, status: 'invalid' };
   if (readyStarter || type === 'begin-day' || type === 'next-day') {
@@ -733,6 +736,7 @@ export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, re
       return { profile, status: day ? 'day-current' : 'stale-day' };
     }
     if (day) return { profile, status: 'day-current' };
+    if (type === 'next-day' && pendingGearPacking(profile)) return { profile, status: 'packing-pending' };
     if (type !== 'next-day' && profile.dayRecap) return { profile, status: 'recap-pending' };
     const id = createSaveId();
     const next = { ...profile, revision: profile.revision + 1,
@@ -755,9 +759,10 @@ export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, re
     if (hasPendingDayLanding(profile, dayId)) return { profile, status: 'recovery-pending' };
     const catchKeys = day.catchKeys ?? [];
     const earned = catchKeys.reduce((sum, key) => sum + (campaignDayCatch(profile, key)?.coins ?? 0), 0);
+    const packing = createGearPacking(profile.owned, shopItems);
     const next = {
       ...profile, revision: profile.revision + 1,
-      dayRecap: { id: day.id, catchKeys, earned },
+      dayRecap: { id: day.id, catchKeys, earned, ...(packing && { packing }) },
       bestDayCoins: Math.max(profile.bestDayCoins ?? 0, earned),
     };
     delete next.day;
@@ -850,7 +855,7 @@ export function applyProfile(command) {
     });
     if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
     if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
-    if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);
+    if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day', 'pack-gear'].includes(command?.type)) return updateDay(profile, command);
     if (command?.type === 'study') return study(profile, command.speciesId);
     if (command?.type === 'award') {
       if ((profile.saveEpoch ?? null) !== (command.saveEpoch ?? null)) return { profile, status: 'stale-save' };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -62,11 +62,13 @@ await withBrowser(async browser => {
   await other.close();
 
   const recap = page.getByRole('dialog', { name: 'Day Recap' });
+  const packing = page.getByRole('dialog', { name: 'Pack your gear' });
   async function campaignMap() {
     await openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     const map = page.locator('.fishing-map[open]');
-    await map.or(recap).waitFor();
+    await map.or(recap).or(packing).waitFor();
+    if (await packing.isVisible()) await packStarterGear(page, press);
     if (await recap.isVisible()) await press(recap.locator('[data-recap-next]'), 'Enter');
     await map.waitFor();
   }
@@ -90,9 +92,12 @@ await withBrowser(async browser => {
   await press(page.locator('[data-map-drill]'), 'Enter');
   await tray.locator('[data-exit]:enabled').waitFor();
   assert.equal(await page.locator('.fishing-drill').isVisible(), false);
+  const afterArrival = (await profileCommand(page)).day;
+  assert.equal(afterArrival.currentSpot, 'A3');
+  assert.deepEqual(afterArrival.rosters, savedDay.rosters);
   await tick(31000);
   assert.equal(await tray.locator('[data-phase]').getAttribute('data-phase'), 'dusk');
-  assert.deepEqual((await profileCommand(page)).day, savedDay, 'a change of light preserves the fishing day and rosters');
+  assert.deepEqual((await profileCommand(page)).day, afterArrival, 'a change of light preserves the fishing day and rosters');
 
   await press(tray.locator('[data-exit]'), 'Enter');
   await press(page.locator('.fishing-pause [data-action="leave"]'), 'Enter');
@@ -110,6 +115,7 @@ await withBrowser(async browser => {
   assert.equal((await profileCommand(page, { type: 'end-day', dayId: first.id })).status, 'stale-day');
   assert.deepEqual((await profileCommand(page)).day, next);
   await press(page.locator('[data-map-end]'), 'Enter');
+  await packStarterGear(page, press);
   await recap.waitFor();
   assert.equal((await profileCommand(page)).day, undefined);
   await press(recap.locator('[data-recap-next]'), 'Enter');
@@ -128,8 +134,9 @@ await withBrowser(async browser => {
   await page.evaluate(() => window.campaignConnections.forEach(connection => connection.close()));
   await press(page.locator('[data-map-end]'), 'Enter');
   const saveError = page.locator('.fishing-map[open]').getByText('Couldn’t end the day. Try again.', { exact: true });
-  await recap.or(saveError).waitFor();
-  assert.ok(await recap.isVisible(), 'End day must recover from a closed save connection');
+  await packing.or(saveError).waitFor();
+  assert.ok(await packing.isVisible(), 'End day must recover from a closed save connection');
+  await packStarterGear(page, press);
   await tray.waitFor({ state: 'hidden' });
   const afterEnd = await profileCommand(page);
   assert.equal(afterEnd.day, undefined);

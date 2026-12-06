@@ -12,6 +12,18 @@ export function lineDepth(page) {
 const outingSeed = [.05, .35, .55, .98, .05, .35].flatMap(species =>
   [species, .2, .5, .4, .1]);
 
+export async function packStarterGear(page, press) {
+  const packing = page.getByRole('dialog', { name: 'Pack your gear' });
+  await packing.waitFor();
+  for (const [item, spot] of [['starter-line', '0,0'], ['starter-hook', '3,0'], ['hand-auger', '0,1']]) {
+    await press(packing.locator(`[data-packing-item="${item}"]`), 'Enter');
+    await press(packing.locator(`[data-packing-cell="${spot}"]`), 'Enter');
+    await packing.locator(`.packing-placed[data-packing-item="${item}"]`).waitFor();
+  }
+  await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+  await packing.waitFor({ state: 'hidden' });
+}
+
 // Archived builds have no crossing. Advance only the real modal when a current
 // Campaign map action opens it; normal scene and arrival handlers still run.
 export async function finishIceTravel(page) {

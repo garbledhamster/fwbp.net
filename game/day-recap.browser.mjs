@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const command = (page, input) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -52,6 +52,7 @@ await withBrowser(async browser => {
     });
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await packStarterGear(page, press);
     await recap.waitFor();
     await recap.getByText('Catch coins earned', { exact: true }).waitFor();
     await recap.getByText('Campaign XP', { exact: true }).waitFor();
@@ -129,6 +130,7 @@ await withBrowser(async browser => {
     assert.ok(next.rare?.fishKey, 'a fresh rare opportunity is available on the next Campaign day');
     assert.equal(next.tentChoice, undefined);
     await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await packStarterGear(page, press);
     await recap.getByText('No fish caught today.').waitFor();
     assert.equal(await recap.locator('[data-recap-best]').textContent(), `${total} coins`);
     assert.deepEqual(errors, []);

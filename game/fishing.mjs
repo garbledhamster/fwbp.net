@@ -7,13 +7,15 @@ import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmE
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=walking-encounters';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=gear-packing';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=walking-encounters';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=recap-art';
+import { openDayRecap } from './day-recap.mjs?v=gear-packing';
+import { pendingGearPacking } from './gear-packing.mjs';
+import { openGearPacking } from './gear-packing-view.mjs';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
 import { prepareGame } from './game-loading.mjs?v=walking-encounters';
@@ -3910,7 +3912,7 @@ settings.addEventListener('click', event => {
   if (action && action !== 'controls' && pause.open) {
     const messages = {
       leave: 'Leave this outing? ' + pause.querySelector('#pause-day-consequence').textContent,
-      'end-day': 'End this day and open Day Recap? ' + pause.querySelector('#pause-day-consequence').textContent,
+      'end-day': 'End this day and pack your gear? ' + pause.querySelector('#pause-day-consequence').textContent,
       'end-game': 'End the game? ' + pause.querySelector('#pause-day-consequence').textContent,
     };
     const titles = { leave: 'Leave outing?', 'end-day': 'End day?', 'end-game': 'End game?' };
@@ -3958,6 +3960,17 @@ mapButton.addEventListener('click', () => {
   endAttemptIfNeeded(() => void showLakeMap(true));
 });
 function showCampaignRecap(saved) {
+  if (pendingGearPacking(saved ?? {})) {
+    return openGearPacking(saved, {
+      itemArt,
+      onComplete: latest => {
+        profile = latest;
+        if (latest.day) return void showLakeMap(false, latest.day.id);
+        showCampaignRecap(latest);
+      },
+      onExit: () => showOutingPicker(),
+    });
+  }
   if (!saved?.dayRecap) return showOutingPicker(undefined, 'This day ended in another tab.');
   openDayRecap(saved, {
     onMap: next => {
