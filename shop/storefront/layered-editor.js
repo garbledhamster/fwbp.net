@@ -190,6 +190,34 @@
     const inkSelect = document.createElement("select");
     inkLabel.append(inkName,inkSelect);
     inkControls.append(inkLabel);
+    const tintLabel = document.createElement("label");
+    tintLabel.textContent = "Object color";
+    const tintInput = document.createElement("input");
+    tintInput.type = "color";
+    tintInput.setAttribute("aria-label", "Object color");
+    tintLabel.append(tintInput);
+    const original = document.createElement("button");
+    original.type = "button";
+    original.textContent = "Original";
+    inkControls.append(tintLabel, original);
+    const textControls = document.createElement("div");
+    textControls.className = "placement-text";
+    const textLabel = document.createElement("label");
+    textLabel.textContent = "Text on design";
+    const textInput = document.createElement("textarea");
+    textInput.setAttribute("aria-label", "Text on design");
+    textInput.maxLength = 200;
+    textLabel.append(textInput);
+    const rangeArt = document.createElement("select");
+    rangeArt.setAttribute("aria-label", "Artwork for selected letters");
+    rangeArt.append(new Option("Choose artwork", ""), ...choices.map(({label,value}) => new Option(label,value)));
+    const applyRange = document.createElement("button");
+    applyRange.type = "button";
+    applyRange.textContent = "Fill selected letters";
+    const editOnCanvas = document.createElement("button");
+    editOnCanvas.type = "button";
+    editOnCanvas.textContent = "Edit on canvas";
+    textControls.append(editOnCanvas,textLabel,rangeArt,applyRange);
     controls.append(directions, cellSize, scale, rotationControls, opacityControls, inkControls);
 
     const marks = new Map();
@@ -239,6 +267,65 @@
       commit(record => ({...record,colors:{...record.colors,[selected.id]:value}}));
       paint();
       status.textContent = name(selected.art) + ": " + value + ".";
+    });
+
+    function setTint(value) {
+      const {selected} = current();
+      if (!selected) return;
+      commit(record => ({...record,tints:{...record.tints,[selected.id]:value}}), true);
+      paint();
+      status.textContent = name(selected.art) + (value ? ": color updated." : ": original restored.");
+    }
+    tintInput.addEventListener("input", () => setTint(tintInput.value));
+    original.addEventListener("click", () => setTint(null));
+
+    function updateText(update) {
+      const {selected} = current();
+      if (selected?.kind !== "text") return;
+      commit(record => ({...record,extras:record.extras.map(layer => layer.id === selected.id ? update(layer) : layer)}), true);
+      paint();
+    }
+    function withEditedText(layer,value) {
+      const old = layer.text;
+      let start=0, endOld=old.length, endNew=value.length;
+      while (start < endOld && start < endNew && old[start] === value[start]) start++;
+      while (endOld > start && endNew > start && old[endOld-1] === value[endNew-1]) { endOld--; endNew--; }
+      const delta=endNew-endOld;
+      const artRanges=(layer.artRanges ?? []).flatMap(range => range.end <= start ? [range]
+        : range.start >= endOld ? [{...range,start:range.start+delta,end:range.end+delta}] : []);
+      return {...layer,text:value,artRanges};
+    }
+    textInput.addEventListener("input", () => updateText(layer => withEditedText(layer,textInput.value)));
+    let letterSelection = [0,0];
+    const captureSelection = () => { letterSelection = [textInput.selectionStart,textInput.selectionEnd]; };
+    textInput.addEventListener("select",captureSelection);
+    textInput.addEventListener("keyup",captureSelection);
+    editOnCanvas.addEventListener("click", () => {
+      const {selected} = current();
+      if (selected?.kind !== "text") return;
+      const overlay = document.createElement("textarea");
+      overlay.className = "canvas-direct-text";
+      overlay.setAttribute("aria-label","Edit text on canvas");
+      overlay.value = selected.text;
+      const {x,y,size,height = size,rotation = 0} = selected.geometry;
+      Object.assign(overlay.style,{left:x+"%",top:y+"%",width:size+"%",height:(height/ratio)+"%",transform:`translate(-50%,-50%) rotate(${rotation}deg)`});
+      overlay.addEventListener("input", () => { textInput.value=overlay.value; updateText(layer=>withEditedText(layer,overlay.value)); });
+      overlay.addEventListener("keydown",event => { if (event.key === "Escape") { event.stopPropagation(); overlay.blur(); } });
+      overlay.addEventListener("blur", () => { overlay.remove(); editOnCanvas.focus({preventScroll:true}); });
+      area.append(overlay);
+      overlay.focus();
+      overlay.select();
+    });
+    applyRange.addEventListener("click", () => {
+      const [start,end] = letterSelection;
+      if (start === end || !rangeArt.value) { status.textContent = "Select letters and choose artwork first."; return; }
+      const text = current().selected.text;
+      const boundaries = new Set([0]);
+      let offset = 0;
+      for (const character of text) { offset += character.length; boundaries.add(offset); }
+      if (!boundaries.has(start) || !boundaries.has(end)) { status.textContent = "Select whole characters."; return; }
+      updateText(layer => ({...layer,artRanges:[...(layer.artRanges ?? []).filter(item => item.end <= start || item.start >= end),{start,end,art:rangeArt.value}]}));
+      status.textContent = "Artwork applied to selected letters.";
     });
 
     function setGeometry(changes, retainHistory = true) {
@@ -399,13 +486,26 @@
       return true;
     }
 
+    function addText() {
+      const {layers} = current();
+      if (layers.length >= limit) return false;
+      commit(record => {
+        const id = "added-" + record.next;
+        const geometry = bound({x:50,y:50,size:45,height:20});
+        return {...record,next:record.next + 1,selected:id,extras:[...record.extras,{id,kind:"text",art:"designer-text-v1",text:"Text",style:{fontFamily:"sans-serif",color:"#ffffff"},artRanges:[],geometry}],order:[...layers.map(layer => layer.id),id]};
+      });
+      paint();
+      return true;
+    }
+
     function replaceArtwork(art) {
       const {selected} = current();
       if (!selected || !choices.some(({value}) => value === art)) return false;
       commit(record => ({...record,
         baseArt:selected.id === "base" ? art : record.baseArt,
         extras:record.extras.map(layer => layer.id === selected.id ? {...layer,art} : layer),
-        colors:{...record.colors, [selected.id]:undefined}
+        colors:{...record.colors, [selected.id]:undefined},
+        tints:{...record.tints, [selected.id]:undefined}
       }));
       paint();
       status.textContent = "Replaced artwork with " + name(art) + ".";
@@ -716,7 +816,11 @@
       const cell = getCell?.();
       fillPicker.disabled = !selected || !getArtworkCell(selected.geometry);
       const palette = selected && getPalette(selected.art);
-      inkControls.dataset.available = String(Boolean(palette));
+      textControls.hidden = selected?.kind !== "text";
+      if (selected?.kind === "text" && document.activeElement !== textInput) textInput.value = selected.text;
+      inkControls.dataset.available = String(Boolean(selected));
+      inkLabel.hidden = !palette;
+      tintInput.value = selected?.tint ?? "#000000";
       if (palette) {
         inkName.textContent = palette.label;
         if (inkSelect.dataset.palette !== palette.label) {
@@ -784,7 +888,7 @@
     rowActions.append(undo, remove);
     details.append(summary, list, arrangement, rowActions);
     figure.append(controls, details, status);
-    figure.editorControls = {list, choices, addArtwork, replaceArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
+    figure.editorControls = {list, choices, addArtwork, addText, textControls, textInput, replaceArtwork, createThumbnail, orderControls, directions, cellSize, scale, rotationControls,
       opacityControls, inkControls, arrangement, undo, redo, reset, remove, status, current, limit, updateScope, resetPlacement, rememberLayout, paint};
     paint();
   }

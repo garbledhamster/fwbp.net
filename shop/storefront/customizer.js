@@ -1,4 +1,7 @@
 TackleArtworkCatalog.initialize(artwork);
+// This internal marker is not listed in the artwork catalog; the editable
+// text and its source references live in the layer record.
+artwork["designer-text-v1"] = {name:"Text",src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"};
 const $ = id => document.getElementById(id);
 const artName = key => artwork[key]?.name ?? (key?.startsWith("upload:") ? "Artwork unavailable" : "None");
 const productPicker = $("product-picker");
@@ -354,26 +357,61 @@ const frontGuides = {
   266:[50,68,21], 81:[50,66,22], 637:[50,69,20],
   15004:[50,56,21], 15005:[50,56,21], 20175:[50,59,23]
 };
+const textImages = new Map();
+let printFontLoaded = false;
+const printFontReady = document.fonts.load("900 16px TacklePrintFont").then(() => { printFontLoaded = true; });
 function updateArtworkInk(mark,print) {
-  const color = print.thread ? threadColors[print.thread][1] : inkColors[print.ink];
-  if (!color) return;
+  if (print.kind === "text") {
+    mark.currentTextLayer = print;
+    if (!printFontLoaded) {
+      printFontReady.then(() => updateArtworkInk(mark,mark.currentTextLayer));
+      return;
+    }
+    const ctx = mark.getContext("2d");
+    const images = {};
+    for (const range of print.artRanges ?? []) {
+      const source = artwork[range.art]?.src;
+      if (!source) continue;
+      if (!textImages.has(source)) {
+        const image = new Image();
+        image.src = source;
+        textImages.set(source,image);
+      }
+      const image = textImages.get(source);
+      if (image.complete && image.naturalWidth) images[range.art] = image;
+      else image.addEventListener("load", () => updateArtworkInk(mark,mark.currentTextLayer), {once:true});
+    }
+    ctx.clearRect(0,0,mark.width,mark.height);
+    const style = {...print.style,color:print.tint ?? print.style?.color ?? "#ffffff"};
+    const readyRanges = (print.artRanges ?? []).filter(range => images[range.art]);
+    if (globalThis.TacklePrintText) TacklePrintText.draw(ctx,{text:print.text,style,artRanges:readyRanges,artImages:images},mark.width,mark.height);
+    else { ctx.fillStyle = style.color; ctx.font = "bold 80px sans-serif"; ctx.textAlign = "center"; ctx.fillText(print.text,mark.width/2,mark.height/2,mark.width); }
+    mark.setAttribute("role","img");
+    mark.setAttribute("aria-label",print.text || "Text");
+    return;
+  }
   const art = artwork[print.art];
-  setInk(mark,art,color);
+  if (!art) return;
+  const color = print.tint || (print.thread ? threadColors[print.thread][1] : inkColors[print.ink]);
+  if (color) {
+    mark.style.background = "";
+    setInk(mark,art,color);
+  } else {
+    mark.classList.remove("logo-print");
+    mark.style.mask = "none";
+    mark.style.background = 'url("' + art.src + '") center / contain no-repeat';
+  }
+  if (color) mark.style.mask = "";
   mark.setAttribute("role","img");
-  mark.setAttribute("aria-label",(print.thread || print.ink) + " " + art.name);
+  mark.setAttribute("aria-label",(print.tint || print.thread || print.ink || "Original") + " " + art.name);
 }
 function artworkMark(print, x, y, size) {
   if (!print.art) return null;
   const art = artwork[print.art];
-  const color = print.thread ? threadColors[print.thread][1] : inkColors[print.ink];
-  const mark = color ? document.createElement("span") : new Image();
+  const mark = document.createElement(print.kind === "text" ? "canvas" : "span");
+  if (print.kind === "text") { mark.width=1000; mark.height=1000; }
   mark.className = "print";
-  if (color) {
-    updateArtworkInk(mark,print);
-  } else {
-    mark.src = art.src;
-    mark.alt = art.name;
-  }
+  updateArtworkInk(mark,print);
   for (const [key,value] of Object.entries({x,y,size})) mark.style.setProperty("--"+key,value+"%");
   mark.style.setProperty("--rotation",(print.geometry?.rotation ?? 0) + "deg");
   mark.style.setProperty("--opacity",(print.geometry?.opacity ?? 100) / 100);
@@ -758,7 +796,9 @@ function renderPrintQuality(prints) {
   if (!layers.length) return;
   const results = layers.map(({print,layer}) => ({label:print.label, name:artName(layer.art), ...TacklePrintQuality.assess({variant:variant(state),placement:print.label,source:qualitySource(layer.art),geometry:layer.geometry,embroidery:isEmbroidery(state)})}));
   const low = results.filter(result => result.status === "low");
-  const unknown = results.some(result => result.status === "unverified");
+  // Letter textures are raster sources even though their text mask is vector.
+  // Until their physical-size assessment is integrated, never claim they pass.
+  const unknown = results.some(result => result.status === "unverified") || layers.some(({layer}) => layer.kind === "text" && layer.artRanges?.length);
   if (low.length) {
     note.textContent = "Print resolution may be below 200 dpi: " + low.map(result => result.label + " · " + result.name + " (about " + Math.floor(result.dpi) + " dpi)").join(", ") + ". Shrink the artwork or use a larger original. You can still preview or request review." + (unknown ? " Other placements still need a production template check." : "") + " The editor is a guide; final print size must be verified.";
   } else if (unknown) {
@@ -920,7 +960,9 @@ function renderIdeas() {
 let spinningMug = false;
 const mugView = $("mug-view");
 const mugPreview = TackleProductView.createMug($("mug-spin-canvas"),$("mug-rotation"));
-function updateMugView() {
+let mugViewRequest = 0;
+async function updateMugView() {
+  const request = ++mugViewRequest;
   const mug = state.product === "mug";
   if (!mug) spinningMug = false;
   $("mug-view-switch").hidden = !mug;
@@ -932,12 +974,28 @@ function updateMugView() {
   if (!spinningMug) return;
   const print = positions(state)[0];
   const grid = canvasEditor.getFormatting(layoutKey(state),print.label);
+  const layers = await Promise.all(renderedLayers(print).map(async layer => {
+    let src = artwork[layer.art]?.src;
+    if (layer.kind === "text") {
+      await printFontReady;
+      const artImages = {};
+      for (const range of layer.artRanges ?? []) {
+        const source = artwork[range.art]?.src;
+        if (!source) throw Error("Letter artwork is unavailable.");
+        const image = new Image(); image.src = source;
+        await image.decode(); artImages[range.art] = image;
+      }
+      const canvas = document.createElement("canvas"); canvas.width=canvas.height=1000;
+      TacklePrintText.draw(canvas.getContext("2d"),{...layer,style:{...layer.style,color:layer.tint ?? layer.style?.color ?? "#ffffff"},artImages},1000,1000);
+      src = canvas.toDataURL();
+    }
+    return {src,geometry:layer.geometry,ink:layer.kind === "text" ? null : (layer.tint ?? inkColors[layer.ink]),clip:canvasEditor.getClip(layoutKey(state),print.label,layer.geometry)};
+  })).catch(() => null);
+  if (request !== mugViewRequest || !spinningMug) return;
+  if (!layers) { $("mug-view-label").textContent = "Preview unavailable · Edit wrap"; return; }
   mugPreview.refresh({
     area:mugSizes[variant(state)],color:state.color,backgrounds:grid?.backgrounds ?? [],
-    layers:renderedLayers(print).map(layer => ({
-      src:artwork[layer.art].src,geometry:layer.geometry,ink:inkColors[layer.ink],
-      clip:canvasEditor.getClip(layoutKey(state),print.label,layer.geometry)
-    }))
+    layers
   });
 }
 mugView.addEventListener("click",() => {

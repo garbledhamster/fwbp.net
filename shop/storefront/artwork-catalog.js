@@ -9,7 +9,7 @@
     {id:'bryan-ice-outfit-v1',name:'Bryan Ice Outfit',printAsset:'assets/collection/bryan-full-body-jig.webp',category:'Bryan'},
     {id:'bryan-kayak-outfit-v1',name:'Bryan Kayak Outfit',printAsset:'assets/collection/bryan-kayak.webp',category:'Bryan'}
   ];
-  const shapes = [['circle','Circle'], ['square','Square'], ['oval','Oval'], ['diamond','Diamond'], ['triangle','Triangle'], ['half-circle','Half circle'], ['half-ring','Half-ring'], ['rectangle','Rectangle'], ['arrow','Arrow']]
+  const shapes = [['circle','Circle'], ['square','Square'], ['oval','Oval'], ['diamond','Diamond'], ['triangle','Triangle'], ['half-circle','Half circle'], ['half-ring','Half-ring'], ['rectangle','Rectangle'], ['arrow','Arrow'], ['splash','Paint splash'], ['border','Border']]
     .map(([slug,name]) => ({id:'shape-'+slug+'-v1',name,printAsset:'assets/shape-'+slug+'.svg',category:'Shapes',shape:true}));
   function initialize(legacy) {
     if (entries.length) return;

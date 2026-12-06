@@ -78,6 +78,7 @@
     const layerItems = element("canvas-layer-items");
     const productButton = element("canvas-product");
     const addArtwork = element("canvas-add-art");
+    const addText = element("canvas-add-text");
     const removeLayer = element("canvas-remove-slot");
     const gridSettings = element("canvas-grid-settings");
     const gridPicker = element("canvas-grid");
@@ -433,6 +434,13 @@
       if (returnFocus) (currentPanel === "artwork" ? artOpener : opener)?.focus({preventScroll:true});
     }
 
+    addText.addEventListener("click", () => {
+      if (!editor?.addText()) return;
+      changePanel("size");
+      editor.textInput.focus({preventScroll:true});
+      editor.textInput.select();
+    });
+
     TackleLayersPanel.mount({workspace,panel:layerStrip,scroller:element("canvas-editor-scroll"),dock:editorBar,figures,dismiss:() => changePanel(null)});
 
     const focusPanel = {
@@ -595,6 +603,7 @@
       layerLimit.hidden = !atLimit;
       layerLimit.textContent = atLimit ? count + " of " + editor.limit + " pieces. Remove one to add artwork." : "";
       addArtwork.disabled = !editor;
+      addText.disabled = !editor;
       element("canvas-view-grid").disabled = !editor;
       element("canvas-view-layers").disabled = !editor;
       undo.disabled = !editor || editor.undo.disabled;
@@ -623,6 +632,7 @@
       editor.rotationControls.hidden = activePanel !== "size";
       editor.opacityControls.hidden = activePanel !== "size";
       editor.inkControls.hidden = activePanel !== "size" || editor.inkControls.dataset.available !== "true";
+      editor.textControls.hidden = activePanel !== "size" || editor.current().selected?.kind !== "text";
       editor.arrangement.hidden = activePanel !== "align";
       secondaryActions.hidden = activePanel !== "move";
       if (activePanel === "artwork") syncGallery();
@@ -653,7 +663,7 @@
       layerItems.replaceChildren(editor.list);
       removeLayer.replaceChildren(editor.remove);
       secondaryActions.replaceChildren(editor.reset);
-      controls.replaceChildren(editor.directions, editor.cellSize, editor.scale, editor.rotationControls, editor.opacityControls, editor.inkControls, editor.arrangement, secondaryActions);
+      controls.replaceChildren(editor.textControls, editor.directions, editor.cellSize, editor.scale, editor.rotationControls, editor.opacityControls, editor.inkControls, editor.arrangement, secondaryActions);
       element("canvas-layer-order").replaceChildren(editor.orderControls);
       if (activePanel === "artwork") {
         artCategory = "All";

@@ -41,7 +41,7 @@ body.canvas-first {
 .canvas-first #figures { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
 .canvas-first #figures [data-placement] { width: 100%; max-width: none; }
 .canvas-first .guide-scene { border: 0; border-radius: 0; background: transparent; }
-.canvas-first .guide-area { border: 1px dashed #152e2b; box-shadow: none; }
+.canvas-first .guide-area { border: 1px dashed #dceae2; box-shadow: none; background: #000; }
 .canvas-first .layer-selection { outline: 2px solid #0878e9; box-shadow: 0 0 0 1px white; }
 .canvas-first .layer-grip::after { border: 2px solid #0878e9; background: white; }
 .canvas-first figcaption, .canvas-proof, #canvas-state-note { color: #40534f; font-size: .8rem; }
@@ -622,3 +622,8 @@ body.canvas-first {
 @media (max-height: 650px) {
   #canvas-art-dialog { gap: 4px; grid-template-rows: auto minmax(44px,auto) auto auto minmax(44px,1fr) auto auto; }
 }
+@font-face { font-family:TacklePrintFont; src:url('assets/dm-sans.woff2') format('woff2'); font-style:normal; font-weight:900; font-display:block; }
+.canvas-direct-text { position:absolute; z-index:9; box-sizing:border-box; resize:none; padding:0; border:2px solid #70c8ff; background:#000; color:#fff; font:900 1.2rem TacklePrintFont,sans-serif; text-align:center; }
+.placement-text { display:grid; gap:.5rem; grid-column:1 / -1; }
+.placement-text label { display:grid; gap:.25rem; }
+.placement-text textarea, .placement-text select { width:100%; min-height:44px; }

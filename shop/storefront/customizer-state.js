@@ -103,8 +103,8 @@ const chestGeometry = {x:250/3, y:50/3, size:22};
 const blankLayers = {open:false, selected:null, next:1, baseArt:null, baseGeometry:null, extras:[], history:[], future:[]};
 const layerRecord = (state, context) => state.layerRecords[context.key] ?? blankLayers;
 function layerSnapshot(record) {
-  const {selected, next, baseArt, baseGeometry, extras, order, thread, colors} = record;
-  return {selected, next, baseArt, baseGeometry, extras, order, thread, colors};
+  const {selected, next, baseArt, baseGeometry, extras, order, thread, colors, tints} = record;
+  return {selected, next, baseArt, baseGeometry, extras, order, thread, colors, tints};
 }
 function editLayerRecord(state, context, edit, remember) {
   const current = layerRecord(state, context);
@@ -157,12 +157,13 @@ function printAt(state,label,slot) {
   const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:extraHatPanels[slot]?.placement ?? "embroidery_front",
     thread:color, threadNumber:color ? threadColors[color][0] : null
-  } : {label,art,geometry,ink:color};
+  } : {label,art,geometry,ink:color,tint:record.tints?.base ?? null};
   if (context.front && hasLargeBellaFront(state)) print.placement = "large_front";
   if (record?.extras.length) print.layers = [
-    ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread}] : []),
+    ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread,tint:record.tints?.base ?? null}] : []),
     ...record.extras.map(layer => ({
       ...layer,
+      tint:record.tints?.[layer.id] ?? null,
       geometry:TacklePlacement.bound(layer.geometry,context.ratio,context.minimum,true),
       ink:embroidery ? null : layerColor(layer.id,layer.art),
       thread:embroidery ? layerColor(layer.id,layer.art) : null
