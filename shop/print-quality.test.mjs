@@ -18,3 +18,10 @@ test('limits template claims to verified variants and placements', () => {
   assert.equal(check({width:2400,height:2400},{embroidery:true}).status,'unverified');
   assert.equal(check({width:0,height:2400}).status,'unverified');
 });
+test('crop cannot raise effective source detail and each scaled axis reaches the floor independently',()=>{
+ const source={width:1200,height:600};
+ assert.equal(check(source,{geometry:{size:50,height:25,parentCell:'r1c1'}}).status,'adequate');
+ assert.equal(check(source,{geometry:{size:50.01,height:25,parentCell:'r1c1'}}).status,'low');
+ assert.equal(check(source,{geometry:{size:25,height:50,parentCell:'r1c1'}}).status,'adequate');
+ assert.equal(check(source,{geometry:{size:25,height:50.01,parentCell:'r1c1'}}).status,'low');
+});
