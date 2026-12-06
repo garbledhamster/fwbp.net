@@ -2,6 +2,18 @@
 // checkout independently validates its own limited, server-owned contract.
 (() => {
   const planes = Object.freeze({'16884:Front':{width:2400,height:3200,dpi:200},'16884:Back':{width:2400,height:3200,dpi:200},'4874:Front':{width:2400,height:3200,dpi:200}});
+  const supports=(variant,placement)=>Boolean(planes[`${variant}:${placement}`]);
+  function letterSourceDpi({variant,placement,layers}) {
+    const plane=planes[`${variant}:${placement}`];
+    if (!plane || !Array.isArray(layers) || !globalThis.TacklePrintText) throw Error('Unverified print placement');
+    const ctx=document.createElement('canvas').getContext('2d'),result=[];
+    for (const [index,layer] of layers.entries()) if (layer.kind==='text') {
+      const g=layer.geometry;if (!g || !Number.isFinite(g.size) || !Number.isFinite(g.height??g.size) || g.size<=0 || (g.height??g.size)<=0) throw Error('Invalid text layer');
+      const width=Math.ceil(plane.width*g.size/100),height=Math.ceil(plane.width*(g.height??g.size)/100);
+      result.push(...TacklePrintText.sourceDpi(ctx,layer,width,height,plane.dpi).map(item=>({...item,layerIndex:index})));
+    }
+    return result;
+  }
   function path(ctx,clip,w,h) {
     const x=clip.x*w/100,y=clip.y*h/100,cw=clip.width*w/100,ch=clip.height*h/100;
     ctx.beginPath();
@@ -62,5 +74,5 @@
     if(!done || pos!==bytes.length)throw Error('Invalid PNG');const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let offset=0;for(const part of parts){out.set(part,offset);offset+=part.length;}return out;
   }
   async function png(canvas,dpi=200) {const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error('PNG encoding failed')),'image/png'));return new Blob([densityPng(new Uint8Array(await blob.arrayBuffer()),dpi)],{type:'image/png'});}
-  globalThis.TacklePrintExport={render,png,densityPng};
+  globalThis.TacklePrintExport={render,png,densityPng,supports,letterSourceDpi};
 })();

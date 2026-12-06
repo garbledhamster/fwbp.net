@@ -17,7 +17,12 @@ test('proof PNG preserves mask, black ink, transparent background and density',a
   let badPlane=false,badLayer=false;try{TacklePrintExport.render({variant:16884,placement:'Wrap',layers:[]});}catch{badPlane=true;}try{TacklePrintExport.render({variant:16884,placement:'Back',layers:[{kind:'unknown'}]});}catch{badLayer=true;}
   const lettering=TacklePrintExport.render({variant:16884,placement:'Front',layers:[{kind:'text',text:'AB',style:{color:'#ffffff'},artRanges:[{start:0,end:1,art:'portrait'}],artImages:{portrait:image},geometry:{x:50,y:50,size:70,height:30}}]}).getContext('2d').getImageData(0,0,2400,3200).data;
   let redInk=0,whiteInk=0;for(let i=0;i<lettering.length;i+=4){if(lettering[i+3]===255&&lettering[i]===255&&lettering[i+1]===0)redInk++;if(lettering[i+3]===255&&lettering[i]===255&&lettering[i+1]===255)whiteInk++;}
-  return {size:[canvas.width,canvas.height],clear:px(2300,3100),black:px(20,20),red:px(1200,1600),outside:px(650,850),phys,tint:Array.from(tint.getImageData(1200,1600,1,1).data),badPlane,badLayer,redInk,whiteInk};
+  const data={text:'AB',style:{color:'#ffffff'},artRanges:[{start:0,end:1,art:'portrait'}],artImages:{portrait:image}},measure=document.createElement('canvas').getContext('2d');
+  const large=TacklePrintText.sourceDpi(measure,data,1680,720,200)[0],small=TacklePrintText.sourceDpi(measure,data,840,360,200)[0];
+  const fromLayer=TacklePrintExport.letterSourceDpi({variant:16884,placement:'Front',layers:[{kind:'text',...data,geometry:{size:70,height:30}}]})[0];
+  return {size:[canvas.width,canvas.height],clear:px(2300,3100),black:px(20,20),red:px(1200,1600),outside:px(650,850),phys,tint:Array.from(tint.getImageData(1200,1600,1,1).data),badPlane,badLayer,redInk,whiteInk,large,small,fromLayer,supported:TacklePrintExport.supports(16884,'Front'),wrap:TacklePrintExport.supports(16884,'Wrap')};
  });
  assert.deepEqual(result.size,[2400,3200]);assert.deepEqual(result.clear,[0,0,0,0]);assert.deepEqual(result.black,[0,0,0,255]);assert.deepEqual(result.red,[255,0,0,255]);assert.deepEqual(result.outside,[0,0,0,0]);assert.deepEqual(result.phys,[7874,7874,1]);assert.deepEqual(result.tint,[0,255,0,255]);assert.equal(result.badPlane,true);assert.equal(result.badLayer,true);assert.ok(result.redInk>100);assert.ok(result.whiteInk>100);
+ assert.ok(result.large.dpi<200);assert.ok(result.small.dpi>result.large.dpi);assert.equal(result.large.dpi,Math.min(result.large.dpiX,result.large.dpiY));
+ assert.equal(result.fromLayer.dpi,result.large.dpi);assert.equal(result.fromLayer.layerIndex,0);assert.equal(result.supported,true);assert.equal(result.wrap,false);
 });
