@@ -17,7 +17,7 @@
     const canvas=document.createElement('canvas'); canvas.width=plane.width; canvas.height=plane.height;
     const ctx=canvas.getContext('2d');
     for (const layer of layers) {
-      if (!layer || !['image','fill','border'].includes(layer.kind)) throw Error('Unsupported print layer');
+      if (!layer || !['image','fill','border','text'].includes(layer.kind)) throw Error('Unsupported print layer');
       ctx.save();
       if (layer.clip) {path(ctx,layer.clip,canvas.width,canvas.height);ctx.clip();}
       if (layer.kind==='fill' || layer.kind==='border') {
@@ -25,6 +25,14 @@
         path(ctx,layer.bounds,canvas.width,canvas.height);
         if (layer.kind==='fill') {ctx.fillStyle=layer.color;ctx.fill();}
         else {ctx.strokeStyle=layer.color;ctx.lineWidth=layer.width*canvas.width/100;ctx.stroke();}
+      } else if (layer.kind==='text') {
+        const g=layer.geometry;
+        if (!g || ![g.x,g.y,g.size,g.height??g.size,g.rotation??0,g.opacity??100].every(Number.isFinite) || g.size<=0 || (g.height??g.size)<=0 || (g.opacity??100)<0 || (g.opacity??100)>100 || !globalThis.TacklePrintText) throw Error('Invalid text layer');
+        const width=canvas.width*g.size/100,height=canvas.width*(g.height??g.size)/100;
+        const textCanvas=document.createElement('canvas');textCanvas.width=Math.ceil(width);textCanvas.height=Math.ceil(height);
+        TacklePrintText.draw(textCanvas.getContext('2d'),layer,textCanvas.width,textCanvas.height);
+        ctx.translate(g.x*canvas.width/100,g.y*canvas.height/100);ctx.rotate((g.rotation??0)*Math.PI/180);ctx.globalAlpha=(g.opacity??100)/100;
+        ctx.drawImage(textCanvas,-width/2,-height/2,width,height);
       } else {
         const g=layer.geometry, source=layer.image, sw=source?.naturalWidth ?? source?.width, sh=source?.naturalHeight ?? source?.height;
         if (!g || !source || !sw || !sh || ![g.x,g.y,g.size,g.height??g.size,g.rotation??0,g.opacity??100].every(Number.isFinite) || g.size<=0 || (g.height??g.size)<=0 || (g.opacity??100)<0 || (g.opacity??100)>100) throw Error('Invalid image layer');
