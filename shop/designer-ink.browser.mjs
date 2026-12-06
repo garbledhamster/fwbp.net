@@ -63,3 +63,12 @@ test('mug spin preview renders editable text',async t=>{
  await page.waitForFunction(()=>document.querySelector('#mug-spin-canvas')?.dataset.ready==='true');
  assert.equal(await page.locator('#mug-spin-canvas').isVisible(),true);
 });
+test('decorative splash and border join the ordered layer stack',async t=>{
+ const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());page.setDefaultTimeout(5000);
+ await page.goto(pathToFileURL(fileURLToPath(new URL('./storefront/customizer.html',import.meta.url))).href+'?design=bp');
+ for(const id of ['shape-splash-v1','shape-border-v1']) {
+  await page.locator('#canvas-add-art').click();await page.locator(`[data-artwork="${id}"]`).click();await page.getByRole('button',{name:'Add artwork',exact:true}).click();
+ }
+ const layers=await page.evaluate(()=>Object.values(state.layerRecords).flatMap(record=>record.extras).map(layer=>layer.art));
+ assert.deepEqual(layers.slice(-2),['shape-splash-v1','shape-border-v1']);
+});
