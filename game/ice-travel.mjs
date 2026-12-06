@@ -1,8 +1,8 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
-import { createTravelState, steerTravel, advanceTravel, travelProgress } from './ice-travel-engine.mjs?v=live-qa';
-import { paintIceTravel } from './ice-travel-art.mjs?v=live-qa';
+import { createTravelState, steerTravel, advanceTravel, pullUpTravel, travelProgress } from './ice-travel-engine.mjs?v=walking-encounters';
+import { paintIceTravel } from './ice-travel-art.mjs?v=walking-encounters';
 
-const stylesheet = new URL('./ice-travel.css?v=live-qa', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=walking-encounters', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -28,7 +28,7 @@ function loadTravelArt(route, modeId) {
 }
 
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
-export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, claimFavor }) {
+export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, getQuestLead, getRareLead, openTentPuzzle, onShowLead }) {
   const route = routeFor(cell, modeId, from);
   const vehicle = vehicleById(modeId);
   if (!route || !vehicle || !Number.isFinite(route.durationMs) || route.durationMs <= 0) {
@@ -47,12 +47,17 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
           <strong class="ice-travel-destination" data-destination></strong>
           <span data-context></span>
           <div class="ice-travel-progress"><progress aria-label="Trip progress" max="100" value="0"></progress><span data-percent>0%</span></div>
-          <span class="ice-travel-counter" data-counter ${route.maxCoins ? '' : 'hidden'}> <span class="ice-travel-coin" aria-hidden="true">●</span> <strong data-count>0</strong> / ${route.maxCoins} coins</span>
+
         </div>
         <button type="button" data-pause>Pause</button>
       </div>
       <p class="ice-travel-cue" data-cue></p>
       <p class="ice-travel-feedback" data-feedback role="status"></p>
+      <div class="ice-travel-recovery" data-recovery hidden>
+        <p>The ice broke. Pull yourself up.</p>
+        <p role="status" aria-live="polite" data-recovery-count>0 / 6</p>
+        <button type="button" data-recovery-pull>Pull up</button>
+      </div>
       <div class="ice-travel-steering">
         <button type="button" data-left aria-label="Steer left" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">❮</span>Left</button>
         <button type="button" data-right aria-label="Steer right" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">❯</span>Right</button>
@@ -76,9 +81,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
         <h2 id="ice-encounter-title" data-encounter-title></h2>
         <p data-encounter-message role="status"></p>
         <div class="ice-travel-card-actions">
-          <button type="button" data-encounter-talk>Ask about fishing</button>
-          <button type="button" data-encounter-help>Help pack tackle</button>
-          <button type="button" data-encounter-retry hidden>Retry reward</button>
+          <button type="button" data-encounter-talk>Ask about quest</button>
+          <button type="button" data-encounter-help>Help set up tent</button>
+          <button type="button" data-encounter-map hidden>Show on map</button>
           <button type="button" data-encounter-continue>Continue</button>
         </div>
       </section>
@@ -92,9 +97,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const elements = Object.fromEntries(
     ['controls', 'overlay', 'title', 'message', 'resume', 'retry', 'back', 'continue', 'left', 'right',
-      'pause', 'cue', 'feedback', 'counter', 'count', 'percent'].map(name => [name, $(`[data-${name}]`)]));
+      'pause', 'cue', 'feedback', 'percent'].map(name => [name, $(`[data-${name}]`)]));
   const { controls, overlay, title, message, resume, retry, back, continue: onward,
-    left, right, pause: pauseButton, cue, feedback, counter, count, percent } = elements;
+    left, right, pause: pauseButton, cue, feedback, percent } = elements;
   const progressBar = $('progress');
   const encounterPanel = $('[data-encounter]');
   const encounterTitle = $('[data-encounter-title]');
@@ -102,15 +107,19 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
   const encounterPortrait = $('[data-encounter-portrait]');
   const talk = $('[data-encounter-talk]');
   const help = $('[data-encounter-help]');
-  const favorRetry = $('[data-encounter-retry]');
+  const showMap = $('[data-encounter-map]');
+  const recoveryPanel = $('[data-recovery]');
+  const recoveryCount = $('[data-recovery-count]');
+  const recoveryPull = $('[data-recovery-pull]');
+  let currentLead = null;
   const encounterContinue = $('[data-encounter-continue]');
   let encounterBusy = false;
   $('[data-destination]').textContent = `To ${cell.id}`;
   $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
-  cue.textContent = modeId === 'walk' ? 'Steer around anglers, camps and pale cracks.' : 'Steer around camps and anglers. Pick up coins on the way.';
+  cue.textContent = modeId === 'walk' ? 'Steer around anglers, camps and pale cracks.' : 'Cross the ice toward your fishing spot.';
   let phase = 'travel';
   let last = null, frame = 0, closeTimer = 0;
-  let lastPercent = 0, lastCoins = 0, lastBump = 0, lastRecovery = null;
+  let lastPercent = 0, lastBump = 0, lastRecovery = null;
   let feedbackUntil = 0;
   let warnedPatch = null;
   let pausedFocus;
@@ -168,6 +177,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
     }
 
     function keys(event) {
+      if (event.repeat && document.activeElement === recoveryPull && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); return; }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -179,7 +189,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
       if (phase !== 'travel') {
         event.stopPropagation();
         if (event.key !== 'Tab') return;
-        const available = (phase === 'encounter' ? [talk, help, favorRetry, encounterContinue]
+        const available = (phase === 'encounter' ? [talk, help, showMap, encounterContinue]
           : [resume, retry, onward, back]).filter(button => !button.hidden && !button.disabled);
         event.preventDefault();
         const index = available.indexOf(document.activeElement);
@@ -208,17 +218,20 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
       controls.inert = true;
       encounterPanel.hidden = false;
       const tent = visitor.kind === 'camp';
-      encounterTitle.textContent = tent ? 'A visitor at the tent' : 'An angler on the ice';
+      encounterTitle.textContent = tent ? 'Tackle shop tent' : 'An angler on the ice';
       encounterMessage.textContent = tent
-        ? 'Marnie is packing up her tackle. Want to lend a hand or ask about the fishing?'
+        ? 'Marnie is setting up her tent. Want to help or ask about a rare fish?'
         : 'An angler is fishing nearby. “Taking a look at the lake today?”';
       encounterPortrait.src = new URL(tent ? '../assets/fishing/marnie.webp' : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
       talk.hidden = false;
-      help.hidden = !tent || typeof claimFavor !== 'function';
-      favorRetry.hidden = true;
+      talk.textContent = tent ? 'Ask about rare fish' : 'Ask about quest';
+      talk.hidden = typeof (tent ? getRareLead : getQuestLead) !== 'function';
+      help.hidden = !tent || typeof openTentPuzzle !== 'function';
+      showMap.hidden = true;
+      currentLead = null;
       encounterContinue.hidden = false;
       encounterContinue.textContent = tent ? 'No thanks' : 'Continue';
-      talk.focus();
+      (talk.hidden ? (help.hidden ? encounterContinue : help) : talk).focus();
     }
 
     function leaveEncounter() {
@@ -231,41 +244,39 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
       left.focus();
     }
 
-    talk.addEventListener('click', () => {
+    talk.addEventListener('click', async () => {
       if (phase !== 'encounter' || encounterBusy) return;
-      // This describes the destination from the actual map, not a fish sighting.
-      encounterMessage.textContent = `“${cell.id} is ${cell.depthFt} feet deep at the ${cell.habitat.toLowerCase()}. That’s where you’re headed.”`;
-      talk.hidden = true;
-      encounterContinue.textContent = 'Continue';
-      (help.hidden ? encounterContinue : help).focus();
-    });
-
-    async function completeFavor() {
-      if (phase !== 'encounter' || encounterBusy || typeof claimFavor !== 'function') return;
+      const getLead = state.encounter.kind === 'camp' ? getRareLead : getQuestLead;
+      if (typeof getLead !== 'function') return;
       encounterBusy = true;
-      talk.hidden = help.hidden = favorRetry.hidden = true;
-      encounterContinue.disabled = true;
-      encounterMessage.textContent = 'Checking your reward…';
-      let result;
-      try { result = await claimFavor({ visitorId: state.encounter.visitorId }); }
-      catch { result = { status: 'retry' }; }
+      talk.disabled = help.disabled = encounterContinue.disabled = true;
+      encounterMessage.textContent = 'Checking the lake…';
+      try { currentLead = await getLead(); }
+      catch { currentLead = { message: 'Couldn’t check the lake right now. Try again.' }; }
       encounterBusy = false;
-      encounterContinue.disabled = false;
+      talk.disabled = help.disabled = encounterContinue.disabled = false;
+      encounterMessage.textContent = currentLead?.message || 'There is no lead available right now.';
+      showMap.hidden = !currentLead?.cellId || typeof onShowLead !== 'function';
       encounterContinue.textContent = 'Continue';
-      if (result?.status === 'claimed') {
-        encounterMessage.textContent = `“Thanks for helping!” ${result.creditedCoins} coins added${Number.isFinite(result.balance) ? ` · ${result.balance} in your wallet` : ''}.`;
-      } else if (result?.status === 'already-claimed') {
-        encounterMessage.textContent = '“Thanks again!” You already received this reward today.';
-      } else if (result?.status === 'stale-day' || result?.status === 'stale-save') {
-        encounterMessage.textContent = 'Your fishing day or save changed. Continue; the map will refresh when you arrive.';
-      } else {
-        encounterMessage.textContent = 'Couldn’t confirm the reward. Retry or continue.';
-        favorRetry.hidden = false;
-      }
-      (favorRetry.hidden ? encounterContinue : favorRetry).focus();
-    }
-    help.addEventListener('click', completeFavor);
-    favorRetry.addEventListener('click', completeFavor);
+      (showMap.hidden ? encounterContinue : showMap).focus();
+    });
+    showMap.addEventListener('click', () => {
+      if (!currentLead?.cellId || typeof onShowLead !== 'function') return;
+      onShowLead(currentLead);
+      showMap.hidden = true;
+      encounterMessage.textContent = `${currentLead.message} The map will show this spot after your crossing.`;
+      encounterContinue.focus();
+    });
+    help.addEventListener('click', async () => {
+      if (phase !== 'encounter' || encounterBusy || typeof openTentPuzzle !== 'function') return;
+      encounterBusy = true;
+      talk.disabled = help.disabled = encounterContinue.disabled = true;
+      try { await openTentPuzzle(); }
+      catch { encounterMessage.textContent = 'Couldn’t open the tent setup. Try again.'; }
+      encounterBusy = false;
+      talk.disabled = help.disabled = encounterContinue.disabled = false;
+      help.focus();
+    });
     encounterContinue.addEventListener('click', leaveEncounter);
 
     async function arrive() {
@@ -278,7 +289,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
       if (result?.status === 'arrived') {
         const amount = Number.isFinite(result.creditedCoins) ? result.creditedCoins : state.coins;
         const wallet = Number.isFinite(result.balance) ? ` · ${result.balance} coins in wallet` : '';
-        const receipt = route.maxCoins ? `${amount} ${amount === 1 ? 'coin' : 'coins'} banked${wallet}` : 'Your fishing spot is ready.';
+        const receipt = amount ? `${amount} ${amount === 1 ? 'coin' : 'coins'} banked${wallet}` : 'Your fishing spot is ready.';
         showOverlay('success', `Arrived at ${cell.id}`, receipt, [onward]);
         armSuccess();
       } else if (result?.status === 'rejected') {
@@ -291,6 +302,12 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
       }
     }
 
+    recoveryPull.addEventListener('click', () => {
+      if (phase !== 'travel' || !state.recovery) return;
+      pullUpTravel(state);
+      recoveryCount.textContent = `${state.recovery?.pulls ?? 6} / 6`;
+      if (!state.recovery) { recoveryPanel.hidden = true; left.focus(); }
+    });
     left.addEventListener('click', () => move(-1));
     right.addEventListener('click', () => move(1));
     pauseButton.addEventListener('click', () => pause());
@@ -332,19 +349,15 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, c
         progressBar.value = percentage;
         percent.textContent = percentage + '%';
       }
-      if (state.coins !== lastCoins) {
-        lastCoins = state.coins;
-        count.textContent = state.coins;
-        counter.setAttribute('aria-label', `Coins collected, ${state.coins} of ${route.maxCoins}`);
-        showFeedback('Coin collected', now);
-      }
       if (state.bumpMs > lastBump) showFeedback('Bump! Keep going', now);
       lastBump = state.bumpMs;
 
       if (state.recovery !== lastRecovery) {
         if (state.recovery) {
           cue.hidden = true;
-          showFeedback('The ice broke. Climbing back onto solid ice…', now, true);
+          recoveryCount.textContent = `${state.recovery.pulls} / 6`;
+          recoveryPanel.hidden = false;
+          recoveryPull.focus();
         } else {
           showFeedback('Back on solid ice. Keep going.', now);
         }

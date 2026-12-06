@@ -130,7 +130,7 @@ function paintThinIce(ctx, x, y, size, depth, broken) {
 
 function paintRider(ctx, rider, cycle, modeId, state, reduced, project, w, h, spriteScale, sizeAtContact) {
   const fall = state.recovery;
-  const recoveryPhase = fall ? 1 - fall.remainingMs / fall.durationMs : 0;
+  const recoveryPhase = fall ? .29 + fall.pulls / 6 * .71 : 0;
   const climbing = recoveryPhase > .68;
   const lane = climbing ? fall.safeLane : fall?.lane ?? state.visualLane;
   const atFeet = project(0, lane);

@@ -1,17 +1,16 @@
 // The course uses normalized positions so the same layout works at every speed.
-const recoveryDurationMs = 1050;
+
 
 export function createTravelState({ durationMs, maxCoins, distance = 0, cellId = "", modeId }) {
   let seed = 2166136261;
   for (const c of String(cellId)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const objects = [];
-  const count = Math.max(0, Math.floor(maxCoins));
-  for (let i = 0; i < count; i++) objects.push({ kind: 'coin', lane: Math.floor(random() * 3), at: .18 + .72 * (i + 1) / (count + 1), resolved: false });
-  for (let i = 0; i < 5; i++) {
-    const kind = i % 2 ? 'camp' : 'hole';
-    objects.push({ kind, lane: Math.floor(random() * 3), at: .22 + i * .145, resolved: false,
-      visitorId: `${cellId}:${kind}:${i}` });
+  if (modeId === 'walk') {
+    for (const [i, kind] of ['hole', 'camp'].entries()) {
+      objects.push({ kind, lane: Math.floor(random() * 3), at: .22 + i * .42, resolved: false,
+        visitorId: `${cellId}:${kind}:${i}` });
+    }
   }
   if (modeId === 'walk' && (cellId === 'A3' || cellId === 'E4' || random() < .75)) {
     objects.push({ kind: 'thin-ice', lane: 1, at: .32, resolved: false });
@@ -33,7 +32,7 @@ export function steerTravel(state, direction) {
 }
 
 function safeRecoveryLane(state, at) {
-  const lanes = [0, 1, 2].filter(lane => lane !== state.lane).map(lane => {
+  const lanes = [0, 1, 2].filter(lane => Math.abs(lane - state.lane) === 1).map(lane => {
     const next = state.objects.find(object =>
       !object.resolved && object.kind !== 'coin' && object.lane === lane && object.at >= at);
     return { lane, gap: ((next?.at ?? Infinity) - at) * state.durationMs };
@@ -47,18 +46,17 @@ function safeRecoveryLane(state, at) {
   return lanes.reduce((safer, candidate) => candidate.gap > safer.gap ? candidate : safer).lane;
 }
 
-export function advanceTravel(state, deltaMs) {
-  if (state.paused || state.arrived || state.encounter || !Number.isFinite(deltaMs) || deltaMs <= 0) return;
-  if (state.recovery) {
-    const time = Math.min(deltaMs, state.recovery.remainingMs);
-    state.recovery.remainingMs -= time;
-    deltaMs -= time;
-    if (state.recovery.remainingMs > 0) return;
+export function pullUpTravel(state) {
+  if (!state.recovery || state.paused || state.arrived) return;
+  state.recovery.pulls++;
+  if (state.recovery.pulls >= 6) {
     state.lane = state.visualLane = state.recovery.safeLane;
     state.recovery = null;
-    if (deltaMs <= 0) return;
   }
+}
 
+export function advanceTravel(state, deltaMs) {
+  if (state.paused || state.arrived || state.encounter || state.recovery || !Number.isFinite(deltaMs) || deltaMs <= 0) return;
   const before = travelProgress(state);
   const slowdown = Math.min(deltaMs, state.bumpMs);
   const nextElapsed = Math.min(state.durationMs, state.elapsed + deltaMs - slowdown * .55);
@@ -77,8 +75,7 @@ export function advanceTravel(state, deltaMs) {
     state.recovery = {
       lane: falling.lane,
       safeLane: safeRecoveryLane(state, falling.at),
-      durationMs: recoveryDurationMs,
-      remainingMs: recoveryDurationMs,
+      pulls: 0,
     };
   } else if (contact) {
     state.elapsed = contact.at * state.durationMs;

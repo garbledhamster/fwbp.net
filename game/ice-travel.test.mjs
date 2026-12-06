@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTravelState, steerTravel, advanceTravel, travelDistance } from './ice-travel-engine.mjs';
+import { createTravelState, steerTravel, advanceTravel, pullUpTravel, travelDistance } from './ice-travel-engine.mjs';
 import { walkPose } from './ice-travel-art.mjs';
 
 test('steering stays within three lanes and pause freezes the trip', () => {
@@ -15,14 +15,15 @@ test('steering stays within three lanes and pause freezes the trip', () => {
   assert.equal(state.elapsed, 1000);
 });
 
-test('a collected coin counts once and arrival happens at duration', () => {
-  const state = createTravelState({ durationMs: 10000, maxCoins: 1 });
-  state.objects = [{ kind: 'coin', lane: 1, at: 0.5, resolved: false }];
-  advanceTravel(state, 5100);
-  assert.equal(state.coins, 1);
-  advanceTravel(state, 4900);
-  assert.equal(state.coins, 1);
-  assert.equal(state.arrived, true);
+test('crossings produce no field coins or powered encounter stops', () => {
+  for (const modeId of ['walk', 'snowdog', 'snowmobile']) {
+    const state = createTravelState({ durationMs: 10000, maxCoins: 10, cellId: 'A3', modeId });
+    assert.equal(state.objects.filter(object => object.kind === 'coin').length, 0);
+    const visitors = state.objects.filter(object => ['camp', 'hole'].includes(object.kind));
+    assert.ok(visitors.filter(object => object.kind === 'camp').length <= 1);
+    assert.ok(visitors.filter(object => object.kind === 'hole').length <= 1);
+    if (modeId !== 'walk') assert.equal(visitors.length, 0);
+  }
 });
 
 test('a bump causes a brief recoverable slowdown', () => {
@@ -38,9 +39,9 @@ test('a bump causes a brief recoverable slowdown', () => {
 });
 
 test('each spot has a repeatable course with a clear opening', () => {
-  const a = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3' });
-  const again = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3' });
-  const other = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'D1' });
+  const a = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });
+  const again = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });
+  const other = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'D1', modeId: 'walk' });
   assert.deepEqual(a.objects, again.objects);
   assert.notDeepEqual(a.objects, other.objects);
   assert.ok(a.objects.every(object => object.at >= .18));
@@ -77,14 +78,17 @@ test('fall holds the same trip and recovers once into a clear adjacent lane', ()
   assert.equal(state.recovery.safeLane, 2);
   assert.equal(state.elapsed, 2000);
   assert.equal(state.lane, 1);
-  const recoveryMs = state.recovery.remainingMs;
   steerTravel(state, 1);
-  state.paused = true;
-  advanceTravel(state, recoveryMs + 100);
-  assert.equal(state.recovery.remainingMs, recoveryMs);
+  advanceTravel(state, 50000);
+  assert.equal(state.elapsed, 2000);
   assert.equal(state.lane, 1);
+  for (let i = 0; i < 5; i++) pullUpTravel(state);
+  assert.equal(state.recovery.pulls, 5);
+  state.paused = true;
+  pullUpTravel(state);
+  assert.equal(state.recovery.pulls, 5);
   state.paused = false;
-  advanceTravel(state, recoveryMs);
+  pullUpTravel(state);
   assert.equal(state.lane, 2);
   assert.equal(state.recovery, null);
   assert.equal(state.elapsed, 2000);
