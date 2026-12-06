@@ -19,17 +19,25 @@ await withBrowser(async browser => {
     const dialog = page.getByRole('dialog', { name: 'Tackle tent' });
     await dialog.getByRole('button', { name: 'Help set up' }).click();
     assert.equal(await dialog.locator('[data-tile]').count(), 25);
-    const original = await dialog.locator('[data-tile]').allTextContents();
+    const tileNames = () => dialog.locator('[data-tile]').evaluateAll(tiles => tiles.map(tile => tile.getAttribute('aria-label')));
+    const original = await tileNames();
+    for (const name of ['tent poles', 'tarp', 'ice anchors', 'guyline']) {
+      assert.ok(original.some(label => label.endsWith(name)), `missing ${name} on the test board`);
+    }
+    await page.waitForFunction(() => {
+      const images = [...document.querySelectorAll('.tent-puzzle [data-tile] img')];
+      return images.length === 25 && images.every(img => img.complete && img.naturalWidth > 0);
+    });
     await dialog.getByRole('button', { name: 'Return to walk' }).click();
     await page.evaluate(() => { window.openPuzzle(); });
     await dialog.locator('[data-tile]').first().waitFor();
-    assert.deepEqual(await dialog.locator('[data-tile]').allTextContents(), original);
+    assert.deepEqual(await tileNames(), original);
     await dialog.locator('[data-tile]').first().focus();
     await page.keyboard.press('Space');
     assert.equal(await dialog.locator('[data-tile]').first().getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
-    assert.match(await dialog.locator('[data-notice]').innerText(), /match|shapes|cleared|coins/i);
+    assert.match(await dialog.locator('[data-notice]').innerText(), /match|supplies|coins/i);
     await dialog.getByRole('button', { name: 'Reshuffle board' }).click();
     assert.equal(await dialog.locator('[data-tile]').count(), 25);
     assert.deepEqual(errors, []);

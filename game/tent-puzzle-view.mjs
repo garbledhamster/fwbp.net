@@ -1,5 +1,13 @@
-const symbols = ['◆', '●', '▲', '■'];
-const names = ['diamond', 'circle', 'triangle', 'square'];
+// Keep the asset order aligned with the existing saved tile IDs.
+const supplies = [
+  ['tent poles', 'tent-poles'],
+  ['tarp', 'tarp'],
+  ['ice anchors', 'ice-anchors'],
+  ['guyline', 'guyline'],
+].map(([name, filename]) => ({
+  name,
+  src: new URL(`../assets/fishing/tent-puzzle/${filename}.png`, import.meta.url).href,
+}));
 
 // The caller supplies a transaction-backed action and resolves the walk when closed.
 export async function openTentPuzzle({ act }) {
@@ -14,15 +22,15 @@ export async function openTentPuzzle({ act }) {
     .tent-puzzle button:focus-visible { outline:3px solid #c37118; outline-offset:2px; }
     .tent-puzzle [data-actions] { display:flex; flex-wrap:wrap; gap:.5rem; margin:.8rem 0; }
     .tent-puzzle [data-board] { display:grid; grid-template-columns:repeat(5,1fr); gap:.3rem; max-width:21rem; margin:.8rem auto; }
-    .tent-puzzle [data-tile] { aspect-ratio:1; min-width:0; padding:0; font-size:clamp(1.4rem,7vw,2rem); line-height:1; }
+    .tent-puzzle [data-tile] { display:grid; place-items:center; aspect-ratio:1; min-width:0; padding:0; }
+    .tent-puzzle [data-tile] img { display:block; width:82%; height:82%; object-fit:contain; pointer-events:none; }
     .tent-puzzle [data-tile][aria-pressed=true] { outline:3px solid #b25b10; outline-offset:-4px; background:#ffe0a9; }
-    .tent-puzzle [data-kind="0"] { color:#8a302d } .tent-puzzle [data-kind="1"] { color:#285b80 } .tent-puzzle [data-kind="2"] { color:#55722d } .tent-puzzle [data-kind="3"] { color:#754b80 }
     .tent-puzzle [data-notice] { min-height:1.4em; }
   </style>
   <h2 id="tent-puzzle-title">Tackle tent</h2>
   <p data-intro>Help set up the tent for 5 coins. Starting the puzzle uses your tent choice for this fishing day.</p>
   <div data-actions><button type="button" data-start>Help set up</button></div>
-  <p data-progress></p><p data-instructions hidden>Select two neighboring shapes to swap them and match three. Leave anytime and return to this board today.</p>
+  <p data-progress></p><p data-instructions hidden>Swap neighboring supplies to line up three of the same kind. You can return to this board anytime today.</p>
   <img data-built src="./assets/fishing/travel/tent.webp" width="94" height="94" alt="" hidden>
   <div data-board aria-label="Tent setup board"></div>
   <div data-actions><button type="button" data-reshuffle hidden>Reshuffle board</button><button type="button" data-close>Return to walk</button></div>
@@ -46,13 +54,19 @@ export async function openTentPuzzle({ act }) {
     get('[data-built]').hidden = !state?.won;
     get('[data-instructions]').hidden = !help || state.won;
     get('[data-reshuffle]').hidden = !help || state.won;
-    get('[data-progress]').textContent = help ? (state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} shapes cleared · reward: 5 coins`) : '';
+    get('[data-progress]').textContent = help ? (state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} supplies matched · reward: 5 coins`) : '';
     board.replaceChildren();
     if (help && !state.won) state.board.forEach((kind, index) => {
       const tile = document.createElement('button');
       tile.type = 'button'; tile.dataset.tile = String(index); tile.dataset.kind = String(kind);
-      tile.textContent = symbols[kind];
-      tile.setAttribute('aria-label', `Row ${Math.floor(index / 5) + 1}, column ${index % 5 + 1}, ${names[kind]}`);
+      const supply = supplies[kind];
+      const art = document.createElement('img');
+      art.src = supply.src;
+      art.alt = '';
+      art.draggable = false;
+      tile.append(art);
+      tile.title = supply.name;
+      tile.setAttribute('aria-label', `Row ${Math.floor(index / 5) + 1}, column ${index % 5 + 1}, ${supply.name}`);
       tile.setAttribute('aria-pressed', String(selected === index));
       board.append(tile);
     });
@@ -61,7 +75,7 @@ export async function openTentPuzzle({ act }) {
       'hint-locked': 'You chose the rare-fish lead today. Help will be available next fishing day.',
       'help-locked': 'You chose to help today. Finish or return to this board later.',
       'no-match': 'That swap does not make a match of three. Try another pair.',
-      'invalid-swap': 'Choose two neighboring shapes.',
+      'invalid-swap': 'Choose two neighboring supplies.',
       'stale-board': 'This board changed in another tab. The latest board is shown.',
       'stale-day': 'This fishing day has ended. Return to the walk.',
       'stale-save': 'This save changed. Return to the walk.',
@@ -87,7 +101,7 @@ export async function openTentPuzzle({ act }) {
     if (selected === null) {
       selected = index;
       tile.setAttribute('aria-pressed', 'true');
-      notice.textContent = `${names[state.board[index]]} selected. Select a neighboring shape.`;
+      notice.textContent = `${supplies[state.board[index]].name} selected. Choose a neighboring supply.`;
     } else if (selected === index) {
       selected = null; tile.setAttribute('aria-pressed', 'false'); notice.textContent = 'Selection cleared.';
     } else {

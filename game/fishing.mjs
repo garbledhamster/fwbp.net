@@ -1,6 +1,6 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
 import { runIceTravel } from './ice-travel.mjs?v=walking-encounters';
-import { openTentPuzzle } from './tent-puzzle-view.mjs?v=walking-encounters';
+import { openTentPuzzle } from './tent-puzzle-view.mjs?v=tent-supplies';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
 import { campDecor, campState } from './ice-camp-model.mjs';
 import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
