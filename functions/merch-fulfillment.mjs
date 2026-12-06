@@ -9,6 +9,7 @@ const addressFields = [...requiredAddress,'address2','email','phone'];
 const validString = value => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 200 && !/[\r\n]/.test(value);
 
 const christmasOfferIds = new Set(['bryan-christmas-hat-2026','bryan-christmas-sweater-2026']);
+const ownerSweatshirtOffer = 'owner-sweatshirt-charcoal-l-v1';
 
 function frontFile(reference) {
   if (typeof reference === 'string' && /^[1-9]\d*$/.test(reference) && providerId(Number(reference))) {
@@ -24,35 +25,41 @@ function validate(order, config) {
   if (!validString(config.token) || !/^\d+$/.test(config.storeId ?? '') || !validString(config.secret) || config.secret.length < 32) fail('configuration_error', false, 503);
   const operation=order?.offerId;
   const seasonal=christmasOfferIds.has(operation);
+  const owner=config.allowOwnerSweatshirt===true && operation===ownerSweatshirtOffer;
   const custom=config.allowCustom===true && operation==='custom-white-m' && providerId(order.fileId);
   const keys=seasonal ? 'id,offerId,quantity,recipient,seasonalFrontFile' : custom ? 'fileId,id,offerId,quantity,recipient' : 'id,offerId,quantity,recipient';
   if (!order || Object.keys(order).sort().join(',') !== keys || typeof order.id !== 'string' || !/^[a-z\d_-]{1,32}$/i.test(order.id) ||
-    (operation !== 'classic-white-m' && !seasonal && !custom) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5) fail('invalid_order', false, 400);
+    (operation !== 'classic-white-m' && !seasonal && !custom && !owner) || !Number.isInteger(order.quantity) || order.quantity < 1 || order.quantity > 5 || (owner && order.quantity!==1)) fail('invalid_order', false, 400);
   const address = order.recipient;
   if (!address || typeof address !== 'object' || Array.isArray(address) || Object.keys(address).some(k => !addressFields.includes(k)) ||
     !requiredAddress.every(k => validString(address[k])) || Object.values(address).some(v => !validString(v)) || address.country_code !== 'US') fail('invalid_recipient', false, 400);
-  if (custom) return {type:'front',id:order.fileId};
+  if (owner) {
+    let ids;
+    try { ids=JSON.parse(config.ownerSweatshirtFiles); } catch { fail('configuration_error', false, 503); }
+    if (!ids || typeof ids!=='object' || Array.isArray(ids) || Object.keys(ids).sort().join(',')!=='back,front' || !providerId(ids.front) || !providerId(ids.back) || ids.front===ids.back) fail('configuration_error', false, 503);
+    return {variant:16884,files:[{type:'front',id:ids.front},{type:'back',id:ids.back}]};
+  }
+  if (custom) return {variant:4874,files:[{type:'front',id:order.fileId}]};
   const file=frontFile(seasonal ? order.seasonalFrontFile?.url : config.frontFile ?? config.frontFileUrl);
   if (seasonal) {
     const url=file.url && new URL(file.url);
     if (!url || url.origin !== config.seasonalAssetOrigin || !/^[a-f0-9]{64}$/.test(order.seasonalFrontFile?.digest || '') ||
       !url.pathname.endsWith('/'+order.seasonalFrontFile.digest+'.png')) fail('configuration_error', false, 503);
   }
-  return file;
+  return {variant:4874,files:[file]};
 }
 
-function verifyDraft(draft, order, file) {
+function verifyDraft(draft, order, spec) {
   const item = draft?.items?.[0];
   const printFiles=Array.isArray(item?.files) ? item.files.filter(candidate=>candidate?.type!=='preview') : [];
-  const [artwork]=printFiles;
-  // The fixed variant's default Printful placement is the front.
-  const front=artwork?.type==='front' || artwork?.type==='default';
-  const matchesFile=file.id ? artwork?.id===file.id : artwork?.url===file.url;
+  const matchesFiles=spec.files.every(file => printFiles.some(artwork =>
+    (artwork?.type===file.type || (file.type==='front' && artwork?.type==='default')) &&
+    (file.id ? artwork?.id===file.id : artwork?.url===file.url)));
   if (!providerId(draft?.id) || draft.external_id!==order.id || draft.status!=='draft' || draft.items?.length!==1 ||
-    item?.variant_id!==4874 || item.quantity!==order.quantity || printFiles.length!==1 || !front || !matchesFile ||
+    item?.variant_id!==spec.variant || item.quantity!==order.quantity || printFiles.length!==spec.files.length || !matchesFiles ||
     Object.entries(order.recipient).some(([key,value])=>draft.recipient?.[key]!==value)) fail('draft_mismatch');
   if (item.discontinued || item.out_of_stock) fail('variant_unavailable');
-  if (artwork.status==='failed') fail('artwork_rejected');
+  if (printFiles.some(artwork=>artwork.status==='failed')) fail('artwork_rejected');
   return {id:draft.id,status:'draft',externalId:order.id};
 }
 
@@ -81,7 +88,7 @@ async function verifySeasonalFile(file, fetcher) {
 }
 
 export async function fulfill(order, config, fetcher = fetch) {
-  const file = validate(order, config);
+  const spec = validate(order, config);
   const headers = { Authorization:`Bearer ${config.token}`, 'X-PF-Store-Id':config.storeId, 'Content-Type':'application/json' };
   const lookup = async () => {
     let response;
@@ -95,17 +102,17 @@ export async function fulfill(order, config, fetcher = fetch) {
     return body.result;
   };
   const existing = await lookup();
-  if (existing) return verifyDraft(existing, order, file);
+  if (existing) return verifyDraft(existing, order, spec);
   if (order.seasonalFrontFile) await verifySeasonalFile(order.seasonalFrontFile,fetcher);
   let response;
   try {
-    response = await fetcher('https://api.printful.com/orders?confirm=false', {method:'POST',headers,signal:AbortSignal.timeout(10000),body:JSON.stringify({external_id:order.id,recipient:order.recipient,items:[{variant_id:4874,quantity:order.quantity,files:[file]}]})});
+    response = await fetcher('https://api.printful.com/orders?confirm=false', {method:'POST',headers,signal:AbortSignal.timeout(10000),body:JSON.stringify({external_id:order.id,recipient:order.recipient,items:[{variant_id:spec.variant,quantity:order.quantity,files:spec.files}]})});
   } catch { fail('submission_uncertain', true, 503); }
   if (!response.ok) {
     // A duplicate reference can result from concurrent submissions; never update or confirm it.
     if (response.status === 400 || response.status === 409) {
       const found = await lookup();
-      if (found) return verifyDraft(found, order, file);
+      if (found) return verifyDraft(found, order, spec);
       fail('provider_rejected', false);
     }
     fail('submission_uncertain', true, 503);
@@ -113,7 +120,7 @@ export async function fulfill(order, config, fetcher = fetch) {
   let result;
   try { result = (await response.json()).result; } catch { fail('submission_uncertain', true, 503); }
   if (!result || typeof result !== 'object') fail('submission_uncertain', true, 503);
-  return verifyDraft(result, order, file);
+  return verifyDraft(result, order, spec);
 }
 
 export function authorized(header, secret) {

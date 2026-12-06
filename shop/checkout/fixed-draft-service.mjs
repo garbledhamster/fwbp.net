@@ -25,13 +25,14 @@ export function createFixedDraftService({fetcher=globalThis.fetch}={}) {
       }
       const custom=body?.offerId==='custom-white-m' && env.CUSTOM_DRAFT_ENABLED==='true';
       const seasonal=['bryan-christmas-hat-2026','bryan-christmas-sweater-2026'].includes(body?.offerId) && env.SEASONAL_DRAFT_ENABLED==='true';
-      if (!body || (body.offerId!=='classic-white-m' && !custom && !seasonal)) return reply({code:'invalid_order'},400);
+      const owner=body?.offerId==='owner-sweatshirt-charcoal-l-v1' && env.OWNER_SWEATSHIRT_DRAFT_ENABLED==='true';
+      if (!body || (body.offerId!=='classic-white-m' && !custom && !seasonal && !owner)) return reply({code:'invalid_order'},400);
     } else {
       if (url.searchParams.size!==1 || !url.searchParams.has('ref')) return reply({code:'invalid_request'},400);
       query={ref:url.searchParams.get('ref')};
     }
     const result=await handleFulfillment({method:request.method,authorization:request.headers.get('authorization'),body,query},
-      {secret:env.MERCH_FULFILLMENT_SECRET,token:env.PRINTFUL_TOKEN,storeId:env.PRINTFUL_STORE_ID,frontFile:env.PRINTFUL_FRONT_FILE,allowCustom:env.CUSTOM_DRAFT_ENABLED==='true',seasonalAssetOrigin:env.PRINTFUL_SEASONAL_ASSET_ORIGIN},fetcher);
+      {secret:env.MERCH_FULFILLMENT_SECRET,token:env.PRINTFUL_TOKEN,storeId:env.PRINTFUL_STORE_ID,frontFile:env.PRINTFUL_FRONT_FILE,allowCustom:env.CUSTOM_DRAFT_ENABLED==='true',seasonalAssetOrigin:env.PRINTFUL_SEASONAL_ASSET_ORIGIN,allowOwnerSweatshirt:env.OWNER_SWEATSHIRT_DRAFT_ENABLED==='true',ownerSweatshirtFiles:env.OWNER_SWEATSHIRT_FILES_JSON},fetcher);
     return reply(result.body,result.status);
   }};
 }
