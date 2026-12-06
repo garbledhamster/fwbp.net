@@ -163,7 +163,10 @@ export function advanceLineFight(run, now) {
       } else if (campaignFishEscapes(fight, run.campaignReelRandom)) {
         const saved = run.holes?.[run.campaign?.holeId];
         const hooked = saved?.candidates[saved.active];
-        if (hooked?.motion) hooked.motion.fled = true;
+        if (hooked?.motion) {
+          if (hooked.key === run.campaign?.rareFishKey) delete hooked.motion;
+          else hooked.motion.fled = true;
+        }
         miss(run, 'escaped');
         run.cue = run.stage === 'done' ? 'The fish got away. Outing complete.' : 'The fish got away.';
       }
@@ -647,7 +650,7 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
         fish.away = { until: now + 480, x: fish.x + (dx < 0 ? 40 : -40), y: fish.y + (dy < 0 ? 22 : -22) };
         if (run.campaign.anglerRanks) {
           fish.wrongJigs = (fish.wrongJigs ?? 0) + 1;
-          if (fish.wrongJigs >= (species.rarity === 'Rare' ? 2 : 3)) {
+          if (candidate.key !== run.campaign.rareFishKey && fish.wrongJigs >= (species.rarity === 'Rare' ? 2 : 3)) {
             fish.flee = { x: dx < 0 ? width + 160 : -160, y: fish.away.y };
             spooked = true;
           }

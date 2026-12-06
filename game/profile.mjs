@@ -1,10 +1,11 @@
-import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=campaign-scouting';
+import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=walking-encounters';
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
 import { applyCampChange } from './ice-camp-model.mjs';
-export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=campaign-scouting';
+import { applyTentAction } from './tent-puzzle.mjs?v=walking-encounters';
+export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=walking-encounters';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
 export function randomId() {
@@ -357,7 +358,7 @@ export function dailyQuestLead(profile, now = new Date()) {
     const roster = day?.rosters?.[cell.id] ?? (day?.rare?.cellId === cell.id ? day.rare.roster : day?.questProspect?.cellId === cell.id ? day.questProspect.roster : undefined);
     return cellUsable(profile, cell, roster) && roster.some(fish => fish.speciesId === quest.speciesId);
   });
-  return spot ? { message: `Still after yellow perch? Try ${spot.id}.`, cellId: spot.id, label: spot.id }
+  return spot ? { message: `Still after yellow perch? Try ${spot.id}.`, cellId: spot.id, label: 'Daily perch lead' }
     : { message: 'No available yellow perch spot is known right now.' };
 }
 
@@ -370,7 +371,7 @@ export function dailyRareLead(profile) {
     return { message: 'There is no reachable rare fish lead right now.' };
   }
   const name = lakes['mille-lacs'].fish.find(fish => fish.id === rare.speciesId)?.name ?? 'fish';
-  return { message: `Look for a trophy ${name} at ${cell.id}.`, cellId: cell.id, label: cell.id };
+  return { message: `Look for a trophy ${name} at ${cell.id}.`, cellId: cell.id, label: 'Rare catch lead' };
 }
 
 function dayHash(value) {
@@ -828,6 +829,10 @@ export function applyProfile(command) {
     if (command?.type === 'clock') return saveClock(profile, command);
     if (command?.type === 'complete-travel') return completeTravel(profile, command);
     if (command?.type === 'claim-travel-favor') return claimTravelFavor(profile, command);
+    if (command?.type === 'tent-choice') return applyTentAction(profile, command, saved => {
+      const lead = dailyRareLead(saved);
+      return lead.cellId ? lead : null;
+    });
     if (['buy-vehicle', 'equip-vehicle'].includes(command?.type)) return changeVehicle(profile, command);
     if (['buy-shelter', 'equip-shelter', 'buy-decor', 'place-decor', 'remove-decor'].includes(command?.type)) return applyCampChange(profile, command);
     if (['begin-day', 'begin-starter-day', 'next-day', 'open-hole', 'end-day'].includes(command?.type)) return updateDay(profile, command);

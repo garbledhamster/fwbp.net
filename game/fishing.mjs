@@ -2644,6 +2644,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
         ...practiceTackle(), anglerRanks: profile ? anglerSkillRanks(profile) : { line: 0, rhythm: 0, hook: 0 },
         paidHookTimingMs: profile?.owned.includes('line-control') ? 350 : 0,
       } : mode === 'campaign' ? { hole, roster: profile.day.rosters[hole.id], area: hole.area, lineStrength, line, hook, anglerRanks: anglerSkillRanks(equipment),
+        rareFishKey: profile.day.rare?.fishKey,
         paidHookTimingMs: equipment.owned.includes('line-control') ? 350 : 0, baits, elapsedMs,
         assists: equipment.cheats?.enabled ? { ...equipment.cheats } : undefined } : undefined,
     });
@@ -4137,8 +4138,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
             if (profile.day?.tentChoice?.branch === 'help') {
               return { message: 'You chose to help with the tent today. You can return to your puzzle.' };
             }
-            const lead = result.lead ?? dailyRareLead(profile);
-            return lead ? { ...lead, kind: 'rare' } : { message: 'There’s no rare-fish lead available right now.' };
+            const lead = dailyRareLead(profile);
+            return { ...lead, kind: 'rare' };
           },
           onShowLead: lead => {
             if (lead?.cellId) walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
