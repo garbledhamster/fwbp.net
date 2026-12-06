@@ -19,10 +19,19 @@ function ownerSweatshirt(cart,env) {
 }
 const holdTypes = new Map([['charge.refunded','review_refund'],['charge.dispute.created','review_dispute']]);
 
+// The paid paths only understand this legacy representation. Reject unfamiliar
+// composition fields before extracting the legacy subset, rather than silently
+// charging for a different design than the editor displayed.
+const onlyKeys=(value,allowed)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).every(key=>allowed.includes(key));
+const legacyGeometry=g=>g == null || onlyKeys(g,['x','y','size','rotation','opacity']);
+const legacyLayer=layer=>onlyKeys(layer,['id','art','geometry','ink','thread','artworkVersion']) && !layer.thread && legacyGeometry(layer.geometry);
+const legacyPrint=print=>onlyKeys(print,['label','art','geometry','ink','layers','artworkVersion']) && legacyGeometry(print.geometry) && (print.layers===undefined || (Array.isArray(print.layers) && print.layers.every(legacyLayer)));
+
 function quote(cart, seasonal = null) {
   const line=cart?.[0];
   if (!Array.isArray(cart) || cart.length!==1 || !line || line.product!=='tee' || line.model!==108 || line.color!=='White' || line.size!=='M' || line.variantId!==4874 || !Number.isInteger(line.quantity) || line.quantity<1 || line.quantity>5 || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
   const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
+  if (!legacyPrint(front) || !legacyPrint(back)) throw Error('Design requires print review');
   const validGeometry=g=>g && g.height === undefined && (g.rotation === undefined || g.rotation === 0) && (g.opacity === undefined || g.opacity === 100) && ['x','y','size'].every((key,i)=>typeof g[key]==='number' && Number.isFinite(g[key]) && Math.abs(g[key]-[83.333,16.667,16][i])<0.01);
   const clean=p=>p && !p.gridSettings;
   if (!clean(front) || !clean(back) || back.art || back.geometry || back.ink || back.layers?.length) throw Error('Unsupported cart');
@@ -75,6 +84,7 @@ async function customQuote(cart,request,runtime,orderRef) {
   const line=cart?.[0];
   if (!Array.isArray(cart) || cart.length!==1 || !line || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
   const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
+  if (!legacyPrint(front) || !legacyPrint(back)) throw Error('Design requires print review');
   if (!front || !back || front.gridSettings || back.gridSettings || back.art || back.geometry || back.ink || back.layers?.length || front.placement || back.placement) throw Error('Unsupported cart');
   const layers=front.layers || (front.art ? [{art:front.art,geometry:front.geometry,ink:front.ink,artworkVersion:front.artworkVersion}] : []);
   if (layers.length<1 || layers.length>3 || layers.some(layer=>!layer?.geometry || typeof layer.art!=='string')) throw Error('Unsupported cart');

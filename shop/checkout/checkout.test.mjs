@@ -66,6 +66,19 @@ function setup(t) {
   return {env,session,paymentIntent,charge,cart,start,event,created:()=>created,sqlite,clock,refundKeys};
 }
 
+test('paid quote and start reject unfamiliar composition before legacy normalization',async t=>{
+ const f=setup(t), upload='a'.repeat(32);
+ const options={headers:{Cookie:'__Host-customer_art='+'b'.repeat(64)},customPrint:{prepare:async()=>({quoteReady:true})}};
+ const cart=structuredClone(f.cart);
+ cart[0].prints[0]={label:'Front',art:'upload:'+upload,geometry:{x:50,y:50,size:50},ink:null,
+   layers:[{id:'base',art:'upload:'+upload,geometry:{x:50,y:50,size:50},ink:null}]};
+ for (const mutate of [p=>p.layers[0].parentCell='r1c1',p=>p.layers[0].tint='#000000',p=>p.layers[0].geometry.clip={x:0,y:0,width:20,height:20},p=>p.layers[0].text='test',p=>p.gridSettings={preset:'2x2'}]) {
+   const changed=structuredClone(cart); mutate(changed[0].prints[0]);
+   for (const path of ['quote','start']) assert.equal((await f.start(changed,{...options,path})).status,400);
+ }
+ assert.equal((await f.start(cart,{...options,path:'quote'})).status,200);
+});
+
 test('private live pilot only accepts one verified custom front and its validated Minnesota shipment',async t=>{
  const f=setup(t);
  Object.assign(f.env,{CHECKOUT_MODE:'owner-pilot',OWNER_PILOT_POSTAL_CODE:'55113',STAGE_ACCESS_PASSWORD:'fixture-password-more-than-32-characters',STRIPE_SECRET_KEY:'rk_live_fixture'});
