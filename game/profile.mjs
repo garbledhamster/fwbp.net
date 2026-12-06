@@ -208,7 +208,7 @@ function collectionProfile(stored) {
     allowance: [1, 2].includes(savedDay.allowance) ? savedDay.allowance + 1 : savedDay.allowance,
     rosters: {},
   } : savedDay;
-  if (day && !Object.hasOwn(day, 'rare')) day = prepareCampaignDay({ ...profile, day }, false);
+  if (day && !Object.hasOwn(day, 'rare')) day = prepareCampaignDay({ ...profile, day });
   const sameIds = (saved, normalized) => Array.isArray(saved)
     && saved.length === normalized.length && saved.every((id, index) => id === normalized[index]);
   if (profile.version >= 3 && sameIds(profile.caughtSpecies, caughtSpecies)
@@ -381,11 +381,13 @@ function dayHash(value) {
   return hash >>> 0;
 }
 
-function populateAnglers(day) {
+function populateAnglers(day, receipts = {}) {
   const existing = campaignDayAnglers(day);
   const cap = Math.max(0, (day.allowance ?? 0) - 1);
   const target = Math.min(cap, 1 + 2 * (day.manualDrills ?? 0));
-  const protectedIds = new Set(['A3', 'E4', ...(day.opened ?? []), day.currentSpot, day.rare?.cellId, day.questProspect?.cellId, ...existing.map(a => a.cellId)]);
+  const reached = Object.values(receipts).filter(receipt => receipt.dayId === day.id).map(receipt => receipt.cellId);
+  const protectedIds = new Set(['A3', 'E4', ...day.opened, ...reached, day.currentSpot,
+    day.rare?.cellId, day.questProspect?.cellId, ...existing.map(a => a.cellId)]);
   const options = lakeMap.cells.filter(cell => !protectedIds.has(cell.id) && routeFor(cell, 'walk'))
     .sort((a, b) => dayHash(`${day.id}:${a.id}`) - dayHash(`${day.id}:${b.id}`));
   // Leave enough unoccupied cells to use the remaining allowance, in addition to the rare cell.
@@ -395,7 +397,7 @@ function populateAnglers(day) {
 }
 
 // Never rewrite an existing roster. An unopened reservation stores its entire roster.
-function prepareCampaignDay(profile, populate) {
+function prepareCampaignDay(profile) {
   const day = { ...profile.day };
   if (Object.hasOwn(day, 'rare')) return day;
   const occupied = new Set(campaignDayAnglers(day).map(a => a.cellId));
@@ -415,7 +417,8 @@ function prepareCampaignDay(profile, populate) {
   }
   if (!Object.hasOwn(day, 'rare')) day.rare = null;
   const prepared = prepareQuestProspect(profile, day);
-  if (populate) { prepared.manualDrills = 0; populateAnglers(prepared); }
+  prepared.manualDrills ??= 0;
+  populateAnglers(prepared, profile.travel?.receipts);
   return prepared;
 }
 
@@ -730,7 +733,7 @@ export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, re
       next.day.readyStarter = spot;
       next.day.rosters[spot] = createCampaignRoster(readyStarterHole, profile.elapsedMs, undefined, 'perch');
     }
-    next.day = prepareCampaignDay(next, true);
+    next.day = prepareCampaignDay(next);
     delete next.dayRecap;
     return { profile: next, status: 'day-started' };
   }
@@ -766,7 +769,7 @@ export function updateDay(profile, { type, dayId, cellId, elapsedMs, drilled, re
   const nextDay = { ...day, opened: alreadyOpen ? day.opened : [...day.opened, cellId],
     rosters: { ...day.rosters, [cellId]: newRoster },
     ...(!alreadyOpen && drilled === true && { manualDrills: (day.manualDrills ?? 0) + 1 }) };
-  if (!alreadyOpen && drilled === true) populateAnglers(nextDay);
+  if (!alreadyOpen && drilled === true) populateAnglers(nextDay, profile.travel?.receipts);
   return {
     profile: {
       ...profile,
