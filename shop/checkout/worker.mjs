@@ -8,6 +8,13 @@ const paidTypes = new Set(['checkout.session.completed','checkout.session.async_
 const sessionTypes = new Set([...paidTypes,'checkout.session.expired','checkout.session.async_payment_failed']);
 const offer = Object.freeze({name:'FWBP Classic Tee', style:'Next Level 3600', color:'White',
   size:'M', artwork:'FWBP Classic · Front', unitCents:2800, shippingCents:495, taxCents:0, currency:'usd'});
+const ownerOfferId='owner-sweatshirt-charcoal-l-v1';
+function ownerSweatshirt(cart,env) {
+  if (!Array.isArray(cart) || cart.length!==1 || !cart[0] || Object.keys(cart[0]).sort().join(',')!=='offerId,quantity' || cart[0].offerId!==ownerOfferId || cart[0].quantity!==1) throw Error('Unsupported cart');
+  let c; try { c=JSON.parse(env.OWNER_SWEATSHIRT_OFFER_JSON); } catch { throw Error('Offer unavailable'); }
+  if (c?.enabled!==true || ![c.unitCents,c.shippingCents,c.taxCents].every(n=>Number.isSafeInteger(n) && n>=0 && n<=100000) || c.unitCents<1 || ![c.frontFileId,c.backFileId].every(n=>Number.isSafeInteger(n) && n>0) || ![c.frontDigest,c.backDigest].every(s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s))) throw Error('Offer unavailable');
+  return {name:'Fishing with Bryan Sweatshirt',style:'Gildan 18000',color:'Charcoal',size:'L',artwork:'Bryan portrait front · FWBP back',quantity:1,unitCents:c.unitCents,shippingCents:c.shippingCents,taxCents:c.taxCents,currency:'usd',amount:c.unitCents+c.shippingCents+c.taxCents};
+}
 const holdTypes = new Map([['charge.refunded','review_refund'],['charge.dispute.created','review_dispute']]);
 
 function quote(cart, seasonal = null) {
@@ -79,19 +86,21 @@ async function checkout(request,env,fetcher,now,customPrint) {
   const origin=request.headers.get('Origin');
   if ((origin || live) && origin!==env.CHECKOUT_ORIGIN) return failure('Invalid origin',403);
   if (live && !await invoiceLedgerAvailable(env.CHECKOUT_DB)) return failure('Checkout records are unavailable',503);
-  let cart, q, seasonal, window, seasonalFile, prepared, shipping;
+  let cart, q, seasonal, window, seasonalFile, prepared, shipping, ownerSweatshirtOrder=false;
   const isQuote=new URL(request.url).pathname.endsWith('/quote');
   const id=ref();
   try {
     const input=await request.json();
     cart=input.cart;
     if (live) {
-      if (cart?.[0]?.quantity!==1 || typeof customPrint?.insertOrder!=='function') return failure('This checkout is for one tee with your uploaded artwork.');
+      ownerSweatshirtOrder=cart?.[0]?.offerId===ownerOfferId;
+      if (!ownerSweatshirtOrder && (cart?.[0]?.quantity!==1 || typeof customPrint?.insertOrder!=='function')) return failure('This checkout is for one tee with your uploaded artwork.');
       if (!isQuote) {
         shipping=pilotShipping(input.shipping,env.OWNER_PILOT_POSTAL_CODE);
         if (!shipping) return failure('Enter a complete Minnesota shipping address in ZIP '+env.OWNER_PILOT_POSTAL_CODE+'.');
       }
-      ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id));
+      if (ownerSweatshirtOrder) q=ownerSweatshirt(cart,env);
+      else ({q,prepared}=await customQuote(cart,request,customPrint,isQuote ? null : id));
     } else seasonal=cartChristmasDrop(cart);
     if (seasonal) {
       window=christmasCheckoutWindow(seasonal, now());
@@ -113,19 +122,23 @@ async function checkout(request,env,fetcher,now,customPrint) {
     delete cart[0].invoicePrice;
     if (prepared) cart[0].customPrint=prepared;
     if (live) cart[0].invoicePrice=snapshotInvoicePrice(q);
-  } catch { return failure(live?'Use one white medium tee with your uploaded design entirely within the front print area. Check that the image is sharp enough to print.':'Unsupported cart'); }
+  } catch { return failure(ownerSweatshirtOrder?'This sweatshirt offer is unavailable or the selection was changed.':live?'Use one white medium tee with your uploaded design entirely within the front print area. Check that the image is sharp enough to print.':'Unsupported cart'); }
   if (isQuote) return json({...q,...(window ? {checkoutDeadline:window.deadline} : {})});
   if (prepared && customPrint.insertOrder) {
     const upload=prepared.snapshot.layers.find(layer=>layer.art.startsWith('upload:'))?.art.slice(7);
     const inserted=await customPrint.insertOrder({ref:id,owner:customerArtOwner(request),upload,digest:prepared.renderDigest,
       cart,quantity:q.quantity,amount:q.amount,currency:q.currency,shipping});
     if (!inserted) return failure(live ? 'This checkout could not start. If you already opened Stripe, return to that session before trying again.' : 'The printable design needs to be prepared again. Your preview is still in your cart.',409);
+  } else if (ownerSweatshirtOrder) {
+    const inserted=await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref,cart_json,address_json,quantity,amount,currency,status) SELECT ?,?,?,?,?,?,'awaiting_payment' WHERE NOT EXISTS (SELECT 1 FROM checkout_orders WHERE json_extract(cart_json,'$[0].offerId') = ?)")
+      .bind(id,JSON.stringify(cart),JSON.stringify(shipping),q.quantity,q.amount,q.currency,ownerOfferId).run();
+    if (inserted.meta.changes!==1) return failure('An order for this sweatshirt already exists. Return to the existing checkout or contact the shop.',409);
   } else {
     await env.CHECKOUT_DB.prepare("INSERT INTO checkout_orders (ref, cart_json, quantity, amount, currency, status) VALUES (?, ?, ?, ?, ?, 'awaiting_payment')")
       .bind(id,JSON.stringify(cart),q.quantity,q.amount,q.currency).run();
   }
-  const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel`,
-    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':(prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity)});
+  const body=new URLSearchParams({mode:'payment',client_reference_id:id,success_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=success${ownerSweatshirtOrder?'&offer=sweatshirt':''}`,cancel_url:`${env.CHECKOUT_ORIGIN}/checkout.html?order=${id}&return=cancel${ownerSweatshirtOrder?'&offer=sweatshirt':''}`,
+    'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(q.unitCents),'line_items[0][price_data][product_data][name]':ownerSweatshirtOrder ? q.name+' — '+q.style+' '+q.color+' '+q.size : (prepared?'Custom Tee':q.name)+' — White M','line_items[0][quantity]':String(q.quantity)});
   const shippingParams=live ? {
     'line_items[1][price_data][currency]':'usd','line_items[1][price_data][unit_amount]':String(q.shippingCents),
     'line_items[1][price_data][product_data][name]':'Standard shipping','line_items[1][quantity]':'1'
@@ -135,6 +148,7 @@ async function checkout(request,env,fetcher,now,customPrint) {
     'shipping_options[0][shipping_rate_data][display_name]':'Rehearsal shipping'
   };
   for (const [key,value] of Object.entries(shippingParams)) body.set(key,value);
+  if (live && q.taxCents>0) { body.set('line_items[2][price_data][currency]','usd'); body.set('line_items[2][price_data][unit_amount]',String(q.taxCents)); body.set('line_items[2][price_data][product_data][name]','Tax'); body.set('line_items[2][quantity]','1'); }
   if (live) body.set('expires_at',String(Math.floor(now()/1000)+45*60));
   if (window) {
     body.set('expires_at', String(window.expiresAt));
@@ -190,7 +204,7 @@ async function webhook(request,env,fetcher) {
       order=await getOrder(env.CHECKOUT_DB,session.client_reference_id);
       if (!order || session.amount_total!==order.amount || session.currency!==order.currency) throw Error('Mismatched order');
       const seasonal=order.cart?.[0]?.seasonalPrint;
-      if (live && (seasonal || !order.cart?.[0]?.customPrint || order.quantity!==1)) throw Error('Invalid pilot order');
+      if (live && (seasonal || (!order.cart?.[0]?.customPrint && order.cart?.[0]?.offerId!==ownerOfferId) || order.quantity!==1)) throw Error('Invalid pilot order');
       if (!order.sessionId && seasonal && order.status==='awaiting_payment') {
         await env.CHECKOUT_DB.prepare("UPDATE checkout_orders SET session_id = ? WHERE ref = ? AND session_id IS NULL AND status = 'awaiting_payment'").bind(sid,order.ref).run();
         order=await getOrder(env.CHECKOUT_DB,order.ref);

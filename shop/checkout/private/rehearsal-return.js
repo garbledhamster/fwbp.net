@@ -6,6 +6,8 @@
   const params=new URLSearchParams(location.search);
   const ownerPilot=document.body.hasAttribute('data-owner-pilot');
   const id=params.get('order') || '';
+  const sweatshirt=params.get('offer')==='sweatshirt';
+  if (sweatshirt) {back.href='owner-sweatshirt.html';back.textContent='Return to sweatshirt';}
   const canceled=params.get('return')==='cancel';
   const labels={
     awaiting_payment:'Awaiting a signed Stripe Sandbox payment update.',
@@ -22,8 +24,8 @@
     awaiting_payment:'Waiting for Stripe to confirm your payment.',
     expired:'The checkout session expired. You can start again from your cart.',
     payment_failed:'The payment did not go through. Contact the shop before trying again.',
-    paid_pending_draft:'Payment received. Preparing your shirt for print review.',
-    draft:'Payment received. Your shirt is awaiting print approval.',
+    paid_pending_draft:'Payment received. Preparing your order for print review.',
+    draft:'Payment received. Your order is awaiting print approval.',
     fulfillment_exception:'Payment received. The shop needs to review your order.',
     review_refund:'The shop is reviewing the refund.',
     review_dispute:'The shop is reviewing the payment dispute.'
@@ -42,7 +44,7 @@
         try {
           const selectionKey=ownerPilot?'tackle-counter-owner-cart':'tackle-counter-sandbox-cart';
           const paidSelection=sessionStorage.getItem(selectionKey);
-          if (ownerPilot && paidSelection && localStorage.getItem('fwbp-preview-cart-v1')===paidSelection) {
+          if (ownerPilot && !sweatshirt && paidSelection && localStorage.getItem('fwbp-preview-cart-v1')===paidSelection) {
             localStorage.removeItem('fwbp-preview-cart-v1');
           }
           sessionStorage.removeItem(selectionKey);
@@ -50,7 +52,7 @@
         back.href='index.html#merch';
         back.textContent='Back to Merch';
       }
-      status.textContent=canceled && order.status==='awaiting_payment'?(ownerPilot?'You left Stripe before paying. Your cart is saved. Contact the shop if you need to reopen checkout.':'You left test checkout. Your cart is ready when you return.'):labels[order.status] || 'Check with the shop operator for the latest status.';
+      status.textContent=canceled && order.status==='awaiting_payment'?(ownerPilot?'You left Stripe before paying. Contact the shop if you need to reopen checkout.':'You left test checkout. Your cart is ready when you return.'):labels[order.status] || 'Check with the shop operator for the latest status.';
       if (!canceled && attempt<20 && ['awaiting_payment','paid_pending_draft'].includes(order.status)) setTimeout(()=>read(attempt+1),1600);
     } catch {
       status.textContent='Order status is unavailable. Try refreshing this page.';

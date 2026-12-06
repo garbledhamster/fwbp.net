@@ -21,3 +21,5 @@
 #canvas-upload-mount form { display: grid; gap: 8px; margin-block: 6px; }
 #canvas-upload-mount form label { display: block; }
 #canvas-upload-mount form input[type=file] { max-inline-size: 100%; }
+
+.owner-proof { display:block; max-width:100%; height:auto; }
