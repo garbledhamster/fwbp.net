@@ -100,8 +100,10 @@ await withBrowser(async browser => {
     const shop = page.getByRole('dialog', { name: 'Tackle shop' });
     await shop.locator('[data-shop-balance]').filter({ hasText: `${total} coins` }).waitFor();
     const pictures = shop.locator('[data-shop-grid] .tackle-art');
-    const itemCount = await page.evaluate(async () => (await import('./game/profile.mjs')).shopItems.length);
-    assert.equal(await pictures.count(), itemCount);
+    const itemIds = await page.evaluate(async () => (await import('./game/profile.mjs')).shopItems.map(item => item.id));
+    for (const id of itemIds) {
+      assert.equal(await shop.locator(`[data-shop-grid] [data-shop-select="${id}"] .tackle-art`).count(), 1);
+    }
     await pictures.evaluateAll(images => Promise.all(images.map(image => image.decode())));
     if (evidence) await page.screenshot({ path: `${evidence}/tackle-shop-${viewport.width}.png` });
     await press(shop.getByRole('button', { name: 'Back to recap' }), 'Enter');
@@ -124,6 +126,8 @@ await withBrowser(async browser => {
     const next = (await command(page)).day;
     assert.notEqual(next.id, day.id);
     assert.deepEqual(next.opened, []);
+    assert.ok(next.rare?.fishKey, 'a fresh rare opportunity is available on the next Campaign day');
+    assert.equal(next.tentChoice, undefined);
     await press(map.getByRole('button', { name: 'End day' }), 'Enter');
     await recap.getByText('No fish caught today.').waitFor();
     assert.equal(await recap.locator('[data-recap-best]').textContent(), `${total} coins`);
