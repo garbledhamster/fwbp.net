@@ -93,7 +93,7 @@
     };
   }
 
-  function mount({figure, area, context, read, commit, createMark, createThumbnail, artSource, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
+  function mount({figure, area, context, read, commit, createMark, updateMarkInk, createThumbnail, artSource, name, choices, defaults, getCell, getArtworkCell, getClip, getPalette, crop}) {
     const {label, ratio, minimum, limit} = context;
     const bound = geometry => TacklePlacement.bound(geometry, ratio, minimum, true);
     const details = document.createElement("details");
@@ -619,6 +619,7 @@
         const nextMark = sibling && sibling === ghost ? ghost.nextElementSibling : sibling;
         if (nextMark !== mark) area.insertBefore(mark, nextMark);
         previousMark = mark;
+        updateMarkInk(mark,layer);
         updatePosition(mark, layer.geometry, ratio);
         if (!rows.has(layer.id)) {
           const row = document.createElement("li");
@@ -724,6 +725,7 @@
         ghost.hidden = !clippedSelection;
         if (clippedSelection) {
           if (ghost.nextElementSibling !== clippedSelection) area.insertBefore(ghost,clippedSelection);
+          ghost.style.setProperty("--ink-color",clippedSelection.style.getPropertyValue("--ink-color"));
           ghost.style.clipPath = TacklePlacement.clipPath(selected.geometry,ratio,clippedCell,true);
           updatePosition(ghost,selected.geometry,ratio);
         }

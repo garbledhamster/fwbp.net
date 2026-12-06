@@ -105,6 +105,7 @@ assert.equal(stretched.size,wider.size);
 assert.equal(stretched.height,wider.height+5);
 await page.getByLabel('Shape color').selectOption('Gold');
 assert.equal((await readLayer()).ink,'Gold');
+assert.equal(await page.getByRole('img',{name:'Gold Half-ring'}).evaluate(mark=>mark.style.getPropertyValue('--ink-color')),'#e6b94e');
 await page.locator('.design-drafts summary').click();
 await page.locator('.design-drafts input').fill('Shape fixture');
 await page.getByRole('button',{name:'Save current design'}).click();

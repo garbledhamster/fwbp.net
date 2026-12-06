@@ -352,6 +352,14 @@ const frontGuides = {
   266:[50,68,21], 81:[50,66,22], 637:[50,69,20],
   15004:[50,56,21], 15005:[50,56,21], 20175:[50,59,23]
 };
+function updateArtworkInk(mark,print) {
+  const color = print.thread ? threadColors[print.thread][1] : inkColors[print.ink];
+  if (!color) return;
+  const art = artwork[print.art];
+  setInk(mark,art,color);
+  mark.setAttribute("role","img");
+  mark.setAttribute("aria-label",(print.thread || print.ink) + " " + art.name);
+}
 function artworkMark(print, x, y, size) {
   if (!print.art) return null;
   const art = artwork[print.art];
@@ -359,9 +367,7 @@ function artworkMark(print, x, y, size) {
   const mark = color ? document.createElement("span") : new Image();
   mark.className = "print";
   if (color) {
-    setInk(mark,art,color);
-    mark.setAttribute("role","img");
-    mark.setAttribute("aria-label",(print.thread || print.ink)+" "+art.name);
+    updateArtworkInk(mark,print);
   } else {
     mark.src = art.src;
     mark.alt = art.name;
@@ -481,7 +487,7 @@ function placementFigure(print, index, garment) {
   const choices = TackleArtworkCatalog.list({product:state.product,technique:isEmbroidery(state) ? "embroidery" : "print"})
     .map(entry => ({value:entry.id,label:entry.name,category:entry.category}));
   TackleLayerEditor.mount({
-    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, artSource:key => artwork[key]?.src, name:artName, crop,
+    figure, area:scene.querySelector(".guide-area"), context, choices, createMark:artworkMark, updateMarkInk:updateArtworkInk, artSource:key => artwork[key]?.src, name:artName, crop,
     createThumbnail:key => {
       const image = new Image();
       image.src = artwork[key].src;

@@ -55,7 +55,7 @@ export async function buildAssets(outputPath,{ownerPilot=false}={}) {
     const home=await readFile(storefront,'utf8');
     await writeFile(storefront,home.replace('Ordering is closed.','Private custom tee checkout').replace('Ordering is closed for now. You can browse designs and try them in the merch customizer.','You can order a single white medium tee with your artwork on the front from the merch customizer.'));
   }
-  await writeFile(editor,source.replace('customizer.js?v=shape-sizing','customizer.js?v=private-shapes-1').replace('canvas-first.js?v=shape-sizing','canvas-first.js?v=private-drafts-1').replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
+  await writeFile(editor,source.replace('customizer.js?v=shape-ink','customizer.js?v=private-shapes-2').replace('canvas-first.js?v=shape-sizing','canvas-first.js?v=private-shapes-2').replace("connect-src 'none'","connect-src 'self'").replace("img-src 'self' data:","img-src 'self' data: blob:")
     .replace('</head>','<link rel="stylesheet" href="rehearsal.css">\n'+(ownerPilot ? '<link rel="stylesheet" href="design-drafts.css">\n' : '')+'</head>')
     .replace(intro,`<div class="cart-intro"><span data-shop-icon="info"></span><p>${introText}</p></div>`)
     .replace('<ol id="cart" role="list"></ol>','<ol id="cart" role="list"></ol>\n'+cart)
