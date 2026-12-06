@@ -4,6 +4,7 @@
   const editorKey = 'fwbp-current-editor-v1';
   const recoveryKey = 'fwbp-customizer-recovery-v1';
   const recoveryMarker = 'fwbp-design-drafts-imported-recovery-v1';
+  const draftVersion = 2;
   const pack = value => JSON.stringify(value, (_key, item) => item instanceof Map ? {merchMap: [...item]} : item);
   const unpack = value => JSON.parse(value, (_key, item) => item && typeof item === 'object' && Object.keys(item).length === 1 && Array.isArray(item.merchMap) ? new Map(item.merchMap) : item);
   const read = () => {
@@ -88,6 +89,7 @@
     return Boolean(draft?.layerRecords && products[draft.product] && catalog[draft.model]?.colors[draft.color]
       && editor.canvas?.layouts instanceof Map);
   };
+  const validDraft = draft => (draft.version === undefined || draft.version === draftVersion) && validEditor(draft.editor);
   const line = () => ({product:state.product, model:state.model, color:state.color, size:state.size, variantId:variant(state), prints:structuredClone(formattedPrints())});
   const panel = document.createElement('details');
   panel.className = 'design-drafts';
@@ -104,7 +106,8 @@
   };
 
   let editorTimer;
-  let editorChanged = false;
+  let editorRevision = 0;
+  let openSequence = 0;
   function saveCurrentEditor() {
     clearTimeout(editorTimer);
     try {
@@ -114,7 +117,7 @@
     }
   }
   persistEditor = () => {
-    editorChanged = true;
+    editorRevision++;
     clearTimeout(editorTimer);
     editorTimer = setTimeout(saveCurrentEditor,150);
   };
@@ -126,7 +129,7 @@
     }
   };
   window.addEventListener('pagehide', () => {
-    if (editorChanged) saveCurrentEditor();
+    if (editorRevision) saveCurrentEditor();
   });
   function validStoredCart(saved) {
     return Array.isArray(saved?.cart) && Number.isSafeInteger(saved.nextCartId)
@@ -153,14 +156,14 @@
     renderCart();
   }
   async function recoverEditor() {
-    if (editorChanged) return;
+    if (editorRevision) return;
     const raw = sessionStorage.getItem(editorKey);
     if (!raw) return;
     const saved = unpack(raw);
     if (design && saved?.seed !== design) return;
     if (!validEditor(saved.editor)) throw Error('Invalid current design.');
     if (uploadIds(saved).length) await restoreUploads(saved);
-    if (editorChanged) return;
+    if (editorRevision) return;
     if (validEditor(saved.cartEdit?.previous) && state.cart.some(item => item.id === saved.cartEdit.id)) cartEdit = saved.cartEdit;
     restoreCartEditor(saved.editor);
   }
@@ -218,10 +221,14 @@
       submit.setAttribute('aria-label','Submit ' + draft.name + ' for review');
       remove.setAttribute('aria-label','Delete ' + draft.name);
       open.onclick = async () => {
+        const opening = ++openSequence;
+        const revisionAtOpen = editorRevision;
         try {
           open.disabled=true;
-          if (!validEditor(draft.editor)) throw Error('This saved design is invalid.');
+          if (!validDraft(draft)) throw Error('This saved design needs a compatible editor.');
           await restoreUploads(draft.editor);
+          if (opening !== openSequence) return;
+          if (revisionAtOpen !== editorRevision) throw Error('Your current design changed. Open the saved design again when you are ready.');
           restoreCartEditor(draft.editor);
           persistEditor();
           form.elements.name.value = draft.name;
@@ -232,7 +239,7 @@
       submit.onclick = async () => {
         let previous;
         try {
-          if (!validEditor(draft.editor)) throw Error('This saved design is invalid.');
+          if (!validDraft(draft)) throw Error('This saved design needs a compatible editor.');
           submit.disabled=true;
           await restoreUploads(draft.editor);
           await verifyUploads(draft.editor);
@@ -252,7 +259,7 @@
       };
       remove.onclick = () => {
         if (!confirm('Delete the saved design “' + draft.name + '” from this browser?')) return;
-        try { const next = drafts.filter(item=>item.id !== draft.id); write(next); drafts=next; renderList(); status.textContent='Saved design deleted.'; }
+        try { const next = read().filter(item=>item.id !== draft.id); write(next); drafts=next; renderList(); status.textContent='Saved design deleted.'; }
         catch (error) { status.textContent='Could not delete design: ' + error.message; }
       };
       row.append(name,open,submit,remove); list.append(row);
@@ -261,17 +268,26 @@
   }
   form.onsubmit = async event => {
     event.preventDefault();
+    const button = form.querySelector('button');
+    if (button.disabled) return;
     try {
       const name = form.elements.name.value.trim();
       const editor = cartEditorSnapshot();
       if (!name || name.length > 80) throw Error('Enter a name of up to 80 characters.');
-      form.querySelector('button').disabled=true;
+      button.disabled=true;
       await saveUploads(editor);
-      const existing = drafts.find(item => item.name === name);
-      const next = [...drafts.filter(item => item !== existing), {id:crypto.randomUUID(),name,editor,...(existing?.recoverySource ? {recoverySource:existing.recoverySource} : {})}];
+      const latest = read();
+      const existing = latest.find(item => item.name === name);
+      if (existing && !validDraft(existing)) throw Error('This name is already used by an incompatible saved design.');
+      const next = [...latest.filter(item => item !== existing), {id:crypto.randomUUID(),version:draftVersion,name,editor,...(existing?.recoverySource ? {recoverySource:existing.recoverySource} : {})}];
       write(next); drafts=next; renderList(); status.textContent=name + ' saved in this browser.';
     } catch (error) { status.textContent='Could not save: ' + error.message; }
-    finally { form.querySelector('button').disabled=false; }
+    finally { button.disabled=false; }
   };
+  window.addEventListener('storage', event => {
+    if (event.key !== key || event.storageArea !== localStorage) return;
+    try { drafts = read(); renderList(); }
+    catch { status.textContent='Could not read the latest saved designs.'; }
+  });
   renderList();
 })();
