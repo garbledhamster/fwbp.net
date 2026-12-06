@@ -17,7 +17,8 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
     }
   }
   objects.sort((a, b) => a.at - b.at);
-  return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId };
+  return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, laneVelocity: 0, visualTurn: 0,
+    paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId };
 }
 
 export const travelProgress = state => state.elapsed / state.durationMs;
@@ -27,6 +28,36 @@ export function steerTravel(state, direction) {
   if (!state.paused && !state.arrived && !state.recovery && !state.encounter) {
     state.lane = Math.max(0, Math.min(2, state.lane + Math.sign(direction)));
   }
+}
+
+export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
+  if (state.paused) return;
+  const settle = () => {
+    state.visualLane = state.lane;
+    state.laneVelocity = 0;
+    state.visualTurn = 0;
+  };
+  if (reducedMotion || state.recovery || state.encounter || state.arrived) return settle();
+  if (deltaMs <= 0) return;
+
+  // A damped spring gives the same position and velocity across different
+  // frame sizes and carries momentum through a quick reversal.
+  const speed = 5 / turnMs;
+  const offset = state.visualLane - state.lane;
+  const momentum = state.laneVelocity + speed * offset;
+  const decay = Math.exp(-speed * deltaMs);
+  const nextOffset = (offset + momentum * deltaMs) * decay;
+  const nextLane = state.lane + nextOffset;
+  const velocity = (state.laneVelocity - speed * momentum * deltaMs) * decay;
+  if (Math.abs(nextOffset) < .004 && Math.abs(velocity) * turnMs < .018) return settle();
+  if (nextLane < 0 || nextLane > 2) {
+    state.visualLane = Math.max(0, Math.min(2, nextLane));
+    state.laneVelocity = state.visualTurn = 0;
+    return;
+  }
+  state.visualLane = nextLane;
+  state.laneVelocity = velocity;
+  state.visualTurn = Math.max(-1, Math.min(1, velocity * turnMs / 1.85));
 }
 
 function safeRecoveryLane(state, at) {
@@ -49,6 +80,7 @@ export function pullUpTravel(state) {
   state.recovery.pulls++;
   if (state.recovery.pulls >= 6) {
     state.lane = state.visualLane = state.recovery.safeLane;
+    state.laneVelocity = state.visualTurn = 0;
     state.recovery = null;
   }
 }

@@ -1,6 +1,6 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=walking-encounters';
-import { openTentPuzzle } from './tent-puzzle-view.mjs?v=tent-supplies';
+import { runIceTravel } from './ice-travel.mjs?v=travel-turns';
+import { openTentPuzzle } from './tent-puzzle-view.mjs?v=tent-setup-art';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
 import { campDecor, campState } from './ice-camp-model.mjs';
 import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
@@ -13,7 +13,7 @@ import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=walking-encounters';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=walking-encounters';
+import { openDayRecap } from './day-recap.mjs?v=recap-art';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance } from './rig-appearance.mjs';
 import { prepareGame } from './game-loading.mjs?v=walking-encounters';

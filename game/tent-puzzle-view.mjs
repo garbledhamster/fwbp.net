@@ -9,6 +9,13 @@ const supplies = [
   src: new URL(`../assets/fishing/tent-puzzle/${filename}.png`, import.meta.url).href,
 }));
 
+function setupStage({ won, progress, goal }) {
+  if (won) return ['secured', 'Tent anchored'];
+  if (progress >= goal * 2 / 3) return ['canvas', 'Pull the canvas tight'];
+  if (progress > 0) return ['frame', 'Poles standing'];
+  return ['kit', 'Supplies laid out'];
+}
+
 // The caller supplies a transaction-backed action and resolves the walk when closed.
 export async function openTentPuzzle({ act }) {
   const dialog = document.createElement('dialog');
@@ -25,19 +32,28 @@ export async function openTentPuzzle({ act }) {
     .tent-puzzle [data-tile] { display:grid; place-items:center; aspect-ratio:1; min-width:0; padding:0; }
     .tent-puzzle [data-tile] img { display:block; width:82%; height:82%; object-fit:contain; pointer-events:none; }
     .tent-puzzle [data-tile][aria-pressed=true] { outline:3px solid #b25b10; outline-offset:-4px; background:#ffe0a9; }
+    .tent-puzzle [data-build] { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); align-items:center; gap:.45rem;
+      margin:.4rem 0; padding:.28rem .5rem; border:1px solid #344d50; border-radius:.6rem;
+      background:radial-gradient(ellipse at 25% 68%, #5e6654, #213b3b 70%); color:#fff0ce; }
+    .tent-puzzle [data-build][hidden] { display:none; }
+    .tent-puzzle [data-build] img { display:block; width:100%; height:clamp(64px,11dvh,102px); object-fit:contain; }
+    .tent-puzzle [data-build] p { margin:.1rem 0; font-size:.86rem; line-height:1.2; }
+    .tent-puzzle [data-stage] { color:#ffe0a9; }
     .tent-puzzle [data-notice] { min-height:1.4em; }
   </style>
   <h2 id="tent-puzzle-title">Tackle tent</h2>
   <p data-intro>Help set up the tent for 5 coins. Starting the puzzle uses your tent choice for this fishing day.</p>
   <div data-actions><button type="button" data-start>Help set up</button></div>
-  <p data-progress></p><p data-instructions hidden>Swap neighboring supplies to line up three of the same kind. You can return to this board anytime today.</p>
-  <img data-built src="./assets/fishing/travel/tent.webp" width="94" height="94" alt="" hidden>
+  <div data-build hidden><img alt=""><div><strong data-stage></strong><p data-progress></p></div></div>
+  <p data-instructions hidden>Swap neighboring supplies to line up three of the same kind. You can return to this board anytime today.</p>
   <div data-board aria-label="Tent setup board"></div>
   <div data-actions><button type="button" data-reshuffle hidden>Reshuffle board</button><button type="button" data-close>Return to walk</button></div>
   <p data-notice role="status" aria-live="polite"></p>`;
   document.body.append(dialog);
   const get = selector => dialog.querySelector(selector);
   const board = get('[data-board]');
+  const build = get('[data-build]');
+  const stageArt = build.querySelector('img');
   const notice = get('[data-notice]');
   let selected = null;
   let state = null;
@@ -51,10 +67,18 @@ export async function openTentPuzzle({ act }) {
     const unavailable = result?.status === 'stale-day' || result?.status === 'stale-save';
     get('[data-start]').hidden = help || hint || unavailable;
     get('[data-intro]').hidden = help || hint || unavailable;
-    get('[data-built]').hidden = !state?.won;
+    build.hidden = !help;
+    if (help) {
+      const [stage, description] = setupStage(state);
+      if (build.dataset.build !== stage) {
+        stageArt.src = new URL(`../assets/fishing/tent-puzzle/setup-${stage}.webp`, import.meta.url).href;
+        build.dataset.build = stage;
+      }
+      get('[data-stage]').textContent = description;
+      get('[data-progress]').textContent = state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} matched · reward: 5 coins`;
+    }
     get('[data-instructions]').hidden = !help || state.won;
     get('[data-reshuffle]').hidden = !help || state.won;
-    get('[data-progress]').textContent = help ? (state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} supplies matched · reward: 5 coins`) : '';
     board.replaceChildren();
     if (help && !state.won) state.board.forEach((kind, index) => {
       const tile = document.createElement('button');

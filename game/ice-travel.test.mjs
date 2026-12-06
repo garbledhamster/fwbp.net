@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTravelState, steerTravel, advanceTravel, pullUpTravel, travelDistance } from './ice-travel-engine.mjs';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelDistance } from './ice-travel-engine.mjs';
 import { walkPose } from './ice-travel-art.mjs';
+import { travelVehicles } from './ice-travel-catalog.mjs';
 
 test('steering stays within three lanes and pause freezes the trip', () => {
   const state = createTravelState({ durationMs: 10000, maxCoins: 2 });
@@ -13,6 +14,37 @@ test('steering stays within three lanes and pause freezes the trip', () => {
   state.paused = false;
   advanceTravel(state, 1000);
   assert.equal(state.elapsed, 1000);
+});
+
+test('all rides ease into left and right turns without changing their game lane', () => {
+  for (const { id, turnMs } of travelVehicles) {
+    const state = createTravelState({ durationMs: 10000, modeId: id });
+    steerTravel(state, -1);
+    advanceTravelVisual(state, turnMs / 5, turnMs, false);
+    assert.equal(state.lane, 0);
+    assert.ok(state.visualLane > 0 && state.visualLane < 1);
+    assert.ok(state.visualTurn < -.6);
+    const leftPosition = state.visualLane;
+    steerTravel(state, 1);
+    assert.equal(state.visualLane, leftPosition);
+    advanceTravelVisual(state, turnMs / 5, turnMs, false);
+    assert.ok(state.visualTurn > 0);
+    advanceTravelVisual(state, turnMs / 5, turnMs, false);
+    assert.ok(state.visualLane > leftPosition && state.visualLane < 1);
+    state.paused = true;
+    const paused = { ...state };
+    advanceTravelVisual(state, turnMs, turnMs, false);
+    assert.deepEqual(state, paused);
+    state.paused = false;
+    advanceTravelVisual(state, turnMs * 5, turnMs, false);
+    assert.equal(state.visualLane, 1);
+    assert.equal(state.visualTurn, 0);
+    steerTravel(state, 1);
+    advanceTravelVisual(state, turnMs / 5, turnMs, true);
+    assert.equal(state.visualLane, 2);
+    assert.equal(state.visualTurn, 0);
+    assert.equal(state.laneVelocity, 0);
+  }
 });
 
 test('crossings produce no field coins or powered encounter stops', () => {

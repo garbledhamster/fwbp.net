@@ -25,8 +25,8 @@ recap.innerHTML = `
       <div class="recap-fish-art" data-recap-art></div>
       <div class="recap-fish-details">
         <h3 data-recap-fish-name></h3>
-        <dl data-recap-details></dl>
         <button type="button" data-recap-claim></button>
+      <dl data-recap-details></dl>
       </div>
     </section>
   </div>

@@ -1,6 +1,6 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
-import { createTravelState, steerTravel, advanceTravel, pullUpTravel, travelProgress } from './ice-travel-engine.mjs?v=walking-encounters';
-import { paintIceTravel } from './ice-travel-art.mjs?v=walking-encounters';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress } from './ice-travel-engine.mjs?v=travel-turns';
+import { paintIceTravel } from './ice-travel-art.mjs?v=travel-turns';
 
 const stylesheet = new URL('./ice-travel.css?v=walking-encounters', import.meta.url).href;
 function ensureStyles() {
@@ -384,13 +384,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       last = now;
       if (phase === 'travel' && !document.hidden) {
         advanceTravel(state, dt);
+        advanceTravelVisual(state, dt, vehicle.turnMs, motion.matches);
         updateDisplay(now);
         if (state.encounter) showEncounter();
-        const nearContact = state.objects.some(object => !object.resolved &&
-          (object.at - travelProgress(state)) * route.durationMs < 180);
-        state.visualLane = motion.matches || nearContact || state.recovery
-          ? state.lane
-          : state.visualLane + (state.lane - state.visualLane) * Math.min(1, dt / vehicle.turnMs);
       }
       if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches);
       if (state.arrived && phase === 'travel') void arrive();

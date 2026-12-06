@@ -1,4 +1,4 @@
-import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=walking-encounters';
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=travel-turns';
 
 const halfStride = 1.45;
 const atlas = { width: 224, height: 448, columns: 4 };
@@ -155,17 +155,30 @@ function paintRider(ctx, rider, cycle, modeId, state, reduced, project, w, h, sp
     ctx.rect(0, 0, w, atFeet.y + (climbing ? 5 : 2));
     ctx.clip();
   }
+  const turn = fall || reduced ? 0 : state.visualTurn;
+  const lean = modeId === 'walk' ? .12 : .055;
+  const yaw = modeId === 'walk' ? .09 : .16;
+  function faceTurn(anchor) {
+    ctx.translate(anchor.x, anchor.y + drop);
+    if (!turn) return;
+    ctx.rotate(turn * lean);
+    // A small shear and foreshortening suggest yaw on the existing rear view.
+    // Draw around the ground contact so the boots or tracks stay planted.
+    ctx.transform(Math.cos(turn * .36), 0, -turn * yaw, 1, 0, 0);
+  }
   if (modeId === 'walk' && !reduced && drawable(cycle)) {
     const pose = walkPose(travelDistance(state));
     const anchor = project(pose.plantAhead, lane);
+    faceTurn(anchor);
     ctx.drawImage(cycle, pose.index % atlas.columns * atlas.width, Math.floor(pose.index / atlas.columns) * atlas.height,
-      atlas.width, atlas.height, anchor.x - atlas.width * spriteScale / 2,
-      anchor.y - pose.contactY * spriteScale + drop, atlas.width * spriteScale, atlas.height * spriteScale);
+      atlas.width, atlas.height, -atlas.width * spriteScale / 2,
+      -pose.contactY * spriteScale, atlas.width * spriteScale, atlas.height * spriteScale);
   } else if (drawable(rider)) {
     const scale = Math.min(w * .36 / rider.naturalWidth, h * .28 / rider.naturalHeight, w * .46 / rider.naturalHeight);
     const rw = rider.naturalWidth * scale;
     const rh = rider.naturalHeight * scale;
-    ctx.drawImage(rider, atFeet.x - rw / 2, atFeet.y - rh + drop, rw, rh);
+    faceTurn(atFeet);
+    ctx.drawImage(rider, -rw / 2, -rh, rw, rh);
   }
   ctx.restore();
 }
