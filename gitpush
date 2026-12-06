@@ -29,6 +29,7 @@ site_files=("${public_pages[@]}" styles.css brands.css site.js brands.js assets 
 site_files+=(game/guest-anglers.mjs game/scouting.mjs game/scouting.css game/pike-showcase.css game/pause-settings.css)
 site_files+=(game/entry-controls.css)
 site_files+=(game/ice-travel-catalog.mjs game/ice-travel-engine.mjs game/ice-travel-art.mjs game/ice-travel.mjs game/ice-travel.css game/ice-camp-model.mjs game/ice-camp.mjs game/ice-camp.css)
+site_files+=(game/tent-puzzle.mjs game/tent-puzzle-view.mjs)
 number=0
 while IFS= read -r name; do
   if [[ "$name" =~ ^v([1-9][0-9]*)$ ]] && (( BASH_REMATCH[1] > number )); then

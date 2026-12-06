@@ -47,6 +47,7 @@ map.innerHTML = `<header class="fishing-map-heading">
         <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
       </ul>
       <p data-map-goal></p>
+      <p data-map-walking-lead hidden></p>
       <label for="map-travel-mode">Ride from the ramp</label>
       <select id="map-travel-mode" data-travel-mode></select>
       <p data-travel-estimate aria-live="polite"></p>
@@ -170,9 +171,15 @@ const dailySpot = dailyLead.querySelector('[data-daily-spot]');
 const dailyClaim = dailyLead.querySelector('[data-daily-claim]');
 const dailyNotice = dailyLead.querySelector('[data-daily-notice]');
 
+function residentAt(cellId) {
+  const anglers = context.anglers ?? (context.day.guest ? [context.day.guest] : []);
+  return anglers.find(angler => angler.cellId === cellId && !context.day.opened.includes(cellId));
+}
+
 function dailyPerchSpot() {
-  const { allowance, guest, opened, rosters } = context.day;
-  const available = starterSpots.filter(cell => cell.id !== guest?.cellId && context.hasAccess(cell.area, cell));
+  if ('questLead' in context) return mapCells.find(cell => cell.id === context.questLead?.cellId);
+  const { allowance, opened, rosters } = context.day;
+  const available = starterSpots.filter(cell => !residentAt(cell.id) && context.hasAccess(cell.area, cell));
   return available.find(cell => rosters?.[cell.id]?.some(fish => fish.speciesId === 'perch'))
     ?? available.find(cell => !opened.includes(cell.id) && opened.length < allowance)
     ?? available.find(cell => rosters?.[cell.id]?.length > 0);
@@ -240,6 +247,11 @@ function drawMap() {
   const from = context.currentSpot;
   const alreadyHere = from?.id === cell.id;
   const returning = !alreadyHere && context.reachedSpot?.(cell.id);
+  const lead = context.walkingLead;
+  const leadText = map.querySelector('[data-map-walking-lead]');
+  leadText.hidden = !lead;
+  leadText.textContent = lead ? `${lead.label ?? 'Fishing lead'} · ${lead.cellId}` : '';
+  let anglerCount = 0;
 
   for (const button of map.querySelectorAll('[data-map-cell]')) {
     const c = mapCells.find((c) => c.id === button.dataset.mapCell);
@@ -247,10 +259,12 @@ function drawMap() {
     const spotAccess = context.hasAccess(c.area, c);
     const open = opened.includes(c.id);
     const pastCatch = pastCatches.has(c.id);
-    const guest = context.day.guest?.cellId === c.id && !open;
+    const guest = Boolean(residentAt(c.id));
+    const marked = lead?.cellId === c.id;
+    if (guest) anglerCount++;
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : spotAccess ? 'starter access' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : spotAccess ? 'starter access' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}${marked ? `, ${lead.label ?? 'fishing lead'}` : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
     if (c.id === from?.id) button.setAttribute('aria-current', 'location');
@@ -262,8 +276,11 @@ function drawMap() {
     button.toggleAttribute('data-hole-open', open);
     button.toggleAttribute('data-guest', guest);
     button.toggleAttribute('data-past-catch', pastCatch);
+    button.toggleAttribute('data-map-lead', marked);
   }
-  map.querySelector('[data-map-guest-label]').hidden = !context.day.guest || opened.includes(context.day.guest.cellId);
+  const guestLabel = map.querySelector('[data-map-guest-label]');
+  guestLabel.hidden = !anglerCount;
+  guestLabel.lastChild.textContent = anglerCount === 1 ? ' Visiting angler' : ` ${anglerCount} visiting anglers`;
   map.querySelector('[data-depth-legend]').hidden = temperature;
   map.querySelector('[data-temperature-legend]').hidden = !temperature;
   map.querySelector('[data-selected-depth]').textContent = `${cell.depthFt} ft`;
@@ -312,7 +329,7 @@ function drawMap() {
   const open = map.querySelector('[data-map-drill]');
   const outOfHoles = accessible && !alreadyOpen && !remaining;
   open.disabled = accessible && (quiet || outOfHoles);
-  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole' : context.day.guest?.cellId === cell.id ? 'Meet angler' : 'Drill hole';
+  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole' : residentAt(cell.id) ? 'Meet angler' : 'Drill hole';
   map.querySelector('[data-map-message]').textContent = outOfHoles
     ? 'You’ve opened all your new holes for today. Return to an open hole or end the day.'
     : '';
@@ -398,9 +415,14 @@ helpButton.onclick = () => {
 helpClose.onclick = () => help.close();
 help.addEventListener('close', () => helpButton.focus());
 function showGuest() {
-  const cell = mapCells.find(c => c.id === context.day.guest?.cellId);
-  if (!cell || context.day.opened.includes(cell.id)) return;
-  const alternative = guestAlternative(context.day, context.hasAccess);
+  const guest = residentAt(selected);
+  if (!guest) return;
+  const day = context.day;
+  const cell = mapCells.find(c => c.id === guest.cellId);
+  const canFish = candidate => context.hasAccess(candidate.area, candidate) && !residentAt(candidate.id)
+    && (day.opened.includes(candidate.id) ? day.rosters[candidate.id]?.length > 0 : day.opened.length < day.allowance);
+  const suggested = guestAlternative({ ...day, guest }, context.hasAccess);
+  const alternative = suggested && canFish(suggested) ? suggested : mapCells.find(canFish);
   guestCard.querySelector('[data-guest-dialogue]').textContent = alternative
     ? `“I’m set up here for today. You’ve got some room over at ${alternative.id}.”`
     : '“I’m set up here for today. I’ll be off the ice by tonight.”';
@@ -460,7 +482,7 @@ map.addEventListener('click', (e) => {
   selected = b.dataset.mapCell;
   context.onSelect?.(selected);
   drawMap();
-  if (context.day.guest?.cellId === selected && !context.day.opened.includes(selected)) showGuest();
+  if (residentAt(selected)) showGuest();
 });
 map.addEventListener('keydown', (e) => {
   if (
@@ -507,7 +529,7 @@ map.querySelector('[data-map-scout]').onclick = () => {
 map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || map.querySelector('[data-map-drill]').disabled) return;
   const cell = mapCells.find((c) => c.id === selected);
-  if (context.day.guest?.cellId === cell.id && !context.day.opened.includes(cell.id)) return showGuest();
+  if (residentAt(cell.id)) return showGuest();
   if (!context.hasAccess(cell.area, cell)) {
     map.close();
     return context.onPermit(cell);

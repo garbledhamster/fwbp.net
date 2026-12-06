@@ -1,12 +1,13 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=live-qa';
+import { runIceTravel } from './ice-travel.mjs?v=walking-encounters';
+import { openTentPuzzle } from './tent-puzzle-view.mjs?v=walking-encounters';
 import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
 import { campDecor, campState } from './ice-camp-model.mjs';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=live-qa';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=campaign-scouting';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=live-qa';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=walking-encounters';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=live-qa';
@@ -3959,8 +3960,9 @@ function showCampaignRecap(saved) {
   openDayRecap(saved, {
     onMap: next => {
       const goal = campaignGoal(next);
+      const occupied = new Set(campaignDayAnglers(next.day).map(angler => angler.cellId));
       const suggested = mapCells.find(cell => goal && cell.habitat === goal.habitat
-        && (!goal.area || cell.area === goal.area) && cell.id !== next.day.guest?.cellId
+        && (!goal.area || cell.area === goal.area) && !occupied.has(cell.id)
         && hasAreaAccess(next));
       selectedHole = suggested?.id ?? firstShoreHole;
       void showLakeMap(false, next.day.id);
@@ -3972,6 +3974,7 @@ function showCampaignRecap(saved) {
 }
 
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
+let walkingLead;
 async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusShortcut, notice } = {}) {
   if (mapOpening) return;
   mapOpening = true;
@@ -4041,6 +4044,14 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     focusShortcut,
     get travelModes() { return travelOptions(profile); }, get equippedTravel() { return profile.travel?.equipped ?? 'walk'; },
     get currentSpot() { return currentCampaignSpot(profile); },
+    get anglers() { return campaignDayAnglers(profile.day); },
+    get questLead() { return dailyQuestLead(profile); },
+    get walkingLead() {
+      if (!walkingLead || walkingLead.dayId !== profile.day?.id
+        || walkingLead.saveEpoch !== (profile.saveEpoch ?? null)) return;
+      const lead = walkingLead.kind === 'rare' ? dailyRareLead(profile) : dailyQuestLead(profile);
+      if (lead?.cellId === walkingLead.cellId) return lead;
+    },
     reachedSpot: cellId => reachedCampaignSpot(profile, cellId),
     allTravelModes: travelVehicles, get travelCoins() { return profile.coins; },
     onTravelChange: async (type, vehicleId) => {
@@ -4108,15 +4119,32 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         }
         trip = { result: outcome.status, message: outcome.message };
       } else {
+        const staleLead = { message: 'Your fishing day or save changed. Return to the map for the current day.' };
+        const readQuestLead = async () => {
+          const latest = await loadProfile();
+          return latest.day?.id === capturedDay && (latest.saveEpoch ?? null) === saveEpoch
+            ? { ...dailyQuestLead(latest), kind: 'quest' } : staleLead;
+        };
+        const tentAct = async request => {
+          const result = await applyProfile({ ...request, type: 'tent-choice', dayId: capturedDay, saveEpoch });
+          profile = result.profile;
+          return result;
+        };
         trip = await runIceTravel({ cell, from, modeId, arrivalCoins: pending?.coins, applyArrival: saveArrival,
-          goal: campaignGoal(profile),
-          claimFavor: async ({ visitorId }) => {
-            try {
-              const result = await applyProfile({ type: 'claim-travel-favor', dayId: capturedDay, cellId: cell.id, visitorId, saveEpoch });
-              profile = result.profile;
-              return { status: result.status, creditedCoins: result.creditedCoins, balance: profile.coins };
-            } catch { return { status: 'retry' }; }
+          getQuestLead: readQuestLead,
+          getRareLead: async () => {
+            const result = await tentAct({ action: 'hint' });
+            if (result.status === 'stale-day' || result.status === 'stale-save') return staleLead;
+            if (profile.day?.tentChoice?.branch === 'help') {
+              return { message: 'You chose to help with the tent today. You can return to your puzzle.' };
+            }
+            const lead = result.lead ?? dailyRareLead(profile);
+            return lead ? { ...lead, kind: 'rare' } : { message: 'There’s no rare-fish lead available right now.' };
           },
+          onShowLead: lead => {
+            if (lead?.cellId) walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
+          },
+          openTentPuzzle: () => openTentPuzzle({ act: tentAct }),
         });
       }
       retryReturn = undefined;

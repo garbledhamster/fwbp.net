@@ -21,6 +21,12 @@ export async function finishIceTravel(page) {
   // would otherwise run the fishing clock after the map suspension releases.
   for (let elapsed = 0; elapsed < 150000 && await trip.count(); elapsed += 250) {
     await page.clock.runFor(250);
+    const encounter = trip.locator('[data-encounter-continue]:visible');
+    if (await encounter.count()) await encounter.click();
+    const pull = trip.locator('[data-recovery-pull]:visible');
+    if (await pull.count()) await pull.click();
+    const continueTrip = trip.locator('[data-continue]:visible');
+    if (await continueTrip.count()) await continueTrip.click();
   }
   await trip.waitFor({ state: 'hidden', timeout: 15000 });
   return true;

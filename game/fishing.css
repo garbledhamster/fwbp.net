@@ -2203,6 +2203,14 @@ body[data-reduced] .fishing-catch-popup .fishing-catch-flashes i { animation: no
 
 /* A visiting angler occupies a spot without covering the map label. */
 .fishing-map-cells button[data-guest] { border-color: #ffd271; box-shadow: 0 0 0 2px #683e1d; }
+.fishing-map-cells button[data-map-lead] {
+  outline: 2px dashed #a0f4d2;
+  outline-offset: 3px;
+}
+[data-map-walking-lead] {
+  color: #c1ffe3;
+  font-weight: 700;
+}
 .fishing-map-cells button[data-guest]::after {
   content: '●'; position: absolute; right: -4px; top: -8px;
   color: #ffd271; background: #683e1d; border-radius: 50%; font-size: 13px; line-height: 16px; width: 16px;
