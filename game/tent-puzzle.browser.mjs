@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { withBrowser } from './browser-qa.mjs';
+
+await withBrowser(async browser => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1200, height: 720 }]) {
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 500, reducedMotion: 'reduce' });
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto('http://127.0.0.1:9879/');
+    await page.evaluate(async () => {
+      const { openTentPuzzle } = await import('/game/tent-puzzle-view.mjs');
+      const { applyTentAction } = await import('/game/tent-puzzle.mjs');
+      window.saved = { revision: 1, saveEpoch: 'e', coins: 10, day: { id: 'd' } };
+      window.openPuzzle = () => openTentPuzzle({ act: async action => {
+        const result = applyTentAction(window.saved, { ...action, dayId: 'd', saveEpoch: 'e' }, () => null);
+        window.saved = result.profile; return result;
+      }});
+      window.openPuzzle();
+    });
+    const dialog = page.getByRole('dialog', { name: 'Tackle tent' });
+    await dialog.getByRole('button', { name: 'Help set up' }).click();
+    assert.equal(await dialog.locator('[data-tile]').count(), 25);
+    const original = await dialog.locator('[data-tile]').allTextContents();
+    await dialog.getByRole('button', { name: 'Return to walk' }).click();
+    await page.evaluate(() => { window.openPuzzle(); });
+    await dialog.locator('[data-tile]').first().waitFor();
+    assert.deepEqual(await dialog.locator('[data-tile]').allTextContents(), original);
+    await dialog.locator('[data-tile]').first().focus();
+    await page.keyboard.press('Space');
+    assert.equal(await dialog.locator('[data-tile]').first().getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    assert.match(await dialog.locator('[data-notice]').innerText(), /match|shapes|cleared|coins/i);
+    await dialog.getByRole('button', { name: 'Reshuffle board' }).click();
+    assert.equal(await dialog.locator('[data-tile]').count(), 25);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
