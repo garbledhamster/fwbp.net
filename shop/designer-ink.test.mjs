@@ -12,3 +12,10 @@ test('base and extra tint survive the editable snapshot and reach rendered layer
   assert.equal(result.layers[0].tint,'#bc3a10');
   assert.equal(result.layers[1].tint,'#123456');
 });
+
+test('an original uncolored design keeps its existing paid print representation',()=>{
+  const prints=run(`(()=>{const s=initial();s.secondary='fwbp';return positions(s);})()`);
+  assert.equal(prints[0].art,'fwbp');
+  assert.equal(Object.hasOwn(prints[0],'tint'),false);
+  assert.equal(Object.hasOwn(prints[1],'tint'),false);
+});

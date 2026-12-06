@@ -128,7 +128,13 @@ try {
     await page.getByRole('button',{name:'Open Council design'}).click();
     await page.getByText('Council design opened. Save it again after making changes.').waitFor();
     assert.equal(await snapshot(),design);
-    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download print proof'}).click()]);
+    const [download]=await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button',{name:'Download print proof'}).click()
+    ]).catch(async error=>{
+      const status=await page.locator('.designer-print-proof [role=status]').textContent();
+      throw new Error('Print proof did not download. '+status,{cause:error});
+    });
     const png=await readFile(await download.path());
     assert.equal(download.suggestedFilename(),'fwbp-front-print-proof.png');
     assert.equal(png.readUInt32BE(16),2400);

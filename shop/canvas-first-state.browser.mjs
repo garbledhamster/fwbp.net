@@ -65,7 +65,7 @@ test('saved Back, blank Front, narrower size and independent receipts retain edi
   assert.equal(await page.locator('#model').inputValue(),'71');
   assert.equal(await page.locator('#size').inputValue(),'L');
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
-  assert.deepEqual(await snapshot(),first, 'returning to a supported size restores geometry');
+  assert.deepEqual(await page.evaluate(()=>formattedPrints()),first, 'returning to a supported size restores geometry');
   await side('Front').click();
   await selectAdjustment(page,'Size');
   const opener = page.getByRole('link',{name:'Preview cart 2'});

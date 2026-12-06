@@ -157,13 +157,13 @@ function printAt(state,label,slot) {
   const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:extraHatPanels[slot]?.placement ?? "embroidery_front",
     thread:color, threadNumber:color ? threadColors[color][0] : null
-  } : {label,art,geometry,ink:color,tint:record.tints?.base ?? null};
+  } : {label,art,geometry,ink:color,...(record.tints?.base ? {tint:record.tints.base} : {})};
   if (context.front && hasLargeBellaFront(state)) print.placement = "large_front";
   if (record?.extras.length) print.layers = [
-    ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread,tint:record.tints?.base ?? null}] : []),
+    ...(art ? [{id:"base", art, geometry, ink:print.ink, thread:print.thread,...(print.tint ? {tint:print.tint} : {})}] : []),
     ...record.extras.map(layer => ({
       ...layer,
-      tint:record.tints?.[layer.id] ?? null,
+      ...(record.tints?.[layer.id] ? {tint:record.tints[layer.id]} : {}),
       geometry:TacklePlacement.bound(layer.geometry,context.ratio,context.minimum,true),
       ink:embroidery ? null : layerColor(layer.id,layer.art),
       thread:embroidery ? layerColor(layer.id,layer.art) : null
