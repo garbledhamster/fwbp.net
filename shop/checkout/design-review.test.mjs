@@ -43,3 +43,14 @@ test('source hold insertion is atomic with cleanup claims and rejects expired or
  insert.run(input.id,'test','{}','a'.repeat(64),JSON.stringify([key]),100);
  assert.equal(sql.prepare('SELECT count(*) n FROM design_review_sources').get().n,1);
 });
+
+test('shape review preserves independent sizing and rejects invalid heights',async t=>{
+ const {env,app,sql}=setup(t);
+ const draft=structuredClone(input);
+ draft.line.prints[0]={label:'Front',art:'shape-half-ring-v1',artworkVersion:1,ink:'Gold',geometry:{x:50,y:50,size:70,height:31}};
+ for(const invalid of [0,-1,301,'31']) {
+  assert.equal((await app.fetch(req({...draft,line:{...draft.line,prints:[{...draft.line.prints[0],geometry:{...draft.line.prints[0].geometry,height:invalid}}]}}),env)).status,400);
+ }
+ assert.equal((await app.fetch(req(draft),env)).status,201);
+ assert.deepEqual(JSON.parse(sql.prepare('SELECT line_json FROM design_reviews').get().line_json),draft.line);
+});

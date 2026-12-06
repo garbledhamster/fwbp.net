@@ -467,7 +467,7 @@
     editReplace.addEventListener("click", openReplacement);
     switchToReplace.addEventListener("click", openReplacement);
 
-    for (const category of ["All","Logos","Bryan","Fish","Fishing","Christmas Bryan"]) {
+    for (const category of ["All","Logos","Bryan","Fish","Fishing","Shapes","Christmas Bryan"]) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = category;

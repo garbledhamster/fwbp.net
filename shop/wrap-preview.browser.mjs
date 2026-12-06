@@ -60,7 +60,7 @@ try {
   assert.equal(await page.locator('[data-placement="Left side"] .print').count(),0,'empty panel does not inherit front artwork');
   await page.locator('#canvas-add-art').click();
   await page.locator('#canvas-art-gallery button').filter({hasText:/^BP$/}).click();
-  await page.locator('#canvas-art-controls button').click();
+  await page.locator('#canvas-art-controls').getByRole('button',{name:'Add artwork',exact:true}).click();
   await page.locator('#canvas-add-art').click();
   await page.getByLabel('Panel thread color').selectOption('Gold',{timeout:1500});
   await page.getByRole('button',{name:'Close Artwork'}).click();

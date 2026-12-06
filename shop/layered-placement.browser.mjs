@@ -57,7 +57,14 @@ test('a supported full front holds independently editable artwork and saves sepa
   const frame=front.locator('.layer-selection');
   assert.equal(await frame.isVisible(),true);
   assert.equal(await frame.evaluate(el=>getComputedStyle(el).maskImage),'none');
-  assert.deepEqual(await geometry(frame),await geometry(marks.nth(1)));
+  await page.waitForFunction(()=> {
+    const figure=document.querySelector('#figures [data-placement="Front"]');
+    return figure.querySelector('.layer-selection').offsetWidth < figure.querySelector('[data-art="fwbp"]').offsetWidth;
+  });
+  const [frameX, frameY, frameWidth]=(await geometry(frame)).map(parseFloat);
+  const [markX, markY, markWidth]=(await geometry(marks.nth(1))).map(parseFloat);
+  assert.ok(Math.abs(frameX-markX)<1 && Math.abs(frameY-markY)<1);
+  assert.ok(frameWidth<markWidth);
   await tool(page,'move');
   await page.getByRole('button',{name:'Move Front artwork right'}).press('Enter');
   await tool(page,'size');

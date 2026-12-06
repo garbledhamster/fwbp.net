@@ -124,7 +124,9 @@ test('Add announces the action and stores independent Walleye, BP and embroidery
     await add(page).tap();
     assert.match(await status.innerText(), /3 items\b/i);
     await product(page, ()=>page.locator('#product-picker').selectOption('mug'));
-    assert.deepEqual(await page.evaluate(() => state.cart.map(({id,quantity,editor,...line})=>line)), [first, second, third]);
+    assert.deepEqual(await page.evaluate(() => state.cart.map(({id,quantity,editor,...line})=>line)), [first, second, third].map(line=>({
+      ...line, prints:line.prints.map(print=>print.art ? {...print,artworkVersion:1} : print)
+    })));
     await page.getByRole('link',{name:/^Preview cart/}).click();
     const receipts = cart(page).getByRole('listitem');
     assert.equal(await receipts.count(), 3);

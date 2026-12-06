@@ -10,12 +10,13 @@
     return button;
   }
 
-  function updatePosition(element, geometry, ratio, height = geometry.size / ratio) {
+  function updatePosition(element, geometry, ratio) {
     const {x,y,size,rotation = 0,opacity = 100} = geometry;
     for (const [key, value] of Object.entries({x,y,size})) element.style.setProperty("--" + key, value + "%");
     element.style.setProperty("--rotation", rotation + "deg");
     element.style.setProperty("--opacity", opacity / 100);
-    element.style.height = height + "%";
+    element.style.setProperty("--art-stretch", (geometry.height ?? size) / size);
+    element.style.height = size / ratio + "%";
   }
 
   const square = {left:0,top:0,width:1,height:1};
@@ -76,19 +77,19 @@
   }
 
   function frameGeometry(geometry, box, ratio) {
-    const {x,y,size,rotation = 0} = geometry;
+    const {x,y,size,height = size,rotation = 0} = geometry;
     const radians = rotation * Math.PI / 180;
     const cos = Math.cos(radians), sin = Math.sin(radians);
     const offsetX = (box.left + box.width / 2 - .5) * size;
-    const offsetY = (box.top + box.height / 2 - .5) * size;
+    const offsetY = (box.top + box.height / 2 - .5) * height;
     return {
       x:x + offsetX * cos - offsetY * sin,
       y:y + (offsetX * sin + offsetY * cos) / ratio,
       size:size * box.width,
-      height:size * box.height / ratio,
+      height:height * box.height / ratio,
       rotation,
-      halfWidth:size * (box.width * Math.abs(cos) + box.height * Math.abs(sin)) / 2,
-      halfHeight:size * (box.width * Math.abs(sin) + box.height * Math.abs(cos)) / (2 * ratio)
+      halfWidth:(size * box.width * Math.abs(cos) + height * box.height * Math.abs(sin)) / 2,
+      halfHeight:(size * box.width * Math.abs(sin) + height * box.height * Math.abs(cos)) / (2 * ratio)
     };
   }
 
@@ -130,15 +131,30 @@
     directions.className = "placement-directions";
     const scale = document.createElement("div");
     scale.className = "placement-scale";
-    const width = document.createElement("input");
-    width.type = "range";
-    width.step = "any";
-    width.setAttribute("aria-label", "Artwork width");
-    const maxWidth = bound({size:1000}).size;
-    width.min = bound({size:0}).size;
-    width.max = maxWidth;
-    const sizeValue = document.createElement("span");
-    sizeValue.className = "canvas-size-value";
+    function sizeControl(label,minimum,maximum) {
+      const row = document.createElement("div");
+      row.className = "placement-dimension";
+      const control = document.createElement("input");
+      control.type = "range";
+      control.step = "any";
+      control.min = minimum;
+      control.max = maximum;
+      control.setAttribute("aria-label", "Artwork " + label.toLowerCase());
+      const number = document.createElement("span");
+      number.className = "canvas-size-value";
+      const readout = document.createElement("label");
+      readout.className = "canvas-transform-readout";
+      control.id = "size-" + context.key + "-" + label.toLowerCase();
+      readout.htmlFor = control.id;
+      readout.append(label,number);
+      row.append(readout,control);
+      scale.append(row);
+      return {row,control,number};
+    }
+    const smallest = bound({size:0,height:0});
+    const largest = bound({size:1000,height:1000});
+    const width = sizeControl("Width",smallest.size,largest.size);
+    const height = sizeControl("Height",smallest.height,largest.height);
     const rotationControls = document.createElement("div");
     rotationControls.className = "placement-rotation";
     const angle = document.createElement("input");
@@ -170,9 +186,13 @@
     const frame = document.createElement("span");
     frame.className = "layer-selection";
     frame.setAttribute("aria-hidden", "true");
-    const grip = document.createElement("span");
-    grip.className = "layer-grip";
-    grip.setAttribute("aria-hidden", "true");
+    const grips = ["width","height","both"].map(axis => {
+      const grip = document.createElement("span");
+      grip.className = "layer-grip";
+      grip.dataset.axis = axis;
+      grip.setAttribute("aria-hidden", "true");
+      return grip;
+    });
 
     const current = () => {
       const {layers, record} = read();
@@ -183,7 +203,11 @@
     function positionSelectionFrame(selected) {
       const box = artworkBox(artSource(selected.art),updateSelectionFrame);
       const visible = frameGeometry(selected.geometry,box,ratio);
-      updatePosition(frame,visible,ratio,visible.height);
+      for (const [key,value] of Object.entries({x:visible.x,y:visible.y,size:visible.size})) {
+        frame.style.setProperty("--"+key,value+"%");
+      }
+      frame.style.setProperty("--rotation",visible.rotation+"deg");
+      frame.style.height = visible.height+"%";
     }
 
     function updateSelectionFrame() {
@@ -208,7 +232,7 @@
       const layers = current().layers;
       const changed = changes.some(({id, geometry}) => {
         const previous = layers.find(layer => layer.id === id)?.geometry;
-        return previous && ["x", "y", "size", "rotation", "opacity"].some(key => previous[key] !== geometry[key]);
+        return previous && ["x", "y", "size", "height", "rotation", "opacity"].some(key => previous[key] !== geometry[key]);
       });
       if (!changed) return false;
       commit(record => {
@@ -231,20 +255,32 @@
     }
 
     function announce(layer) {
-      const {x, y, size, rotation = 0, opacity = 100} = layer.geometry;
+      const {x, y, size, height = size, rotation = 0, opacity = 100} = layer.geometry;
       status.textContent = name(layer.art) + ": " + x + "% from left, " + y + "% from top, width " + size
-        + "% of box, rotation " + rotation + " degrees, opacity " + opacity + "%.";
+        + "% and height " + height + "% of guide width, rotation " + rotation + " degrees, opacity " + opacity + "%.";
+    }
+
+    function withDimension(geometry, property, value) {
+      return {height:geometry.height ?? geometry.size,...geometry,[property]:value};
     }
 
     function changeSelected(delta) {
       const {selected} = current();
       if (!selected) return;
-      const geometry = delta
-        ? {x:selected.geometry.x + (delta.x ?? 0), y:selected.geometry.y + (delta.y ?? 0),
-          size:selected.geometry.size + (delta.size ?? 0), rotation:(selected.geometry.rotation ?? 0) + (delta.rotation ?? 0),
-          opacity:(selected.geometry.opacity ?? 100) + (delta.opacity ?? 0)}
+      const geometry = selected.geometry;
+      let next = delta
+        ? {x:geometry.x + (delta.x ?? 0), y:geometry.y + (delta.y ?? 0), size:geometry.size,
+          ...(geometry.height === undefined ? {} : {height:geometry.height}),
+          rotation:(geometry.rotation ?? 0) + (delta.rotation ?? 0),
+          opacity:(geometry.opacity ?? 100) + (delta.opacity ?? 0)}
         : defaults(selected.id);
-      setGeometry([{id:selected.id, geometry:bound(geometry)}]);
+      if (delta?.proportional) {
+        next.size += delta.proportional;
+        if (next.height !== undefined) next.height *= next.size / geometry.size;
+      }
+      if (delta?.size) next = withDimension(next,"size",geometry.size + delta.size);
+      if (delta?.height) next = withDimension(next,"height",(geometry.height ?? geometry.size) + delta.height);
+      setGeometry([{id:selected.id, geometry:bound(next)}]);
       announce(current().selected);
     }
 
@@ -253,7 +289,11 @@
       range.addEventListener("input", () => {
         const {selected} = current();
         if (!selected) return;
-        const geometry = bound({...selected.geometry, [property]:Number(range.value)});
+        const value = Number(range.value);
+        const next = property === "size" || property === "height"
+          ? withDimension(selected.geometry,property,value)
+          : {...selected.geometry,[property]:value};
+        const geometry = bound(next);
         if (setGeometry([{id:selected.id,geometry}], !editing)) editing = true;
       });
       for (const event of ["change","pointercancel","blur"]) {
@@ -270,7 +310,8 @@
         changeSelected({[property]:delta});
       });
     }
-    bindRange(width,"size");
+    bindRange(width.control,"size");
+    bindRange(height.control,"height");
     bindRange(angle,"rotation");
     bindRange(opacity,"opacity");
 
@@ -389,18 +430,16 @@
       ["arrow-left", "Move " + label + " artwork left", {x:-5}],
       ["arrow-up", "Move " + label + " artwork up", {y:-5}],
       ["arrow-down", "Move " + label + " artwork down", {y:5}],
-      ["arrow-right", "Move " + label + " artwork right", {x:5}],
-      ["minus", "Shrink " + label + " artwork", {size:-5}],
-      ["plus", "Enlarge " + label + " artwork", {size:5}]
+      ["arrow-right", "Move " + label + " artwork right", {x:5}]
     ]) {
-      const group = delta?.x || delta?.y ? directions : scale;
-      group.append(makeButton("", description, () => changeSelected(delta), icon));
+      directions.append(makeButton("", description, () => changeSelected(delta), icon));
     }
-    scale.insertBefore(width, scale.children[1]);
-    const sizeReadout = document.createElement("span");
-    sizeReadout.className = "canvas-transform-readout";
-    sizeReadout.append("Width",sizeValue);
-    scale.append(sizeReadout);
+    const sizeButtons = document.createElement("span");
+    sizeButtons.className = "placement-size-buttons";
+    for (const [icon,labelText,proportional] of [["minus","Shrink",-5],["plus","Enlarge",5]]) {
+      sizeButtons.append(makeButton("",labelText + " " + label + " artwork",() => changeSelected({proportional}),icon));
+    }
+    width.row.append(sizeButtons);
     const angleValue = document.createElement("span");
     const straighten = makeButton("", "Reset rotation", () => {
       const selected = current().selected;
@@ -514,7 +553,7 @@
       }
     }
 
-    function registerDrag(element, id, resize = false) {
+    function registerDrag(element, id, axis) {
       let drag;
       element.addEventListener("pointerdown", event => {
         if (!event.isPrimary || event.button !== 0) return;
@@ -525,8 +564,8 @@
         const {width, height} = area.getBoundingClientRect();
         if (!width || !height) return;
         const box = artworkBox(artSource(selected.art));
-        const cornerX = box.left + box.width - .5;
-        const cornerY = box.top + box.height - .5;
+        const cornerX = Math.max(.06,box.left + box.width - .5);
+        const cornerY = Math.max(.06,box.top + box.height - .5);
         drag = {id:event.pointerId, layer:active, x:event.clientX, y:event.clientY, width, height, origin:selected.geometry,
           cornerX, cornerY, recorded:false};
         element.setPointerCapture(event.pointerId);
@@ -539,11 +578,15 @@
         const radians = (drag.origin.rotation ?? 0) * Math.PI / 180;
         const localX = dx * Math.cos(radians) + dy * ratio * Math.sin(radians);
         const localY = dy * ratio * Math.cos(radians) - dx * Math.sin(radians);
-        const cornerLengthSquared = drag.cornerX ** 2 + drag.cornerY ** 2;
-        const resizeDelta = (localX * drag.cornerX + localY * drag.cornerY) / Math.max(.01,cornerLengthSquared);
-        const next = resize
-          ? {...drag.origin, size:drag.origin.size + resizeDelta}
-          : {...drag.origin, x:drag.origin.x + dx, y:drag.origin.y + dy};
+        const next = {...drag.origin};
+        if (axis) {
+          const originalHeight = drag.origin.height ?? drag.origin.size;
+          next.size += axis === "height" ? 0 : localX / drag.cornerX;
+          next.height = originalHeight + (axis === "width" ? 0 : localY / drag.cornerY);
+        } else {
+          next.x += dx;
+          next.y += dy;
+        }
         if (setGeometry([{id:drag.layer, geometry:bound(next)}], !drag.recorded)) drag.recorded = true;
       });
       for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
@@ -611,13 +654,15 @@
         const to = destination(position,layers.length);
         button.disabled = !selected || to < 0 || to >= layers.length || to === position;
       }
-      frame.hidden = grip.hidden = !selected;
+      frame.hidden = !selected;
       if (selected) {
-        const {size,rotation = 0,opacity:alpha = 100} = selected.geometry;
-        width.value = size;
-        const value = Math.round(size * 10) / 10 + "%";
-        sizeValue.textContent = value;
-        width.setAttribute("aria-valuetext", value + " of guide width");
+        const {size,height:vertical = size,rotation = 0,opacity:alpha = 100} = selected.geometry;
+        for (const [field, value] of [[width,size],[height,vertical]]) {
+          field.control.value = value;
+          const spoken = Math.round(value * 10) / 10 + "%";
+          field.number.textContent = spoken;
+          field.control.setAttribute("aria-valuetext",spoken + " of guide width");
+        }
         angle.value = rotation;
         angleValue.textContent = rotation + "°";
         straighten.setAttribute("aria-label","Angle " + rotation + "°, Reset rotation");
@@ -700,8 +745,8 @@
       }
       paint();
     });
-    registerDrag(grip, null, true);
-    frame.append(grip);
+    for (const grip of grips) registerDrag(grip,null,grip.dataset.axis);
+    frame.append(...grips);
     area.append(frame);
     const rowActions = document.createElement("div");
     rowActions.className = "layer-row-actions";

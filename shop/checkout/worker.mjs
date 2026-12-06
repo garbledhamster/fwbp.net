@@ -14,7 +14,7 @@ function quote(cart, seasonal = null) {
   const line=cart?.[0];
   if (!Array.isArray(cart) || cart.length!==1 || !line || line.product!=='tee' || line.model!==108 || line.color!=='White' || line.size!=='M' || line.variantId!==4874 || !Number.isInteger(line.quantity) || line.quantity<1 || line.quantity>5 || !Array.isArray(line.prints) || line.prints.length!==2) throw Error('Unsupported cart');
   const front=line.prints.find(p=>p.label==='Front'), back=line.prints.find(p=>p.label==='Back');
-  const validGeometry=g=>g && (g.rotation === undefined || g.rotation === 0) && (g.opacity === undefined || g.opacity === 100) && ['x','y','size'].every((key,i)=>typeof g[key]==='number' && Number.isFinite(g[key]) && Math.abs(g[key]-[83.333,16.667,16][i])<0.01);
+  const validGeometry=g=>g && g.height === undefined && (g.rotation === undefined || g.rotation === 0) && (g.opacity === undefined || g.opacity === 100) && ['x','y','size'].every((key,i)=>typeof g[key]==='number' && Number.isFinite(g[key]) && Math.abs(g[key]-[83.333,16.667,16][i])<0.01);
   const clean=p=>p && !p.gridSettings;
   if (!clean(front) || !clean(back) || back.art || back.geometry || back.ink || back.layers?.length) throw Error('Unsupported cart');
   let detail = offer;
@@ -63,6 +63,7 @@ async function customQuote(cart,request,runtime,orderRef) {
   if (layers.length<1 || layers.length>3 || layers.some(layer=>!layer?.geometry || typeof layer.art!=='string')) throw Error('Unsupported cart');
   const uploads=layers.filter(layer=>/^upload:[a-f0-9]{32}$/.test(layer.art));
   if (uploads.length!==1) throw Error('Unsupported cart');
+  if (layers.some(layer=>layer.geometry.height !== undefined)) throw Error('Stretched artwork requires print review');
   const owner=customerArtOwner(request);
   if (orderRef && (typeof runtime.reserve!=='function' || !await runtime.reserve(owner,uploads[0].art.slice(7),orderRef))) throw Error('Artwork reservation unavailable');
   if (orderRef && (typeof runtime.consumeRender!=='function' || !await runtime.consumeRender(owner))) throw Error('Render limit reached');

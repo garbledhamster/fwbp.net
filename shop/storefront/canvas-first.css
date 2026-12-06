@@ -115,7 +115,7 @@ body.canvas-first {
 .canvas-first #canvas-zoom svg { width: 16px; height: 16px; }
 .canvas-first .layer-ghost {
   position: absolute; left: var(--x); top: var(--y); width: var(--size);
-  transform: translate(-50%,-50%) rotate(var(--rotation,0deg));
+  transform: translate(-50%,-50%) rotate(var(--rotation,0deg)) scaleY(var(--art-stretch,1));
   object-fit: contain; opacity: calc(.23 * var(--opacity,1)); touch-action: none; cursor: grab; z-index: 2;
 }
 .canvas-first .layer-ghost:active { cursor: grabbing; }
@@ -280,7 +280,7 @@ body.canvas-first {
 .canvas-first #canvas-controls > div { margin: 0; }
 .canvas-first #canvas-controls button { min-width: 44px; padding: 4px; line-height: 1.15; }
 .canvas-first #canvas-controls:has(.placement-rotation:not([hidden])) { display: grid; gap: 4px; }
-.canvas-first #canvas-controls :is(.placement-scale,.placement-rotation,.placement-opacity) {
+.canvas-first #canvas-controls :is(.placement-rotation,.placement-opacity) {
   display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 64px; align-items: center; gap: 6px;
 }
 .canvas-first #canvas-controls :is(.placement-scale,.placement-rotation,.placement-opacity) input {
@@ -508,9 +508,9 @@ body.canvas-first {
   #canvas-tools .canvas-popout-header { position: absolute; inset: 5px 7px auto auto; }
   #canvas-tools .canvas-tool-tabs { padding-inline-end: 88px; }
   .canvas-first #canvas-controls:has(.placement-rotation:not([hidden])) { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .canvas-first #canvas-controls :is(.placement-scale,.placement-rotation,.placement-opacity) { grid-template-columns: 1fr; gap: 2px; }
-  #canvas-controls :is(.placement-scale,.placement-rotation,.placement-opacity) > button:not(.canvas-transform-readout) { display: none; }
-  .canvas-first #canvas-controls .canvas-transform-readout { grid-row: 1; min-height: 44px; }
+  .canvas-first #canvas-controls :is(.placement-rotation,.placement-opacity) { grid-template-columns: 1fr; gap: 2px; }
+  #canvas-controls :is(.placement-rotation,.placement-opacity) > button:not(.canvas-transform-readout) { display: none; }
+  .canvas-first #canvas-controls :is(.placement-rotation,.placement-opacity) .canvas-transform-readout { grid-row: 1; min-height: 44px; }
 }
 @media (forced-colors: active) {
   .canvas-popout [aria-pressed="true"], .canvas-editor-bar [aria-expanded="true"], .canvas-editor-bar [aria-pressed="true"] {
@@ -565,9 +565,8 @@ body.canvas-first {
     grid-template-columns: minmax(90px,.64fr) minmax(0,1.36fr);
   }
   #canvas-controls .placement-cell-size { grid-column: 1; }
-  .canvas-first #canvas-controls .placement-scale {
-    grid-column: 2; grid-template-columns: 44px minmax(44px,1fr) 44px 34px; gap: 3px;
-  }
+  .canvas-first #canvas-controls .placement-scale { grid-column: 2; }
+  .canvas-first #canvas-controls .placement-size-buttons { justify-content:start; }
   #canvas-controls :is(.placement-rotation,.placement-opacity) { grid-column: 1 / -1; }
 }
 @media (min-width: 600px) and (max-width: 950px) and (max-height: 450px) {

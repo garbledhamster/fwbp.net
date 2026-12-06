@@ -18,7 +18,7 @@ function setInk(mark,art,color) {
 }
 function decal(key,ink="Black",color=inkColors[ink]) {
   const art = artwork[key];
-  if (art?.logo) {
+  if (canTint(art)) {
     const mark = document.createElement("span");
     mark.className = "decal";
     mark.setAttribute("aria-hidden","true");
@@ -230,11 +230,12 @@ function cartReceipt(item) {
     for (const layer of layers) {
       const design = document.createElement("div");
       design.textContent = [printName(layer), print.technique].filter(Boolean).join(" · ");
-      const { x, y, size, rotation, opacity } = layer.geometry;
+      const { x, y, size, height, rotation, opacity } = layer.geometry;
       const dimensions = document.createElement("small");
       dimensions.className = "receipt-geometry muted";
       dimensions.textContent = "Center " + percentLabel(x) + " from left, " + percentLabel(y)
-        + " from top · Size " + percentLabel(size) + " of box" + (rotation ? " · Rotation " + rotation + "°" : "")
+        + " from top · " + (height === undefined ? "Size " + percentLabel(size) + " of box" : "Width " + percentLabel(size)
+          + " · Height " + percentLabel(height) + " of guide width") + (rotation ? " · Rotation " + rotation + "°" : "")
         + (opacity === undefined ? "" : " · Opacity " + opacity + "%");
       design.append(dimensions);
       art.append(design);
@@ -491,9 +492,9 @@ function placementFigure(print, index, garment) {
     defaults:id => layerGeometry(state,context,id),
     getCell:() => canvasEditor.getCell(context.label),
     getArtworkCell:geometry => canvasEditor.getArtworkCell(context.label,geometry),
-    getPalette:key => artwork[key]?.logo ? isEmbroidery(state)
+    getPalette:key => canTint(artwork[key]) ? isEmbroidery(state)
       ? {label:"Thread color",options:Object.keys(threadColors)}
-      : {label:"Logo color",options:Object.keys(inkColors)} : null,
+      : {label:artwork[key].shape ? "Shape color" : "Logo color",options:Object.keys(inkColors)} : null,
     getClip:geometry => canvasEditor.getClip(layoutKey(state),context.label,geometry),
     commit:(edit, remember = true) => {
       const oldBase = layerRecord(state,context).baseArt;

@@ -175,7 +175,8 @@
         if (!image) return;
         const size = width * geometry.size / 100;
         const scale = size / Math.max(image.naturalWidth,image.naturalHeight);
-        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+        const w = image.naturalWidth * scale;
+        const h = image.naturalHeight * scale * (geometry.height ?? geometry.size) / geometry.size;
         let mark = image;
         if (ink) {
           tint.width = Math.ceil(w); tint.height = Math.ceil(h);

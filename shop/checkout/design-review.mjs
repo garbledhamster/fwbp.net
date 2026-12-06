@@ -4,6 +4,7 @@ import {authorizedOperations} from './operations.mjs';
 // Private owner-pilot review snapshots only. This route never creates an order.
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const known=new Set(['bp','fwbp','fwbp-classic','original-fwbp-05','original-fwbp-06','original-fwbp-07','original-fwbp-08','bryan-thumbs-up','walleye-catch','northern-pike','kayak-bryan','underwater-camera','keep-on-jigging','over-the-shoulder','on-the-jig','walleye-portrait','bryan-portrait','face-to-face','leaning-in','welcome-bryan','jig','ice-jig-v1','sunburst-spoon-v1','river-stripe-spoon-v1','bryan-ice-outfit-v1','bryan-kayak-outfit-v1','fwbp-dot-net-v1']);
+for (const id of ['shape-circle-v1', 'shape-square-v1', 'shape-oval-v1', 'shape-diamond-v1', 'shape-triangle-v1', 'shape-half-circle-v1', 'shape-half-ring-v1', 'shape-rectangle-v1', 'shape-arrow-v1']) known.add(id);
 const products=new Set(['tee','sweatshirt','longsleeve','hoodie','hat','beanie','mug','tumbler','bottle','sticker']);
 const str=(s,n)=>typeof s==='string' && s.length>0 && s.length<=n && !/[\u0000-\u001f\u007f]/u.test(s);
 const num=(x,min,max)=>typeof x==='number' && Number.isFinite(x) && x>=min && x<=max;
@@ -11,7 +12,7 @@ function layer(x) {
  if (!x || !(known.has(x.art) || /^upload:[a-f0-9]{32}$/.test(x.art||'')) || (x.artworkVersion!==undefined && x.artworkVersion!==1)) return false;
  const g=x.geometry;
  // Preserve intentional edge cropping for staff to assess in review.
- return g && num(g.x,-35,135) && num(g.y,-35,135) && num(g.size,0.01,100) && (g.rotation===undefined || num(g.rotation,-360,360)) && (g.opacity===undefined || num(g.opacity,0,100)) && (x.ink==null || str(x.ink,40)) && (x.id===undefined || str(x.id,80));
+ return g && num(g.x,-35,135) && num(g.y,-35,135) && num(g.size,0.01,100) && (g.height===undefined || num(g.height,0.01,300)) && (g.rotation===undefined || num(g.rotation,-360,360)) && (g.opacity===undefined || num(g.opacity,0,100)) && (x.ink==null || str(x.ink,40)) && (x.id===undefined || str(x.id,80));
 }
 // Grid metadata is bounded JSON, and cannot carry embedded files or URLs.
 function safeGrid(x,depth=0) {

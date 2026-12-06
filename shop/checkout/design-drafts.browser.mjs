@@ -81,4 +81,45 @@ await page.evaluate(()=>run({type:'color',value:'White'}));
 await page.evaluate(()=>run({type:'size',value:'L'}));
 await page.reload();
 await page.waitForFunction(()=>state.size==='L');
-console.log('PASS rectangular selection, complete T, back view and linked design restore');} finally{await browser.close();server.close();await rm(dir,{recursive:true,force:true});}
+console.log('PASS rectangular selection, complete T, back view and linked design restore');
+await page.goto(new URL('/customizer.html',page.url()).href);
+const frontSide=page.locator('[data-side="Front"]');
+if (await frontSide.getAttribute('aria-pressed') === 'false') await frontSide.click();
+await page.getByRole('button',{name:'Add Artwork',exact:true}).click();
+await page.getByRole('button',{name:'Shapes',exact:true}).click();
+const gallery = page.getByRole('group',{name:'Available artwork'});
+assert.deepEqual(await gallery.locator('button span:first-of-type').allTextContents(),
+  ['Circle','Square','Oval','Diamond','Triangle','Half circle','Half-ring','Rectangle','Arrow']);
+await gallery.getByRole('button',{name:'Half-ring',exact:true}).click();
+await page.locator('#canvas-art-controls').getByRole('button',{name:'Add artwork',exact:true}).click();
+if (!await page.getByRole('region',{name:'Edit artwork'}).isVisible()) await page.locator('#canvas-edit-art').click();
+const readLayer = () => page.evaluate(() => renderedLayers(positions(state)[0]).find(layer=>layer.art==='shape-half-ring-v1'));
+const original = (await readLayer()).geometry;
+await page.getByRole('slider',{name:'Artwork width'}).press('PageUp');
+const wider = (await readLayer()).geometry;
+assert.equal(wider.size,original.size+5);
+assert.equal(wider.height,original.size);
+await page.getByRole('slider',{name:'Artwork height'}).press('PageUp');
+const stretched = (await readLayer()).geometry;
+assert.equal(stretched.size,wider.size);
+assert.equal(stretched.height,wider.height+5);
+await page.getByLabel('Shape color').selectOption('Gold');
+assert.equal((await readLayer()).ink,'Gold');
+await page.locator('.design-drafts summary').click();
+await page.locator('.design-drafts input').fill('Shape fixture');
+await page.getByRole('button',{name:'Save current design'}).click();
+await page.getByText('Shape fixture saved in this browser.').waitFor();
+await page.getByRole('button',{name:'Add to preview cart'}).click();
+await page.reload();
+assert.deepEqual((await readLayer()).geometry,stretched);
+assert.equal(await page.evaluate(()=>state.cart[0].prints[0].layers?.find(p=>p.art==='shape-half-ring-v1')?.geometry.height
+  ?? state.cart[0].prints[0].geometry.height),stretched.height);
+await page.locator('.design-drafts summary').click();
+await page.getByRole('button',{name:'Submit Shape fixture for review'}).click();
+await page.getByText('Shape fixture was submitted for review.').waitFor();
+const reviewed = submitted.line.prints[0];
+const reviewedShape = reviewed.layers?.find(p=>p.art==='shape-half-ring-v1') ?? reviewed;
+assert.equal(reviewedShape.art,'shape-half-ring-v1');
+assert.deepEqual(reviewedShape.geometry,stretched);
+assert.equal(reviewedShape.ink,'Gold');
+console.log('PASS all nine shapes, independent dimensions, shape color and local and review persistence');} finally{await browser.close();server.close();await rm(dir,{recursive:true,force:true});}

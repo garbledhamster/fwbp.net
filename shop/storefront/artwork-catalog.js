@@ -9,16 +9,18 @@
     {id:'bryan-ice-outfit-v1',name:'Bryan Ice Outfit',printAsset:'assets/collection/bryan-full-body-jig.webp',category:'Bryan'},
     {id:'bryan-kayak-outfit-v1',name:'Bryan Kayak Outfit',printAsset:'assets/collection/bryan-kayak.webp',category:'Bryan'}
   ];
+  const shapes = [['circle','Circle'], ['square','Square'], ['oval','Oval'], ['diamond','Diamond'], ['triangle','Triangle'], ['half-circle','Half circle'], ['half-ring','Half-ring'], ['rectangle','Rectangle'], ['arrow','Arrow']]
+    .map(([slug,name]) => ({id:'shape-'+slug+'-v1',name,printAsset:'assets/shape-'+slug+'.svg',category:'Shapes',shape:true}));
   function initialize(legacy) {
     if (entries.length) return;
     const old = Object.entries(legacy).map(([id,asset]) => ({id,version:1,name:asset.name,thumbnail:asset.src,printAsset:asset.src,
       category:asset.logo ? 'Logos' : ['walleye-catch','northern-pike','walleye-portrait'].includes(id) ? 'Fish' : 'Bryan',
       techniques:asset.logo ? ['print','embroidery'] : ['print'], products:null, archived:false}));
-    entries.push(...old,...[...additions,...(window.TackleChristmasArtwork ?? [])].map(entry => ({version:1,techniques:['print'],products:null,archived:false,thumbnail:entry.printAsset,...entry})));
+    entries.push(...old,...[...additions,...shapes,...(window.TackleChristmasArtwork ?? [])].map(entry => ({version:1,techniques:['print'],products:null,archived:false,thumbnail:entry.printAsset,...entry})));
     // An artwork ID is a versioned key. Append future versions under new IDs
     // so persisted drafts can always resolve the exact original asset.
     if (new Set(entries.map(entry=>entry.id)).size!==entries.length) throw Error('Artwork IDs must be immutable');
-    for (const entry of entries) if (!legacy[entry.id]) legacy[entry.id] = {name:entry.name,src:entry.printAsset,logo:entry.techniques.includes('embroidery')};
+    for (const entry of entries) if (!legacy[entry.id]) legacy[entry.id] = {name:entry.name,src:entry.printAsset,logo:entry.techniques.includes('embroidery'),shape:entry.shape};
   }
   function get(id,version) { return entries.find(entry => entry.id === id && entry.version === version); }
   function list({now = new Date(),product,technique} = {}) {

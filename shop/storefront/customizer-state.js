@@ -139,6 +139,8 @@ function threadFor(state, slot) {
   return record.thread ?? (darkGarment(catalog[state.model].colors[state.color].hex) ? "White" : "Black");
 }
 
+const canTint = art => Boolean(art?.logo || art?.shape);
+
 function printAt(state,label,slot) {
   const context = layerContext(state,label,slot);
   const record = context ? layerRecord(state,context) : null;
@@ -148,7 +150,9 @@ function printAt(state,label,slot) {
   const geometry = art ? TacklePlacement.bound(rawGeometry, context.ratio, context.minimum, true) : null;
   const embroidery = isEmbroidery(state);
   const defaultColor = embroidery ? threadFor(state,slot) : state[slot+"Ink"];
-  const layerColor = (id,artKey) => artwork[artKey]?.logo ? record.colors?.[id] ?? defaultColor : null;
+  const shapeColor = darkGarment(catalog[state.model].colors[state.color].hex) ? "White" : "Black";
+  const layerColor = (id,artKey) => canTint(artwork[artKey])
+    ? record.colors?.[id] ?? (artwork[artKey].shape ? shapeColor : defaultColor) : null;
   const color = layerColor("base",art);
   const print = embroidery ? {
     label, art, geometry, ink:null, technique:"Flat embroidery", placement:extraHatPanels[slot]?.placement ?? "embroidery_front",
