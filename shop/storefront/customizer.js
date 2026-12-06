@@ -726,7 +726,41 @@ function renderArtworkOptions(locations, prints, apparel) {
     }
   });
 }
+// Stock SVGs are shipped as vector artwork; customer uploads are always measured as rasters.
+const qualitySources = new Map();
+function qualitySource(key) {
+  const art = artwork[key];
+  if (!art?.src) return null;
+  if (!art.privateUpload && (art.src.startsWith("data:image/svg+xml") || /\.svg(?:[?#]|$)/i.test(art.src))) return {vector:true};
+  let item = qualitySources.get(art.src);
+  if (!item) {
+    item = {};
+    qualitySources.set(art.src,item);
+    const image = new Image();
+    image.onload = () => { item.width = image.naturalWidth; item.height = image.naturalHeight; renderSummary(products[state.product],positions(state)); };
+    image.onerror = () => { item.failed = true; renderSummary(products[state.product],positions(state)); };
+    image.src = art.src;
+  }
+  return item;
+}
+function renderPrintQuality(prints) {
+  const layers = prints.flatMap(print => renderedLayers(print).map(layer => ({print,layer})));
+  const note = $("print-quality");
+  note.hidden = !layers.length;
+  if (!layers.length) return;
+  const results = layers.map(({print,layer}) => ({label:print.label, name:artName(layer.art), ...TacklePrintQuality.assess({variant:variant(state),placement:print.label,source:qualitySource(layer.art),geometry:layer.geometry,embroidery:isEmbroidery(state)})}));
+  const low = results.filter(result => result.status === "low");
+  const unknown = results.some(result => result.status === "unverified");
+  if (low.length) {
+    note.textContent = "Print resolution may be below 200 dpi: " + low.map(result => result.label + " · " + result.name + " (about " + Math.floor(result.dpi) + " dpi)").join(", ") + ". Shrink the artwork or use a larger original. You can still preview or request review." + (unknown ? " Other placements still need a production template check." : "") + " The editor is a guide; final print size must be verified.";
+  } else if (unknown) {
+    note.textContent = "Print resolution cannot yet be verified for every placement. You can preview or request review; a production template and source check are needed before printing.";
+  } else {
+    note.textContent = "Artwork meets the 200 dpi guide at this size, or is vector. The editor is approximate; final print size and files must be verified before printing.";
+  }
+}
 function renderSummary(product, prints) {
+  renderPrintQuality(prints);
   $("summary").replaceChildren(...[["Product",product.name],...(models[state.product].length>1?[["Style",catalog[state.model].name]]:[]),["Color",state.color],["Size",state.size],...(state.product==="mug"?[["Artwork size",state.mugScale]]:[]),...prints.map(p=>[receiptLocation(p),printSummary(p)])].flatMap(([label,value])=>{
     const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;return [dt,dd];
   }));
