@@ -381,6 +381,15 @@ function dayHash(value) {
   return hash >>> 0;
 }
 
+function dayRoster(day, cell, kind, elapsedMs, speciesId) {
+  let seed = dayHash(`${day.id}:${kind}:${cell.id}`);
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  return createCampaignRoster(cell, elapsedMs, random, speciesId);
+}
+
 function populateAnglers(day, receipts = {}) {
   const existing = campaignDayAnglers(day);
   const cap = Math.max(0, (day.allowance ?? 0) - 1);
@@ -407,10 +416,11 @@ function prepareCampaignDay(profile) {
   if (candidate) day.rare = { cellId: candidate.cell.id, fishKey: candidate.fish.key, speciesId: candidate.fish.speciesId };
   else if (day.opened.length < day.allowance) {
     const cells = lakeMap.cells.filter(cell => !day.opened.includes(cell.id) && !occupied.has(cell.id) && routeFor(cell, 'walk'))
-      .sort((a, b) => dayHash(`${day.id}:rare:${a.id}`) - dayHash(`${day.id}:rare:${b.id}`));
+      .sort((a, b) => Number(a.area === 'starter-shore') - Number(b.area === 'starter-shore')
+        || dayHash(`${day.id}:rare:${a.id}`) - dayHash(`${day.id}:rare:${b.id}`));
     const cell = cells[0];
     if (cell) {
-      const roster = createCampaignRoster(cell, profile.elapsedMs, undefined, campaignGoal(profile)?.speciesId);
+      const roster = dayRoster(day, cell, 'rare', profile.elapsedMs, campaignGoal(profile)?.speciesId);
       roster[0] = { ...roster[0], sizeRoll: .93 };
       day.rare = { cellId: cell.id, fishKey: roster[0].key, speciesId: roster[0].speciesId, roster };
     }
@@ -430,10 +440,11 @@ function prepareQuestProspect(profile, day) {
     return !occupied.has(cell.id) && roster?.some(fish => fish.speciesId === 'perch');
   });
   if (knownPerch || day.opened.length >= day.allowance) return day;
-  const cell = lakeMap.cells.find(cell => cell.habitat === 'Weed edge' && !day.opened.includes(cell.id)
+  const cells = lakeMap.cells.filter(cell => cell.habitat === 'Weed edge' && !day.opened.includes(cell.id)
     && cell.id !== day.rare?.cellId && !occupied.has(cell.id));
+  const cell = cells.find(cell => cell.id !== readyStarterHole.id) ?? cells[0];
   return cell ? { ...day, questProspect: { cellId: cell.id,
-    roster: createCampaignRoster(cell, profile.elapsedMs, undefined, 'perch') } } : day;
+    roster: dayRoster(day, cell, 'quest', profile.elapsedMs, 'perch') } } : day;
 }
 
 export function campaignDayCatch(profile, key) {
