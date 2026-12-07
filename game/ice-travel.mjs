@@ -1,8 +1,9 @@
-import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=hole-travel';
-import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress } from './ice-travel-engine.mjs?v=travel-turns';
-import { paintIceTravel } from './ice-travel-art.mjs?v=travel-turns';
+import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=mille-lacs';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
+import { paintIceTravel, loadCrossingArt } from './ice-travel-art.mjs?v=mille-lacs';
 
-const stylesheet = new URL('./ice-travel.css?v=walking-encounters', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=mille-lacs', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -12,23 +13,8 @@ function ensureStyles() {
   document.head.append(link);
 }
 
-function loadTravelArt(route, modeId) {
-  const load = path => {
-    const image = new Image();
-    image.src = new URL(path, import.meta.url).href;
-    return image;
-  };
-  return {
-    background: load(route.backdrop),
-    rider: load(`../assets/fishing/travel/${modeId}.webp`),
-    cycle: modeId === 'walk' ? load('../assets/fishing/travel/walk-cycle.webp') : null,
-    props: Object.fromEntries(['tent', 'angler', 'coin'].map(name =>
-      [name, load(`../assets/fishing/travel/${name}.webp`)])),
-  };
-}
-
 /** Show the crossing. The caller owns the destination and the durable arrival transaction. */
-export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, getQuestLead, getRareLead, openTentPuzzle, onShowLead }) {
+export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, getQuestLead, getRareLead, openTentPuzzle, onShowLead, getTentStage, getStopAction, openHole, openPersonalShelter, drillOptions = {}, atSpot = false }) {
   const route = routeFor(cell, modeId, from);
   const vehicle = vehicleById(modeId);
   if (!route || !vehicle || !Number.isFinite(route.durationMs) || route.durationMs <= 0) {
@@ -58,11 +44,21 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         <p role="status" aria-live="polite" data-recovery-count>0 / 6</p>
         <button type="button" data-recovery-pull>Pull up</button>
       </div>
+      <button type="button" class="ice-travel-interact" data-interact hidden></button>
       <div class="ice-travel-steering">
         <button type="button" data-left aria-label="Steer left" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">❮</span>Left</button>
         <button type="button" data-right aria-label="Steer right" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">❯</span>Right</button>
       </div>
     </div>
+    <section class="ice-travel-stop" data-stop hidden aria-label="Fishing spot">
+      <p data-stop-message role="status"></p>
+      <div class="ice-travel-card-actions">
+        <button type="button" data-stop-action></button>
+        <button type="button" data-shelter hidden>Pitch shelter</button>
+        <button type="button" data-stop-back>Back to map</button>
+      </div>
+    </section>
+    <div class="ice-travel-drill" data-drill hidden></div>
     <div class="ice-travel-overlay" data-overlay hidden>
       <section class="ice-travel-card" aria-labelledby="ice-travel-title">
         <h2 id="ice-travel-title" data-title tabindex="-1"></h2>
@@ -73,6 +69,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
           <button type="button" data-continue hidden>Continue</button>
           <button type="button" data-back>Back to map</button>
         </div>
+        <div data-preview-settings hidden></div>
       </section>
     </div>
     <div class="ice-travel-overlay" data-encounter hidden>
@@ -93,7 +90,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const $ = selector => dialog.querySelector(selector);
   const canvas = $('canvas');
   const ctx = canvas.getContext('2d');
-  const art = loadTravelArt(route, modeId);
+  const art = loadCrossingArt(route, modeId);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const elements = Object.fromEntries(
     ['controls', 'overlay', 'title', 'message', 'resume', 'retry', 'back', 'continue', 'left', 'right',
@@ -108,6 +105,14 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const talk = $('[data-encounter-talk]');
   const help = $('[data-encounter-help]');
   const showMap = $('[data-encounter-map]');
+  const interact = $('[data-interact]');
+  const stopPanel = $('[data-stop]');
+  const stopMessage = $('[data-stop-message]');
+  const stopAction = $('[data-stop-action]');
+  const shelter = $('[data-shelter]');
+  const stopBack = $('[data-stop-back]');
+  const drillMount = $('[data-drill]');
+  const previewSettings = $('[data-preview-settings]');
   const recoveryPanel = $('[data-recovery]');
   const recoveryCount = $('[data-recovery-count]');
   const recoveryPull = $('[data-recovery-pull]');
@@ -124,15 +129,23 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   let warnedPatch = null;
   let pausedFocus;
   let blockedMessage;
+  let drillController = null, stopBusy = false, stopResult = null;
+  const trace = (event, details = {}) => globalThis.iceCrossingDiagnostics?.record?.(event, details);
+  state.sceneTime = 0;
+  trace('context', { origin: from?.id, destination: cell.id, mode: modeId, phase });
+  dialog.addEventListener('pointerdown', event => trace('input', { input: event.pointerType || 'mouse' }));
+  dialog.addEventListener('keydown', () => trace('input', { input: 'keyboard' }));
   const previousFocus = document.activeElement;
 
   return new Promise(resolve => {
     function finish(result, text) {
       if (phase === 'settled') return;
       phase = 'settled';
+      trace('phase', { phase });
       cancelAnimationFrame(frame);
       clearTimeout(closeTimer);
       document.removeEventListener('visibilitychange', visibility);
+      drillController?.dispose();
       if (dialog.open) dialog.close();
       dialog.remove();
       if (previousFocus?.isConnected) previousFocus.focus();
@@ -141,11 +154,15 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
 
     function showOverlay(next, heading, body, buttons) {
       phase = next;
+      trace('phase', { phase });
       controls.inert = true;
       overlay.hidden = false;
       title.textContent = heading;
       message.textContent = body;
       for (const button of [resume, retry, onward, back]) button.hidden = !buttons.includes(button);
+      const mount = globalThis.iceCrossingDiagnostics?.mount;
+      previewSettings.hidden = phase !== 'paused' || typeof mount !== 'function';
+      if (!previewSettings.hidden && !previewSettings.children.length) mount(previewSettings);
       (buttons[0] ?? title).focus();
     }
 
@@ -159,6 +176,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     function unpause() {
       if (phase !== 'paused' || document.hidden) return;
       phase = 'travel';
+      trace('phase', { phase });
       state.paused = false;
       last = null;
       overlay.hidden = true;
@@ -184,11 +202,15 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         if (phase === 'travel') pause();
         else if (phase === 'paused') unpause();
         else if (phase === 'encounter' && !encounterBusy) leaveEncounter();
+        else if (phase === 'drill' && !stopBusy) leaveDrill();
+        else if (phase === 'stop' && !stopBusy) finish('back');
         return;
       }
+      if (phase === 'stop' || phase === 'drill') { event.stopPropagation(); return; }
       if (phase !== 'travel') {
         event.stopPropagation();
         if (event.key !== 'Tab') return;
+        if (phase === 'paused' && !previewSettings.hidden) return;
         const available = (phase === 'encounter' ? [talk, help, showMap, encounterContinue]
           : [resume, retry, onward, back]).filter(button => !button.hidden && !button.disabled);
         event.preventDefault();
@@ -210,6 +232,12 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       steerTravel(state, direction);
       cue.hidden = true;
     }
+
+    interact.addEventListener('click', () => {
+      if (phase !== 'travel') return;
+      openTravelEncounter(state);
+      if (state.encounter) { trace('encounter', { status: state.encounter.kind === 'camp' ? 'camp' : 'rival' }); showEncounter(); }
+    });
 
     function showEncounter() {
       const visitor = state.encounter;
@@ -237,6 +265,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     function leaveEncounter() {
       if (phase !== 'encounter' || encounterBusy) return;
       state.encounter = null;
+      trace('encounter', { status: 'closed' });
       phase = 'travel';
       last = null;
       encounterPanel.hidden = true;
@@ -273,9 +302,99 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       catch { encounterMessage.textContent = 'Couldn’t open the tent setup. Try again.'; }
       encounterBusy = false;
       talk.disabled = help.disabled = encounterContinue.disabled = false;
+      if (typeof getTentStage === 'function') state.tentStage = Math.max(0, Math.min(3, Number(getTentStage()) || 0));
       help.focus();
     });
     encounterContinue.addEventListener('click', leaveEncounter);
+
+    function leaveDrill() {
+      if (stopBusy) return;
+      drillController?.dispose();
+      drillController = null;
+      state.drill = null;
+      drillMount.hidden = true;
+      stopPanel.hidden = false;
+      phase = 'stop';
+      stopAction.focus();
+    }
+
+    async function completeHole(drilled) {
+      if (stopBusy || phase !== 'drill') return;
+      stopBusy = true;
+      drillController.dialog.setAttribute('aria-busy', 'true');
+      const message = drillController.dialog.querySelector('[data-map-message]');
+      message.textContent = 'Opening your hole…';
+      let result;
+      try { result = await openHole(drilled); }
+      catch { result = { status: 'retry' }; }
+      stopBusy = false;
+      drillController.dialog.removeAttribute('aria-busy');
+      trace('drill', { status: result?.status });
+      if (result?.status === 'opened') return finish('fish');
+      message.textContent = result?.message || (result?.status === 'blocked'
+        ? 'This spot is no longer available. Return to the map.'
+        : 'Could not open the hole. Select Enter hole to retry or return to the map.');
+      if (result?.status === 'blocked') {
+        drillController.dialog.querySelector('[data-drill-turn]').disabled = true;
+      }
+      drillController.dialog.querySelector(result?.status === 'blocked' ? '[data-drill-back]' : '[data-drill-turn]').focus();
+    }
+
+    async function refreshStop() {
+      phase = 'stop-loading';
+      stopPanel.hidden = false;
+      stopMessage.textContent = 'Checking your fishing spot…';
+      stopAction.hidden = true;
+      shelter.hidden = true;
+      let result;
+      try { result = await getStopAction(); }
+      catch { result = { status: 'retry', message: 'Could not check this spot. Try again.' }; }
+      if (phase !== 'stop-loading') return;
+      stopResult = result ?? { status: 'retry' };
+      phase = 'stop';
+      state.holeOpen = ['fish', 'scout'].includes(stopResult.status);
+      state.pitchedShelter = stopResult.pitchedShelter;
+      trace('phase', { phase: 'arrived', status: stopResult.status });
+      const labels = { drill: 'Drill', fish: 'Fish', scout: 'Scout', retry: 'Retry' };
+      stopAction.hidden = !labels[stopResult.status];
+      stopAction.textContent = labels[stopResult.status] || '';
+      stopMessage.textContent = stopResult.message || ({ drill: 'Ready to drill your hole.', fish: 'Your hole is ready.', scout: 'This spot is ready to scout.', retry: 'Could not check this spot. Try again.', blocked: 'This spot is no longer available.' }[stopResult.status] ?? 'This spot is unavailable.');
+      shelter.hidden = !stopResult.canPitch || typeof openPersonalShelter !== 'function';
+      (stopAction.hidden ? stopBack : stopAction).focus();
+    }
+
+    stopAction.addEventListener('click', () => {
+      if (phase !== 'stop' || stopBusy) return;
+      const status = stopResult?.status;
+      if (status === 'retry') return void refreshStop();
+      if (status === 'fish' || status === 'scout') return finish(status);
+      if (status !== 'drill' || typeof openHole !== 'function' || !drillOptions.auger) {
+        stopMessage.textContent = 'Drilling is unavailable. Return to the map.';
+        return;
+      }
+      phase = 'drill';
+      stopPanel.hidden = true;
+      drillMount.hidden = false;
+      drillController = createDrillingDialog({ inline: true, onFinish: completeHole, onBack: leaveDrill,
+        onVisual: visual => { state.drill = visual; } });
+      drillMount.append(drillController.dialog);
+      drillController.open(cell, drillOptions.auger, drillOptions.audio, { oneHold: drillOptions.oneHold });
+      trace('phase', { phase: 'drill' });
+    });
+    shelter.addEventListener('click', async () => {
+      if (phase !== 'stop' || stopBusy || typeof openPersonalShelter !== 'function') return;
+      stopBusy = true;
+      shelter.disabled = stopAction.disabled = stopBack.disabled = true;
+      try {
+        await openPersonalShelter();
+        void refreshStop();
+      }
+      catch { stopMessage.textContent = 'Could not open shelter setup. Try again.'; }
+      stopBusy = false;
+      shelter.disabled = stopAction.disabled = stopBack.disabled = false;
+      shelter.focus();
+    });
+    stopBack.addEventListener('click', () => { if (!stopBusy) finish('back', stopResult?.message); });
 
     async function arrive() {
       if (!state.arrived || !['travel', 'retry'].includes(phase)) return;
@@ -288,8 +407,14 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         const amount = Number.isFinite(result.creditedCoins) ? result.creditedCoins : state.coins;
         const wallet = Number.isFinite(result.balance) ? ` · ${result.balance} coins in wallet` : '';
         const receipt = amount ? `${amount} ${amount === 1 ? 'coin' : 'coins'} banked${wallet}` : 'Your fishing spot is ready.';
-        showOverlay('success', `Arrived at ${cell.id}`, receipt, [onward]);
-        armSuccess();
+        if (typeof getStopAction === 'function') {
+          overlay.hidden = true;
+          controls.hidden = true;
+          void refreshStop();
+        } else {
+          showOverlay('success', `Arrived at ${cell.id}`, receipt, [onward]);
+          armSuccess();
+        }
       } else if (result?.status === 'rejected') {
         blockedMessage = result.message || 'This fishing spot is no longer available.';
         const heading = result.reason === 'stale-day' ? 'Fishing day changed'
@@ -312,7 +437,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     resume.addEventListener('click', unpause);
     retry.addEventListener('click', arrive);
     back.addEventListener('click', () => {
-      if (phase === 'paused' || phase === 'retry') finish('back');
+      if (phase === 'paused' || phase === 'retry') finish('back', phase === 'retry' ? message.textContent : undefined);
       if (phase === 'blocked') finish('rejected', blockedMessage);
     });
     onward.addEventListener('click', () => { if (phase === 'success') finish('arrived'); });
@@ -320,7 +445,13 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     dialog.addEventListener('keydown', keys);
     document.addEventListener('visibilitychange', visibility);
     dialog.showModal();
-    if (arrivalCoins !== undefined) {
+    if (atSpot && typeof getStopAction === 'function') {
+      state.elapsed = route.durationMs;
+      state.arrived = true;
+      controls.hidden = true;
+      updateDisplay(performance.now());
+      void refreshStop();
+    } else if (arrivalCoins !== undefined) {
       state.elapsed = route.durationMs;
       state.coins = arrivalCoins;
       state.arrived = true;
@@ -352,11 +483,13 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
 
       if (state.recovery !== lastRecovery) {
         if (state.recovery) {
+          trace('hazard', { status: 'fell' });
           cue.hidden = true;
           recoveryCount.textContent = `${state.recovery.pulls} / 6`;
           recoveryPanel.hidden = false;
           recoveryPull.focus();
         } else {
+          trace('hazard', { status: 'recovered' });
           showFeedback('Back on solid ice. Keep going.', now);
         }
         const disabled = String(Boolean(state.recovery));
@@ -365,11 +498,12 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         lastRecovery = state.recovery;
       }
 
-      if (!state.recovery && motion.matches) {
+      if (!state.recovery) {
         const patch = state.objects.find(object => object.kind === 'thin-ice' && !object.resolved &&
           (object.at - progress) * route.durationMs <= 2100);
         if (patch && patch !== warnedPatch) {
           warnedPatch = patch;
+          trace('hazard', { status: 'warning' });
           cue.hidden = true;
           showFeedback(`Thin ice ahead · ${['left', 'middle', 'right'][patch.lane]} lane`, now);
           feedbackUntil = now + 2100;
@@ -382,12 +516,18 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       if (phase === 'settled') return;
       const dt = last === null ? 0 : Math.max(0, Math.min(100, now - last));
       last = now;
+      if (!state.paused && !document.hidden) state.sceneTime += dt;
       if (phase === 'travel' && !document.hidden) {
         advanceTravel(state, dt);
         advanceTravelVisual(state, dt, vehicle.turnMs, motion.matches);
+        recordTravelMarks(state);
+        const visitor = nearbyEncounter(state);
+        interact.hidden = !visitor;
+        if (visitor) interact.textContent = visitor.kind === 'camp' ? 'Visit Marnie' : 'Talk to angler';
         updateDisplay(now);
         if (state.encounter) showEncounter();
       }
+      if (typeof getTentStage === 'function') state.tentStage = Math.max(0, Math.min(3, Number(getTentStage()) || 0));
       if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches);
       if (state.arrived && phase === 'travel') void arrive();
       frame = requestAnimationFrame(draw);

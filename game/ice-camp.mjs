@@ -1,4 +1,6 @@
 import { campDecor, campShelters, campState } from './ice-camp-model.mjs';
+import { currentCampaignSpot } from './profile.mjs?v=mille-lacs';
+import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 
 const shelterArt = {
   tent: new URL('../assets/fishing/travel/tent.webp', import.meta.url).href,
@@ -47,6 +49,8 @@ export function mountIceCampView(parent) {
     lastProfile = profile;
     lastSpot = cell.id;
     const camp = campState(profile);
+    // Equipping is not pitching: show the shelter captured by today's completed setup.
+    camp.shelterId = profile.day?.personalShelter?.won ? profile.day.personalShelter.shelterId : 'open-ice';
     const next = JSON.stringify([cell.id, camp.shelterId, camp.placements[camp.shelterId]]);
     if (next === signature) return;
     signature = next;
@@ -56,6 +60,19 @@ export function mountIceCampView(parent) {
     view.innerHTML = `<div class="ice-camp-player">${shelterMarkup(camp)}</div>
       <span class="ice-camp-angler" data-side="${side}"></span>`;
   };
+}
+
+// Capture the day and save before opening; every action is checked in the save transaction.
+export async function openPersonalShelter({ profile, apply }) {
+  const dayId = profile?.day?.id;
+  const saveEpoch = profile?.saveEpoch ?? null;
+  let latest = profile;
+  await openTentPuzzle({ personal: true, act: async command => {
+    const result = await apply({ ...command, type: 'personal-shelter', dayId, saveEpoch });
+    latest = result.profile;
+    return result;
+  } });
+  return latest;
 }
 
 export function openIceCamp({ profile, apply }) {
@@ -71,6 +88,7 @@ export function openIceCamp({ profile, apply }) {
         <h3 data-camp-current tabindex="-1"></h3>
         <div class="ice-camp-preview-art" data-camp-preview aria-hidden="true"></div>
         <p role="status" data-camp-message></p>
+        <p data-camp-pitch-status></p><button type="button" data-camp-pitch hidden>Pitch shelter</button>
       </section>
       <div class="ice-camp-shop">
         <section aria-labelledby="camp-shelters"><h3 id="camp-shelters">Shelters</h3><ul data-camp-shelters></ul></section>
@@ -102,6 +120,17 @@ export function openIceCamp({ profile, apply }) {
     const costLabel = cost => `${cost} ${cost === 1 ? 'coin' : 'coins'}`;
     const afford = cost => balance >= cost || profile.cheats?.unlimited;
     get('[data-camp-wallet]').textContent = `${balance.toLocaleString()} coins`;
+    const pitched = profile.day?.personalShelter;
+    const spot = currentCampaignSpot(profile);
+    const canPitch = Boolean(spot && (pitched || (current.id !== 'open-ice' && camp.ownedShelters.includes(current.id))));
+    const pitch = get('[data-camp-pitch]');
+    pitch.hidden = !canPitch;
+    pitch.disabled = pending || Boolean(pitched?.won);
+    pitch.textContent = pitched?.won ? 'Shelter pitched' : pitched ? 'Resume shelter setup' : 'Pitch shelter';
+    const pitchedName = campShelters.find(item => item.id === pitched?.shelterId)?.label ?? 'Shelter';
+    get('[data-camp-pitch-status]').textContent = pitched?.won ? `${pitchedName} is set up for today.`
+      : pitched ? `${pitchedName} setup is saved for today.`
+        : canPitch ? `Pitch at ${spot.id}.` : '';
     get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup({ ...camp, shelterId: preview.id })}</div>`;
     get('[data-camp-current]').textContent = preview.id === current.id
       ? `${current.label} · Equipped`
@@ -146,6 +175,15 @@ export function openIceCamp({ profile, apply }) {
     const target = event.target.closest('button');
     if (!target || pending) return;
     if (target.hasAttribute('data-camp-back')) dialog.close();
+    if (target.hasAttribute('data-camp-pitch')) {
+      pending = true;
+      draw();
+      void openPersonalShelter({ profile, apply }).then(saved => { profile = saved; })
+        .catch(() => { get('[data-camp-message]').textContent = 'Couldn’t open shelter setup. Try again.'; })
+        .finally(() => { pending = false; draw();
+          (get('[data-camp-pitch]:not(:disabled):not([hidden])') ?? get('[data-camp-back]')).focus({ preventScroll: true }); });
+      return;
+    }
     if (target.dataset.campPreviewShelter) {
       previewId = target.dataset.campPreviewShelter;
       get('[data-camp-message]').textContent = '';

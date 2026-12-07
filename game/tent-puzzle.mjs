@@ -61,13 +61,15 @@ function resolve(board, seed) {
   return { board, seed, removed };
 }
 
-export function applyTentAction(profile, command, leadForProfile = () => null) {
+export function applyTentAction(profile, command, leadForProfile = () => null, options = {}) {
+  const personal = options.personal === true;
+  const key = personal ? 'personalShelter' : 'tentChoice';
   if ((profile?.saveEpoch ?? null) !== (command?.saveEpoch ?? null)) return { profile, status: 'stale-save' };
   if (!profile?.day || profile.day.id !== command?.dayId) return { profile, status: 'stale-day' };
-  const choice = profile.day.tentChoice;
-  const save = (tentChoice, status, extra = {}) => ({ profile: { ...profile, revision: (profile.revision ?? 0) + 1, day: { ...profile.day, tentChoice } }, status, ...extra });
+  const choice = profile.day[key];
+  const save = (tentChoice, status, extra = {}) => ({ profile: { ...profile, revision: (profile.revision ?? 0) + 1, day: { ...profile.day, [key]: tentChoice } }, status, ...extra });
   if (command.action === 'status') return { profile, status: choice?.branch ?? 'available', ...(choice?.lead ? { lead: choice.lead } : {}) };
-  if (command.action === 'hint') {
+  if (command.action === 'hint' && !personal) {
     if (choice?.branch === 'help') return { profile, status: 'help-locked' };
     if (choice?.branch === 'hint') return { profile, status: 'hint', lead: choice.lead };
     const lead = leadForProfile(profile);
@@ -77,8 +79,15 @@ export function applyTentAction(profile, command, leadForProfile = () => null) {
   if (command.action === 'start') {
     if (choice?.branch === 'hint') return { profile, status: 'hint-locked', lead: choice.lead };
     if (choice?.branch === 'help') return { profile, status: choice.won ? 'won' : 'help' };
-    const { board, seed } = freshBoard(seedFor(profile.day.id));
-    return save({ branch: 'help', board, seed, revision: 0, progress: 0, goal: GOAL, won: false }, 'help');
+    let shelter;
+    if (personal) {
+      shelter = options.shelterForProfile?.(profile);
+      if (!shelter) return { profile, status: 'no-shelter' };
+      if (!options.spotForProfile?.(profile)) return { profile, status: 'no-spot' };
+    }
+    const { board, seed } = freshBoard(seedFor(`${profile.day.id}${personal ? ':personal-shelter' : ''}`));
+    return save({ branch: 'help', board, seed, revision: 0, progress: 0, goal: GOAL, won: false,
+      ...(personal && { shelterId: shelter, dayId: profile.day.id, saveEpoch: profile.saveEpoch ?? null }) }, 'help');
   }
   if (choice?.branch !== 'help') return { profile, status: choice?.branch === 'hint' ? 'hint-locked' : 'not-started' };
   if (choice.won) return { profile, status: 'won' };
@@ -93,8 +102,8 @@ export function applyTentAction(profile, command, leadForProfile = () => null) {
   const result = resolve(board, choice.seed);
   const progress = Math.min(choice.goal, choice.progress + result.removed);
   const won = progress >= choice.goal;
-  if (won && !Number.isSafeInteger((profile.coins ?? 0) + 5)) return { profile, status: 'invalid-wallet' };
+  if (won && !personal && !Number.isSafeInteger((profile.coins ?? 0) + 5)) return { profile, status: 'invalid-wallet' };
   const saved = save({ ...choice, board: result.board, seed: result.seed, revision: choice.revision + 1, progress, won }, won ? 'won' : 'help');
-  if (won) saved.profile = { ...saved.profile, coins: (profile.coins ?? 0) + 5 };
+  if (won && !personal) saved.profile = { ...saved.profile, coins: (profile.coins ?? 0) + 5 };
   return saved;
 }

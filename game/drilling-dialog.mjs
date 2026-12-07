@@ -3,8 +3,8 @@ import { advanceDrill, drillPasses, drillPhase, drillPressure, newDrillRound, pr
 const CHIP_FLIGHT_MS = 260;
 const MANUAL_HANDOFF_MS = 420;
 
-export function createDrillingDialog({ onFinish, onBack }) {
-  const dialog = document.createElement('dialog');
+export function createDrillingDialog({ onFinish, onBack, inline = false, onVisual }) {
+  const dialog = document.createElement(inline ? 'section' : 'dialog');
   dialog.className = 'fishing-picker fishing-drill';
   dialog.setAttribute('aria-labelledby', 'drill-title');
   dialog.innerHTML = `<header class="drill-heading">
@@ -87,6 +87,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
       : round.taps + round.pass;
     stage.style.setProperty('--auger-frame', `${(animationFrame % 4) * 100 / 3}%`);
     stage.style.setProperty('--auger-torque', `${pressed ? (animationFrame % 2 ? 1 : -1) * pressure * 1.3 : 0}deg`);
+    onVisual?.({ phase: done ? 'complete' : phase, depth, pressed, animationFrame, auger: auger.id });
   }
 
   function stop() {
@@ -99,7 +100,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
 
   function tick(now) {
     frame = undefined;
-    if (!dialog.open || busy()) return;
+    if (!(inline ? dialog.isConnected : dialog.open) || busy()) return;
     advanceDrill(round, now);
     if (oneHold && round.pressedAt !== null && !round.result && now - chipAt >= 360) {
       chipAt = now;
@@ -198,7 +199,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
 
   // A lost window or browser gesture releases pressure without opening a hole.
   function interrupt() {
-    if (!dialog.open) return;
+    if (!(inline ? dialog.isConnected : dialog.open)) return;
     audio?.stopCue();
     if (busy() || round.result) return;
     stop();
@@ -207,7 +208,8 @@ export function createDrillingDialog({ onFinish, onBack }) {
     draw(performance.now());
   }
   window.addEventListener('blur', interrupt);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
+  const visibility = () => { if (document.hidden) interrupt(); };
+  document.addEventListener('visibilitychange', visibility);
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     stop();
@@ -218,6 +220,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
 
   return {
     dialog,
+    dispose() { stop(); audio?.stopCue(); window.removeEventListener('blur', interrupt); document.removeEventListener('visibilitychange', visibility); dialog.remove(); },
     open(cell, equipped, drillAudio, { oneHold: useOneHold = false } = {}) {
       stop();
       audio = drillAudio;
@@ -237,7 +240,7 @@ export function createDrillingDialog({ onFinish, onBack }) {
       dialog.querySelector('[data-drill-auger]').textContent = auger.name;
       dialog.querySelector('[data-map-message]').textContent = '';
       draw(performance.now());
-      dialog.showModal();
+      if (!inline) dialog.showModal();
       turn.focus({ preventScroll: true });
     },
   };

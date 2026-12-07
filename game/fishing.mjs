@@ -1,13 +1,13 @@
-import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=hole-travel';
-import { runIceTravel } from './ice-travel.mjs?v=travel-turns';
-import { openTentPuzzle } from './tent-puzzle-view.mjs?v=tent-setup-art';
-import { mountIceCampView, openIceCamp } from './ice-camp.mjs';
+import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
+import { runIceTravel } from './ice-travel.mjs?v=mille-lacs';
+import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
+import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=mille-lacs';
 import { campDecor, campState } from './ice-camp-model.mjs';
-import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=walking-encounters';
+import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mille-lacs';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=gear-packing';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=mille-lacs';
 import { equippedAuger } from './drilling.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=walking-encounters';
@@ -4056,8 +4056,9 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   const questLead = saved => dailyQuestLead(saved, undefined, (cell, roster) => eligibleRoster(cell, roster ?? []));
   if (pendingTravel) selectedHole = pendingTravel.cellId;
   else if (!active && !dayId) selectedHole = currentCampaignSpot(profile)?.id ?? selectedHole;
-  let retryReturn;
+  let unresolvedTravel = pendingTravel;
   openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice,
+    crossingStop: true,
     hasAccess: (_area, cell) => Boolean(cell && day.readyStarter === cell.id) || hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
@@ -4079,107 +4080,195 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return result;
     },
     travelRoute: routeFor, formatTravelTime,
-    onTravel: async (cell, modeId, { from, scout, pending, shortcut }) => {
-      if (!pending && shortcut && retryReturn?.cellId === cell.id) pending = retryReturn;
+    onTravel: async (cell, modeId, { from, scout, pending, shortcut, atSpot }) => {
+      if (!pending && unresolvedTravel) {
+        if (unresolvedTravel.cellId !== cell.id) {
+          return { result: 'rejected', currentSpot: mapCells.find(spot => spot.id === unresolvedTravel.cellId),
+            message: 'Confirm the pending trip before choosing another spot.' };
+        }
+        pending = unresolvedTravel;
+        modeId = pending.modeId;
+        scout = pending.scout;
+        shortcut = pending.shortcut;
+        atSpot = false;
+      }
       const capturedDay = day.id;
       const saveEpoch = profile.saveEpoch ?? null;
       const tripId = pending?.tripId ?? randomId();
+      const originArrival = pending ? pending.originArrival : profile.day?.arrivalTrip ?? null;
+      let stopArrival = atSpot ? originArrival : undefined;
       let stale, newerSpot;
-      const arrived = () => {
+      const diagnostics = globalThis.iceCrossingDiagnostics;
+      const statuses = { 'hole-quiet': 'This hole is quiet. Choose another spot to fish.',
+        'guest-occupied': 'This spot is occupied. Choose another spot.',
+        'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.',
+        'unvisited-hole': 'This spot has no confirmed arrival today. Choose it again to start a crossing.',
+        'stale-day': 'The fishing day changed in another tab. Return to the current map.',
+        'stale-save': 'Your fishing save changed in another tab. Return to the current map.',
+        'spot-changed': 'Your location changed in another tab. Return to the current map.' };
+      function clearPending() {
+        if (unresolvedTravel?.tripId !== tripId) return;
+        unresolvedTravel = undefined;
+        try { sessionStorage.removeItem(pendingTravelKey); }
+        catch { /* The arrival transaction is still idempotent. */ }
+      }
+      function rejected(reason) {
+        if (reason === 'stale-day' || reason === 'stale-save') stale = reason;
+        if (reason === 'spot-changed') newerSpot = currentCampaignSpot(profile);
+        return { status: 'rejected', reason, message: statuses[reason] || 'This spot is no longer available. Choose another spot.' };
+      }
+      function staleStatus(saved = profile) {
+        if ((saved.saveEpoch ?? null) !== saveEpoch) return 'stale-save';
+        if (saved.day?.id !== capturedDay) return 'stale-day';
+      }
+      function arrived() {
+        const expired = staleStatus();
+        if (expired) return rejected(expired);
         const currentSpot = currentCampaignSpot(profile);
-        if (currentSpot && currentSpot.id !== cell.id) {
-          newerSpot = currentSpot;
-          return { status: 'rejected', message: newerArrivalNotice(currentSpot) };
-        }
+        if (currentSpot?.id !== cell.id || (profile.day.arrivalTrip && profile.day.arrivalTrip !== tripId)) return rejected('spot-changed');
+        stopArrival = profile.day.arrivalTrip ?? null;
         return { status: 'arrived', creditedCoins: profile.travel?.receipts?.[tripId]?.coins ?? 0, balance: profile.coins };
-      };
+      }
       async function saveArrival({ coins }) {
-        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch, scout, shortcut };
-        if (shortcut) retryReturn = command;
-        // Keep an unacknowledged arrival in its own tab across a reload.
+        const command = { type: 'complete-travel', dayId: capturedDay, cellId: cell.id, tripId, modeId, coins, saveEpoch,
+          scout, shortcut, originArrival, originCell: pending?.originCell ?? from?.id };
+        unresolvedTravel = command;
         try { sessionStorage.setItem(pendingTravelKey, JSON.stringify(command)); }
         catch { /* The current crossing can still retry through the saved profile. */ }
         try {
           const result = await applyProfile(command);
+          if (diagnostics?.consumeFault('arrival-ack') && result.status === 'travel-arrived') {
+            throw new Error('Private preview: lost arrival acknowledgement');
+          }
           profile = result.profile;
-          if (result.status === 'travel-arrived') return arrived();
-          const messages = { 'hole-quiet': 'This hole is quiet. Choose another spot to fish.',
-            'guest-occupied': 'This spot is occupied. Choose another spot.',
-            'permit-required': 'This spot needs a permit.', 'daily-limit': 'No new holes remain today.',
-            'unvisited-hole': 'This spot has no confirmed arrival today. Choose it again to start a crossing.',
-            'stale-day': 'The fishing day changed in another tab. Go back to the map for the current day.',
-            'stale-save': 'Your fishing save changed in another tab. Go back to the map for the current save.' };
-          if (result.status === 'stale-day' || result.status === 'stale-save') stale = result.status;
-          return { status: 'rejected', reason: stale, message: messages[result.status] ?? 'This spot is no longer available. Choose another spot.' };
+          clearPending();
+          if (result.status === 'travel-arrived') {
+            diagnostics?.record('arrival', { status: 'arrived', receipt: 'available' });
+            return arrived();
+          }
+          diagnostics?.record('arrival', { status: result.status, receipt: 'unavailable' });
+          return rejected(result.status);
         } catch {
           try {
             const saved = await loadProfile();
+            const expired = staleStatus(saved);
             const receipt = saved.travel?.receipts?.[tripId];
-            if (saved.day?.id !== capturedDay || (saved.saveEpoch ?? null) !== saveEpoch) {
+            if (expired) {
               profile = saved;
-              stale = (saved.saveEpoch ?? null) !== saveEpoch ? 'stale-save' : 'stale-day';
-              return { status: 'rejected', reason: stale, message: stale === 'stale-day'
-                ? 'The fishing day changed in another tab. Go back to the map for the current day.'
-                : 'Your fishing save changed in another tab. Go back to the map for the current save.' };
+              clearPending();
+              return rejected(expired);
             }
             if (matchesTravelReceipt(receipt, command)) {
               profile = saved;
+              clearPending();
+              diagnostics?.record('arrival', { status: 'arrived', receipt: 'available' });
               return arrived();
             }
           } catch { /* Retry with the same receipt when storage is available. */ }
+          diagnostics?.record('arrival', { status: 'retry', receipt: 'unknown' });
           return { status: 'retry', message: 'Couldn’t confirm the trip.' };
         }
       }
-      let trip;
+
+      function currentStopStatus() {
+        const expired = staleStatus();
+        if (expired) return expired;
+        if (currentCampaignSpot(profile)?.id !== cell.id || (profile.day.arrivalTrip ?? null) !== stopArrival) return 'spot-changed';
+        if (!hasAreaAccess(profile) && profile.day.readyStarter !== cell.id) return 'permit-required';
+        const open = profile.day.opened.includes(cell.id);
+        if (scout) return open && (profile.equipped.sonar || profile.equipped.camera) ? 'scout' : 'rejected';
+        if (open) return eligibleRoster(cell).length ? 'fish' : 'hole-quiet';
+        if (campaignDayAnglers(profile.day).some(angler => angler.cellId === cell.id)) return 'guest-occupied';
+        if (profile.day.opened.length >= profile.day.allowance) return 'daily-limit';
+        return 'drill';
+      }
+      async function getStopAction() {
+        profile = await loadProfile();
+        const status = currentStopStatus();
+        const open = profile.day?.opened.includes(cell.id);
+        if (!['drill', 'fish', 'scout'].includes(status)) {
+          rejected(status);
+          return { status: 'blocked', message: statuses[status] };
+        }
+        const shelter = campState(profile);
+        const personal = profile.day.personalShelter;
+        diagnostics?.record('drill', { phase: 'arrived', holeOpen: open ? 'available' : 'unavailable' });
+        return { status, canPitch: !personal?.won && Boolean(personal || shelter.shelterId !== 'open-ice'),
+          pitchedShelter: personal?.won ? personal.shelterId : undefined };
+      }
+      async function openCrossingHole(drilled) {
+        const command = { type: 'open-hole', dayId: capturedDay, saveEpoch, cellId: cell.id, arrivalTrip: stopArrival,
+          requireCurrentSpot: true, elapsedMs: active ? outingElapsed() : profile.elapsedMs, drilled };
+        let status;
+        try {
+          if (diagnostics?.consumeFault('hole-open')) throw new Error('Private preview: opening temporarily unavailable');
+          const result = await applyProfile(command);
+          profile = result.profile;
+          status = result.status;
+        } catch {
+          try {
+            profile = await loadProfile();
+            const stop = currentStopStatus();
+            status = stop === 'fish' ? 'hole-current' : stop === 'drill' ? 'retry' : stop;
+          } catch { status = 'retry'; }
+        }
+        if (status === 'hole-opened' || status === 'hole-current') {
+          diagnostics?.record('drill', { status: 'opened', holeOpen: 'available' });
+          return { status: 'opened' };
+        }
+        diagnostics?.record('drill', { status, holeOpen: 'unknown' });
+        if (status === 'retry') return { status };
+        rejected(status);
+        return { status: 'blocked', message: statuses[status] };
+      }
       if (shortcut) {
         const outcome = await saveArrival({ coins: 0 });
         if (outcome.status === 'retry') {
           return { result: 'rejected', message: 'Couldn’t confirm the return. Choose this hole again to retry.' };
         }
-        trip = { result: outcome.status, message: outcome.message };
-      } else {
-        const staleLead = { message: 'Your fishing day or save changed. Return to the map for the current day.' };
-        const readQuestLead = async () => {
+        if (profile.day?.id === capturedDay) Object.assign(day, profile.day);
+        return { result: outcome.status, message: outcome.message, currentSpot: newerSpot, stale };
+      }
+      const staleLead = { message: 'Your fishing day or save changed. Return to the map for the current day.' };
+      const tentAct = async request => {
+        const result = await applyProfile({ ...request, type: 'tent-choice', dayId: capturedDay, saveEpoch });
+        profile = result.profile;
+        return result;
+      };
+      const routeOrigin = pending?.originCell ? mapCells.find(spot => spot.id === pending.originCell) : from;
+      const trip = await runIceTravel({ cell, from: routeOrigin, modeId, atSpot, arrivalCoins: pending?.coins, applyArrival: saveArrival,
+        getStopAction, openHole: openCrossingHole, drillOptions: { auger: equippedAuger(profile), audio: tutorialAudio, oneHold: firstFishTrial?.oneHold },
+        openPersonalShelter: async () => {
+          profile = await openPersonalShelter({ profile, apply: applyProfile });
+          diagnostics?.record('shelter', { status: profile.day?.personalShelter?.won ? 'opened' : 'closed' });
+        },
+        getTentStage: () => {
+          const choice = profile.day?.tentChoice;
+          return choice?.won ? 3 : choice?.progress >= choice?.goal * 2 / 3 ? 2 : choice?.progress > 0 ? 1 : 0;
+        },
+        getQuestLead: async () => {
           const latest = await loadProfile();
-          return latest.day?.id === capturedDay && (latest.saveEpoch ?? null) === saveEpoch
-            ? { ...questLead(latest), kind: 'quest' } : staleLead;
-        };
-        const tentAct = async request => {
-          const result = await applyProfile({ ...request, type: 'tent-choice', dayId: capturedDay, saveEpoch });
-          profile = result.profile;
-          return result;
-        };
-        trip = await runIceTravel({ cell, from, modeId, arrivalCoins: pending?.coins, applyArrival: saveArrival,
-          getQuestLead: readQuestLead,
-          getRareLead: async () => {
-            const result = await tentAct({ action: 'hint' });
-            if (result.status === 'stale-day' || result.status === 'stale-save') return staleLead;
-            if (profile.day?.tentChoice?.branch === 'help') {
-              return { message: 'You chose to help with the tent today. You can return to your puzzle.' };
-            }
-            const lead = dailyRareLead(profile);
-            return { ...lead, kind: 'rare' };
-          },
-          onShowLead: lead => {
-            walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
-            return openWalkingLeadMap(lead, cell.id);
-          },
-          openTentPuzzle: () => openTentPuzzle({ act: tentAct }),
-        });
-      }
-      retryReturn = undefined;
-      try { sessionStorage.removeItem(pendingTravelKey); }
-      catch { /* Receipt retries remain idempotent if the journal outlives the tab's access to storage. */ }
-      if (stale) return { ...trip, stale };
-      if (trip.result === 'arrived' && !shortcut) {
-        // During the arrival card, another tab can reach a different spot.
-        try { profile = await loadProfile(); }
-        catch { return { result: 'rejected', message: 'Couldn’t verify the current spot. Open the map and try again.' }; }
-        if ((profile.saveEpoch ?? null) !== saveEpoch) return { ...trip, stale: 'stale-save' };
-        if (profile.day?.id !== capturedDay) return { ...trip, stale: 'stale-day' };
-        arrived();
-      }
+          return staleStatus(latest) ? staleLead : { ...questLead(latest), kind: 'quest' };
+        },
+        getRareLead: async () => {
+          const result = await tentAct({ action: 'hint' });
+          if (result.status === 'stale-day' || result.status === 'stale-save') return staleLead;
+          if (profile.day?.tentChoice?.branch === 'help') {
+            return { message: 'You chose to help with the tent today. You can return to your puzzle.' };
+          }
+          return { ...dailyRareLead(profile), kind: 'rare' };
+        },
+        onShowLead: lead => {
+          walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
+          return openWalkingLeadMap(lead, cell.id);
+        },
+        openTentPuzzle: () => openTentPuzzle({ act: tentAct }),
+      });
       if (profile.day?.id === capturedDay) Object.assign(day, profile.day);
+      if (stale) return { ...trip, stale };
+      if (unresolvedTravel?.tripId === tripId && trip.result === 'back') {
+        return { ...trip, message: 'Arrival is pending. Choose the same spot to retry.' };
+      }
       return newerSpot ? { result: 'rejected', currentSpot: newerSpot, message: newerArrivalNotice(newerSpot) } : trip;
     },
     onCamp: async ({ close, firstChoice }) => {

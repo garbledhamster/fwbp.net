@@ -4,11 +4,9 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
   for (const c of String(cellId)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const objects = [];
-  if (modeId === 'walk') {
-    for (const [i, kind] of ['hole', 'camp'].entries()) {
-      objects.push({ kind, lane: Math.floor(random() * 3), at: .22 + i * .42, resolved: false,
-        visitorId: `${cellId}:${kind}:${i}` });
-    }
+  if (modeId) {
+    objects.push({ kind: 'camp', lane: -.48, at: .27, resolved: false });
+    objects.push({ kind: 'hole', lane: 2.48, at: .56, resolved: false });
   }
   if (modeId === 'walk' && (cellId === 'A3' || cellId === 'E4' || random() < .75)) {
     objects.push({ kind: 'thin-ice', lane: 1, at: .32, resolved: false });
@@ -18,11 +16,47 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
   }
   objects.sort((a, b) => a.at - b.at);
   return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, laneVelocity: 0, visualTurn: 0,
-    paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId };
+    paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId,
+    marks: [], nextMark: 0, previousLane: 1, previousDistance: 0 };
 }
 
 export const travelProgress = state => state.elapsed / state.durationMs;
 export const travelDistance = state => travelProgress(state) * state.distance;
+
+export function nearbyEncounter(state) {
+  if (state.paused || state.recovery || state.arrived || state.encounter) return;
+  const progress = travelProgress(state);
+  return state.objects.find(object => ['camp', 'hole'].includes(object.kind) && !object.resolved &&
+    (object.at - progress) * state.durationMs <= Math.min(3200, state.durationMs * .21) &&
+    (progress - object.at) * state.durationMs <= 950);
+}
+
+export function openTravelEncounter(state) {
+  const visitor = nearbyEncounter(state);
+  if (!visitor) return;
+  visitor.resolved = true;
+  state.encounter = visitor;
+}
+
+export function recordTravelMarks(state) {
+  const distance = travelDistance(state);
+  const delta = distance - state.previousDistance;
+  if (delta <= 0) {
+    state.previousLane = state.visualLane;
+    return;
+  }
+  const spacing = state.modeId === 'walk' ? 1.45 : .82;
+  while (state.nextMark <= distance) {
+    const mark = state.nextMark;
+    const fraction = Math.max(0, Math.min(1, (mark - state.previousDistance) / delta));
+    const lane = state.previousLane + (state.visualLane - state.previousLane) * fraction;
+    state.marks.push({ distance: mark, lane, side: Math.round(mark / spacing) % 2 ? 1 : -1, turn: state.visualTurn });
+    state.nextMark += spacing;
+  }
+  state.previousDistance = distance;
+  state.previousLane = state.visualLane;
+  if (state.marks.length > 68) state.marks.splice(0, state.marks.length - 68);
+}
 
 export function steerTravel(state, direction) {
   if (!state.paused && !state.arrived && !state.recovery && !state.encounter) {
@@ -63,7 +97,7 @@ export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
 function safeRecoveryLane(state, at) {
   const lanes = [0, 1, 2].filter(lane => Math.abs(lane - state.lane) === 1).map(lane => {
     const next = state.objects.find(object =>
-      !object.resolved && object.kind !== 'coin' && object.lane === lane && object.at >= at);
+      !object.resolved && object.kind === 'thin-ice' && object.lane === lane && object.at >= at);
     return { lane, gap: ((next?.at ?? Infinity) - at) * state.durationMs };
   });
   // Prefer a neighboring lane when there is time to steer again after climbing out.
@@ -91,7 +125,7 @@ export function advanceTravel(state, deltaMs) {
   const slowdown = Math.min(deltaMs, state.bumpMs);
   const nextElapsed = Math.min(state.durationMs, state.elapsed + deltaMs - slowdown * .55);
   const contact = state.objects.find(object => !object.resolved && object.lane === state.lane &&
-    (object.kind === 'thin-ice' || (state.modeId && ['hole', 'camp'].includes(object.kind))) &&
+    object.kind === 'thin-ice' &&
     object.at >= before && object.at <= nextElapsed / state.durationMs);
   // Exact contacts are consumed even if converting elapsed time back to a
   // normalized position rounds to just before the object.
@@ -120,7 +154,7 @@ export function advanceTravel(state, deltaMs) {
 
   const progress = falling?.at ?? travelProgress(state);
   for (const object of state.objects) {
-    if (object.resolved || object.at < before || object.at > progress) continue;
+    if (object.resolved || object.kind === 'hole' || object.kind === 'camp' || object.at < before || object.at > progress) continue;
     object.resolved = true;
     if (object.lane !== state.lane || object.kind === 'thin-ice') continue;
     if (object.kind === 'coin') state.coins++;

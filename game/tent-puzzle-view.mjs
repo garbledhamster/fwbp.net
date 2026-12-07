@@ -17,7 +17,7 @@ function setupStage({ won, progress, goal }) {
 }
 
 // The caller supplies a transaction-backed action and resolves the walk when closed.
-export async function openTentPuzzle({ act }) {
+export async function openTentPuzzle({ act, personal = false }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'tent-puzzle';
   dialog.setAttribute('aria-labelledby', 'tent-puzzle-title');
@@ -49,6 +49,12 @@ export async function openTentPuzzle({ act }) {
   <div data-board aria-label="Tent setup board"></div>
   <div data-actions><button type="button" data-reshuffle hidden>Reshuffle board</button><button type="button" data-close>Return to walk</button></div>
   <p data-notice role="status" aria-live="polite"></p>`;
+  if (personal) {
+    dialog.querySelector('#tent-puzzle-title').textContent = 'Pitch shelter';
+    dialog.querySelector('[data-intro]').textContent = 'Set up your equipped shelter. Your progress is saved for this fishing day.';
+    dialog.querySelector('[data-start]').textContent = 'Pitch shelter';
+    dialog.querySelector('[data-close]').textContent = 'Back';
+  }
   document.body.append(dialog);
   const get = selector => dialog.querySelector(selector);
   const board = get('[data-board]');
@@ -61,10 +67,10 @@ export async function openTentPuzzle({ act }) {
   let closed = false;
   const previousFocus = document.activeElement;
   const render = result => {
-    state = result?.profile?.day?.tentChoice ?? null;
-    const help = state?.branch === 'help';
-    const hint = state?.branch === 'hint';
+    state = result?.profile?.day?.[personal ? 'personalShelter' : 'tentChoice'] ?? null;
     const unavailable = result?.status === 'stale-day' || result?.status === 'stale-save';
+    const help = !unavailable && state?.branch === 'help';
+    const hint = !unavailable && state?.branch === 'hint';
     get('[data-start]').hidden = help || hint || unavailable;
     get('[data-intro]').hidden = help || hint || unavailable;
     build.hidden = !help;
@@ -75,7 +81,9 @@ export async function openTentPuzzle({ act }) {
         build.dataset.build = stage;
       }
       get('[data-stage]').textContent = description;
-      get('[data-progress]').textContent = state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} matched · reward: 5 coins`;
+      get('[data-progress]').textContent = personal
+        ? (state.won ? 'Shelter set up for today.' : `${state.progress} of ${state.goal} matched`)
+        : (state.won ? 'Tent set up! You earned 5 coins.' : `${state.progress} of ${state.goal} matched · reward: 5 coins`);
     }
     get('[data-instructions]').hidden = !help || state.won;
     get('[data-reshuffle]').hidden = !help || state.won;
@@ -101,10 +109,12 @@ export async function openTentPuzzle({ act }) {
       'no-match': 'That swap does not make a match of three. Try another pair.',
       'invalid-swap': 'Choose two neighboring supplies.',
       'stale-board': 'This board changed in another tab. The latest board is shown.',
-      'stale-day': 'This fishing day has ended. Return to the walk.',
-      'stale-save': 'This save changed. Return to the walk.',
+      'stale-day': personal ? 'This fishing day has ended. Go back.' : 'This fishing day has ended. Return to the walk.',
+      'stale-save': personal ? 'This save changed. Go back.' : 'This save changed. Return to the walk.',
       'invalid-wallet': 'Could not save the reward. Please return and try again.',
-      'won': 'The tent is ready and your 5 coins are saved.'
+      'no-shelter': 'Equip an owned shelter before pitching.',
+      'no-spot': 'Reach a fishing spot before pitching.',
+      'won': personal ? 'Your shelter is ready for today.' : 'The tent is ready and your 5 coins are saved.'
     };
     notice.textContent = unavailable ? messages[result.status] : hint ? messages['hint-locked'] : messages[result?.status] ?? '';
   };
@@ -133,7 +143,8 @@ export async function openTentPuzzle({ act }) {
       run({ action: 'swap', from, to: index, revision: state.revision }).then(() => board.querySelector(`[data-tile="${index}"]`)?.focus());
     }
   });
-  get('[data-close]').addEventListener('click', () => dialog.close());
+  get('[data-close]').addEventListener('click', () => { if (!busy) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   dialog.showModal();
   const finished = new Promise(resolve => dialog.addEventListener('close', () => {
     closed = true; dialog.remove(); previousFocus?.focus?.(); resolve();

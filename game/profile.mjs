@@ -3,7 +3,7 @@ import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
 import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
-import { applyCampChange } from './ice-camp-model.mjs';
+import { applyCampChange, campState, campShelters } from './ice-camp-model.mjs';
 import { applyTentAction } from './tent-puzzle.mjs?v=walking-encounters';
 import { createGearPacking, pendingGearPacking, updateGearPacking } from './gear-packing.mjs';
 export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=walking-encounters';
@@ -658,7 +658,7 @@ export function claimTravelFavor(profile, { dayId, saveEpoch, cellId, visitorId 
 }
 
 // Store the location, receipt and wallet credit together in the same transaction.
-export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout, shortcut = false }) {
+export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, saveEpoch, scout, shortcut = false, originArrival }) {
   if ((profile.saveEpoch ?? null) !== (saveEpoch ?? null)) return { profile, status: 'stale-save' };
   const day = profile.day;
   if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
@@ -676,6 +676,7 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
       && Boolean(receipt.shortcut) === shortcut
       ? 'travel-arrived' : 'invalid-travel' };
   }
+  if (originArrival !== undefined && (day.arrivalTrip ?? null) !== originArrival) return { profile, status: 'spot-changed' };
   if (shortcut && (modeId !== 'walk' || coins !== 0)) return { profile, status: 'invalid-travel' };
   if (shortcut && !reachedCampaignSpot(profile, cellId)) return { profile, status: 'unvisited-hole' };
   if (!(modeId === 'walk' || travel.owned?.includes(modeId))) return { profile, status: 'invalid-travel' };
@@ -687,7 +688,7 @@ export function completeTravel(profile, { dayId, cellId, tripId, modeId, coins, 
   if (scout !== true && alreadyOpen && Array.isArray(day.rosters[cellId]) && !day.rosters[cellId].length) return { profile, status: 'hole-quiet' };
   if (!alreadyOpen && day.opened.length >= day.allowance) return { profile, status: 'daily-limit' };
   return { status: 'travel-arrived', profile: { ...profile, revision: profile.revision + 1,
-    day: { ...day, currentSpot: cellId }, coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
+    day: { ...day, currentSpot: cellId, arrivalTrip: tripId }, coins: profile.coins + coins, travel: { ...travel, receipts: { ...receipts,
       [tripId]: { dayId, cellId, modeId, coins, saveEpoch: saveEpoch ?? null, ...(shortcut && { shortcut }) } } } } };
 }
 
@@ -726,7 +727,7 @@ export function drillingPractice(profile) {
 }
 
 export function updateDay(profile, command) {
-  const { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot } = command;
+  const { type, dayId, cellId, elapsedMs, drilled, requireCurrentSpot, saveEpoch, arrivalTrip } = command;
   const { day } = profile;
   if (type === 'pack-gear') return updateGearPacking(profile, command);
   const readyStarter = type === 'begin-starter-day';
@@ -772,6 +773,8 @@ export function updateDay(profile, command) {
   }
   const cell = lakeMap.cells.find(cell => cell.id === cellId);
   if (!cell) return { profile, status: 'invalid' };
+  if (saveEpoch !== undefined && (profile.saveEpoch ?? null) !== saveEpoch) return { profile, status: 'stale-save' };
+  if (arrivalTrip !== undefined && (day.arrivalTrip ?? null) !== arrivalTrip) return { profile, status: 'spot-changed' };
   if (requireCurrentSpot && currentCampaignSpot(profile)?.id !== cellId) return { profile, status: 'spot-changed' };
   if (!hasAreaAccess(profile) && day.readyStarter !== cellId) return { profile, status: 'permit-required' };
   const alreadyOpen = day.opened.includes(cellId);
@@ -851,6 +854,15 @@ export function applyProfile(command) {
     if (command?.type === 'clock') return saveClock(profile, command);
     if (command?.type === 'complete-travel') return completeTravel(profile, command);
     if (command?.type === 'claim-travel-favor') return claimTravelFavor(profile, command);
+    if (command?.type === 'personal-shelter') return applyTentAction(profile, command, undefined, {
+      personal: true,
+      shelterForProfile: saved => {
+        const camp = campState(saved);
+        return camp.shelterId !== 'open-ice' && camp.ownedShelters.includes(camp.shelterId)
+          && campShelters.some(item => item.id === camp.shelterId) ? camp.shelterId : null;
+      },
+      spotForProfile: saved => currentCampaignSpot(saved),
+    });
     if (command?.type === 'tent-choice') return applyTentAction(profile, command, saved => {
       const lead = dailyRareLead(saved);
       return lead.cellId ? lead : null;

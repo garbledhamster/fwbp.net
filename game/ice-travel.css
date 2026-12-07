@@ -165,3 +165,54 @@ dialog.ice-travel {
 .ice-travel-recovery[hidden] { display: none; }
 .ice-travel-recovery p { margin: 0 0 .4rem; }
 .ice-travel-recovery button { min-width: 11rem; min-height: 3.5rem; font-size: 1.1rem; }
+
+.ice-travel-interact {
+  position: absolute;
+  left: 50%;
+  bottom: max(8.3rem, calc(env(safe-area-inset-bottom) + 7rem));
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ice-travel-stop, .ice-travel-drill {
+  position: absolute;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(96%, 520px);
+  max-height: min(58dvh, 440px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  color: #fff0ce;
+  background: #0a2424ef;
+  border: 1px solid #e9ca8c9c;
+  border-radius: 10px;
+  box-shadow: 0 3px 18px #0009;
+  text-align: center;
+}
+.ice-travel-stop p { margin: 0 0 8px; }
+.ice-travel-drill .fishing-drill {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.ice-travel-drill .drill-stage { display: none; }
+.ice-travel-drill .drill-heading { position: static; padding: 0; }
+.ice-travel-drill .drill-heading h2 { margin: 0; font-size: 1.2rem; }
+.ice-travel-drill .drill-heading p { margin: 2px 0; }
+.ice-travel-drill .drill-console { position: static; width: auto; margin: 0; padding: 0; background: transparent; }
+.ice-travel-drill .drill-gauges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; }
+.ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { margin: 3px 0; }
+@media (orientation: landscape) and (max-height: 420px) {
+  .ice-travel-interact { bottom: max(4.5rem, env(safe-area-inset-bottom)); }
+  .ice-travel-stop, .ice-travel-drill { max-height: 74dvh; }
+}

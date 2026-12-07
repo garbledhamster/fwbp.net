@@ -23,6 +23,14 @@ export function travelOptions(profile) {
 const distanceFromRamp = cell => Math.hypot(cell.x - iceRamp.x, cell.y - iceRamp.y);
 const longestDistance = Math.max(...lake.cells.map(distanceFromRamp));
 
+// Camera compositions indexed by the game's north-up grid, with inferred shore profiles.
+const approaches = {
+  A2: ['headland', .22], B1: ['headland', .44], C1: ['bay', .23], D1: ['bay', .48],
+  B2: ['headland', .56], C2: ['bay', .40], D2: ['bay', .70], A3: ['headland', .34],
+  B3: ['open', .32], C3: ['open', .49], D3: ['open', .65], D4: ['reeds', .67],
+  B4: ['reeds', .29], C4: ['open', .78], E4: ['reeds', .80], C5: ['reeds', .48],
+};
+
 export function routeFor(cell, modeId, from = iceRamp) {
   const vehicle = vehicleById(modeId);
   if (!vehicle || !cell || !Number.isFinite(cell.x) || !Number.isFinite(cell.y)) return null;
@@ -37,10 +45,15 @@ export function routeFor(cell, modeId, from = iceRamp) {
   const bearing = Math.atan2(cell.x - from.x, from.y - cell.y);
   const viewOffset = Math.tanh(bearing * .62 - (cell.y - 250) / 420);
   const shore = cell.x < 150 ? 'west' : cell.x >= 310 && cell.y >= 240 ? 'east' : 'open';
+  const [profile, focal] = approaches[cell.id] ?? ['open', .5];
+  const rampBearing = Math.atan2(cell.x - iceRamp.x, iceRamp.y - cell.y);
+  const angleOffset = Math.atan2(Math.sin(bearing - rampBearing), Math.cos(bearing - rampBearing));
   return {
     bearing,
     viewOffset,
     backdrop: '../assets/fishing/travel/shore-' + shore + '.webp',
+    panorama: `../assets/fishing/travel/crossing/shore-${profile}.webp`,
+    focal: Math.min(.88, Math.max(.12, focal + angleOffset * .15)),
     distance,
     durationMs,
     courseDistance,

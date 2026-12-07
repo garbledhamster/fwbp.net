@@ -570,17 +570,20 @@ async function beginTrip(cell, scout, pending) {
       return context.onScout(cell);
     }
     if (context.day.opened.includes(cell.id)) return openHole(map, cell);
-    return openDrill(cell);
+    if (!context.crossingStop) return openDrill(cell);
   }
-  const shortcut = pending ? pending.shortcut === true : Boolean(context.reachedSpot?.(cell.id));
+  const atSpot = !pending && from?.id === cell.id;
+  const shortcut = pending ? pending.shortcut === true : !atSpot && Boolean(context.reachedSpot?.(cell.id));
   const mode = pending?.modeId ?? (from || shortcut ? 'walk' : map.querySelector('[data-travel-mode]').value);
   saving = true;
   map.close();
   let result;
-  try { result = await context.onTravel(cell, mode, { from, scout, pending, shortcut }); }
+  try { result = await context.onTravel(cell, mode, { from, scout, pending, shortcut, atSpot }); }
   catch { result = { result: 'rejected', message: 'Couldn’t start the trip. Please try again.' }; }
   saving = false;
   if (result.stale) return context.onStale(result.stale);
+  if (result.result === 'fish') return context.onFish(cell);
+  if (result.result === 'scout') return context.onScout(cell);
   if (result.result !== 'arrived') {
     if (result.currentSpot) {
       selected = result.currentSpot.id;
