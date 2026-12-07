@@ -40,9 +40,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       <p class="ice-travel-cue" data-cue></p>
       <p class="ice-travel-feedback" data-feedback role="status"></p>
       <div class="ice-travel-recovery" data-recovery hidden>
-        <p>The ice broke. Pull yourself up.</p>
+        <p id="ice-travel-recovery-help">The ice broke. Pull yourself up.</p>
         <p role="status" aria-live="polite" data-recovery-count>0 / 6</p>
-        <button type="button" data-recovery-pull>Pull up</button>
+        <button type="button" data-recovery-pull aria-describedby="ice-travel-recovery-help">Pull up</button>
       </div>
       <button type="button" class="ice-travel-interact" data-interact hidden></button>
       <div class="ice-travel-steering">
@@ -485,6 +485,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         if (state.recovery) {
           trace('hazard', { status: 'fell' });
           cue.hidden = true;
+          feedback.textContent = '';
+          feedbackUntil = 0;
           recoveryCount.textContent = `${state.recovery.pulls} / 6`;
           recoveryPanel.hidden = false;
           recoveryPull.focus();
