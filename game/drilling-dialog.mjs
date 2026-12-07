@@ -8,7 +8,7 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
   dialog.className = 'fishing-picker fishing-drill';
   dialog.setAttribute('aria-labelledby', 'drill-title');
   dialog.innerHTML = `<header class="drill-heading">
-    <button type="button" data-drill-back class="fishing-back">Back to map</button>
+    <button type="button" data-drill-back class="fishing-back">${inline ? 'Back to spot' : 'Back to map'}</button>
     <h2 id="drill-title">Drill the hole</h2>
     <p data-drill-hole></p>
   </header>

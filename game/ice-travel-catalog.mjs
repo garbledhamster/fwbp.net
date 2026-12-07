@@ -47,6 +47,7 @@ export function routeFor(cell, modeId, from = iceRamp) {
   const shore = cell.x < 150 ? 'west' : cell.x >= 310 && cell.y >= 240 ? 'east' : 'open';
   const [profile, focal] = approaches[cell.id] ?? ['open', .5];
   const shoreLine = { headland: .764, bay: .735, open: .754, reeds: .764 }[profile];
+  const portrait = { headland: 'shore', bay: 'basin', open: 'basin', reeds: 'reeds' }[profile];
   const rampBearing = Math.atan2(cell.x - iceRamp.x, iceRamp.y - cell.y);
   const angleOffset = Math.atan2(Math.sin(bearing - rampBearing), Math.cos(bearing - rampBearing));
   return {
@@ -54,6 +55,7 @@ export function routeFor(cell, modeId, from = iceRamp) {
     viewOffset,
     backdrop: '../assets/fishing/travel/shore-' + shore + '.webp',
     panorama: `../assets/fishing/travel/crossing/shore-${profile}.webp`,
+    portrait: `../assets/fishing/travel/crossing/portrait-${portrait}.webp`,
     shoreLine,
     focal: Math.min(.88, Math.max(.12, focal + angleOffset * .15)),
     distance,

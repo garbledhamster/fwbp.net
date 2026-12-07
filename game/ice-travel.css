@@ -206,11 +206,12 @@ dialog.ice-travel {
   color: inherit;
 }
 .ice-travel-drill .drill-stage { display: none; }
-.ice-travel-drill .drill-heading { position: static; padding: 0; }
-.ice-travel-drill .drill-heading h2 { margin: 0; font-size: 1.2rem; }
+.ice-travel-drill .drill-heading { position: static; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; padding: 0 0 5px; }
+.ice-travel-drill .fishing-drill .drill-heading h2 { margin: 0; font: 400 1.28rem/1.12 var(--sign-lettering, Georgia, serif); }
 .ice-travel-drill .drill-heading p { margin: 2px 0; }
+.ice-travel-drill .drill-heading button { order: 3; justify-self: center; }
 .ice-travel-drill .drill-console { position: static; width: auto; margin: 0; padding: 0; gap: 5px; background: transparent; border: 0; }
-.ice-travel-drill .drill-gauges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; }
+.ice-travel-drill .drill-gauges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: .87rem; }
 .ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { min-height: 0; margin: 3px 0; }
 .ice-travel-drill [data-map-message]:empty { display: none; }
 .ice-travel-drill .drill-gauges progress, .ice-travel-drill .drill-gauges meter { max-width: 27vw; }

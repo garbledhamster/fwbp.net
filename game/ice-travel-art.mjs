@@ -46,6 +46,7 @@ export function loadCrossingArt(route, modeId) {
   const load = name => image(`${spriteRoot}crossing/${name}.webp`);
   const art = {
     panorama: image(route.panorama),
+    portrait: image(route.portrait),
     background: image(route.backdrop),
     ice: load('lake-ice'),
     thin: load('thin-ice'),
@@ -103,13 +104,15 @@ function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
   ctx.fillStyle = lake;
   ctx.fillRect(0, 0, w, h);
 
-  const photo = drawable(art.panorama) ? art.panorama : art.background;
+  const isPortrait = w / h < .92 && drawable(art.portrait);
+  const photo = isPortrait ? art.portrait : drawable(art.panorama) ? art.panorama : art.background;
   if (drawable(photo)) {
-    const width = Math.max(w * 1.22, h * (w < h ? 1.12 : 1.20));
     const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .045), .08, .92);
+    const sourceRatio = photo.naturalWidth / photo.naturalHeight;
+    const width = isPortrait ? Math.max(w * 1.035, h * .89 * sourceRatio) : Math.max(w * 1.22, h * 1.60);
+    const plateHeight = isPortrait ? width / sourceRatio : h * 1.32;
+    const top = horizon - plateHeight * (isPortrait ? .36 : route.shoreLine ?? .75);
     const x = lerp(0, w - width, focal);
-    const plateHeight = h * 1.48;
-    const top = horizon - plateHeight * (route.shoreLine ?? .75);
     // Move the complete painting as a unit so no rock or tree is stretched
     // differently from its neighboring ice. The near plane blends in below it.
     ctx.drawImage(photo, x, top, width, plateHeight);
@@ -410,6 +413,29 @@ function paintWheels(ctx, wheels, modeId, view, distance) {
   });
 }
 
+const castMasks = new WeakMap();
+function castRideShadow(ctx, body, anchor, size, driveX, driveY, scale) {
+  let mask = castMasks.get(body);
+  if (!mask) {
+    mask = document.createElement('canvas');
+    mask.width = body.naturalWidth;
+    mask.height = body.naturalHeight;
+    const shade = mask.getContext('2d');
+    shade.drawImage(body, 0, 0);
+    shade.globalCompositeOperation = 'source-in';
+    shade.fillStyle = '#1a2d43';
+    shade.fillRect(0, 0, mask.width, mask.height);
+    castMasks.set(body, mask);
+  }
+  ctx.save();
+  ctx.globalAlpha = .27;
+  ctx.filter = `blur(${Math.max(1.1, size * .016)}px)`;
+  ctx.translate(anchor.x - size * .015, anchor.y + size * .022);
+  ctx.transform(scale, 0, scale * .52, scale * .24, 0, 0);
+  ctx.drawImage(mask, -driveX, -driveY);
+  ctx.restore();
+}
+
 function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
   const distance = travelDistance(state);
   const turn = reduced ? 0 : state.visualHeading;
@@ -419,6 +445,7 @@ function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
   const scale = size * (modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67) / 137;
   const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
   const [driveX, driveY] = driveAnchors[modeId][view];
+  castRideShadow(ctx, art.rides[view], anchor, size, driveX, driveY, scale);
   contactShadow(ctx, { x: anchor.x - size * .055, y: anchor.y + size * .007 }, size * .63, size * .104);
   for (const [rawX, rawY] of equipmentContacts[modeId][view]) {
     const x = (rawX - driveX) * scale;
@@ -426,6 +453,10 @@ function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
     const patch = { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank), y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .006 };
     contactShadow(ctx, patch, size * .17, size * .033);
     contactShadow(ctx, patch, size * .098, size * .017);
+    ctx.fillStyle = '#2d455faa';
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y, size * .092, size * .012, bank * .5, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.save();
   ctx.translate(anchor.x, anchor.y + settle);
