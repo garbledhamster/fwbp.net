@@ -30,7 +30,7 @@ await withBrowser(async browser => {
       await shop.locator('[data-shop-grid]').waitFor();
       for (const [id, label] of [['fish-finder', 'Fish finder'], ['underwater-camera', 'Underwater camera']]) {
         const item = await selectTackle(id);
-        await item.locator('img').evaluate(image => image.decode());
+        await item.locator('.fishing-item-hero .tackle-art').evaluate(image => image.decode());
         await press(item.getByRole('button', { name: `Buy ${label}` }), 'Enter');
         await press(item.getByRole('button', { name: `Equip ${label}` }), 'Enter');
         await item.getByText('Equipped for your next hole', { exact: true }).waitFor();
