@@ -155,6 +155,13 @@ try {
   await page.waitForFunction(async () => (await (await import('./game/profile.mjs')).loadProfile()).camp?.shelterId === 'ice-castle');
   const restored = await load();
   assert.deepEqual(restored.camp, profile.camp);
+  await openGame();
+  await chooseCampaign();
+  await press(map.locator('[data-map-cell="A3"]'), 'Enter');
+  await press(map.locator('[data-map-drill]'), 'Enter');
+  await actual.waitFor();
+  await actual.locator('[data-slot=tv][data-item=tv]').waitFor();
+  assert.equal((await load()).coins, profile.coins, 'reopening the camp does not charge again');
   assert.deepEqual(errors, []);
   console.log((useWebKit ? 'WebKit' : 'Chromium') + ': Campaign tent, castle, coin spending, incompatible slots, above-ice rendering and reload verified');
 } catch (error) {

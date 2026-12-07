@@ -149,7 +149,17 @@ test('queued recovery pulls hold the trip and finish only after all six animatio
   advanceTravelVisual(state, 10000, 300, false);
   assert.equal(state.recovery.shownPulls, 1);
   state.paused = false;
-  advanceTravelVisual(state, 2100, 300, false);
+  advanceTravelVisual(state, 1680, 300, false);
+  assert.equal(state.recovery.shownPulls, 5);
+  advanceTravelVisual(state, 400, 300, false);
+  assert.ok(state.visualLane > 0 && state.visualLane < 1);
+  assert.equal(state.elapsed, 2000);
+  state.paused = true;
+  const laneDuringPause = state.visualLane;
+  advanceTravelVisual(state, 10000, 300, false);
+  assert.equal(state.visualLane, laneDuringPause);
+  state.paused = false;
+  advanceTravelVisual(state, 400, 300, false);
   assert.equal(state.recovery, null);
   assert.equal(state.elapsed, 2000);
   assert.notEqual(state.lane, 1);

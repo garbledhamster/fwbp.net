@@ -71,7 +71,16 @@ export function steerTravel(state, direction) {
 
 export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
   if (state.paused) return;
-  if (state.recovery) advanceRecovery(state, deltaMs, reducedMotion);
+  if (state.recovery) {
+    advanceRecovery(state, deltaMs, reducedMotion);
+    if (state.recovery) {
+      const recovery = state.recovery;
+      const exit = recoveryExitProgress(recovery);
+      state.visualLane = recovery.lane + (recovery.safeLane - recovery.lane) * exit;
+      state.laneVelocity = state.visualTurn = state.visualHeading = 0;
+    }
+    return;
+  }
   const settle = () => {
     state.visualLane = state.lane;
     state.laneVelocity = 0;
@@ -131,7 +140,16 @@ function safeRecoveryLane(state, at) {
 }
 
 const RECOVERY_FALL_MS = 250;
-const RECOVERY_PULL_MS = 420;
+export const RECOVERY_PULL_MS = 420;
+export const RECOVERY_EXIT_MS = 800;
+
+// The first part of pull six stays planted; the rest carries the body and
+// camera together from the opening to the safe lane.
+export function recoveryExitProgress(recovery) {
+  if (recovery.shownPulls !== 5 || recovery.pulls < 6) return 0;
+  const t = Math.max(0, Math.min(1, (recovery.pullMs / RECOVERY_EXIT_MS - .15) / .85));
+  return t * t * (3 - 2 * t);
+}
 
 function finishRecovery(state) {
   state.lane = state.visualLane = state.recovery.safeLane;
@@ -155,8 +173,10 @@ function advanceRecovery(state, deltaMs, reducedMotion) {
     // fall reaches the rim. No pull starts without an activation.
     if (recovery.shownPulls >= recovery.pulls) return;
     recovery.pullMs += remaining;
-    while (recovery.pullMs >= RECOVERY_PULL_MS && recovery.shownPulls < recovery.pulls) {
-      recovery.pullMs -= RECOVERY_PULL_MS;
+    while (recovery.shownPulls < recovery.pulls) {
+      const duration = recovery.shownPulls === 5 ? RECOVERY_EXIT_MS : RECOVERY_PULL_MS;
+      if (recovery.pullMs < duration) break;
+      recovery.pullMs -= duration;
       recovery.shownPulls++;
     }
     if (recovery.shownPulls === recovery.pulls) recovery.pullMs = 0;
