@@ -209,10 +209,13 @@ dialog.ice-travel {
 .ice-travel-drill .drill-heading { position: static; padding: 0; }
 .ice-travel-drill .drill-heading h2 { margin: 0; font-size: 1.2rem; }
 .ice-travel-drill .drill-heading p { margin: 2px 0; }
-.ice-travel-drill .drill-console { position: static; width: auto; margin: 0; padding: 0; background: transparent; }
+.ice-travel-drill .drill-console { position: static; width: auto; margin: 0; padding: 0; gap: 5px; background: transparent; border: 0; }
 .ice-travel-drill .drill-gauges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; }
-.ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { margin: 3px 0; }
+.ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { min-height: 0; margin: 3px 0; }
+.ice-travel-drill [data-map-message]:empty { display: none; }
+.ice-travel-drill .drill-gauges progress, .ice-travel-drill .drill-gauges meter { max-width: 27vw; }
 @media (orientation: landscape) and (max-height: 420px) {
   .ice-travel-interact { bottom: max(4.5rem, env(safe-area-inset-bottom)); }
-  .ice-travel-stop, .ice-travel-drill { max-height: 74dvh; }
+  .ice-travel-stop { max-height: 60dvh; }
+  .ice-travel-drill { left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: min(37vw, 330px); max-height: 90dvh; }
 }

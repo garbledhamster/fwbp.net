@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelDistance } from './ice-travel-engine.mjs';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelDistance, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs';
 import { walkPose } from './ice-travel-art.mjs';
 import { travelVehicles } from './ice-travel-catalog.mjs';
 
@@ -47,49 +47,67 @@ test('all rides ease into left and right turns without changing their game lane'
   }
 });
 
-test('crossings produce no field coins or powered encounter stops', () => {
-  for (const modeId of ['walk', 'snowdog', 'snowmobile']) {
-    const state = createTravelState({ durationMs: 10000, maxCoins: 10, cellId: 'A3', modeId });
+test('every mode has optional fixed-side visitors and no field coin pickups', () => {
+  for (const { id: modeId } of travelVehicles) {
+    const state = createTravelState({ durationMs: 10000, cellId: 'A3', modeId });
     assert.equal(state.objects.filter(object => object.kind === 'coin').length, 0);
-    const visitors = state.objects.filter(object => ['camp', 'hole'].includes(object.kind));
-    assert.ok(visitors.filter(object => object.kind === 'camp').length <= 1);
-    assert.ok(visitors.filter(object => object.kind === 'hole').length <= 1);
-    if (modeId !== 'walk') assert.equal(visitors.length, 0);
+    const camp = state.objects.filter(object => object.kind === 'camp');
+    const rival = state.objects.filter(object => object.kind === 'hole');
+    assert.equal(camp.length, 1);
+    assert.equal(rival.length, 1);
+    assert.ok(camp[0].lane < 0 && rival[0].lane > 2);
+    // The player may pass both without being forced into an encounter.
+    state.objects = state.objects.filter(object => object.kind !== 'thin-ice');
+    advanceTravel(state, 10000);
+    assert.equal(state.encounter, null);
+    assert.equal(state.arrived, true);
+    assert.equal(state.coins, 0);
   }
 });
 
-test('a bump causes a brief recoverable slowdown', () => {
-  const state = createTravelState({ durationMs: 10000, maxCoins: 0 });
-  state.objects = [{ kind: 'hole', lane: 1, at: 0.1, resolved: false }];
-  advanceTravel(state, 1100);
-  assert.ok(state.bumpMs > 0);
-  const elapsed = state.elapsed;
+test('an existing bump timer slows the clock briefly and then recovers', () => {
+  const state = createTravelState({ durationMs: 10000 });
+  state.objects = [];
+  state.bumpMs = 700;
   advanceTravel(state, 100);
-  assert.ok(state.elapsed - elapsed < 100);
+  assert.ok(state.elapsed < 100);
   advanceTravel(state, 1000);
   assert.equal(state.bumpMs, 0);
+  const elapsed = state.elapsed;
+  advanceTravel(state, 100);
+  assert.equal(state.elapsed - elapsed, 100);
 });
 
-test('declining a tent cannot reopen it at the same crossing position', () => {
-  const state = createTravelState({ durationMs: 6410, modeId: 'walk', cellId: 'A3' });
-  state.objects = [{ kind: 'camp', lane: 1, at: .64, resolved: false }];
-  advanceTravel(state, 5000);
-  assert.equal(state.encounter.kind, 'camp');
-  state.encounter = null;
-  advanceTravel(state, 2000);
-  assert.equal(state.encounter, null);
-  assert.equal(state.arrived, false);
-  advanceTravel(state, 500);
-  assert.equal(state.arrived, true);
+test('a nearby visitor opens only on request and cannot reopen after declining', () => {
+  for (const kind of ['camp', 'hole']) {
+    const state = createTravelState({ durationMs: 10000, modeId: 'walk', cellId: 'A3' });
+    state.objects = [{ kind, lane: kind === 'camp' ? -.48 : 2.48, at: .5, resolved: false }];
+    assert.equal(nearbyEncounter(state), undefined);
+    openTravelEncounter(state);
+    assert.equal(state.encounter, null);
+    advanceTravel(state, 3000);
+    assert.equal(nearbyEncounter(state).kind, kind);
+    assert.equal(state.encounter, null);
+    openTravelEncounter(state);
+    assert.equal(state.encounter.kind, kind);
+    const elapsed = state.elapsed;
+    advanceTravel(state, 1000);
+    assert.equal(state.elapsed, elapsed);
+    state.encounter = null;
+    assert.equal(nearbyEncounter(state), undefined);
+    openTravelEncounter(state);
+    assert.equal(state.encounter, null);
+    advanceTravel(state, 7000);
+    assert.equal(state.arrived, true);
+  }
 });
 
 test('each spot has a repeatable course with a clear opening', () => {
-  const a = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });
-  const again = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'A3', modeId: 'walk' });
-  const other = createTravelState({ durationMs: 10000, maxCoins: 4, cellId: 'D1', modeId: 'walk' });
+  const a = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
+  const again = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
   assert.deepEqual(a.objects, again.objects);
-  assert.notDeepEqual(a.objects, other.objects);
   assert.ok(a.objects.every(object => object.at >= .18));
+  assert.equal(a.objects.filter(object => object.kind === 'thin-ice').length, 2);
 });
 
 test('only Walk has weak ice, with a rehearsable first patch and room to dodge', () => {
@@ -116,7 +134,7 @@ test('fall holds the same trip and recovers once into a clear adjacent lane', ()
   const patch = { kind: 'thin-ice', lane: 1, at: .2, resolved: false };
   state.objects = [
     patch,
-    { kind: 'hole', lane: 0, at: .21, resolved: false },
+    { kind: 'thin-ice', lane: 0, at: .21, resolved: false },
     { kind: 'thin-ice', lane: 1, at: .2, resolved: false },
   ];
   advanceTravel(state, 2000);
@@ -140,7 +158,8 @@ test('fall holds the same trip and recovers once into a clear adjacent lane', ()
   advanceTravel(state, 8000);
   assert.equal(state.arrived, true);
   assert.equal(state.coins, 0);
-  assert.ok(state.objects.every(object => object.resolved));
+  assert.ok(patch.resolved);
+  assert.equal(state.objects[1].resolved, true);
 });
 
 test('walk frames use committed travel distance across slow frames, bumps and pause', () => {
@@ -163,23 +182,49 @@ test('walk frames use committed travel distance across slow frames, bumps and pa
   assert.deepEqual(indices, [...Array.from({ length: 16 }, (_, index) => index), 0]);
 });
 
-test('a fishing obstacle is one undistorted angler anchored to its collision lane', async () => {
+test('travel marks stay fixed in world distance after subsequent movement and turns', () => {
+  const state = createTravelState({ durationMs: 10000, distance: 30, modeId: 'walk' });
+  state.objects = [];
+  advanceTravel(state, 2500);
+  recordTravelMarks(state);
+  const planted = structuredClone(state.marks);
+  steerTravel(state, 1);
+  advanceTravel(state, 2000);
+  advanceTravelVisual(state, 200, 275, false);
+  recordTravelMarks(state);
+  assert.deepEqual(state.marks.slice(0, planted.length), planted);
+  assert.ok(state.marks.length > planted.length);
+  assert.ok(state.marks.every((mark, i, marks) => i === 0 || mark.distance > marks[i - 1].distance));
+});
+
+test('the rival has one separate hole near one undistorted sprite', async () => {
   const { paintIceTravel } = await import('./ice-travel-art.mjs');
   const calls = [];
   const gradient = { addColorStop() {} };
-  const ctx = new Proxy({ drawImage: (...args) => calls.push(args), createLinearGradient: () => gradient }, {
-    get: (target, key) => target[key] ?? (() => {}), set: (target, key, value) => (target[key] = value, true),
-  });
+  let offset = [0, 0];
+  const stack = [];
+  const ctx = new Proxy({
+    drawImage: (...args) => calls.push({ args, offset: [...offset] }),
+    createLinearGradient: () => gradient, createRadialGradient: () => gradient,
+    save: () => stack.push([...offset]), restore: () => { offset = stack.pop(); },
+    translate: (x, y) => { offset[0] += x; offset[1] += y; },
+  }, { get: (target, key) => target[key] ?? (() => {}), set: (target, key, value) => (target[key] = value, true) });
   const image = (name, naturalWidth, naturalHeight) => ({ name, complete: true, naturalWidth, naturalHeight });
-  const angler = image('angler', 590, 460), hole = image('hole', 590, 460);
-  const state = createTravelState({ durationMs: 10000, distance: 30, maxCoins: 0, modeId: 'walk' });
-  state.objects = [{ kind: 'hole', lane: 1, at: .1, resolved: false }];
+  const rival = image('rival', 590, 460), hole = image('hole', 300, 120);
+  const state = createTravelState({ durationMs: 10000, distance: 30, modeId: 'walk' });
+  state.objects = [{ kind: 'hole', lane: 2.48, at: .1, resolved: false }];
   globalThis.window = { devicePixelRatio: 1 };
   try {
-    paintIceTravel(ctx, { clientWidth: 1200, clientHeight: 720 }, { props: { angler, hole } }, state, 'walk', {}, true);
+    paintIceTravel(ctx, { clientWidth: 1200, clientHeight: 720 },
+      { rival: [rival, rival, rival, rival], hole, walk: [] }, state, 'walk', {}, true);
   } finally { delete globalThis.window; }
-  assert.equal(calls.filter(call => call[0] === hole).length, 0, 'the angler sprite already contains its fishing hole');
-  const [, x, y, width, height] = calls.find(call => call[0] === angler);
-  assert.ok(Math.abs(width / height - 590 / 460) < 1e-9, 'the sprite keeps its native proportions');
-  assert.ok(Math.abs(x + width * .43 - 600) < 1e-9, 'the angler body is centered on its collision lane');
+  const rivals = calls.filter(call => call.args[0] === rival);
+  const holes = calls.filter(call => call.args[0] === hole);
+  assert.equal(rivals.length, 1);
+  assert.equal(holes.length, 1);
+  const [, x, y, width, height] = rivals[0].args;
+  assert.ok(Math.abs(width / height - 590 / 460) < 1e-9);
+  const holeCenter = holes[0].offset;
+  const rivalFoot = [x + width * .62, y + height];
+  assert.ok(Math.hypot(holeCenter[0] - rivalFoot[0], holeCenter[1] - rivalFoot[1]) < width);
 });

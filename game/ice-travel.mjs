@@ -132,7 +132,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   let drillController = null, stopBusy = false, stopResult = null;
   const trace = (event, details = {}) => globalThis.iceCrossingDiagnostics?.record?.(event, details);
   state.sceneTime = 0;
-  trace('context', { origin: from?.id, destination: cell.id, mode: modeId, phase });
+  trace('context', { origin: from?.id ?? 'ramp', destination: cell.id, mode: modeId, phase });
   dialog.addEventListener('pointerdown', event => trace('input', { input: event.pointerType || 'mouse' }));
   dialog.addEventListener('keydown', () => trace('input', { input: 'keyboard' }));
   const previousFocus = document.activeElement;

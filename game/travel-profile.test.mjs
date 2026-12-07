@@ -13,7 +13,7 @@ test('a valid trip credits once while preserving fishing state', () => {
   const result = profile.completeTravel(original, trip);
   assert.equal(result.status, 'travel-arrived');
   assert.equal(result.profile.coins, 11);
-  assert.deepEqual(result.profile.day, { ...original.day, currentSpot: 'A3' });
+  assert.deepEqual(result.profile.day, { ...original.day, currentSpot: 'A3', arrivalTrip: 'trip-1' });
   assert.equal(result.profile.elapsedMs, 123);
   const retry = profile.completeTravel(result.profile, trip);
   assert.equal(retry.status, 'travel-arrived');
@@ -60,7 +60,7 @@ test('legacy profiles can walk without changing fishing state', () => {
   assert.equal(result.status, 'travel-arrived');
   assert.equal(result.profile.coins, saved.coins);
   assert.deepEqual(result.profile.travel.owned, ['walk']);
-  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3' });
+  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3', arrivalTrip: 'trip-1' });
 });
 
 test('travel to an existing open hole preserves its fish and allowance', () => {
@@ -68,7 +68,7 @@ test('travel to an existing open hole preserves its fish and allowance', () => {
   saved.day = { ...saved.day, opened: ['A3'], allowance: 1, rosters: { A3: [{ key: 'fish-1' }] } };
   const result = profile.completeTravel(saved, trip);
   assert.equal(result.status, 'travel-arrived');
-  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3' });
+  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3', arrivalTrip: 'trip-1' });
 });
 
 test('a finder can reach an open quiet hole without drawing new fish', () => {
@@ -76,7 +76,7 @@ test('a finder can reach an open quiet hole without drawing new fish', () => {
   saved.day = { ...saved.day, opened: ['A3'], allowance: 1, rosters: { A3: [] } };
   const result = profile.completeTravel(saved, { ...trip, modeId: 'walk', coins: 0, scout: true });
   assert.equal(result.status, 'travel-arrived');
-  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3' });
+  assert.deepEqual(result.profile.day, { ...saved.day, currentSpot: 'A3', arrivalTrip: 'trip-1' });
 });
 
 test('legacy days pick their latest same-day arrival or last drilled hole', () => {
@@ -98,7 +98,32 @@ test('retrying an old arrival keeps the newer current spot', () => {
   const retry = profile.completeTravel(second, trip);
   assert.equal(retry.status, 'travel-arrived');
   assert.equal(retry.profile.day.currentSpot, 'E4');
+  assert.equal(retry.profile.day.arrivalTrip, 'trip-2');
   assert.equal(retry.profile.coins, 11);
+});
+
+test('an unacknowledged new trip cannot overwrite a later arrival', () => {
+  const first = profile.completeTravel(base(), trip).profile;
+  const newer = profile.completeTravel(first, { ...trip, tripId: 'trip-2', cellId: 'E4', coins: 0, originArrival: 'trip-1' }).profile;
+  const stale = profile.completeTravel(newer, { ...trip, tripId: 'lost-trip', cellId: 'B3', coins: 0, originArrival: 'trip-1' });
+  assert.equal(stale.status, 'spot-changed');
+  assert.deepEqual(stale.profile, newer);
+  assert.equal(stale.profile.day.arrivalTrip, 'trip-2');
+  assert.equal(Object.hasOwn(stale.profile.travel.receipts, 'lost-trip'), false);
+});
+
+test('a changed arrival id refuses an in-flight drill even at the same spot', () => {
+  const first = profile.completeTravel(base(), trip).profile;
+  const returned = profile.completeTravel(first, { ...trip, tripId: 'trip-2', coins: 0, originArrival: 'trip-1' }).profile;
+  const stale = profile.updateDay(returned, { type: 'open-hole', dayId: 'day-1', cellId: 'A3', drilled: true,
+    requireCurrentSpot: true, saveEpoch: 'epoch-1', arrivalTrip: 'trip-1' });
+  assert.equal(stale.status, 'spot-changed');
+  assert.deepEqual(stale.profile, returned);
+  assert.deepEqual(stale.profile.day.opened, []);
+  const fresh = profile.updateDay(returned, { type: 'open-hole', dayId: 'day-1', cellId: 'A3', drilled: true,
+    requireCurrentSpot: true, saveEpoch: 'epoch-1', arrivalTrip: 'trip-2' });
+  assert.equal(fresh.status, 'hole-opened');
+  assert.deepEqual(fresh.profile.day.opened, ['A3']);
 });
 
 test('receipt remains safe with special trip IDs and an overflowing wallet is rejected', () => {

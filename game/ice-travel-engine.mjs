@@ -5,8 +5,8 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const objects = [];
   if (modeId) {
-    objects.push({ kind: 'camp', lane: -.48, at: .27, resolved: false });
-    objects.push({ kind: 'hole', lane: 2.48, at: .56, resolved: false });
+    objects.push({ kind: 'camp', lane: -.32, at: .27, resolved: false });
+    objects.push({ kind: 'hole', lane: 2.32, at: .56, resolved: false });
   }
   if (modeId === 'walk' && (cellId === 'A3' || cellId === 'E4' || random() < .75)) {
     objects.push({ kind: 'thin-ice', lane: 1, at: .32, resolved: false });
@@ -15,9 +15,9 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
     }
   }
   objects.sort((a, b) => a.at - b.at);
-  return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, laneVelocity: 0, visualTurn: 0,
+  return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, laneVelocity: 0, visualTurn: 0, visualHeading: 0,
     paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId,
-    marks: [], nextMark: 0, previousLane: 1, previousDistance: 0 };
+    marks: [], nextMark: modeId === 'walk' ? .725 : 0, previousLane: 1, previousDistance: 0 };
 }
 
 export const travelProgress = state => state.elapsed / state.durationMs;
@@ -28,7 +28,7 @@ export function nearbyEncounter(state) {
   const progress = travelProgress(state);
   return state.objects.find(object => ['camp', 'hole'].includes(object.kind) && !object.resolved &&
     (object.at - progress) * state.durationMs <= Math.min(3200, state.durationMs * .21) &&
-    (progress - object.at) * state.durationMs <= 950);
+    (progress - object.at) * state.durationMs <= 400);
 }
 
 export function openTravelEncounter(state) {
@@ -70,6 +70,7 @@ export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
     state.visualLane = state.lane;
     state.laneVelocity = 0;
     state.visualTurn = 0;
+    state.visualHeading = 0;
   };
   if (reducedMotion || state.recovery || state.encounter || state.arrived) return settle();
   if (deltaMs <= 0) return;
@@ -83,15 +84,23 @@ export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
   const nextOffset = (offset + momentum * deltaMs) * decay;
   const nextLane = state.lane + nextOffset;
   const velocity = (state.laneVelocity - speed * momentum * deltaMs) * decay;
-  if (Math.abs(nextOffset) < .004 && Math.abs(velocity) * turnMs < .018) return settle();
+  if (Math.abs(nextOffset) < .004 && Math.abs(velocity) * turnMs < .018) {
+    state.visualLane = state.lane;
+    state.laneVelocity = state.visualTurn = 0;
+    state.visualHeading *= Math.exp(-deltaMs / (turnMs * .36));
+    if (Math.abs(state.visualHeading) < .03) state.visualHeading = 0;
+    return;
+  }
   if (nextLane < 0 || nextLane > 2) {
     state.visualLane = Math.max(0, Math.min(2, nextLane));
     state.laneVelocity = state.visualTurn = 0;
+    state.visualHeading *= Math.exp(-deltaMs / (turnMs * .36));
     return;
   }
   state.visualLane = nextLane;
   state.laneVelocity = velocity;
   state.visualTurn = Math.max(-1, Math.min(1, velocity * turnMs / 1.85));
+  state.visualHeading += (state.visualTurn - state.visualHeading) * (1 - Math.exp(-deltaMs / (turnMs * .22)));
 }
 
 function safeRecoveryLane(state, at) {
