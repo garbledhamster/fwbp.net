@@ -214,6 +214,9 @@ dialog.ice-travel {
 .ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { min-height: 0; margin: 3px 0; }
 .ice-travel-drill [data-map-message]:empty { display: none; }
 .ice-travel-drill .drill-gauges progress, .ice-travel-drill .drill-gauges meter { max-width: 27vw; }
+@media (min-width: 740px) and (orientation: landscape) {
+  .ice-travel-drill { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; width: min(30vw, 350px); max-height: 82dvh; }
+}
 @media (orientation: landscape) and (max-height: 420px) {
   .ice-travel-interact { bottom: max(4.5rem, env(safe-area-inset-bottom)); }
   .ice-travel-stop { max-height: 60dvh; }

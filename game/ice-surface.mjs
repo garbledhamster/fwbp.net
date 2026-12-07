@@ -22,7 +22,7 @@ void main() {
   vec3 grain = texture(ice, position.yx * 2.3 + vec2(0.29, 0.71)).rgb;
   vec3 surface = mix(atlas, grain, 0.32);
   surface = mix(surface, vec3(0.66, 0.72, 0.80), (1.0 - smoothstep(0.38, 0.82, y)) * 0.39);
-  float blend = smoothstep(0.47, 0.65, y) * softness;
+  float blend = smoothstep(0.44, 0.62, y) * softness;
   color = vec4(surface, blend);
 }`;
 

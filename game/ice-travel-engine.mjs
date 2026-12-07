@@ -45,7 +45,7 @@ export function recordTravelMarks(state) {
     state.previousLane = state.visualLane;
     return;
   }
-  const spacing = state.modeId === 'walk' ? 1.45 : .82;
+  const spacing = state.modeId === 'walk' ? 1.45 : .34;
   while (state.nextMark <= distance) {
     const mark = state.nextMark;
     const fraction = Math.max(0, Math.min(1, (mark - state.previousDistance) / delta));

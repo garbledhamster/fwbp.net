@@ -15,6 +15,13 @@ const equipmentContacts = {
   truck: { straight: [[110, 228], [280, 228]], left: [[43, 201], [143, 230], [315, 222]], right: [[61, 222], [237, 230], [357, 201]] },
   'snow-tractor': { straight: [[120, 230], [280, 230]], left: [[150, 230], [310, 220]], right: [[100, 220], [250, 230]] },
 };
+const driveAnchors = {
+  snowdog: { straight: [275, 140], left: [77, 152], right: [323, 152] },
+  snowmobile: { straight: [200, 228], left: [235, 226], right: [160, 226] },
+  car: { straight: [200, 228], left: [236, 226], right: [149, 226] },
+  truck: { straight: [195, 228], left: [229, 226], right: [149, 226] },
+  'snow-tractor': { straight: [200, 230], left: [230, 225], right: [175, 225] },
+};
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const lerp = (from, to, amount) => from + (to - from) * amount;
@@ -98,13 +105,14 @@ function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
 
   const photo = drawable(art.panorama) ? art.panorama : art.background;
   if (drawable(photo)) {
-    const width = Math.max(w * 1.18, h * (w < h ? 1.12 : 1.20));
+    const width = Math.max(w * 1.22, h * (w < h ? 1.12 : 1.20));
     const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .045), .08, .92);
     const x = lerp(0, w - width, focal);
-    const shore = Math.round(photo.naturalHeight * (route.shoreLine ?? .75));
-    // Keep the sky, shoreline and distant ice together from the exact same painting.
-    ctx.drawImage(photo, 0, 0, photo.naturalWidth, shore, x, 0, width, horizon);
-    ctx.drawImage(photo, 0, shore, photo.naturalWidth, photo.naturalHeight - shore, x, horizon, width, h - horizon);
+    const plateHeight = h * 1.48;
+    const top = horizon - plateHeight * (route.shoreLine ?? .75);
+    // Move the complete painting as a unit so no rock or tree is stretched
+    // differently from its neighboring ice. The near plane blends in below it.
+    ctx.drawImage(photo, x, top, width, plateHeight);
   }
 
   if (!drawable(art.ice)) return;
@@ -160,20 +168,21 @@ function paintMarks(ctx, state, project, h, w, size) {
         ctx.fillStyle = '#e0eaf087';
         ctx.fillRect(-pad * .4, -pad * .32, pad * .80, Math.max(1, pad * .13));
       } else {
-        const width = scale * (side === 0 ? .16 : tracked ? .102 : .064);
-        const length = scale * (tracked ? .105 : .086);
-        ctx.fillStyle = '#5369843d';
+        const width = scale * (side === 0 ? .19 : tracked ? .086 : .061);
+        const length = scale * (tracked ? .091 : .077);
+        ctx.fillStyle = '#53698421';
         ctx.beginPath();
         ctx.ellipse(0, 0, width * .55, length * .55, 0, 0, Math.PI * 2);
         ctx.fill();
         for (let lug = -2; lug <= 2; lug++) {
           const y = lug * length * .19;
-          ctx.strokeStyle = lug % 2 ? '#eef2ee99' : '#475f7a7e';
+          ctx.strokeStyle = lug % 2 ? '#eef2ee59' : '#475f7a60';
           ctx.lineWidth = Math.max(.8, scale * (tracked ? .007 : .004));
           ctx.beginPath();
-          ctx.moveTo(-width * .45, y - length * .09);
-          ctx.lineTo(0, y + length * .06);
-          ctx.lineTo(width * .45, y - length * .09);
+          ctx.moveTo(-width * .42, y - length * .034);
+          ctx.lineTo(-width * .06, y + length * .015);
+          ctx.moveTo(width * .015, y + length * .010);
+          ctx.lineTo(width * .43, y - length * .024);
           ctx.stroke();
         }
       }
@@ -241,7 +250,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     drawSprite(ctx, art.shelters[state.pitchedShelter], camp, size * 1.04);
   }
   const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
-  if (state.drill || state.holeOpen) {
+  if (state.arrived || state.holeOpen) {
     const opened = state.holeOpen || state.drill?.depth >= 98;
     if (opened) paintIceOpening(ctx, art.hole, target, markerSize * .82);
     else {
@@ -255,7 +264,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     }
   }
   if (drawable(art.flag)) {
-    const flagBase = state.arrived ? { x: target.x - size * .26, y: target.y + size * .012 } : target;
+    const flagBase = { x: target.x - markerSize * .31, y: target.y + markerSize * .014 };
     drawSprite(ctx, art.flag, flagBase, markerSize * (state.arrived ? .74 : 1), .43);
   }
   if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced);
@@ -409,18 +418,20 @@ function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
   const view = Math.abs(turn) >= .36 && drawable(art.rides[side]) ? side : 'straight';
   const scale = size * (modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67) / 137;
   const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
-  contactShadow(ctx, anchor, size * .71, size * .113);
+  const [driveX, driveY] = driveAnchors[modeId][view];
+  contactShadow(ctx, { x: anchor.x - size * .055, y: anchor.y + size * .007 }, size * .63, size * .104);
   for (const [rawX, rawY] of equipmentContacts[modeId][view]) {
-    const x = (rawX - 200) * scale;
-    const y = (rawY - 235) * scale;
-    contactShadow(ctx, { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank), y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .025 },
-      size * .22, size * .052);
+    const x = (rawX - driveX) * scale;
+    const y = (rawY - driveY) * scale;
+    const patch = { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank), y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .006 };
+    contactShadow(ctx, patch, size * .17, size * .033);
+    contactShadow(ctx, patch, size * .098, size * .017);
   }
   ctx.save();
   ctx.translate(anchor.x, anchor.y + settle);
   ctx.rotate(bank);
   ctx.scale(scale, scale);
-  ctx.translate(-200, -235);
+  ctx.translate(-driveX, -driveY);
   ctx.drawImage(art.rides[view], 0, 0);
   if (!reduced) {
     if (wheelHubs[modeId]) paintWheels(ctx, art.drive[view], modeId, view, distance);

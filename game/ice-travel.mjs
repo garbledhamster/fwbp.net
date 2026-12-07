@@ -523,7 +523,10 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         recordTravelMarks(state);
         const visitor = nearbyEncounter(state);
         interact.hidden = !visitor;
-        if (visitor) interact.textContent = visitor.kind === 'camp' ? 'Visit Marnie' : 'Talk to angler';
+        if (visitor) {
+          interact.textContent = visitor.kind === 'camp' ? 'Visit Marnie' : 'Talk to angler';
+          cue.hidden = true;
+        }
         updateDisplay(now);
         if (state.encounter) showEncounter();
       }
