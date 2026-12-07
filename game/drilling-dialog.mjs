@@ -5,11 +5,13 @@ const MANUAL_HANDOFF_MS = 420;
 
 export function createDrillingDialog({ onFinish, onBack, inline = false, onVisual }) {
   const dialog = document.createElement(inline ? 'section' : 'dialog');
+  const titleId = inline ? 'crossing-drill-title' : 'drill-title';
+  const cueId = inline ? 'crossing-drill-cue' : 'drill-cue';
   dialog.className = 'fishing-picker fishing-drill';
-  dialog.setAttribute('aria-labelledby', 'drill-title');
+  dialog.setAttribute('aria-labelledby', titleId);
   dialog.innerHTML = `<header class="drill-heading">
     <button type="button" data-drill-back class="fishing-back">${inline ? 'Back to spot' : 'Back to map'}</button>
-    <h2 id="drill-title">Drill the hole</h2>
+    <h2 id="${titleId}">Drill the hole</h2>
     <p data-drill-hole></p>
   </header>
   <div class="drill-stage" aria-hidden="true">
@@ -22,14 +24,14 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
   <div class="drill-console">
     <div class="drill-readout">
       <span data-drill-auger></span><span data-drill-pass></span>
-      <p id="drill-cue" data-drill-progress role="status"></p>
+      <p id="${cueId}" data-drill-progress role="status"></p>
       <div class="drill-strokes" aria-hidden="true"></div>
     </div>
     <div class="drill-gauges">
       <label>Cut depth <progress data-drill-depth max="100" value="0"></progress></label>
       <label>Pressure <meter data-drill-pressure min="0" max="100" value="0"></meter></label>
     </div>
-    <button type="button" data-drill-turn aria-describedby="drill-cue">Tap to clear</button>
+    <button type="button" data-drill-turn aria-describedby="${cueId}">Tap to clear</button>
     <p data-map-message role="status"></p>
   </div>`;
   const turn = dialog.querySelector('[data-drill-turn]');
