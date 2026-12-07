@@ -1,0 +1,175 @@
+import { campDecor, campShelters, campState } from './ice-camp-model.mjs';
+
+const shelterArt = {
+  tent: new URL('../assets/fishing/travel/tent.webp', import.meta.url).href,
+  'ice-castle': new URL('../assets/fishing/travel/ice-castle.webp', import.meta.url).href,
+};
+const slotLabels = { wall: 'Wall', shelf: 'Shelf', tv: 'TV stand', bench: 'Bench' };
+const statusLabels = {
+  'shelter-bought': 'Shelter purchased.', 'shelter-equipped': 'Shelter equipped.',
+  'decor-bought': 'Decoration purchased.', 'decor-placed': 'Decoration placed.',
+  'decor-removed': 'Decoration removed.', 'already-owned': 'You already own this.',
+  'already-equipped': 'This shelter is equipped.', 'already-placed': 'It’s already here.',
+  'slot-empty': 'This spot is empty.', 'unaffordable': 'You need more coins.',
+  'not-owned': 'Buy this item before placing it.', 'stale-save': 'This save changed. Go back to the map.',
+  'incompatible-slot': 'This decoration needs a different spot.',
+};
+
+function ensureStyle() {
+  if (document.querySelector('link[data-ice-camp]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL('./ice-camp.css', import.meta.url).href;
+  link.dataset.iceCamp = '';
+  document.head.append(link);
+}
+
+function shelterMarkup(camp) {
+  const art = shelterArt[camp.shelterId];
+  if (!art) return '';
+  const parts = Object.entries(camp.placements[camp.shelterId] ?? {})
+    .filter(([slot, item]) => slotLabels[slot] && campDecor.some(entry => entry.id === item));
+  return `<img class="ice-camp-shelter-art" src="${art}" alt="">
+    ${parts.map(([slot, item]) => `<span class="ice-camp-prop" data-slot="${slot}" data-item="${item}"></span>`).join('')}`;
+}
+
+export function mountIceCampView(parent) {
+  ensureStyle();
+  const view = document.createElement('div');
+  view.className = 'ice-camp-scene';
+  view.hidden = true;
+  view.setAttribute('aria-hidden', 'true');
+  parent.append(view);
+  let signature = '', lastProfile, lastSpot;
+  return (profile, cell) => {
+    view.hidden = !cell;
+    if (!cell || (lastProfile === profile && lastSpot === cell.id)) return;
+    lastProfile = profile;
+    lastSpot = cell.id;
+    const camp = campState(profile);
+    const next = JSON.stringify([cell.id, camp.shelterId, camp.placements[camp.shelterId]]);
+    if (next === signature) return;
+    signature = next;
+    view.dataset.shelter = camp.shelterId;
+    view.dataset.spot = cell.id;
+    const side = (cell.id.charCodeAt(0) + cell.id.charCodeAt(1)) % 2 ? 'left' : 'right';
+    view.innerHTML = `<div class="ice-camp-player">${shelterMarkup(camp)}</div>
+      <span class="ice-camp-angler" data-side="${side}"></span>`;
+  };
+}
+
+export function openIceCamp({ profile, apply }) {
+  ensureStyle();
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ice-camp-picker';
+  dialog.setAttribute('aria-labelledby', 'ice-camp-title');
+  dialog.innerHTML = `
+    <header class="ice-camp-header"><button type="button" data-camp-back>Back to map</button>
+      <h2 id="ice-camp-title">Fishing camp</h2><p data-camp-wallet></p></header>
+    <div class="ice-camp-body">
+      <section class="ice-camp-preview" aria-label="Shelter preview">
+        <h3 data-camp-current tabindex="-1"></h3>
+        <div class="ice-camp-preview-art" data-camp-preview aria-hidden="true"></div>
+        <p role="status" data-camp-message></p>
+      </section>
+      <div class="ice-camp-shop">
+        <section aria-labelledby="camp-shelters"><h3 id="camp-shelters">Shelters</h3><ul data-camp-shelters></ul></section>
+        <section aria-labelledby="camp-slots"><h3 id="camp-slots">Placements</h3><div data-camp-slots></div></section>
+        <section aria-labelledby="camp-decor"><h3 id="camp-decor">Decor</h3><ul data-camp-decor></ul></section>
+      </div>
+    </div>`;
+  document.body.append(dialog);
+  let pending = false;
+  let previewId = campState(profile).shelterId;
+  const get = selector => dialog.querySelector(selector);
+  const button = (text, action, data, disabled = false) =>
+    `<button type="button" data-camp-action="${action}" ${data} ${disabled ? 'disabled' : ''}>${text}</button>`;
+  const slotRow = (slot, camp) => {
+    const installed = camp.placements[camp.shelterId]?.[slot];
+    const choices = campDecor.filter(item => camp.ownedDecor.includes(item.id) && item.slots.includes(slot));
+    if (!choices.length && !installed) return `<p class="ice-camp-empty">${slotLabels[slot]} · Empty</p>`;
+    return `<div class="ice-camp-slot"><label for="camp-slot-${slot}">${slotLabels[slot]}</label>
+      <select id="camp-slot-${slot}" data-slot-select="${slot}" ${pending ? 'disabled' : ''}>
+        <option value="">Empty</option>
+        ${choices.map(item => `<option value="${item.id}" ${item.id === installed ? 'selected' : ''}>${item.label}</option>`).join('')}
+      </select></div>`;
+  };
+  function draw() {
+    const camp = campState(profile);
+    const current = campShelters.find(item => item.id === camp.shelterId) ?? campShelters[0];
+    const preview = campShelters.find(item => item.id === previewId) ?? current;
+    const balance = profile.coins ?? 0;
+    const costLabel = cost => `${cost} ${cost === 1 ? 'coin' : 'coins'}`;
+    const afford = cost => balance >= cost || profile.cheats?.unlimited;
+    get('[data-camp-wallet]').textContent = `${balance.toLocaleString()} coins`;
+    get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup({ ...camp, shelterId: preview.id })}</div>`;
+    get('[data-camp-current]').textContent = preview.id === current.id
+      ? `${current.label} · Equipped`
+      : `${preview.label} preview · ${current.label} equipped`;
+    get('[data-camp-shelters]').innerHTML = campShelters.map(item => {
+      const owned = item.id === 'open-ice' || camp.ownedShelters.includes(item.id);
+      const equipped = item.id === camp.shelterId;
+      const action = equipped ? '<span class="ice-camp-equipped">Equipped</span>'
+        : owned ? button(`Equip ${item.label}`, 'equip-shelter', `data-shelter="${item.id}"`, pending)
+          : button(`Buy ${item.label} · ${costLabel(item.cost)}`, 'buy-shelter', `data-shelter="${item.id}"`, pending || !afford(item.cost));
+      return `<li><span><strong>${item.label}</strong><small>${item.slots.map(slot => slotLabels[slot]).join(', ')}</small></span><span class="ice-camp-shelter-actions"><button type="button" data-camp-preview-shelter="${item.id}" aria-label="Preview ${item.label}" aria-pressed="${item.id === previewId}">Preview</button>${action}</span></li>`;
+    }).join('');
+    get('[data-camp-slots]').innerHTML = current.slots.length
+      ? current.slots.map(slot => slotRow(slot, camp)).join('')
+      : '<p class="ice-camp-empty">Equip a shelter to place decor.</p>';
+    get('[data-camp-decor]').innerHTML = campDecor.map(item => {
+      const action = camp.ownedDecor.includes(item.id) ? '<span class="ice-camp-equipped">Owned</span>'
+        : button(`Buy ${item.label} · ${costLabel(item.cost)}`, 'buy-decor', `data-item="${item.id}"`, pending || !afford(item.cost));
+      return `<li><span><strong>${item.label}</strong><small>${item.slots.map(slot => slotLabels[slot]).join(', ')}</small></span>${action}</li>`;
+    }).join('');
+  }
+  async function change(command, preferred) {
+    if (pending) return;
+    pending = true;
+    dialog.setAttribute('aria-busy', 'true');
+    draw();
+    try {
+      const result = await apply(command);
+      profile = result.profile;
+      if (result.status === 'shelter-equipped') previewId = command.shelterId;
+      get('[data-camp-message]').textContent = statusLabels[result.status] ?? 'Couldn’t save that change.';
+    } catch {
+      get('[data-camp-message]').textContent = 'Couldn’t save that change. Try again.';
+    } finally {
+      pending = false;
+      draw();
+      dialog.removeAttribute('aria-busy');
+      (get(preferred) ?? get('[data-camp-back]')).focus({ preventScroll: true });
+    }
+  }
+  dialog.addEventListener('click', event => {
+    const target = event.target.closest('button');
+    if (!target || pending) return;
+    if (target.hasAttribute('data-camp-back')) dialog.close();
+    if (target.dataset.campPreviewShelter) {
+      previewId = target.dataset.campPreviewShelter;
+      get('[data-camp-message]').textContent = '';
+      draw();
+      get('.ice-camp-body').scrollTop = 0;
+      get('[data-camp-current]').focus({ preventScroll: true });
+      return;
+    }
+    if (!target.dataset.campAction) return;
+    const { campAction: type, shelter: shelterId, item: itemId } = target.dataset;
+    const preferred = shelterId ? `[data-shelter="${shelterId}"]:not(:disabled)` : `[data-item="${itemId}"]:not(:disabled)`;
+    void change({ type, shelterId, itemId }, preferred);
+  });
+  dialog.addEventListener('change', event => {
+    const slotId = event.target.dataset.slotSelect;
+    if (!slotId) return;
+    const itemId = event.target.value;
+    void change({ type: itemId ? 'place-decor' : 'remove-decor', itemId, slotId }, `[data-slot-select="${slotId}"]`);
+  });
+  dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
+  draw();
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(); }, { once: true });
+    dialog.showModal();
+    get('[data-camp-back]').focus();
+  });
+}
