@@ -44,7 +44,8 @@ await withBrowser(async browser => {
     } else await map.waitFor({ state: 'hidden' });
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.equal(await drill.isVisible(), false);
-    assert.match(await tray.locator('[data-water]').textContent(), new RegExp(id));
+    // A known-hole return closes the map while the shared arrival and hole are saving.
+    await tray.locator('[data-water]').filter({ hasText: new RegExp(id) }).waitFor();
   }
 
   await qa.openGame();
