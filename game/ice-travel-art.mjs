@@ -1,4 +1,5 @@
 import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=mille-lacs';
+import { paintIceSurface } from './ice-surface.mjs?v=mille-lacs';
 
 const views = ['straight', 'left', 'right'];
 const spriteRoot = '../assets/fishing/travel/';
@@ -51,7 +52,6 @@ export function loadCrossingArt(route, modeId) {
     recover: load('action-recover'),
     rider: image(`${spriteRoot}${modeId}.webp`),
     shelters: { tent: image(`${spriteRoot}tent.webp`), 'ice-castle': image(`${spriteRoot}ice-castle.webp`) },
-    augers: new Map(),
   };
   if (modeId === 'walk') {
     art.cycle = image(`${spriteRoot}walk-cycle.webp`);
@@ -68,14 +68,12 @@ export function loadCrossingArt(route, modeId) {
 function groundProjection(w, h, distance, lane, drillFocus) {
   const horizon = h * .36;
   const feet = h * (drillFocus ? (w < h ? .57 : h < 460 ? .77 : .66) : .80);
-  const nearWidth = Math.min(w * (w < h ? .205 : .245), h * .46);
+  const nearWidth = Math.min(w * (w < h ? .171 : .245), h * .46);
   const focal = 8;
   const span = (feet - horizon) * focal;
   const center = lane * .23;
   return {
-    horizon,
-    widthAt: y => nearWidth * (y - horizon) / (feet - horizon),
-    rowDepth: y => focal / Math.max(.1, y - horizon) * (feet - horizon) - focal,
+    horizon, feet, spread: nearWidth,
     point: (at, across) => {
       const ahead = at - distance;
       const viewAhead = Math.max(-focal * .75, ahead);
@@ -90,55 +88,33 @@ function groundProjection(w, h, distance, lane, drillFocus) {
 }
 
 function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
-  const { horizon } = project;
-  ctx.fillStyle = '#93afc2';
+  const { horizon, feet, spread } = project;
+  const lake = ctx.createLinearGradient(0, 0, 0, h);
+  lake.addColorStop(0, '#9bb5cc');
+  lake.addColorStop(.36, '#9ab1c6');
+  lake.addColorStop(1, '#c1c8cf');
+  ctx.fillStyle = lake;
   ctx.fillRect(0, 0, w, h);
-  const sky = drawable(art.panorama) ? art.panorama : art.background;
-  if (drawable(sky)) {
-    const height = horizon + 16;
-    const width = Math.max(w * 1.20, sky.naturalWidth * height / sky.naturalHeight);
-    const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .035), .08, .92);
+
+  const photo = drawable(art.panorama) ? art.panorama : art.background;
+  if (drawable(photo)) {
+    const width = Math.max(w * 1.18, h * (w < h ? 1.12 : 1.20));
+    const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .045), .08, .92);
     const x = lerp(0, w - width, focal);
-    ctx.drawImage(sky, x, 0, width, height);
+    const shore = Math.round(photo.naturalHeight * (route.shoreLine ?? .75));
+    // Keep the sky, shoreline and distant ice together from the exact same painting.
+    ctx.drawImage(photo, 0, 0, photo.naturalWidth, shore, x, 0, width, horizon);
+    ctx.drawImage(photo, 0, shore, photo.naturalWidth, photo.naturalHeight - shore, x, horizon, width, h - horizon);
   }
 
-  const frost = ctx.createLinearGradient(0, horizon, 0, h);
-  frost.addColorStop(0, '#a1b9cb00');
-  frost.addColorStop(.09, '#a1b9cb');
-  frost.addColorStop(.24, '#91acc1');
-  frost.addColorStop(.68, '#9bb2c9');
-  frost.addColorStop(1, '#c3ced8');
-  ctx.fillStyle = frost;
-  ctx.fillRect(0, Math.floor(horizon), w, h - horizon + 1);
   if (!drawable(art.ice)) return;
+  if (paintIceSurface(ctx, art.ice, { w, h, horizon, feet, spread, distance, lane, reduced })) return;
 
-  const tile = art.ice;
-  // Sample bands of one world-space ice texture. Mirrored repeats share their edges.
+  // Low-data fallback: the full shore plate is already present and the same
+  // perspective anchors still place props, tracks and ice openings above it.
   ctx.save();
-  for (let y = Math.ceil(horizon + h * .041); y < h; y += 3) {
-    const ahead = project.rowDepth(y);
-    const next = project.rowDepth(y + 3);
-    const worldRow = (distance + ahead) * 18;
-    const wrapped = modulo(worldRow, tile.naturalHeight * 2);
-    const sy = Math.min(tile.naturalHeight - 1, wrapped > tile.naturalHeight ? tile.naturalHeight * 2 - wrapped : wrapped);
-    const sw = tile.naturalWidth;
-    const sh = Math.min(tile.naturalHeight - sy, Math.max(1, (ahead - next) * 18));
-    const width = Math.max(w * .18, project.widthAt(y) * 6.8);
-    const shift = w * .5 - width * .5 - lane * .23 * project.widthAt(y);
-    ctx.globalAlpha = clamp((y - horizon - h * .04) / (h * .27), 0, reduced ? .54 : .80);
-    const repeat = Math.ceil(w / width) + 1;
-    for (let i = -repeat; i <= repeat; i++) {
-      const left = shift + width * i;
-      if (left + width < 0 || left > w) continue;
-      ctx.save();
-      if (Math.abs(i) % 2) {
-        ctx.translate(left * 2 + width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(tile, 0, sy, sw, sh, left, y, width + 1, 3.25);
-      ctx.restore();
-    }
-  }
+  ctx.globalAlpha = .13;
+  ctx.drawImage(art.ice, 0, h * .52, w, h * .48);
   ctx.restore();
 }
 
@@ -164,27 +140,13 @@ function contactShadow(ctx, point, width, height) {
 function paintMarks(ctx, state, project, h, w, size) {
   const walking = state.modeId === 'walk';
   const tracked = ['snowdog', 'snowmobile', 'snow-tractor'].includes(state.modeId);
-  const previous = new Map();
   for (const mark of state.marks) {
     const sides = walking ? [mark.side] : ['snowdog', 'snowmobile'].includes(state.modeId) ? [0] : [-1, 1];
     const separation = walking ? .13 : state.modeId === 'snow-tractor' ? .45 : .38;
     for (const side of sides) {
       const position = project.point(mark.distance, mark.lane + side * separation);
-      if (position.y > h + 13 || position.x < -12 || position.x > w + 12) { previous.delete(side); continue; }
-      const scale = size * clamp(position.depth, .4, 2.6);
-      if (!walking) {
-        const last = previous.get(side);
-        if (last && last.y > position.y) {
-          ctx.strokeStyle = '#4b617a7a';
-          ctx.lineWidth = scale * (side === 0 ? .105 : tracked ? .078 : .041);
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(last.x, last.y);
-          ctx.lineTo(position.x, position.y);
-          ctx.stroke();
-        }
-        previous.set(side, position);
-      }
+      if (position.y > h + 13 || position.x < -12 || position.x > w + 12) continue;
+      const scale = size * clamp(position.depth, .4, 1.6);
       ctx.save();
       ctx.translate(position.x, position.y);
       ctx.rotate(mark.turn * .44 + side * .09);
@@ -198,14 +160,22 @@ function paintMarks(ctx, state, project, h, w, size) {
         ctx.fillStyle = '#e0eaf087';
         ctx.fillRect(-pad * .4, -pad * .32, pad * .80, Math.max(1, pad * .13));
       } else {
-        const width = scale * (side === 0 ? .16 : tracked ? .095 : .055);
-        ctx.strokeStyle = '#e3edf19c';
-        ctx.lineWidth = Math.max(1, scale * .006);
+        const width = scale * (side === 0 ? .16 : tracked ? .102 : .064);
+        const length = scale * (tracked ? .105 : .086);
+        ctx.fillStyle = '#5369843d';
         ctx.beginPath();
-        ctx.moveTo(-width / 2, -scale * .012);
-        ctx.lineTo(0, scale * .013);
-        ctx.lineTo(width / 2, -scale * .012);
-        ctx.stroke();
+        ctx.ellipse(0, 0, width * .55, length * .55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        for (let lug = -2; lug <= 2; lug++) {
+          const y = lug * length * .19;
+          ctx.strokeStyle = lug % 2 ? '#eef2ee99' : '#475f7a7e';
+          ctx.lineWidth = Math.max(.8, scale * (tracked ? .007 : .004));
+          ctx.beginPath();
+          ctx.moveTo(-width * .45, y - length * .09);
+          ctx.lineTo(0, y + length * .06);
+          ctx.lineTo(width * .45, y - length * .09);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -249,7 +219,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       const standing = stage === 0 && !reduced && Math.floor(renderTime / 850) % 4 === 2;
       const pose = art.marnie[standing ? 1 : stage];
       contactShadow(ctx, anchor, propSize * .6, propSize * .14);
-      drawSprite(ctx, pose, anchor, propSize * (ctx.canvas.clientWidth < ctx.canvas.clientHeight ? .92 : 1.13));
+      drawSprite(ctx, pose, anchor, propSize * (ctx.canvas.clientWidth < ctx.canvas.clientHeight ? .85 : 1.04));
     } else if (object.kind === 'hole') {
       const poseIndex = [0, 0, 1, 2, 3, 0][Math.floor(renderTime / 340) % 6];
       const holeAnchor = project.point(position + .35, object.lane - .63);
@@ -271,8 +241,23 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     drawSprite(ctx, art.shelters[state.pitchedShelter], camp, size * 1.04);
   }
   const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
-  if (state.drill?.depth >= 98 || state.holeOpen) paintIceOpening(ctx, art.hole, target, markerSize * .82);
-  if (!state.drill && drawable(art.flag)) drawSprite(ctx, art.flag, target, markerSize, .43);
+  if (state.drill || state.holeOpen) {
+    const opened = state.holeOpen || state.drill?.depth >= 98;
+    if (opened) paintIceOpening(ctx, art.hole, target, markerSize * .82);
+    else {
+      ctx.fillStyle = '#f2f9ff';
+      ctx.strokeStyle = '#63798d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(target.x, target.y, size * .055, size * .021, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fill();
+    }
+  }
+  if (drawable(art.flag)) {
+    const flagBase = state.arrived ? { x: target.x - size * .26, y: target.y + size * .012 } : target;
+    drawSprite(ctx, art.flag, flagBase, markerSize * (state.arrived ? .74 : 1), .43);
+  }
   if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced);
   if (!state.arrived && progress < .03 && !reduced) {
     const anchor = project.point(0, 1);
@@ -304,33 +289,38 @@ function paintAnchor(ctx, point, label, color) {
 }
 
 function paintDrill(ctx, art, target, size, drill, reduced) {
-  const manual = drill.auger ?? 'hand-auger';
-  if (!art.augers.has(manual)) art.augers.set(manual, image(`../assets/fishing/augers/${manual}.webp`));
-  const auger = art.augers.get(manual);
-  if (!drawable(auger)) {
-    drawSprite(ctx, art.drill, target, size * 1.14, .70);
-    return;
+  const pose = art.drill;
+  const pressure = reduced ? 0 : drill.depth / 100;
+  const motion = reduced ? 0 : (drill.animationFrame % 4) / 4;
+  const base = { x: target.x, y: target.y - size * .006 };
+  contactShadow(ctx, { x: target.x + size * .32, y: target.y }, size * .30, size * .067);
+  if (drawable(pose)) {
+    const height = size * 1.06;
+    const width = height * pose.naturalWidth / pose.naturalHeight;
+    const x = base.x - width * .221;
+    const y = base.y - height * .964;
+    ctx.drawImage(pose, x, y, width, height);
+    if (drill.pressed && !reduced) {
+      // The artist posed the mittens on the handle. Animate the lower auger
+      // within that silhouette without separating the drill from the hands.
+      const clipWidth = width * .138;
+      const clipX = base.x - clipWidth * .52;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(clipX, y + height * .54, clipWidth, height * .411);
+      ctx.clip();
+      const yShift = (motion - .5) * height * .026 + pressure * height * .017;
+      ctx.drawImage(pose, x, y + yShift, width, height);
+      ctx.restore();
+    }
   }
-  const hand = { x: target.x - size * .29, y: target.y + size * .035 };
-  drawSprite(ctx, art.walk[0], hand, size * 1.14, .5, .97);
-  const phase = reduced ? 0 : drill.animationFrame || 0;
-  const frameWidth = auger.naturalWidth / 4;
-  const sink = .0017 * size * (drill.depth || 0);
-  const height = size * .87;
-  const width = height * frameWidth / auger.naturalHeight;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(target.x - width, target.y - height, width * 2, height + 4);
-  ctx.clip();
-  ctx.drawImage(auger, (phase % 4) * frameWidth, 0, frameWidth, auger.naturalHeight,
-    target.x - width * .5, target.y - height + sink, width, height);
-  ctx.restore();
   if (drill.pressed && !reduced) {
-    ctx.fillStyle = '#e8f6ffd5';
-    for (let i = 0; i < 7; i++) {
-      const motion = (phase % 4) / 4 + .2;
-      ctx.fillRect(target.x + Math.sin(i * 3.7) * size * .19 * motion,
-        target.y - (i % 3 + 1) * size * .05 * motion, 2 + i % 2, 2);
+    ctx.fillStyle = '#e8f6ffe2';
+    for (let i = 0; i < 8; i++) {
+      const drift = (motion + i / 8) % 1;
+      const x = target.x + Math.sin(i * 3.7) * size * .22 * drift;
+      const y = target.y - (i % 3 + 1) * size * .047 * Math.sin(Math.PI * drift);
+      ctx.fillRect(x, y, 1 + i % 3, 1 + i % 2);
     }
   }
 }
@@ -417,7 +407,7 @@ function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
   const settle = reduced || state.arrived ? 0 : Math.sin(distance * (modeId === 'truck' ? 4.3 : 6.1)) * size * .005;
   const side = turn < 0 ? 'left' : 'right';
   const view = Math.abs(turn) >= .36 && drawable(art.rides[side]) ? side : 'straight';
-  const scale = size * (modeId === 'snow-tractor' || modeId === 'truck' ? .88 : .80) / 137;
+  const scale = size * (modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67) / 137;
   const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
   contactShadow(ctx, anchor, size * .71, size * .113);
   for (const [rawX, rawY] of equipmentContacts[modeId][view]) {
@@ -443,7 +433,8 @@ function paintWalker(ctx, art, state, project, distance, size, reduced) {
   if (state.drill) return;
   const recovery = state.recovery;
   const lane = recovery?.lane ?? state.visualLane;
-  const anchor = project.point(distance, lane);
+  const position = project.point(distance, state.arrived ? 1 : lane);
+  const anchor = state.arrived ? { x: position.x + size * .33, y: position.y } : position;
   if (recovery) {
     paintIceOpening(ctx, art.broken, anchor, size * 1.4, true);
     const lift = (recovery.pulls / 6) * size * .38;
@@ -490,8 +481,8 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced) 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const distance = travelDistance(state);
   const lane = state.visualLane - 1;
-  const size = Math.min(h * .31, w * .51, 235);
-  const project = groundProjection(w, h, distance, lane, Boolean(state.drill));
+  const size = Math.min(h * .30, w * .46, 218);
+  const project = groundProjection(w, h, distance, state.arrived ? 0 : lane, state.arrived);
   paintLake(ctx, art, route, project, w, h, distance, lane, reduced);
   paintMarks(ctx, state, project, h, w, size);
   paintLandmarks(ctx, art, state, project, route, distance, size, reduced);

@@ -26,7 +26,7 @@ export async function packStarterGear(page, press) {
 
 // Archived builds have no crossing. Advance only the real modal when a current
 // Campaign map action opens it; normal scene and arrival handlers still run.
-export async function finishIceTravel(page) {
+export async function finishIceTravel(page, { chooseAction = true } = {}) {
   const trip = page.locator('.ice-travel[open]');
   if (!await trip.count()) return false;
   // Stop advancing as soon as arrival closes the scene; extra virtual time
@@ -39,16 +39,31 @@ export async function finishIceTravel(page) {
     if (await pull.count()) await pull.click();
     const continueTrip = trip.locator('[data-continue]:visible');
     if (await continueTrip.count()) await continueTrip.click();
+    const action = trip.locator('[data-stop-action]:visible');
+    if (await action.count()) {
+      if (!chooseAction) return true;
+      const label = (await action.textContent()).trim();
+      if (['Drill', 'Fish', 'Scout'].includes(label)) await action.click();
+    }
+    // A new hole remains in the same scene until the caller drills it.
+    if (await trip.locator('.ice-travel-drill .fishing-drill:visible').count()) return true;
   }
   await trip.waitFor({ state: 'hidden', timeout: 15000 });
   return true;
 }
 
 export async function finishDrilling(page) {
-  const drill = page.locator('.fishing-drill[open]');
+  const drill = page.locator('.fishing-drill[open], .ice-travel-drill .fishing-drill:visible').first();
   const turn = drill.locator('[data-drill-turn]');
+  await turn.waitFor({ state: 'visible' });
   await turn.focus();
-  for (let pass = 0; pass < 3; pass++) {
+  const oneHold = /hold to drill/i.test(await turn.textContent());
+  if (oneHold) {
+    await page.keyboard.down('Space');
+    await page.clock.runFor(2500);
+    await page.keyboard.up('Space');
+  }
+  for (let pass = 0; !oneHold && pass < 3; pass++) {
     const strokes = await drill.locator('.drill-strokes span:not([data-cleared])').count();
     for (let i = 0; i < strokes; i++) await page.keyboard.press('Space');
     await page.keyboard.down('Space');
@@ -72,7 +87,7 @@ export async function withBrowser(check) {
   }
 }
 
-export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false } = {}) {
+export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false, autoFinishTravel = true } = {}) {
   const page = await browser.newPage({
     viewport: viewport ?? { width: mobile ? 320 : 1200, height: 720 },
     hasTouch: mobile,
@@ -125,7 +140,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     if (selectedSpot) {
       const trip = page.locator('.ice-travel[open]');
       if (await trip.count()) assert.equal(await trip.locator('.ice-travel-destination').textContent(), `To ${selectedSpot}`);
-      await finishIceTravel(page);
+      if (autoFinishTravel) await finishIceTravel(page);
     }
   }
 
@@ -177,7 +192,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     if (name === 'Campaign') {
       const map = page.locator('.fishing-map');
       const permit = page.locator('.fishing-permit');
-      const drill = page.locator('.fishing-drill');
+      const drill = page.locator('.fishing-drill:visible').first();
       const wallet = tray.locator('[data-wallet]');
       const recap = page.locator('.fishing-day-recap[open]');
       await map.and(page.locator('[open]')).or(recap).waitFor();

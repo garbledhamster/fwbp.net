@@ -5,8 +5,8 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const objects = [];
   if (modeId) {
-    objects.push({ kind: 'camp', lane: -.32, at: .27, resolved: false });
-    objects.push({ kind: 'hole', lane: 2.32, at: .56, resolved: false });
+    objects.push({ kind: 'camp', lane: -.78, at: .27, resolved: false });
+    objects.push({ kind: 'hole', lane: 2.64, at: .56, resolved: false });
   }
   if (modeId === 'walk' && (cellId === 'A3' || cellId === 'E4' || random() < .75)) {
     objects.push({ kind: 'thin-ice', lane: 1, at: .32, resolved: false });
