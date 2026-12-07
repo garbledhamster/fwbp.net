@@ -165,7 +165,8 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
       status.textContent = `${labels.get(packingItem)?.name ?? packingItem} selected.`;
       render();
       const target = wasInCase ? buttonFor(packingItem) : chooseCell() ?? buttonFor(packingItem);
-      target?.focus({ preventScroll: event.detail !== 0 });
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     } else if (packingCell && selected) {
       const [x, y] = packingCell.split(',').map(Number);
       void save('place', { itemId: selected.id, x, y, rotated }, () => selected && chooseCell());

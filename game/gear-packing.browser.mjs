@@ -66,7 +66,20 @@ async function check({ viewport, touch, full, race }) {
     }
 
     if (full) {
-      for (const [id, x, y] of fullCase) await place(page, id, x, y);
+      let pieces = fullCase;
+      if (viewport.width === 320) {
+        const [id, x, y] = fullCase.at(-1);
+        await activate(piece(page, id));
+        const firstSpaceIsVisible = await cell(page, 0, 0).evaluate(button => {
+          const bounds = button.getBoundingClientRect();
+          return button === document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+        });
+        assert.ok(firstSpaceIsVisible, 'choosing gear at the bottom of the tray brings a valid space into view');
+        await activate(cell(page, x, y));
+        await packing(page).locator(`.packing-placed[data-packing-item="${id}"]`).waitFor();
+        pieces = fullCase.slice(0, -1);
+      }
+      for (const [id, x, y] of pieces) await place(page, id, x, y);
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/gear-packing-full-${viewport.width}.png` });
     } else {
       if (touch) await place(page, 'starter-line', 0, 0);
@@ -115,6 +128,32 @@ async function check({ viewport, touch, full, race }) {
     assert.notEqual(next.day.id, first.day.id);
     assert.deepEqual(next.packedGear, packed.packedGear);
     assert.equal(next.dayRecap, undefined);
+    if (viewport.width === 390) {
+      let previous = next.day.id;
+      for (const version of ['mirror', 'bottom']) {
+        await activate(map(page).getByRole('button', { name: 'End day', exact: true }));
+        await dialog.getByText(`0 / ${size} packed`, { exact: true }).waitFor();
+        const setup = (await source(page)).gearPacking;
+        assert.equal(setup.dayId, previous);
+        assert.deepEqual(setup.placements, {});
+        const widths = new Map(setup.items.map(item => [item.id, item.width]));
+        for (const [id, x, y] of fullCase) {
+          await place(page, id, version === 'mirror' ? setup.columns - x - widths.get(id) : x,
+            version === 'bottom' ? y + 1 : y);
+        }
+        await activate(finish);
+        await recap(page).getByText('Mille Lacs Lake · Gear packed', { exact: true }).waitFor();
+        const saved = (await source(page)).packedGear;
+        assert.equal(saved.dayId, previous);
+        assert.equal(Object.keys(saved.placements).length, size);
+        await activate(recap(page).getByRole('button', { name: 'Start next day', exact: true }));
+        await map(page).waitFor();
+        const current = (await source(page)).day.id;
+        assert.notEqual(previous, current);
+        previous = current;
+      }
+      console.log('PASS: three consecutive full cases closed three Campaign days with distinct legal layouts');
+    }
     assert.deepEqual(errors, []);
     console.log(`PASS ${viewport.width}×${viewport.height} ${size} gear items${race ? ', reload and conflicting browser tabs' : ''}, complete recap and new day`);
   } finally {
@@ -125,7 +164,7 @@ async function check({ viewport, touch, full, race }) {
 const cases = [
   { viewport: { width: 1200, height: 780 }, touch: false, race: true },
   { viewport: { width: 390, height: 844 }, touch: true, full: true },
-  { viewport: { width: 320, height: 650 }, touch: true },
+  { viewport: { width: 320, height: 650 }, touch: true, full: true },
   { viewport: { width: 720, height: 320 }, touch: true, full: true },
 ];
 await Promise.all(cases.filter(item => !process.env.FISHING_VIEWPORT || String(item.viewport.width) === process.env.FISHING_VIEWPORT).map(check));
