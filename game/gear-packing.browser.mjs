@@ -49,6 +49,7 @@ async function check({ viewport, touch, full, race }) {
     const dialog = packing(page);
     await dialog.waitFor();
     const finish = dialog.getByRole('button', { name: 'Finish packing' });
+    const highlighted = () => dialog.locator('[data-packing-preview]').evaluateAll(cells => cells.map(cell => cell.dataset.packingCell));
     assert.equal(await finish.isDisabled(), true);
     assert.equal((await command(page, { type: 'next-day', dayId: first.day.id })).status, 'packing-pending');
     const size = full ? 14 : 3;
@@ -67,17 +68,20 @@ async function check({ viewport, touch, full, race }) {
 
     if (full) {
       let pieces = fullCase;
-      if (viewport.width === 320) {
-        const [id, x, y] = fullCase.at(-1);
+      if ([320, 720].includes(viewport.width)) {
+        const [id, x, y] = fullCase.find(([id]) => id === 'underwater-camera');
         await activate(piece(page, id));
         const firstSpaceIsVisible = await cell(page, 0, 0).evaluate(button => {
           const bounds = button.getBoundingClientRect();
           return button === document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
         });
         assert.ok(firstSpaceIsVisible, 'choosing gear at the bottom of the tray brings a valid space into view');
+        assert.deepEqual(await highlighted(), ['0,0', '1,0']);
+        assert.deepEqual((await source(page)).gearPacking.placements, {}, 'a footprint is not a saved position');
+        if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/packing-footprint-${viewport.width}.png` });
         await activate(cell(page, x, y));
         await packing(page).locator(`.packing-placed[data-packing-item="${id}"]`).waitFor();
-        pieces = fullCase.slice(0, -1);
+        pieces = fullCase.filter(([other]) => other !== id);
       }
       for (const [id, x, y] of pieces) await place(page, id, x, y);
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/gear-packing-full-${viewport.width}.png` });
@@ -86,11 +90,19 @@ async function check({ viewport, touch, full, race }) {
       else {
         await activate(piece(page, 'starter-line'));
         assert.equal(await cell(page, 0, 0).evaluate(button => button === document.activeElement), true);
+        assert.deepEqual(await highlighted(), ['0,0', '1,0']);
+        await cell(page, 0, 1).hover();
+        assert.deepEqual(await highlighted(), ['0,1', '1,1'], 'hover previews the same footprint at the pointed square');
+        await dialog.getByRole('heading', { name: 'Pack your gear' }).hover();
+        assert.deepEqual(await highlighted(), ['0,0', '1,0']);
         await page.keyboard.press('ArrowRight');
         assert.equal(await cell(page, 1, 0).evaluate(button => button === document.activeElement), true);
+        assert.deepEqual(await highlighted(), ['1,0', '2,0']);
+        assert.deepEqual((await source(page)).gearPacking.placements, {});
         await page.keyboard.press('ArrowLeft');
         await page.keyboard.press('Enter');
         await packing(page).locator('.packing-placed[data-packing-item="starter-line"]').waitFor();
+        assert.deepEqual(await highlighted(), [], 'placing clears the preview');
       }
       await activate(dialog.getByRole('button', { name: 'Save and leave' }));
       await activate(page.getByRole('button', { name: 'Campaign', exact: true }));
@@ -105,6 +117,8 @@ async function check({ viewport, touch, full, race }) {
 
         await activate(piece(page, 'hand-auger'));
         await activate(dialog.getByRole('button', { name: 'Rotate', exact: true }));
+        assert.deepEqual(await highlighted(), ['2,0', '2,1', '2,2']);
+        if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/packing-footprint-1200.png` });
         await activate(cell(page, 3, 0));
         await dialog.getByText('That piece doesn’t fit there. Try another space.').waitFor();
         assert.equal(await cell(page, 3, 0).isDisabled(), true);

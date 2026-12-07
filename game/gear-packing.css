@@ -72,6 +72,11 @@ dialog.fishing-gear-packing button[data-packing-cell]:enabled {
   cursor: pointer;
 }
 dialog.fishing-gear-packing button[data-packing-cell]:enabled:hover { background: #52764f; }
+dialog.fishing-gear-packing button[data-packing-cell]:is([data-packing-preview], [data-packing-preview]:hover) {
+  border: 2px solid #f6ce84;
+  background: #69845c;
+  box-shadow: inset 0 0 0 2px #2d442d85;
+}
 dialog.fishing-gear-packing button.packing-placed {
   z-index: 1;
   display: grid;

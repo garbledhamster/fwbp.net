@@ -105,6 +105,7 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
     }
     board.replaceChildren(...cells, ...inCase);
     board.classList.toggle('packing-placing', Boolean(selected));
+    paintFootprint(chooseCell());
     tray.replaceChildren(...unpacked);
     find('.packing-tray p').hidden = !unpacked.length;
     if (!unpacked.length) tray.textContent = 'Everything is in the case.';
@@ -123,6 +124,18 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
   }
   function buttonFor(id) { return find(`[data-packing-item="${CSS.escape(id)}"]`); }
   function chooseCell() { return board.querySelector('[data-packing-cell]:enabled'); }
+
+  function paintFootprint(anchor) {
+    const origin = anchor?.closest('[data-packing-cell]:enabled');
+    const size = origin && selected ? gearFootprint(selected, rotated) : undefined;
+    const [left, top] = origin?.dataset.packingCell.split(',').map(Number) ?? [];
+    for (const cell of board.querySelectorAll('[data-packing-cell]')) {
+      const [x, y] = cell.dataset.packingCell.split(',').map(Number);
+      cell.toggleAttribute('data-packing-preview', Boolean(size && x >= left && y >= top
+        && x < left + size.width && y < top + size.height));
+    }
+  }
+
   async function save(action, fields, focusAfter) {
     if (saving) return;
     saving = true;
@@ -162,7 +175,8 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
       const wasInCase = board.contains(button);
       selected = packing.items.find(item => item.id === packingItem);
       rotated = packing.placements[packingItem]?.rotated ?? false;
-      status.textContent = `${labels.get(packingItem)?.name ?? packingItem} selected.`;
+      const { width, height } = gearFootprint(selected, rotated);
+      status.textContent = `${labels.get(packingItem)?.name ?? packingItem} selected. ${width} by ${height}.`;
       render();
       const target = wasInCase ? buttonFor(packingItem) : chooseCell() ?? buttonFor(packingItem);
       target?.focus({ preventScroll: true });
@@ -181,6 +195,17 @@ export function openGearPacking(saved, { onComplete, onExit, itemArt }) {
       const itemId = selected.id;
       void save('remove', { itemId }, () => buttonFor(itemId));
     } else if (packingAction === 'reset' || packingAction === 'finish') void save(packingAction);
+  });
+  board.addEventListener('focusin', event => {
+    if (event.target.matches('[data-packing-cell]:enabled')) paintFootprint(event.target);
+  });
+  board.addEventListener('pointerover', event => {
+    if (event.pointerType === 'mouse' && event.target.matches('[data-packing-cell]:enabled')) paintFootprint(event.target);
+  });
+  board.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'mouse') return;
+    const focused = document.activeElement;
+    paintFootprint(board.contains(focused) && focused.matches('[data-packing-cell]:enabled') ? focused : chooseCell());
   });
   board.addEventListener('keydown', event => {
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
