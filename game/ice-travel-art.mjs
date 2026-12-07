@@ -452,12 +452,15 @@ function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
   const scale = rideScale(size, spread, modeId);
   const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
   const [driveX, driveY] = driveAnchors[modeId][view];
-  castRideShadow(ctx, art.rides[view], anchor, size, driveX, driveY, scale);
-  contactShadow(ctx, { x: anchor.x - size * .055, y: anchor.y + size * .007 }, size * .63, size * .104);
-  for (const [rawX, rawY] of equipmentContacts[modeId][view]) {
+  const contactPatches = equipmentContacts[modeId][view].map(([rawX, rawY]) => {
     const x = (rawX - driveX) * scale;
     const y = (rawY - driveY) * scale;
-    const patch = { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank), y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .006 };
+    return { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank),
+      y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .006 };
+  });
+  castRideShadow(ctx, art.rides[view], anchor, size, driveX, driveY, scale);
+  contactShadow(ctx, { x: anchor.x - size * .055, y: anchor.y + size * .007 }, size * .63, size * .104);
+  for (const patch of contactPatches) {
     contactShadow(ctx, patch, size * .17, size * .033);
     contactShadow(ctx, patch, size * .098, size * .017);
     ctx.fillStyle = '#2d455faa';
@@ -476,6 +479,22 @@ function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
     else paintBelt(ctx, art.drive[view], distance, view, modeId);
   }
   ctx.restore();
+
+  // The front lip of displaced snow meets the runner at the actual contact.
+  for (const [index, patch] of contactPatches.entries()) {
+    const width = size * (index === 0 && ['snowmobile', 'snowdog'].includes(modeId) ? .105 : .071);
+    const rim = size * .010;
+    ctx.fillStyle = '#5f768c95';
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y + rim * .45, width, rim * 1.15, bank * .5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#dbe7ebac';
+    ctx.lineWidth = Math.max(.8, rim * .42);
+    ctx.beginPath();
+    ctx.moveTo(patch.x - width * .93, patch.y + rim * .65);
+    ctx.quadraticCurveTo(patch.x, patch.y + rim * 1.45, patch.x + width, patch.y + rim * .46);
+    ctx.stroke();
+  }
 }
 
 function paintWalker(ctx, art, state, project, distance, size, reduced) {
