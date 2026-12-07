@@ -109,7 +109,7 @@ function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
   if (drawable(photo)) {
     const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .045), .08, .92);
     const sourceRatio = photo.naturalWidth / photo.naturalHeight;
-    const width = isPortrait ? Math.max(w * 1.035, h * .89 * sourceRatio) : Math.max(w * 1.22, h * 1.60);
+    const width = isPortrait ? Math.max(w * 1.035, h * 1.035 * sourceRatio) : Math.max(w * 1.22, h * 1.60);
     const plateHeight = isPortrait ? width / sourceRatio : h * 1.32;
     const top = horizon - plateHeight * (isPortrait ? .36 : route.shoreLine ?? .75);
     const x = lerp(0, w - width, focal);
@@ -153,14 +153,16 @@ function paintMarks(ctx, state, project, h, w, size) {
   const tracked = ['snowdog', 'snowmobile', 'snow-tractor'].includes(state.modeId);
   for (const mark of state.marks) {
     const sides = walking ? [mark.side] : ['snowdog', 'snowmobile'].includes(state.modeId) ? [0] : [-1, 1];
-    const separation = walking ? .13 : state.modeId === 'snow-tractor' ? .45 : .38;
+    const rearWidth = { car: 175, truck: 184, 'snow-tractor': 158 }[state.modeId] ?? 0;
+    const vehicleScale = rideScale(size, project.spread, state.modeId);
+    const separation = walking ? .13 : rearWidth * vehicleScale / (2 * project.spread);
     for (const side of sides) {
       const position = project.point(mark.distance, mark.lane + side * separation);
       if (position.y > h + 13 || position.x < -12 || position.x > w + 12) continue;
       const scale = size * clamp(position.depth, .4, 1.6);
       ctx.save();
       ctx.translate(position.x, position.y);
-      ctx.rotate(mark.turn * .44 + side * .09);
+      ctx.rotate(-mark.turn * .64 + side * .06);
       if (walking) {
         const pad = scale * .045;
         ctx.fillStyle = '#4c627a98';
@@ -436,13 +438,18 @@ function castRideShadow(ctx, body, anchor, size, driveX, driveY, scale) {
   ctx.restore();
 }
 
-function paintRide(ctx, art, anchor, size, state, modeId, reduced) {
-  const distance = travelDistance(state);
+function rideScale(size, spread, modeId) {
+  const multiplier = modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67;
+  return Math.min(size * multiplier, spread * 1.75) / 137;
+}
+
+function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
+  const distance = state.pathLength;
   const turn = reduced ? 0 : state.visualHeading;
   const settle = reduced || state.arrived ? 0 : Math.sin(distance * (modeId === 'truck' ? 4.3 : 6.1)) * size * .005;
   const side = turn < 0 ? 'left' : 'right';
   const view = Math.abs(turn) >= .36 && drawable(art.rides[side]) ? side : 'straight';
-  const scale = size * (modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67) / 137;
+  const scale = rideScale(size, spread, modeId);
   const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
   const [driveX, driveY] = driveAnchors[modeId][view];
   castRideShadow(ctx, art.rides[view], anchor, size, driveX, driveY, scale);
@@ -531,7 +538,7 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced) 
   const contact = project.point(distance, state.visualLane);
   if (!state.drill) {
     if (modeId === 'walk' || state.arrived) paintWalker(ctx, art, state, project, distance, size, reduced);
-    else if (art.rides && drawable(art.rides.straight)) paintRide(ctx, art, contact, size, state, modeId, reduced);
+    else if (art.rides && drawable(art.rides.straight)) paintRide(ctx, art, contact, size, project.spread, state, modeId, reduced);
     else drawSprite(ctx, art.rider, contact, size);
   }
   const diagnostics = globalThis.iceCrossingDiagnostics?.overlay;

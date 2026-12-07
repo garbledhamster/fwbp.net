@@ -126,6 +126,8 @@ await withBrowser(async browser => {
   const blocked = trip.locator('[data-overlay]:not([hidden])');
   for (let elapsed = 0; elapsed < 150000 && !await blocked.isVisible(); elapsed += 250) {
     await page.clock.runFor(250);
+    const pull = trip.locator('[data-recovery-pull]:visible');
+    if (await pull.count()) await pull.click();
   }
   await blocked.waitFor();
   assert.match(await blocked.locator('[data-title]').textContent(), /C1 is unavailable/);

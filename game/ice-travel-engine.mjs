@@ -17,7 +17,7 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
   objects.sort((a, b) => a.at - b.at);
   return { durationMs, distance, elapsed: 0, lane: 1, visualLane: 1, laneVelocity: 0, visualTurn: 0, visualHeading: 0,
     paused: false, bumpMs: 0, coins: 0, objects, arrived: false, recovery: null, encounter: null, modeId,
-    marks: [], nextMark: modeId === 'walk' ? .725 : 0, previousLane: 1, previousDistance: 0 };
+    marks: [], pathLength: 0, nextMark: modeId === 'walk' ? .725 : 0, previousLane: 1, previousDistance: 0 };
 }
 
 export const travelProgress = state => state.elapsed / state.durationMs;
@@ -46,13 +46,18 @@ export function recordTravelMarks(state) {
     return;
   }
   const spacing = state.modeId === 'walk' ? 1.45 : .34;
-  while (state.nextMark <= distance) {
+  const lateral = (state.visualLane - state.previousLane) * 3.75;
+  const length = Math.hypot(delta, lateral);
+  const end = state.pathLength + length;
+  while (state.nextMark <= end) {
     const mark = state.nextMark;
-    const fraction = Math.max(0, Math.min(1, (mark - state.previousDistance) / delta));
+    const fraction = Math.max(0, Math.min(1, (mark - state.pathLength) / length));
     const lane = state.previousLane + (state.visualLane - state.previousLane) * fraction;
-    state.marks.push({ distance: mark, lane, side: Math.round(mark / spacing) % 2 ? 1 : -1, turn: state.visualTurn });
+    state.marks.push({ distance: state.previousDistance + delta * fraction, lane,
+      side: Math.round(mark / spacing) % 2 ? 1 : -1, turn: Math.atan2(lateral, delta) });
     state.nextMark += spacing;
   }
+  state.pathLength = end;
   state.previousDistance = distance;
   state.previousLane = state.visualLane;
   if (state.marks.length > 68) state.marks.splice(0, state.marks.length - 68);
