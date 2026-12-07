@@ -157,11 +157,10 @@ dialog.ice-travel {
 
 .ice-travel-recovery {
   position: absolute;
-  left: 50%;
-  bottom: 5.5rem;
-  transform: translateX(-50%);
+  right: max(12px, env(safe-area-inset-right));
+  top: max(6rem, calc(env(safe-area-inset-top) + 5rem));
   text-align: center;
-  padding: 0.8rem 1.25rem;
+  padding: .6rem .8rem;
   border-radius: 1rem;
   background: #102c3a;
   color: #fff;

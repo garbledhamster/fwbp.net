@@ -53,3 +53,27 @@ test('unowned items, wrong slots, insufficient funds and stale saves do not muta
     assert.equal(result.profile, saved);
   }
 });
+
+test('the fishing view uses the equipped shelter and only its owned compatible placements', async () => {
+  const { campState, equippedCampShelter, placedCampDecor } = await model();
+  const profile = {
+    day: { personalShelter: { shelterId: 'tent', won: true } },
+    camp: {
+      shelterId: 'ice-castle',
+      ownedShelters: ['tent', 'ice-castle'],
+      ownedDecor: ['perch-print', 'thermos'],
+      placements: {
+        tent: { wall: 'perch-print' },
+        'ice-castle': { wall: 'thermos', bench: 'thermos', tv: 'tv' },
+      },
+    },
+  };
+  const active = equippedCampShelter(profile);
+  assert.equal(active, 'ice-castle');
+  assert.deepEqual(placedCampDecor(campState(profile), active), [['bench', 'thermos']]);
+  assert.deepEqual(placedCampDecor(campState(profile), 'tent'), [['wall', 'perch-print']]);
+  const openIce = { ...profile, camp: { ...profile.camp, shelterId: 'open-ice' } };
+  assert.equal(equippedCampShelter(openIce), 'open-ice');
+  assert.deepEqual(placedCampDecor(campState(openIce), 'open-ice'), []);
+  assert.equal(equippedCampShelter({ camp: { shelterId: 'tent' } }), 'open-ice');
+});

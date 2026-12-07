@@ -1,12 +1,13 @@
 /* Pike showcase: separate art surfaces carry the approved composition while
    the values and actions remain live, selectable, and accessible. */
-dialog.fishing-catch-popup[data-pike-showcase][open] {
+dialog.fishing-catch-popup[data-catch-showcase][open] {
   display: block;
   box-sizing: border-box;
   width: min(100%, 950px);
   max-width: min(100%, 950px);
   height: min(100dvh, 900px);
   max-height: 100dvh;
+  margin: auto;
   padding: 0;
   border: 2px solid #d7a84f;
   border-radius: 12px;
@@ -14,7 +15,7 @@ dialog.fishing-catch-popup[data-pike-showcase][open] {
   background: #0c2929;
   overflow: hidden;
 }
-dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
+dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -56,7 +57,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   white-space: nowrap;
 }
 .pike-bryan .fishing-starburst { background: none; border: 0; clip-path: none; box-shadow: none; }
-.fishing-catch-popup[data-pike-showcase] h2.pike-title {
+.fishing-catch-popup[data-catch-showcase] h2.pike-title {
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -75,6 +76,20 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   width: 94%;
   aspect-ratio: 890 / 242;
   background: url('../assets/fishing/catch-showcase/mount-desktop.png') center / 100% 100% no-repeat;
+}
+.pike-mount.catch-mount {
+  position: relative;
+  background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp');
+  background-size: contain;
+}
+.catch-mount svg {
+  position: absolute;
+  inset: 14%;
+  display: block;
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 3px #2a160daa);
 }
 .pike-plaque {
   display: grid;
@@ -98,7 +113,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.fishing-catch-popup[data-pike-showcase] .pike-saved {
+.fishing-catch-popup[data-catch-showcase] .pike-saved {
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -135,7 +150,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   padding: 2% 0 0;
   border-top: 1px solid #bb9452;
 }
-.fishing-catch-popup[data-pike-showcase] .pike-actions button {
+.fishing-catch-popup[data-catch-showcase] .pike-actions button {
   box-sizing: border-box;
   width: 28%;
   min-width: 44px;
@@ -152,9 +167,9 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.fishing-catch-popup[data-pike-showcase] .pike-actions button:enabled:is(:hover, :focus-visible) { filter: brightness(1.18); }
-.fishing-catch-popup[data-pike-showcase] :is(button, a):focus-visible { outline: 3px solid #bceeed; outline-offset: 3px; }
-.fishing-catch-popup[data-pike-showcase] button:disabled { opacity: .6; cursor: default; }
+.fishing-catch-popup[data-catch-showcase] .pike-actions button:enabled:is(:hover, :focus-visible) { filter: brightness(1.18); }
+.fishing-catch-popup[data-catch-showcase] :is(button, a):focus-visible { outline: 3px solid #bceeed; outline-offset: 3px; }
+.fishing-catch-popup[data-catch-showcase] button:disabled { opacity: .6; cursor: default; }
 .pike-showcase-details {
   box-sizing: border-box;
   width: 100%;
@@ -174,7 +189,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
     background-image: url('../assets/fishing/catch-showcase/bryan-phone.png');
   }
   .pike-bryan strong { font-size: clamp(18px, 6cqw, 28px); }
-  .fishing-catch-popup[data-pike-showcase] h2.pike-title {
+  .fishing-catch-popup[data-catch-showcase] h2.pike-title {
     width: 80%;
     min-height: 52px;
     margin-top: 5cqw;
@@ -186,6 +201,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
     margin-top: 6.5cqw;
     background-image: url('../assets/fishing/catch-showcase/mount-phone.png');
   }
+  .pike-mount.catch-mount { background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp'); }
   .pike-plaque {
     width: 100%;
     min-height: 80px;
@@ -197,7 +213,7 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   .pike-plaque dt { font-size: clamp(12px, 3.1cqw, 17px); }
   .pike-plaque dd { font-size: clamp(15px, 4.3cqw, 23px); }
   .pike-plaque div:last-child dd { font-size: clamp(13px, 3.9cqw, 21px); }
-  .fishing-catch-popup[data-pike-showcase] .pike-saved {
+  .fishing-catch-popup[data-catch-showcase] .pike-saved {
     width: 90%;
     min-height: 48px;
     margin: 8cqw 0 9cqw;
@@ -205,5 +221,22 @@ dialog.fishing-catch-popup[data-pike-showcase] > [data-reward-body] {
   }
   .pike-gear { order: 2; width: 90%; margin-top: 3%; font-size: 16px; }
   .pike-actions { order: 1; gap: 4%; padding: 6.4cqw 3% 0; }
-  .fishing-catch-popup[data-pike-showcase] .pike-actions button { width: 47%; min-height: 68px; font-size: clamp(18px, 6cqw, 28px); }
+  .fishing-catch-popup[data-catch-showcase] .pike-actions button { width: 47%; min-height: 68px; font-size: clamp(18px, 6cqw, 28px); }
+}
+/* Keep the real values readable at an effective 160px viewport (for
+   example, a 320px screen at 200% zoom). The art remains the same. */
+@container (max-width: 250px) {
+  .pike-bryan strong { font-size: clamp(12px, 8cqw, 18px); }
+  .fishing-catch-popup[data-catch-showcase] h2.pike-title {
+    min-height: 64px;
+    font-size: clamp(18px, 12cqw, 26px);
+  }
+  .pike-plaque {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 120px;
+    padding: 10px 8%;
+  }
+  .pike-plaque dt { font-size: 12px; }
+  .pike-plaque dd, .pike-plaque div:last-child dd { font-size: 15px; }
+  .fishing-catch-popup[data-catch-showcase] .pike-actions button { font-size: 15px; }
 }

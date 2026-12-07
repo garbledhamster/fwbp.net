@@ -1,9 +1,9 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=mille-lacs';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=continuous-crossing';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
-import { paintIceTravel, loadCrossingArt } from './ice-travel-art.mjs?v=mille-lacs';
+import { paintIceTravel, loadCrossingArt } from './ice-travel-art.mjs?v=continuous-crossing';
 
-const stylesheet = new URL('./ice-travel.css?v=mille-lacs', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=continuous-crossing', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -121,7 +121,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   let encounterBusy = false;
   $('[data-destination]').textContent = `To ${cell.id}`;
   $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
-  cue.textContent = modeId === 'walk' ? 'Steer around anglers, camps and pale cracks.' : 'Cross the ice toward your fishing spot.';
+  cue.textContent = modeId === 'walk' ? 'Steer toward visitors to stop, or around them and pale cracks.' : 'Cross the ice toward your fishing spot.';
   let phase = 'travel';
   let last = null, frame = 0, closeTimer = 0;
   let lastPercent = 0, lastBump = 0, lastRecovery = null;
@@ -236,12 +236,13 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     interact.addEventListener('click', () => {
       if (phase !== 'travel') return;
       openTravelEncounter(state);
-      if (state.encounter) { trace('encounter', { status: state.encounter.kind === 'camp' ? 'camp' : 'rival' }); showEncounter(); }
+      if (state.encounter) showEncounter();
     });
 
     function showEncounter() {
       const visitor = state.encounter;
       if (!visitor || phase !== 'travel') return;
+      trace('encounter', { status: visitor.kind === 'camp' ? 'camp' : 'rival' });
       phase = 'encounter';
       controls.inert = true;
       encounterPanel.hidden = false;
@@ -427,9 +428,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
 
     recoveryPull.addEventListener('click', () => {
       if (phase !== 'travel' || !state.recovery) return;
-      pullUpTravel(state);
+      pullUpTravel(state, motion.matches);
       recoveryCount.textContent = `${state.recovery?.pulls ?? 6} / 6`;
-      if (!state.recovery) { recoveryPanel.hidden = true; left.focus(); }
     });
     left.addEventListener('click', () => move(-1));
     right.addEventListener('click', () => move(1));
@@ -490,6 +490,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
           recoveryPull.focus();
         } else {
           trace('hazard', { status: 'recovered' });
+          recoveryPanel.hidden = true;
+          left.focus();
           showFeedback('Back on solid ice. Keep going.', now);
         }
         const disabled = String(Boolean(state.recovery));
@@ -518,8 +520,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       last = now;
       if (!state.paused && !document.hidden) state.sceneTime += dt;
       if (phase === 'travel' && !document.hidden) {
-        advanceTravel(state, dt);
         advanceTravelVisual(state, dt, vehicle.turnMs, motion.matches);
+        advanceTravel(state, dt);
         recordTravelMarks(state);
         const visitor = nearbyEncounter(state);
         interact.hidden = !visitor;

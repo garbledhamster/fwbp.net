@@ -21,6 +21,21 @@ export function campState(profile) {
   };
 }
 
+export function equippedCampShelter(profile) {
+  const camp = campState(profile);
+  return camp.ownedShelters.includes(camp.shelterId) && campShelters.some(item =>
+    item.id === camp.shelterId && item.slots.length) ? camp.shelterId : 'open-ice';
+}
+
+export function placedCampDecor(camp, shelterId) {
+  const shelter = campShelters.find(item => item.id === shelterId);
+  const placed = camp.placements[shelterId] ?? {};
+  return (shelter?.slots ?? []).flatMap(slot => {
+    const item = campDecor.find(entry => entry.id === placed[slot]);
+    return item?.slots.includes(slot) && camp.ownedDecor.includes(item.id) ? [[slot, item.id]] : [];
+  });
+}
+
 export function applyCampChange(profile, command) {
   const { type, shelterId, itemId, slotId, saveEpoch } = command;
   if (saveEpoch !== undefined && (profile.saveEpoch ?? null) !== saveEpoch) return { profile, status: 'stale-save' };

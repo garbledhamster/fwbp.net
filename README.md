@@ -33,7 +33,7 @@ Run the counter test with Node 24 using `node --test counters/counters.test.mjs`
 ## Publish a version
 
 1. Make and check edits in the root site files. Commit them on `main`.
-2. Run `./gitpush` from this repository. It copies the committed HTML, CSS, scripts and assets to the next numbered folder and pushes both the current site and the snapshot together.
+2. Run `./gitpush --prepare` to create the numbered snapshot locally for acceptance checks. Once it passes, run `./gitpush` to push the current site and that snapshot together.
 3. Once GitHub Pages finishes deploying, open the printed version URL. Use [fwbp.net](https://fwbp.net/) for the latest site, or send a numbered link such as [v1](https://fwbp.net/v1/index.html) to keep a review tied to one release.
 
 Leave earlier numbered folders alone. Rerunning `./gitpush` after a failed push reuses the prepared snapshot if the site files match. An unchanged site reuses its current version. Numbered releases preserve site files and video IDs. YouTube still controls video and thumbnail availability.

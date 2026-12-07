@@ -2,6 +2,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+prepare_only=false
+case "${1:-}" in
+  --prepare) prepare_only=true ;;
+  '') ;;
+  *) echo "Usage: ./gitpush [--prepare]" >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then
+  echo "Usage: ./gitpush [--prepare]" >&2
+  exit 2
+fi
 lock=$(git rev-parse --git-path fwbp-publish.lock)
 if ! mkdir "$lock"; then
   echo "Another ./gitpush is running in this checkout." >&2
@@ -28,7 +38,7 @@ public_pages=(index.html about/index.html videos/index.html field-notes/index.ht
 site_files=("${public_pages[@]}" styles.css brands.css site.js brands.js assets fishing.webmanifest play/index.html game/fishing.css game/illustrated-ui.css game/responsive-stage.css game/fishing.mjs game/game-loading.mjs game/day-recap.mjs game/save-id.mjs game/tutorial-audio.mjs game/menu-help.mjs game/campaign-scene.mjs game/rig-appearance.mjs game/rules.mjs game/campaign-map.mjs game/drilling.mjs game/drilling-dialog.mjs game/drilling.css game/lake-map-data.mjs game/profile.mjs game/suspension.mjs game/species-catalog.mjs game/lake-sprites.mjs game/collection.mjs game/collection.css game/bryan-videos.mjs game/video-player.mjs game/species-video.mjs)
 site_files+=(game/guest-anglers.mjs game/scouting.mjs game/scouting.css game/pike-showcase.css game/pause-settings.css)
 site_files+=(game/entry-controls.css)
-site_files+=(game/ice-travel-catalog.mjs game/ice-travel-engine.mjs game/ice-travel-art.mjs game/ice-surface.mjs game/ice-travel.mjs game/ice-travel.css game/ice-camp-model.mjs game/ice-camp.mjs game/ice-camp.css)
+site_files+=(game/ice-travel-catalog.mjs game/ice-travel-engine.mjs game/ice-travel-art.mjs game/ice-recovery-art.mjs game/ice-surface.mjs game/ice-travel.mjs game/ice-travel.css game/ice-camp-model.mjs game/ice-camp.mjs game/ice-camp.css)
 site_files+=(game/tent-puzzle.mjs game/tent-puzzle-view.mjs)
 site_files+=(game/gear-packing.mjs game/gear-packing-view.mjs game/gear-packing.css)
 number=0
@@ -76,5 +86,9 @@ if (( number == 0 )) || ! archive_matches; then
   git commit -m "Publish site $version"
 fi
 
+if "$prepare_only"; then
+  printf 'Prepared %s at %s.\n' "$version" "$(git rev-parse HEAD)"
+  exit 0
+fi
 git push origin HEAD:main
 printf 'Latest: https://fwbp.net/\nVersion: https://fwbp.net/%s/index.html\n' "$version"

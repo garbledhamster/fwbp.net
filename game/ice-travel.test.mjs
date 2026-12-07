@@ -102,6 +102,79 @@ test('a nearby visitor opens only on request and cannot reopen after declining',
   }
 });
 
+test('walking into each visitor opens once while the middle lane passes by', () => {
+  for (const [kind, lane, visitorLane] of [['camp', 0, -.78], ['hole', 2, 2.64]]) {
+    const makeTrip = () => {
+      const state = createTravelState({ durationMs: 10000, modeId: 'walk' });
+      state.objects = [{ kind, lane: visitorLane, at: .5, resolved: false }];
+      return state;
+    };
+    const contact = makeTrip();
+    contact.lane = contact.visualLane = lane;
+    advanceTravel(contact, 8000);
+    assert.equal(contact.encounter?.kind, kind);
+    assert.equal(contact.elapsed, 5000);
+    assert.equal(contact.arrived, false);
+    contact.encounter = null;
+    advanceTravel(contact, 5000);
+    assert.equal(contact.encounter, null);
+    assert.equal(contact.arrived, true);
+
+    const pass = makeTrip();
+    advanceTravel(pass, 10000);
+    assert.equal(pass.encounter, null);
+    assert.equal(pass.arrived, true);
+  }
+});
+
+test('queued recovery pulls hold the trip and finish only after all six animations', () => {
+  const state = createTravelState({ durationMs: 10000, cellId: 'A3', modeId: 'walk' });
+  state.objects = [{ kind: 'thin-ice', lane: 1, at: .2, resolved: false }];
+  advanceTravel(state, 2000);
+  for (let i = 0; i < 6; i++) pullUpTravel(state, false);
+  assert.equal(state.recovery.pulls, 6);
+  advanceTravelVisual(state, 125, 300, false);
+  assert.equal(state.recovery.fallMs, 125);
+  assert.equal(state.recovery.shownPulls, 0);
+  state.paused = true;
+  advanceTravelVisual(state, 10000, 300, false);
+  assert.equal(state.recovery.fallMs, 125);
+  state.paused = false;
+  advanceTravelVisual(state, 125, 300, false);
+  assert.equal(state.recovery.fallMs, 250);
+  advanceTravelVisual(state, 420, 300, false);
+  assert.equal(state.recovery.shownPulls, 1);
+  assert.equal(state.elapsed, 2000);
+  state.paused = true;
+  advanceTravelVisual(state, 10000, 300, false);
+  assert.equal(state.recovery.shownPulls, 1);
+  state.paused = false;
+  advanceTravelVisual(state, 2100, 300, false);
+  assert.equal(state.recovery, null);
+  assert.equal(state.elapsed, 2000);
+  assert.notEqual(state.lane, 1);
+});
+
+test('visitor contact is walk-only and respects earlier weak ice', () => {
+  const drive = createTravelState({ durationMs: 10000, modeId: 'snowdog' });
+  drive.lane = 0;
+  advanceTravel(drive, 10000);
+  assert.equal(drive.encounter, null);
+  assert.equal(drive.arrived, true);
+
+  const walk = createTravelState({ durationMs: 10000, modeId: 'walk' });
+  walk.lane = 0;
+  walk.objects = [
+    { kind: 'camp', lane: -.78, at: .5, resolved: false },
+    { kind: 'thin-ice', lane: 0, at: .4, resolved: false },
+  ];
+  advanceTravel(walk, 8000);
+  assert.equal(walk.elapsed, 4000);
+  assert.ok(walk.recovery);
+  assert.equal(walk.encounter, null);
+  assert.equal(walk.objects[0].resolved, false);
+});
+
 test('each spot has a repeatable course with a clear opening', () => {
   const a = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
   const again = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
@@ -227,4 +300,18 @@ test('the rival has one separate hole near one undistorted sprite', async () => 
   const holeCenter = holes[0].offset;
   const rivalFoot = [x + width * .62, y + height];
   assert.ok(Math.hypot(holeCenter[0] - rivalFoot[0], holeCenter[1] - rivalFoot[1]) < width);
+});
+
+test('walking body does not jump when the planted foot changes', () => {
+  // At the stride boundary the camera stays at the same height; changing the
+  // planted foot should not teleport the whole parka on the next frame.
+  const spriteTop = distance => {
+    const pose = walkPose(distance);
+    const horizon = 720 * .36, feet = 720 * .8, size = 216;
+    const projectedFoot = horizon + (feet - horizon) * 8 / (8 + pose.plantAhead);
+    return projectedFoot - pose.contactY * size / 448;
+  };
+  for (const boundary of [1.45, 2.9, 4.35]) {
+    assert.ok(Math.abs(spriteTop(boundary - 1e-6) - spriteTop(boundary + 1e-6)) < 2);
+  }
 });

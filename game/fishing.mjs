@@ -1,8 +1,8 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { runIceTravel } from './ice-travel.mjs?v=mille-lacs';
+import { runIceTravel } from './ice-travel.mjs?v=continuous-crossing';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
-import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=mille-lacs';
-import { campDecor, campState } from './ice-camp-model.mjs';
+import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=shelter-fishing';
+import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
 import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mille-lacs';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
@@ -96,7 +96,7 @@ scenery.className = 'fishing-scenery';
 scenery.setAttribute('aria-hidden', 'true');
 scenery.innerHTML = '<span class="fishing-sky"></span>';
 lake.before(scenery);
-const renderIceCamp = mountIceCampView(scenery);
+const iceCampView = mountIceCampView(scenery);
 const anglerMeter = document.createElement('div');
 anglerMeter.className = 'fishing-angler-meter';
 anglerMeter.hidden = true;
@@ -1655,6 +1655,7 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
     && !['landed', 'done'].includes(state.stage);
   line.toggleAttribute('hidden', !visible);
   if (!visible) {
+    iceCampView.rig(null);
     lineKick = undefined;
     delete line.dataset.linePull;
     paintLineCue({});
@@ -1683,6 +1684,7 @@ function drawFishingLine(eye, slack = 0, fight, search, water = lake.getBounding
     ? Number(target.style.getPropertyValue('--fight-facing')) < 0
     : target.hasAttribute('data-facing-right')));
   const rig = paintRig(lure, tutorial ? undefined : run?.campaign, Boolean(fight), facingRight);
+  iceCampView.rig(rig.style, Boolean(fight?.tight));
   const lineEye = { x: x + rig.x, y: y + rig.y };
   linePath.setAttribute('d', lineShape(x0, y0, lineEye.x, lineEye.y, slack, fight));
   if (campaignScene) {
@@ -2398,7 +2400,7 @@ function render() {
   renderHoleReport();
   const campaign = mode === 'campaign';
   const practice = mode === 'practice';
-  renderIceCamp(profile, campaign && !tutorial ? state?.hole : null);
+  iceCampView.show(profile, campaign && !tutorial ? state?.hole : null);
   const baitOnly = anglerOuting() && !tutorial && !restoreCampaignLiveButtons && !(mode === 'practice' && quietHole());
   const linePhysics = usesLinePhysics();
   const modeName = { campaign: 'Campaign', practice: 'Practice', ranked: 'Ranked' }[mode];
@@ -3253,7 +3255,7 @@ function presentLanding() {
   if (tutorial || catchSaveFailed || !fish) return Promise.resolve();
   const speciesId = practice ? state.fish.id : settledCatch.speciesId;
   // The showcase itself is the immediate result when the player prefers still visuals.
-  if (!practice && speciesId === 'pike' && reducedMotion()) return Promise.resolve();
+  if (!practice && reducedMotion()) return Promise.resolve();
   const measuredLength = Number(fish.length);
   const length = Number.isFinite(measuredLength) && measuredLength > 0 ? measuredLength : 12;
   const holeDiameter = 8;
@@ -3262,13 +3264,13 @@ function presentLanding() {
   landingBeat.style.setProperty('--landing-ice-scale', .86 * holeDiameter / length);
   landingBeat.dataset.species = speciesId;
   landingBeat.dataset.fishKey = state.activeFishKey ?? '';
-  landingBeat.toggleAttribute('data-showcase-landing', !practice && speciesId === 'pike');
+  landingBeat.toggleAttribute('data-showcase-landing', !practice);
   landingBeat.toggleAttribute('data-still', reducedMotion());
   const picture = landingBeat.querySelector('.fishing-landing-fish');
   picture.innerHTML = target?.innerHTML || illustratedFish(speciesId, 'swim');
   picture.classList.toggle('gilded', Boolean(fish.gilded));
   landingBeat.querySelector('[data-landing-label]').textContent = `${fish.name} · ${fish.length} in · ${fish.grade} · ${practice ? 'Practice only' : 'Saved'}`;
-  landingBeat.querySelector('[data-landing-continue]').textContent = !practice && speciesId === 'pike' ? 'Skip to catch' : 'Continue';
+  landingBeat.querySelector('[data-landing-continue]').textContent = !practice ? 'Skip to catch' : 'Continue';
   landingBeat.hidden = false;
   landingBeat.showModal();
   return new Promise(resolve => {
@@ -4190,11 +4192,11 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
           rejected(status);
           return { status: 'blocked', message: statuses[status] };
         }
-        const shelter = campState(profile);
+        const shelterId = equippedCampShelter(profile);
         const personal = profile.day.personalShelter;
         diagnostics?.record('drill', { phase: 'arrived', holeOpen: open ? 'available' : 'unavailable' });
-        return { status, canPitch: !personal?.won && Boolean(personal || shelter.shelterId !== 'open-ice'),
-          pitchedShelter: personal?.won ? personal.shelterId : undefined };
+        return { status, canPitch: !personal?.won && Boolean(personal || shelterId !== 'open-ice'),
+          pitchedShelter: shelterId === 'open-ice' ? undefined : shelterId };
       }
       async function openCrossingHole(drilled) {
         const command = { type: 'open-hole', dayId: capturedDay, saveEpoch, cellId: cell.id, arrivalTrip: stopArrival,
@@ -4659,6 +4661,7 @@ function renderSavedCatch() {
   catchPopup.toggleAttribute('data-campaign-finale', finale);
   const pike = speciesId === 'pike';
   catchPopup.toggleAttribute('data-pike-showcase', pike);
+  catchPopup.setAttribute('data-catch-showcase', '');
   const stats = [
     ['Size', `${fish.length} in`], ['Age', `${fish.age} yr`], ['Quality', fish.quality.toFixed(2)],
     ['Grade', fish.grade], ['Hook', fish.hook.name], ['Line', fish.line.name],
@@ -4670,17 +4673,18 @@ function renderSavedCatch() {
   const otherActions = `<button type="button" data-reward-skills>Angler Skills</button>
       <button type="button" data-reward-close>Back</button>`;
   const advice = '<section class="fishing-bryan-advice" data-bryan-advice aria-label="Bryan’s advice" hidden></section>';
-  const saved = '<p class="fishing-catch-saved" role="status">Saved to My Lake</p>';
   const details = `<p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
       <p class="fishing-catch-reward"></p>
       <p data-reward-goal></p>
       <div data-reward-video></div>`;
-  catchPopup.innerHTML = pike ? `
+  catchPopup.innerHTML = `
     <div data-reward-body tabindex="0" role="region" aria-label="Catch details">
       <div class="pike-showcase">
         <div class="pike-bryan"><strong class="fishing-starburst">${cheer}</strong></div>
         <h2 class="pike-title" id="fishing-reward-title" tabindex="-1">${fish.name}</h2>
-        <div class="pike-mount" role="img" aria-label="Illustrated northern pike on a carved wooden mount"></div>
+        ${pike
+          ? '<div class="pike-mount" role="img" aria-label="Illustrated northern pike on a carved wooden mount"></div>'
+          : `<div class="pike-mount catch-mount" role="img" aria-label="Illustrated ${fish.name} on a carved wooden mount">${illustratedFish(speciesId, 'full')}</div>`}
         <dl class="fishing-catch-stats pike-plaque">${statRows(stats.slice(0, 4))}</dl>
         <p class="fishing-catch-saved pike-saved" role="status">Saved to My Lake</p>
         <dl class="fishing-catch-stats pike-gear">${statRows(stats.slice(4))}</dl>
@@ -4691,28 +4695,7 @@ function renderSavedCatch() {
         ${advice}
         <footer>${otherActions}</footer>
       </div>
-    </div>` : `
-    <header class="fishing-catch-header">
-      <div class="fishing-catch-bryan">
-        <span class="fishing-bryan-portrait"><img src="./assets/branding/bryan-walleye-portrait.webp" alt="" width="240" height="168"></span>
-        <strong class="fishing-starburst">${cheer}</strong>
-      </div>
-      <h2 id="fishing-reward-title" tabindex="-1">${fish.name}</h2>
-    </header>
-    <div data-reward-body tabindex="0" role="region" aria-label="Catch details">
-      <div class="fishing-reward-art ${fish.gilded ? 'gilded' : ''}">
-        ${illustratedFish(state.fish.id, 'full')}
-        <span class="fishing-catch-flashes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      </div>
-      ${advice}
-      <dl class="fishing-catch-stats">${statRows(stats)}</dl>
-      ${saved}
-      ${details}
-    </div>
-    <footer>
-      ${mainActions}
-      ${otherActions}
-    </footer>`;
+    </div>`;
   catchPopup.querySelector('[data-reward-goal]').textContent = finale
     ? 'Bryan’s goals complete. You landed perch, northern pike and walleye on Mille Lacs. All three are saved in My Lake.'
     : `${completed ? 'Goal complete. ' : ''}${bryanGoalClue(goal)}`;
@@ -4747,6 +4730,7 @@ catchPopup.addEventListener('click', event => {
         refreshSavedCatchReward();
         renderCatchAdvice();
       } catch { /* The last confirmed receipt is already displayed. */ }
+      if (settledCatch?.key === key && catchPopup.open) returnToCatch('[data-reward-lake]');
     });
     document.querySelector('#your-lake [data-close]')?.replaceChildren(document.createTextNode('Back to catch'));
   }

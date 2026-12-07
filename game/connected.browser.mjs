@@ -6,7 +6,7 @@ import { practicePage, withBrowser } from './browser-qa.mjs';
 // Catches broken catch→card→video return, premature credit, lost study state,
 // parent-pause release, duplicate payouts and accidental next-outing gear application.
 async function connected(browser, viewport, mobile) {
-  const { page, tray, action, status, launch, enter, leave, press, closeDialog, tick, findFish, waitForBite, errors } =
+  const { page, tray, action, status, launch, enter, press, closeDialog, tick, findFish, waitForBite, errors } =
     await practicePage(browser, { mobile, viewport, configure: async page => {
       // Verify native navigation while keeping the test independent of playback.
       await page.context().route('https://www.youtube.com/watch?**', route =>
@@ -94,6 +94,9 @@ async function connected(browser, viewport, mobile) {
   assert.equal(unsaved.coins, 0);
   assert.deepEqual(unsaved.caughtSpecies, []);
   await press(action);
+  const landing = page.locator('[data-landing-beat][open]');
+  await landing.or(view).first().waitFor();
+  if (await landing.isVisible()) await tick(1500);
   await view.waitFor();
   assert.equal(await action.textContent(), 'Next fish');
   const credited = await saved();
@@ -164,7 +167,17 @@ async function connected(browser, viewport, mobile) {
   await press(pause.getByRole('button', { name: 'Back to Pause', exact: true }));
   await closeDialog(pause, pause.getByRole('button', { name: 'Resume fishing', exact: true }));
   assert.equal(await selected(), 'minnow');
-  await leave();
+  await press(tray.getByRole('button', { name: 'Menu', exact: true }));
+  await press(pause.getByRole('button', { name: 'End day', exact: true }), 'Enter');
+  await press(page.getByRole('dialog', { name: 'End day?' }).locator('[data-settings-confirm]'), 'Enter');
+  const packing = page.getByRole('dialog', { name: 'Pack your gear' });
+  for (const [item, spot] of [['starter-line', '0,0'], ['starter-hook', '2,0'], ['hand-auger', '0,1'], ['stronger-line', '3,1']]) {
+    await press(packing.locator(`[data-packing-item="${item}"]`), 'Enter');
+    await press(packing.locator(`[data-packing-cell="${spot}"]`), 'Enter');
+    await packing.locator(`.packing-placed[data-packing-item="${item}"]`).waitFor();
+  }
+  await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+  await page.getByRole('dialog', { name: 'Day Recap' }).waitFor();
   await page.reload({ waitUntil: 'domcontentloaded' });
   const returning = await saved();
   assert.equal(returning.coins, pendingCoins - 10);
@@ -196,7 +209,9 @@ async function connected(browser, viewport, mobile) {
   assert.equal(await lake.getByRole('link', { name: 'Species reference' }).count(), 1);
   await closeDialog(lake, lake.getByRole('button', { name: 'Back to catch', exact: true }));
   await closeDialog(reward, reward.locator('[data-reward-close]'));
-  await leave();
+  await press(tray.getByRole('button', { name: 'Menu', exact: true }));
+  await closeDialog(pause, pause.getByRole('button', { name: 'End game', exact: true }));
+  await tray.waitFor({ state: 'hidden' });
   assert.equal(await launch.isVisible(), true);
   assert.deepEqual(errors, []);
   await page.close();

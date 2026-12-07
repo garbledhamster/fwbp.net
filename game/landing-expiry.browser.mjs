@@ -58,9 +58,14 @@ async function check(browser, durable, nextDay = false) {
     await status.filter({ hasText: statusText }).waitFor();
     await press(tray.getByRole('button', { name: 'Save catch', exact: true }));
     const landing = page.getByRole('dialog', { name: 'Fish landed' });
-    assert.equal(await landing.getAttribute('data-fish-key'), pending.fishKey);
-    await press(landing.locator('[data-landing-continue]'));
     const catchCard = page.locator('.fishing-catch-popup[open]');
+    if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      await catchCard.waitFor();
+      assert.equal(await landing.count(), 0, 'reduced-motion landing goes straight to the same fish receipt');
+    } else {
+      assert.equal(await landing.getAttribute('data-fish-key'), pending.fishKey);
+      await press(landing.locator('[data-landing-continue]'));
+    }
     await catchCard.getByRole('heading', { name: 'Yellow perch', exact: true }).waitFor();
     let newerDayId;
     if (nextDay) {

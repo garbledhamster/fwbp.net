@@ -1,4 +1,4 @@
-import { campDecor, campShelters, campState } from './ice-camp-model.mjs';
+import { campDecor, campShelters, campState, equippedCampShelter, placedCampDecor } from './ice-camp-model.mjs?v=shelter-fishing';
 import { currentCampaignSpot } from './profile.mjs?v=mille-lacs';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 
@@ -21,18 +21,36 @@ function ensureStyle() {
   if (document.querySelector('link[data-ice-camp]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./ice-camp.css', import.meta.url).href;
+  link.href = new URL('./ice-camp.css?v=painted-shelter', import.meta.url).href;
   link.dataset.iceCamp = '';
   document.head.append(link);
 }
 
-function shelterMarkup(camp) {
-  const art = shelterArt[camp.shelterId];
+function decorMarkup(parts) {
+  return parts.map(([slot, item]) =>
+    `<span class="ice-camp-prop" data-slot="${slot}" data-item="${item}"></span>`).join('');
+}
+
+function shelterMarkup(camp, shelterId) {
+  const art = shelterArt[shelterId];
   if (!art) return '';
-  const parts = Object.entries(camp.placements[camp.shelterId] ?? {})
-    .filter(([slot, item]) => slotLabels[slot] && campDecor.some(entry => entry.id === item));
   return `<img class="ice-camp-shelter-art" src="${art}" alt="">
-    ${parts.map(([slot, item]) => `<span class="ice-camp-prop" data-slot="${slot}" data-item="${item}"></span>`).join('')}`;
+    ${decorMarkup(placedCampDecor(camp, shelterId))}`;
+}
+
+function interiorMarkup(parts) {
+  return `<div class="ice-camp-interior">
+    <div class="ice-camp-cutaway"></div>
+    <div class="ice-camp-fishing-station">
+      <div class="ice-camp-furnishings">${decorMarkup(parts)}</div>
+      <img class="ice-camp-seated" src="${new URL('../assets/fishing/camp/seated-player.webp', import.meta.url).href}" alt="">
+      <span class="ice-camp-auger-hole"></span>
+      <svg class="ice-camp-surface-rig" viewBox="0 0 185 120" aria-hidden="true">
+        <path class="ice-camp-rod" d="M65 67 Q100 38 142 48"></path>
+        <path class="ice-camp-surface-line" d="M142 48 Q161 71 166 113"></path>
+      </svg>
+    </div>
+  </div>`;
 }
 
 export function mountIceCampView(parent) {
@@ -42,23 +60,34 @@ export function mountIceCampView(parent) {
   view.hidden = true;
   view.setAttribute('aria-hidden', 'true');
   parent.append(view);
-  let signature = '', lastProfile, lastSpot;
-  return (profile, cell) => {
-    view.hidden = !cell;
-    if (!cell || (lastProfile === profile && lastSpot === cell.id)) return;
-    lastProfile = profile;
-    lastSpot = cell.id;
-    const camp = campState(profile);
-    // Equipping is not pitching: show the shelter captured by today's completed setup.
-    camp.shelterId = profile.day?.personalShelter?.won ? profile.day.personalShelter.shelterId : 'open-ice';
-    const next = JSON.stringify([cell.id, camp.shelterId, camp.placements[camp.shelterId]]);
-    if (next === signature) return;
-    signature = next;
-    view.dataset.shelter = camp.shelterId;
-    view.dataset.spot = cell.id;
-    const side = (cell.id.charCodeAt(0) + cell.id.charCodeAt(1)) % 2 ? 'left' : 'right';
-    view.innerHTML = `<div class="ice-camp-player">${shelterMarkup(camp)}</div>
-      <span class="ice-camp-angler" data-side="${side}"></span>`;
+  let signature = '', lastProfile, lastSpot, lastLineStyle, lastTension;
+  return {
+    show(profile, cell) {
+      view.hidden = !cell;
+      if (!cell || (lastProfile === profile && lastSpot === cell.id)) return;
+      lastProfile = profile;
+      lastSpot = cell.id;
+      const shelterId = equippedCampShelter(profile);
+      const parts = placedCampDecor(campState(profile), shelterId);
+      const next = JSON.stringify([cell.id, shelterId, parts]);
+      if (next === signature) return;
+      signature = next;
+      view.dataset.shelter = shelterId;
+      view.dataset.spot = cell.id;
+      const side = (cell.id.charCodeAt(0) + cell.id.charCodeAt(1)) % 2 ? 'left' : 'right';
+      view.innerHTML = shelterId === 'open-ice'
+        ? `<span class="ice-camp-angler" data-side="${side}"></span>`
+        : interiorMarkup(parts);
+    },
+    rig(style, tight = false) {
+      if (style === lastLineStyle && tight === lastTension) return;
+      lastLineStyle = style;
+      lastTension = tight;
+      view.toggleAttribute('data-rig-live', Boolean(style));
+      if (!style) return;
+      view.style.setProperty('--camp-line-color', tight ? style.pull : style.color);
+      view.style.setProperty('--camp-line-width', tight ? style.width + .4 : style.width);
+    }
   };
 }
 
@@ -131,7 +160,7 @@ export function openIceCamp({ profile, apply }) {
     get('[data-camp-pitch-status]').textContent = pitched?.won ? `${pitchedName} is set up for today.`
       : pitched ? `${pitchedName} setup is saved for today.`
         : canPitch ? `Pitch at ${spot.id}.` : '';
-    get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup({ ...camp, shelterId: preview.id })}</div>`;
+    get('[data-camp-preview]').innerHTML = `<div class="ice-camp-preview-model">${shelterMarkup(camp, preview.id)}</div>`;
     get('[data-camp-current]').textContent = preview.id === current.id
       ? `${current.label} · Equipped`
       : `${preview.label} preview · ${current.label} equipped`;

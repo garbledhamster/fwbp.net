@@ -1,5 +1,6 @@
-import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=mille-lacs';
-import { paintIceSurface } from './ice-surface.mjs?v=mille-lacs';
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=continuous-crossing';
+import { paintIceSurface } from './ice-surface.mjs?v=continuous-crossing';
+import { paintRecovery } from './ice-recovery-art.mjs?v=continuous-crossing';
 
 const views = ['straight', 'left', 'right'];
 const spriteRoot = '../assets/fishing/travel/';
@@ -33,7 +34,10 @@ export function walkPose(distance) {
   const step = Math.floor(distance / halfStride);
   const phase = (distance - step * halfStride) / halfStride;
   const pose = Math.min(7, Math.floor(phase * 8));
-  return { index: step % 2 * 8 + pose, contactY: 400 + 4 * pose, plantAhead: halfStride * (.5 - phase) };
+  // Keep the body anchored to the camera. The atlas already animates the
+  // legs within each cell; moving the entire sprite with the planted foot
+  // causes it to jump whenever the next foot takes over.
+  return { index: step % 2 * 8 + pose, contactY: 400, plantAhead: 0 };
 }
 
 function image(path) {
@@ -58,6 +62,7 @@ export function loadCrossingArt(route, modeId) {
     walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
     drill: load('action-drill'),
     recover: load('action-recover'),
+    climb: image(`${spriteRoot}crossing/action-climb-rim.png`),
     rider: image(`${spriteRoot}${modeId}.webp`),
     shelters: { tent: image(`${spriteRoot}tent.webp`), 'ice-castle': image(`${spriteRoot}ice-castle.webp`) },
   };
@@ -75,7 +80,7 @@ export function loadCrossingArt(route, modeId) {
 
 function groundProjection(w, h, distance, lane, drillFocus) {
   const horizon = h * .36;
-  const feet = h * (drillFocus ? (w < h ? .57 : h < 460 ? .77 : .66) : .80);
+  const feet = h * lerp(.80, w < h ? .57 : h < 460 ? .77 : .66, drillFocus);
   const nearWidth = Math.min(w * (w < h ? .171 : .245), h * .46);
   const focal = 8;
   const span = (feet - horizon) * focal;
@@ -113,19 +118,29 @@ function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
     const plateHeight = isPortrait ? width / sourceRatio : h * 1.32;
     const top = horizon - plateHeight * (isPortrait ? .36 : route.shoreLine ?? .75);
     const x = lerp(0, w - width, focal);
-    // Move the complete painting as a unit so no rock or tree is stretched
-    // differently from its neighboring ice. The near plane blends in below it.
+    // Move the complete shore painting as a unit behind the ice plane.
     ctx.drawImage(photo, x, top, width, plateHeight);
   }
 
   if (!drawable(art.ice)) return;
   if (paintIceSurface(ctx, art.ice, { w, h, horizon, feet, spread, distance, lane, reduced })) return;
 
-  // Low-data fallback: the full shore plate is already present and the same
-  // perspective anchors still place props, tracks and ice openings above it.
+  // Without WebGL, project horizontal slices of the same texture from the
+  // horizon. The distance clock and perspective match the props above it.
   ctx.save();
-  ctx.globalAlpha = .13;
-  ctx.drawImage(art.ice, 0, h * .52, w, h * .48);
+  const stripHeight = Math.max(2, h / 180);
+  const textureWidth = art.ice.naturalWidth;
+  const textureHeight = art.ice.naturalHeight;
+  for (let y = horizon; y < h; y += stripHeight) {
+    const perspective = Math.max(.01, (y - horizon) / (feet - horizon));
+    const ahead = 8 / perspective - 8;
+    const sourceY = modulo(((reduced ? 0 : distance) + ahead) / 20, 1) * textureHeight;
+    const tileWidth = Math.max(24, spread * perspective * 4.2);
+    const offset = modulo(w / 2 - lane * .23 * spread * perspective, tileWidth);
+    for (let x = offset - tileWidth; x < w; x += tileWidth) {
+      ctx.drawImage(art.ice, 0, sourceY, textureWidth, 1, x, y, tileWidth + 1, stripHeight + 1);
+    }
+  }
   ctx.restore();
 }
 
@@ -222,7 +237,9 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     const position = object.at * state.distance;
     const ahead = position - distance;
     if (ahead < -1.1 || ahead > 32) continue;
-    const anchor = project.point(position, object.lane);
+    // Visitors occupy the same outer lanes that trigger walking contact.
+    const visitorLane = object.kind === 'camp' ? 0 : object.kind === 'hole' ? 2 : object.lane;
+    const anchor = project.point(position, visitorLane);
     const propSize = size * anchor.depth;
     if (object.kind === 'thin-ice') {
       if (!state.recovery && !object.resolved) paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true);
@@ -236,7 +253,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       drawSprite(ctx, pose, anchor, propSize * (ctx.canvas.clientWidth < ctx.canvas.clientHeight ? .85 : 1.04));
     } else if (object.kind === 'hole') {
       const poseIndex = [0, 0, 1, 2, 3, 0][Math.floor(renderTime / 340) % 6];
-      const holeAnchor = project.point(position + .35, object.lane - .63);
+      const holeAnchor = project.point(position + .35, visitorLane - .63);
       paintIceOpening(ctx, art.hole, holeAnchor, propSize * .66);
       contactShadow(ctx, anchor, propSize * .35, propSize * .11);
       drawSprite(ctx, art.rival[poseIndex], anchor, propSize * .91, .62);
@@ -250,27 +267,28 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
   }
   const target = project.point(state.distance, 1);
   if (state.pitchedShelter) {
-    const camp = project.point(state.distance + 2.6, -.15);
-    contactShadow(ctx, camp, size * .60, size * .11);
-    drawSprite(ctx, art.shelters[state.pitchedShelter], camp, size * 1.04);
+    // The shelter covers this same fishing spot; paint it before the flag,
+    // opening and auger so the in-scene drill remains visible.
+    contactShadow(ctx, target, size * .60, size * .11);
+    drawSprite(ctx, art.shelters[state.pitchedShelter], target, size * 1.04);
   }
   const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
   if (state.arrived || state.holeOpen) {
     const opened = state.holeOpen || state.drill?.depth >= 98;
-    if (opened) paintIceOpening(ctx, art.hole, target, markerSize * .82);
+    if (opened) paintIceOpening(ctx, art.hole, target, size * .34);
     else {
       ctx.fillStyle = '#f2f9ff';
       ctx.strokeStyle = '#63798d';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(target.x, target.y, size * .055, size * .021, 0, 0, Math.PI * 2);
+      ctx.ellipse(target.x, target.y, size * .095, size * .033, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fill();
     }
   }
   if (drawable(art.flag)) {
     const flagBase = { x: target.x - markerSize * .31, y: target.y + markerSize * .014 };
-    drawSprite(ctx, art.flag, flagBase, markerSize * (state.arrived ? .74 : 1), .43);
+    drawSprite(ctx, art.flag, flagBase, markerSize, .43);
   }
   if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced);
   if (!state.arrived && progress < .03 && !reduced) {
@@ -497,26 +515,21 @@ function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
   }
 }
 
-function paintWalker(ctx, art, state, project, distance, size, reduced) {
+function paintWalker(ctx, art, state, project, distance, size, reduced, approach) {
   if (state.drill) return;
   const recovery = state.recovery;
   const lane = recovery?.lane ?? state.visualLane;
-  const position = project.point(distance, state.arrived ? 1 : lane);
-  const anchor = state.arrived ? { x: position.x + size * .33, y: position.y } : position;
+  const position = project.point(distance, lane);
+  const target = project.point(distance, 1);
+  const anchor = { x: lerp(position.x, target.x + size * .33, approach), y: position.y };
   if (recovery) {
-    paintIceOpening(ctx, art.broken, anchor, size * 1.4, true);
-    const lift = (recovery.pulls / 6) * size * .38;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(anchor.x - size, anchor.y - size * 1.7, size * 2, size * 1.73);
-    ctx.clip();
-    drawSprite(ctx, art.recover, { x: anchor.x, y: anchor.y + size * .67 - lift }, size * 1.20, .48, .97);
-    ctx.restore();
+    const exitAnchor = project.point(distance, recovery.safeLane);
+    paintRecovery(ctx, art, anchor, exitAnchor, size, recovery, reduced, walkPose(distance));
     return;
   }
   if (state.arrived || state.paused || state.encounter || reduced) {
     contactShadow(ctx, anchor, size * .29, size * .085);
-    drawSprite(ctx, drawable(art.walk[0]) ? art.walk[0] : art.rider, anchor, size, .5, .94);
+    drawSprite(ctx, drawable(art.walk[0]) ? art.walk[0] : art.rider, anchor, size, .5, 400 / 448);
     return;
   }
   const turn = state.visualHeading;
@@ -526,7 +539,7 @@ function paintWalker(ctx, art, state, project, distance, size, reduced) {
   } else if (drawable(art.cycle)) {
     const pose = walkPose(distance);
     const scale = size / 448;
-    const planted = project.point(distance + pose.plantAhead, lane);
+    const planted = { x: anchor.x, y: anchor.y };
     contactShadow(ctx, planted, size * .26, size * .085);
     ctx.drawImage(art.cycle, pose.index % 4 * 224, Math.floor(pose.index / 4) * 448, 224, 448,
       planted.x - 112 * scale, planted.y - pose.contactY * scale, 224 * scale, size);
@@ -550,13 +563,18 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced) 
   const distance = travelDistance(state);
   const lane = state.visualLane - 1;
   const size = Math.min(h * .30, w * .46, 218);
-  const project = groundProjection(w, h, distance, state.arrived ? 0 : lane, state.arrived);
-  paintLake(ctx, art, route, project, w, h, distance, lane, reduced);
+  // Ease the framing into the drill view over the final part of the route,
+  // using distance, not the arrival event, as the transition's clock.
+  const t = clamp((travelProgress(state) - .80) / .20);
+  const approach = t * t * (3 - 2 * t);
+  const cameraLane = lerp(lane, 0, approach);
+  const project = groundProjection(w, h, distance, cameraLane, approach);
+  paintLake(ctx, art, route, project, w, h, distance, cameraLane, reduced);
   paintMarks(ctx, state, project, h, w, size);
   paintLandmarks(ctx, art, state, project, route, distance, size, reduced);
   const contact = project.point(distance, state.visualLane);
   if (!state.drill) {
-    if (modeId === 'walk' || state.arrived) paintWalker(ctx, art, state, project, distance, size, reduced);
+    if (modeId === 'walk' || state.arrived) paintWalker(ctx, art, state, project, distance, size, reduced, approach);
     else if (art.rides && drawable(art.rides.straight)) paintRide(ctx, art, contact, size, project.spread, state, modeId, reduced);
     else drawSprite(ctx, art.rider, contact, size);
   }

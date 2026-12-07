@@ -71,12 +71,19 @@ export function steerTravel(state, direction) {
 
 export function advanceTravelVisual(state, deltaMs, turnMs, reducedMotion) {
   if (state.paused) return;
+  if (state.recovery) advanceRecovery(state, deltaMs, reducedMotion);
   const settle = () => {
     state.visualLane = state.lane;
     state.laneVelocity = 0;
     state.visualTurn = 0;
     state.visualHeading = 0;
   };
+  // Stop at the actual contact rather than snapping from an in-flight turn to
+  // the center of the requested lane when the encounter opens.
+  if (state.encounter && !reducedMotion) {
+    state.laneVelocity = state.visualTurn = state.visualHeading = 0;
+    return;
+  }
   if (reducedMotion || state.recovery || state.encounter || state.arrived) return settle();
   if (deltaMs <= 0) return;
 
@@ -123,14 +130,46 @@ function safeRecoveryLane(state, at) {
   return lanes.reduce((safer, candidate) => candidate.gap > safer.gap ? candidate : safer).lane;
 }
 
-export function pullUpTravel(state) {
-  if (!state.recovery || state.paused || state.arrived) return;
-  state.recovery.pulls++;
-  if (state.recovery.pulls >= 6) {
-    state.lane = state.visualLane = state.recovery.safeLane;
-    state.laneVelocity = state.visualTurn = 0;
-    state.recovery = null;
+const RECOVERY_FALL_MS = 250;
+const RECOVERY_PULL_MS = 420;
+
+function finishRecovery(state) {
+  state.lane = state.visualLane = state.recovery.safeLane;
+  state.laneVelocity = state.visualTurn = state.visualHeading = 0;
+  state.recovery = null;
+}
+
+function advanceRecovery(state, deltaMs, reducedMotion) {
+  const recovery = state.recovery;
+  if (!recovery) return;
+  if (reducedMotion) {
+    recovery.fallMs = RECOVERY_FALL_MS;
+    recovery.shownPulls = recovery.pulls;
+    recovery.pullMs = 0;
+  } else {
+    let remaining = Math.max(0, deltaMs);
+    const falling = Math.min(remaining, RECOVERY_FALL_MS - recovery.fallMs);
+    recovery.fallMs += falling;
+    remaining -= falling;
+    // Early presses are accepted, but their animations start only once the
+    // fall reaches the rim. No pull starts without an activation.
+    if (recovery.shownPulls >= recovery.pulls) return;
+    recovery.pullMs += remaining;
+    while (recovery.pullMs >= RECOVERY_PULL_MS && recovery.shownPulls < recovery.pulls) {
+      recovery.pullMs -= RECOVERY_PULL_MS;
+      recovery.shownPulls++;
+    }
+    if (recovery.shownPulls === recovery.pulls) recovery.pullMs = 0;
   }
+  if (recovery.shownPulls >= 6) finishRecovery(state);
+}
+
+// Calls without a motion preference retain the original immediate engine API.
+// The crossing supplies the user's preference and renders each queued pull.
+export function pullUpTravel(state, reducedMotion = true) {
+  if (!state.recovery || state.paused || state.arrived) return;
+  state.recovery.pulls = Math.min(6, state.recovery.pulls + 1);
+  if (reducedMotion) advanceRecovery(state, 0, true);
 }
 
 export function advanceTravel(state, deltaMs) {
@@ -138,9 +177,14 @@ export function advanceTravel(state, deltaMs) {
   const before = travelProgress(state);
   const slowdown = Math.min(deltaMs, state.bumpMs);
   const nextElapsed = Math.min(state.durationMs, state.elapsed + deltaMs - slowdown * .55);
-  const contact = state.objects.find(object => !object.resolved && object.lane === state.lane &&
-    object.kind === 'thin-ice' &&
-    object.at >= before && object.at <= nextElapsed / state.durationMs);
+  const contact = state.objects.filter(object => !object.resolved &&
+    object.at >= before && object.at <= nextElapsed / state.durationMs &&
+    ((object.kind === 'thin-ice' && object.lane === state.lane) ||
+      (state.modeId === 'walk' && ((object.kind === 'camp' && state.visualLane <= .4) ||
+        (object.kind === 'hole' && state.visualLane >= 1.6)))))
+    // Resolve the first obstacle encountered, including on a long frame.
+    // Weak ice takes precedence when it shares a position with a visitor.
+    .sort((a, b) => a.at - b.at || (a.kind === 'thin-ice' ? -1 : b.kind === 'thin-ice' ? 1 : 0))[0];
   // Exact contacts are consumed even if converting elapsed time back to a
   // normalized position rounds to just before the object.
   if (contact) contact.resolved = true;
@@ -157,6 +201,9 @@ export function advanceTravel(state, deltaMs) {
       lane: falling.lane,
       safeLane: safeRecoveryLane(state, falling.at),
       pulls: 0,
+      fallMs: 0,
+      shownPulls: 0,
+      pullMs: 0,
     };
   } else if (contact) {
     state.elapsed = contact.at * state.durationMs;
