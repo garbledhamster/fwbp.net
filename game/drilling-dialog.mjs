@@ -241,7 +241,7 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
       dialog.querySelector('[data-map-message]').textContent = '';
       draw(performance.now());
       if (!inline) dialog.showModal();
-      turn.focus({ preventScroll: true });
+      turn.focus({ preventScroll: !inline });
     },
   };
 }

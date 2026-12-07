@@ -1,6 +1,11 @@
 dialog.ice-travel {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  box-sizing: border-box;
   padding: 0;
   border: 0;
+  border-radius: 0;
   max-width: none;
   max-height: none;
   width: 100vw;
@@ -181,7 +186,9 @@ dialog.ice-travel {
   box-sizing: border-box;
   width: min(96%, 520px);
   max-height: min(58dvh, 440px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   overscroll-behavior: contain;
   padding: 12px;
   color: #fff0ce;
@@ -211,6 +218,7 @@ dialog.ice-travel {
 .ice-travel-drill .drill-heading p { margin: 2px 0; }
 .ice-travel-drill .drill-heading button { order: 3; justify-self: center; }
 .ice-travel-drill .drill-console { position: static; width: auto; margin: 0; padding: 0; gap: 5px; background: transparent; border: 0; }
+.ice-travel-drill .drill-console button { max-inline-size: 100%; min-inline-size: 0; }
 .ice-travel-drill .drill-gauges { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: .87rem; }
 .ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { min-height: 0; margin: 3px 0; }
 .ice-travel-drill [data-map-message]:empty { display: none; }
