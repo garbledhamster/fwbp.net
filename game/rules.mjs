@@ -279,7 +279,7 @@ export function start(now, random = Math.random, lake = 'mille-lacs', { practice
 }
 
 export function startTutorial(now, audioMode) {
-  // Predictable reeling keeps the Campaign lesson repeatable.
+  // After the guided strokes, predictable reeling keeps the lesson repeatable.
   const run = start(now, () => audioMode ? .5 : .95, 'mille-lacs', {
     campaign: {
       tutorial: true,
@@ -421,7 +421,16 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
   } else if (lineFight && tapCampaign && input.action === 'reel') {
     const assists = run.campaign?.assists;
     if (assists?.instant) land(run, target);
-    else tapCampaignReel(run.fight, now, assists?.easy ? 1 : run.campaignReelRandom(), assists?.fast);
+    else {
+      const fight = run.fight;
+      let roll = assists?.easy ? 1 : run.campaignReelRandom();
+      if (run.campaign?.tutorial) {
+        // Teach both setbacks with the same outcomes and line movement as Campaign.
+        if (fight.lastTap === null) roll = 0;
+        else if (fight.outcome === 'hold') roll = (fight.odds.hold + fight.odds.slip / 2) / 100;
+      }
+      tapCampaignReel(fight, now, roll, assists?.fast);
+    }
   } else if (lineFight && tapCampaign) {
     throw Error('That action is unavailable.');
   } else if (lineFight && ['reel', 'lift', 'loosen'].includes(input.action)) {

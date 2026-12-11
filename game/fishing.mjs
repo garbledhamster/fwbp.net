@@ -1758,9 +1758,12 @@ function positionFishingLine(search, water = lake.getBoundingClientRect()) {
 }
 
 function fightCue(fight) {
-  if (tutorial && !audioTutorial()) return touchInput
-    ? 'Keep tapping to reel. The perch dives when you stop.'
-    : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
+  if (tutorial && !audioTutorial()) {
+    if (fight.outcome === 'hold') return 'Hold. The perch resisted that pull. Reel again.';
+    if (fight.outcome === 'slip') return 'Slip. The perch took line. Reel again.';
+    return touchInput ? 'Keep tapping to reel. The perch dives when you stop.'
+      : 'Keep clicking or pressing R to reel. The perch dives when you stop.';
+  }
   if (anglerOuting()) {
     if (canHoldReel()) return touchInput ? 'Hold to reel.' : 'Hold the mouse or R to reel.';
     return touchInput ? 'Tap to reel. Pause and the fish dives.' : 'Click or press R repeatedly to reel. Pause and the fish dives.';

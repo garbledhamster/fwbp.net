@@ -87,6 +87,33 @@ async function checkTutorial(browser, input) {
     assert.match(await cue(), /keep .* to reel/i);
   }
 
+  async function checkReelLesson() {
+    await tap('r');
+    assert.equal(await meter.getAttribute('data-outcome'), 'hold');
+    assert.match(await meter.getAttribute('aria-valuetext'), /held/i);
+    assert.match(await cue(), /hold.*resisted.*reel again/i);
+    await capture('hold');
+
+    await tick(250);
+    const beforeSlip = await lineDepth(page);
+    await tap('r');
+    await tick(240);
+    assert.equal(await meter.getAttribute('data-outcome'), 'slip');
+    assert.match(await meter.getAttribute('aria-valuetext'), /slipped/i);
+    assert.match(await cue(), /slip.*took line.*reel again/i);
+    assert.ok(await lineDepth(page) > beforeSlip, 'the fish takes line during Slip');
+    await capture('slip');
+
+    await tick(260);
+    assert.match(await cue(), /slip.*took line.*reel again/i, 'the explanation lasts until the next input');
+    const beforeReel = await lineDepth(page);
+    await tap('r');
+    assert.equal(await meter.getAttribute('data-outcome'), 'reel');
+    assert.match(await cue(), /keep .* to reel/i);
+    await tick(180);
+    assert.ok(await lineDepth(page) < beforeReel, 'reeling again takes line back in');
+  }
+
   await enter('Tutorial with Bryan');
   await tick(100);
   assert.match(await tray.innerText(), /Bryan’s practice hole.*Tutorial/s);
@@ -110,9 +137,12 @@ async function checkTutorial(browser, input) {
     await findPerch();
   }
   await hookPerch();
-  const beforePause = await lineDepth(page);
+  await checkReelLesson();
+  // Wait until a successful stroke has finished before measuring the idle dive.
+  await tick(850);
+  const beforeDive = await lineDepth(page);
   await tick(500);
-  assert.ok(await lineDepth(page) > beforePause + 8, 'the perch takes line between taps');
+  assert.ok(await lineDepth(page) > beforeDive + 8, 'the perch takes line between taps');
   await capture('fight');
   if (input === 'wheel') {
     await tick(8200);
@@ -121,6 +151,7 @@ async function checkTutorial(browser, input) {
     await tick(100);
     await findPerch();
     await hookPerch();
+    await checkReelLesson();
   }
   for (let move = 0; move < 100 && await meter.isVisible(); move++) {
     await tap('r');
@@ -146,6 +177,6 @@ async function checkTutorial(browser, input) {
 await withBrowser(async browser => {
   for (const input of ['landscape', 'keyboard', 'touch', 'wheel']) {
     await checkTutorial(browser, input);
-    console.log(`PASS Bryan’s tutorial from the outing picker to a landed perch and Campaign map (${input})`);
+    console.log(`PASS Bryan’s Tutorial Hold, Slip, recovery, landing, and Campaign map (${input})`);
   }
 });
