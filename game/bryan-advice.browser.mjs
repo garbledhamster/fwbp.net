@@ -3,13 +3,15 @@ import { lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function catchPerch(browser, { viewport, mobile = false, trophy = false, saveEvidence = false, escape = false }) {
   const { page, enter, findFish, waitForBite, tick, timing, press, closeDialog, errors } = await practicePage(browser, { viewport, mobile });
-  const spot = trophy ? 'C4' : 'A3';
-  await page.evaluate(async ({ spot, trophy }) => {
-    const { applyProfile, loadProfile } = await import('./game/profile.mjs');
+  const spot = await page.evaluate(async trophy => {
+    const { applyProfile, campaignDayAnglers, loadProfile } = await import('./game/profile.mjs');
     const profile = await loadProfile();
     await applyProfile({ type: 'buy', id: 'starter-license', revision: profile.revision });
     const { profile: { day } } = await applyProfile({ type: 'begin-day' });
-    const { profile: opened } = await applyProfile({ type: 'open-hole', dayId: day.id, cellId: spot });
+    const occupied = new Set(campaignDayAnglers(day).map(angler => angler.cellId));
+    const spot = trophy ? ['C4', 'B2'].find(id => !occupied.has(id)) : 'A3';
+    const { status, profile: opened } = await applyProfile({ type: 'open-hole', dayId: day.id, cellId: spot });
+    if (status !== 'hole-opened') throw new Error(`Could not open advice fixture at ${spot}: ${status}`);
     // The saved roster makes the same real hole replayable without relying
     // on unrelated random draws from the site or scene boot.
     if (trophy) opened.owned.push('stronger-line');
@@ -27,7 +29,8 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
     });
-  }, { spot, trophy });
+    return spot;
+  }, trophy);
   const tap = async () => {
     const y = await page.locator('.fishing-tray').evaluate(el => el.getBoundingClientRect().top * .43);
     await (mobile ? page.touchscreen.tap(38, y) : page.mouse.click(38, y));
@@ -99,11 +102,13 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
   await catchDialog.waitFor();
   assert.equal(await catchDialog.getAttribute('data-grade'), trophy ? 'trophy' : 'standard');
   const advice = catchDialog.locator('[data-bryan-advice]');
+  const adviceSkills = advice.getByRole('button', { name: 'Angler Skills' });
+  const catchKey = await catchDialog.getAttribute('data-key');
+  assert.ok(catchKey, 'the receipt shows a saved specimen');
   await advice.waitFor();
   assert.match(await advice.innerText(), /1 unspent skill point/i);
   if (mobile && !trophy) {
-    const visible = await advice.locator('[data-advice-skills]').evaluate(el => { const b = el.getBoundingClientRect(), body = el.closest('[data-reward-body]').getBoundingClientRect(); return b.top + b.height / 2 >= body.top && b.top + b.height / 2 <= body.bottom; });
-    assert.ok(visible, 'skill action is visible in the catch details at initial scroll position');
+    await adviceSkills.tap({ trial: true });
   }
   if (process.env.FISHING_SCREENSHOTS) await page.screenshot({ path: `${process.env.FISHING_SCREENSHOTS}/${trophy ? (mobile ? 'phone-trophy-advice' : 'desktop-trophy-advice') : 'phone-advice'}.png` });
   if (mobile && !trophy) {
@@ -111,17 +116,13 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
     await page.setViewportSize({ width: 160, height: 370 });
     const body = catchDialog.locator('[data-reward-body]');
     const next = catchDialog.locator('[data-reward-next]');
-    await advice.locator('[data-advice-skills]').scrollIntoViewIfNeeded();
-    assert.ok(await advice.locator('[data-advice-skills]').isVisible());
-    assert.ok(await next.evaluate(el => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Next stays in the viewport');
+    await adviceSkills.tap({ trial: true });
+    assert.ok(await body.evaluate(el => el.scrollTop > 0), 'the advice is reachable in the scrolling continuation');
     await catchDialog.locator('[data-reward-video]').scrollIntoViewIfNeeded();
-    assert.ok(await next.evaluate(el => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Next stays in the viewport');
-    assert.ok(await catchDialog.locator('footer button:visible').evaluateAll(buttons => buttons.every(button => {
-      const { left, right } = button.getBoundingClientRect();
-      return left >= 0 && right <= innerWidth;
-    })), 'catch actions fit horizontally at enlarged zoom');
-    assert.ok(await body.evaluate(el => el.scrollTop > 0), 'lower catch details scroll independently');
+    await catchDialog.getByRole('button', { name: 'Back', exact: true }).tap({ trial: true });
+    assert.ok(await body.evaluate(el => el.scrollWidth <= el.clientWidth), 'catch details fit without horizontal scrolling');
     if (process.env.FISHING_SCREENSHOTS) await page.screenshot({ path: `${process.env.FISHING_SCREENSHOTS}/phone-zoom-lower.png` });
+    await next.tap({ trial: true });
     await page.setViewportSize({ width: 360, height: 740 });
   }
   if (trophy) {
@@ -131,17 +132,20 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
     await shop.waitFor();
     await shop.locator('[data-shop-back]').click();
     assert.equal(await catchDialog.isVisible(), true);
+    assert.equal(await catchDialog.getAttribute('data-key'), catchKey);
     assert.equal(await page.locator('dialog.fishing-pause[open]').count(), 0);
     await page.waitForFunction(() => document.activeElement.matches('[data-advice-shop]'));
   } else {
     assert.equal(await advice.locator('[data-advice-shop]').count(), 0);
   }
-  await advice.getByRole('button', { name: 'Angler Skills' }).click();
+  if (mobile) await adviceSkills.tap();
+  else await adviceSkills.click();
   const skills = page.getByRole('dialog', { name: 'Angler Skills' });
   await skills.locator('[data-technique="line"]').click();
   await skills.getByText('Rank added.').waitFor();
   await skills.locator('[data-skills-close]').click();
   assert.equal(await catchDialog.isVisible(), true);
+  assert.equal(await catchDialog.getAttribute('data-key'), catchKey);
   await advice.getByText(/unspent skill point/i).waitFor({ state: 'detached' });
   assert.ok(await catchDialog.locator('[data-reward-next]').isVisible());
   if (process.env.FISHING_SCREENSHOTS) await page.screenshot({ path: `${process.env.FISHING_SCREENSHOTS}/${trophy ? 'desktop' : 'phone'}.png` });

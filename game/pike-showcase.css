@@ -150,7 +150,7 @@ dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   padding: 2% 0 0;
   border-top: 1px solid #bb9452;
 }
-.fishing-catch-popup[data-catch-showcase] .pike-actions button {
+dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   box-sizing: border-box;
   width: 28%;
   min-width: 44px;
@@ -221,7 +221,7 @@ dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   }
   .pike-gear { order: 2; width: 90%; margin-top: 3%; font-size: 16px; }
   .pike-actions { order: 1; gap: 4%; padding: 6.4cqw 3% 0; }
-  .fishing-catch-popup[data-catch-showcase] .pike-actions button { width: 47%; min-height: 68px; font-size: clamp(18px, 6cqw, 28px); }
+  dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { width: 47%; min-height: 68px; font-size: clamp(18px, 6cqw, 28px); }
 }
 /* Keep the real values readable at an effective 160px viewport (for
    example, a 320px screen at 200% zoom). The art remains the same. */
@@ -238,5 +238,12 @@ dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   }
   .pike-plaque dt { font-size: 12px; }
   .pike-plaque dd, .pike-plaque div:last-child dd { font-size: 15px; }
-  .fishing-catch-popup[data-catch-showcase] .pike-actions button { font-size: 15px; }
+  dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { font-size: 15px; }
+}
+
+@media (max-width: 250px) {
+  .pike-showcase-details .fishing-video-card > .episode-trigger[data-bryan-video] {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
 }

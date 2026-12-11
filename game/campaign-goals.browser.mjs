@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -129,6 +129,7 @@ async function nextDay(qa) {
   const { page, press } = qa;
   const map = page.locator('.fishing-map[open]');
   await press(map.locator('[data-map-end]'), 'Enter');
+  await packStarterGear(page, press);
   await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
   assert.equal(await map.locator('[data-hole-open]').count(), 0);
@@ -139,6 +140,21 @@ async function assertGoalClue(locator, expected) {
   const clue = await locator.textContent();
   assert.match(clue, expected);
   assert.doesNotMatch(clue, /\b[A-E][1-5]\b/, 'Bryan leaves the player to choose the spot');
+}
+
+async function selectGoalHole(qa, map, cellIds, species) {
+  const { page, press } = qa;
+  const { day } = await profileCommand(page);
+  for (const id of cellIds) {
+    const cell = map.locator(`[data-map-cell="${id}"]:not([data-guest])`);
+    if (!await cell.count()) continue;
+    // A daily lead can reserve a roster before the hole is opened.
+    const lead = [day.rare, day.questProspect].find(entry => entry?.cellId === id);
+    if (lead?.roster && !lead.roster.some(fish => fish.speciesId === species)) continue;
+    await press(cell, 'Enter');
+    return;
+  }
+  assert.fail(`No usable goal hole for ${species}`);
 }
 
 async function assertCatchCredit(reward, saved, species, xp, discovery) {
@@ -170,6 +186,30 @@ async function verifyPikeVideo(page, reward) {
   assert.equal(await page.locator('#player iframe').count(), 0);
 }
 
+async function verifyPikeReceipt(page, receipt) {
+  for (const action of await receipt.locator('.pike-actions button').all()) {
+    await action.hover();
+    assert.match(await action.evaluate(el => getComputedStyle(el).backgroundImage),
+      /catch-showcase\/action\.png/, 'the painted action keeps its background on hover');
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+    await action.focus();
+    assert.ok(await action.evaluate(el => el.matches(':focus-visible')));
+    assert.match(await action.evaluate(el => getComputedStyle(el).backgroundImage),
+      /catch-showcase\/action\.png/, 'the painted action keeps its background on keyboard focus');
+  }
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 160, height: 370 });
+  const details = receipt.getByRole('region', { name: 'Catch details' });
+  const video = receipt.getByRole('link', { name: /Watch now on YouTube/ });
+  await video.scrollIntoViewIfNeeded();
+  assert.ok(await details.evaluate(el => el.scrollWidth <= el.clientWidth),
+    'the pike video fits the catch details at 200% zoom on a 320px layout');
+  await video.click({ trial: true });
+  await receipt.getByRole('button', { name: 'Back', exact: true }).click({ trial: true });
+  await page.setViewportSize(viewport);
+}
+
 async function verifyOuting(browser) {
   const qa = await practicePage(browser, { configure: async page => {
     await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
@@ -198,6 +238,7 @@ async function verifyOuting(browser) {
   const afterPike = await profileCommand(page);
   const pikeCoins = await assertCatchCredit(wrong, afterPike, 'pike', 17, true);
   assert.equal(afterPike.coins, 0, 'the catch defers the reward to My Lake');
+  await verifyPikeReceipt(page, wrong);
   await verifyPikeVideo(page, wrong);
   await press(wrong.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');
   const lake = page.getByRole('dialog', { name: 'My Lake', exact: true });
@@ -225,6 +266,7 @@ async function verifyOuting(browser) {
   assert.equal(await resumed.locator('[data-map-cell="A3"]').getAttribute('data-hole-open'), '');
   assert.deepEqual((await profileCommand(page)).day, saved.day);
   await press(resumed.locator('[data-map-end]'), 'Enter');
+  await packStarterGear(page, press);
   const recap = page.getByRole('dialog', { name: 'Day Recap' });
   await recap.waitFor();
   assert.equal(await recap.locator('[data-recap-catch]').count(), 2);
@@ -235,7 +277,7 @@ async function verifyOuting(browser) {
   await next.waitFor();
   await assertGoalClue(next.locator('[data-map-goal]'), pikeClue);
   assert.notEqual((await profileCommand(page)).day.id, saved.day.id);
-  await press(next.getByRole('button', { name: /E4, Weed edge, 10 ft/ }), 'Enter');
+  await selectGoalHole(qa, next, ['E4', 'A3'], 'pike');
   await drillSelected(qa, next);
   assert.match(await tray.locator('[data-fishing-goal]').textContent(), /Goal.*pike/i);
   const pike = await catchFish(qa, 'pike', 'spoon');
@@ -247,8 +289,7 @@ async function verifyOuting(browser) {
   await openMap(qa);
   const reefMap = await nextDay(qa);
   await assertGoalClue(reefMap.locator('[data-map-goal]'), /walleye.*reef edges.*25 ft.*minnow/i);
-  const reef = reefMap.locator(':is([data-map-cell="B1"], [data-map-cell="D4"]):not([data-guest])').first();
-  await press(reef, 'Enter');
+  await selectGoalHole(qa, reefMap, ['B1', 'D4', 'D1', 'A2', 'C5'], 'walleye');
   await drillSelected(qa, reefMap);
   assert.match(await tray.locator('[data-fishing-goal]').textContent(), /Goal.*walleye/i);
   const walleye = await catchFish(qa, 'walleye', 'minnow');
