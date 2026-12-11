@@ -149,33 +149,35 @@ async function checkTutorial(browser, input) {
   await reelToHole({ keyboard: true, keepLandingOpen: true });
   const catchDialog = page.locator('.fishing-catch-popup[open]');
   const landing = page.locator('[data-landing-beat][open]');
-  await landing.waitFor();
-  const ice = await landing.locator('.fishing-landing-water').evaluate(async surface => {
-    const background = getComputedStyle(surface).backgroundImage;
-    const image = new Image();
-    image.src = background.slice(5, -2);
-    await image.decode();
-    const rim = getComputedStyle(surface.parentElement.querySelector('.fishing-landing-rim'));
-    return { url: image.src, width: image.naturalWidth, renderWidth: surface.getBoundingClientRect().width,
-      clip: rim.clipPath, layer: rim.zIndex };
-  });
-  assert.match(ice.url, /assets\/fishing\/landing-ice\.webp$/);
-  assert.ok(ice.width >= 800, 'the painted ice hole was decoded');
-  assert.match(ice.clip, /^polygon/);
-  const motion = await landing.locator('.fishing-landing-fish').evaluate(el => {
-    const style = getComputedStyle(el);
-    return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex,
-      frameWidth: el.getBoundingClientRect().width };
-  });
-  const label = await landing.locator('[data-landing-label]').textContent();
-  assert.match(label, /perch.*saved/i);
-  const length = Number(label.match(/(\d+(?:\.\d+)?) in/)?.[1]);
-  const inferredDiameter = ice.renderWidth * .6 * length / (motion.frameWidth * .86);
-  assert.ok(Math.abs(inferredDiameter - 8) < .05, 'opening is eight inches relative to the saved fish');
+  if (mobile) {
+    assert.equal(await landing.isVisible(), false, 'reduced motion opens the saved catch directly');
+  } else {
+    await landing.waitFor();
+    const ice = await landing.locator('.fishing-landing-water').evaluate(async surface => {
+      const background = getComputedStyle(surface).backgroundImage;
+      const image = new Image();
+      image.src = background.slice(5, -2);
+      await image.decode();
+      const rim = getComputedStyle(surface.parentElement.querySelector('.fishing-landing-rim'));
+      return { url: image.src, width: image.naturalWidth, renderWidth: surface.getBoundingClientRect().width,
+        clip: rim.clipPath, layer: rim.zIndex };
+    });
+    assert.match(ice.url, /assets\/fishing\/landing-ice\.webp$/);
+    assert.ok(ice.width >= 800, 'the painted ice hole was decoded');
+    assert.match(ice.clip, /^polygon/);
+    const motion = await landing.locator('.fishing-landing-fish').evaluate(el => {
+      const style = getComputedStyle(el);
+      return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex,
+        frameWidth: el.getBoundingClientRect().width };
+    });
+    const label = await landing.locator('[data-landing-label]').textContent();
+    assert.match(label, /perch.*saved/i);
+    const length = Number(label.match(/(\d+(?:\.\d+)?) in/)?.[1]);
+    const inferredDiameter = ice.renderWidth * .6 * length / (motion.frameWidth * .86);
+    assert.ok(Math.abs(inferredDiameter - 8) < .05, 'opening is eight inches relative to the saved fish');
 
-  assert.ok(Number(ice.layer) > Number(motion.layer), 'the near lip covers the fish when it is below the rim');
-  assert.equal(motion.animation, mobile ? 'none' : 'landing-rise');
-  if (!mobile) {
+    assert.ok(Number(ice.layer) > Number(motion.layer), 'the near lip covers the fish when it is below the rim');
+    assert.equal(motion.animation, 'landing-rise');
     assert.equal(motion.duration, '0.65s');
     const rise = await landing.locator('.fishing-landing-fish').evaluate(fish => {
       const rim = fish.closest('.fishing-landing-scene').querySelector('.fishing-landing-rim');
@@ -192,21 +194,18 @@ async function checkTutorial(browser, input) {
       return { covered, cleared: fish.getBoundingClientRect().bottom < lip };
     });
     assert.deepEqual(rise, { covered: true, cleared: true }, 'the fish emerges from behind the painted lip');
-  }
 
-  if (process.env.FISHING_EVIDENCE_DIR) {
-    if (!mobile) {
+    if (process.env.FISHING_EVIDENCE_DIR) {
       await landing.locator('.fishing-landing-fish').evaluate(fish => {
         for (const anim of fish.parentElement.getAnimations({ subtree: true })) {
           anim.pause();
           anim.currentTime = 470;
         }
       });
+      await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, `campaign-landing-${input}.png`) });
     }
-    await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, `campaign-landing-${input}.png`) });
+    await tick(1500);
   }
-  if (mobile) await press(landing.getByRole('button', { name: 'Continue' }), 'Enter');
-  else await tick(1500);
   await catchDialog.waitFor();
   assert.match(await catchDialog.locator('[data-reward-goal]').textContent(), /goal complete.*pike/i);
   const receiptText = catchDialog.locator('.fishing-catch-reward');

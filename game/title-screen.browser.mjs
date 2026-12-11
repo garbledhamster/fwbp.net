@@ -47,10 +47,8 @@ await withBrowser(async browser => {
     await waitForTitle();
     assert.equal(await picker.isVisible(), false);
     assert.equal(await preview.isVisible(), false);
-    await page.keyboard.press('Escape');
-    assert.equal(await menu.isVisible(), true);
     assert.equal(await nav.isVisible(), false);
-    await exit.click();
+    await page.keyboard.press('Escape');
     await menu.waitFor({ state: 'hidden' });
     assert.equal(await game.evaluate(element => document.activeElement === element), true);
 

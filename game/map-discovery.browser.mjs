@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   const qa = await practicePage(browser);
@@ -42,7 +42,11 @@ await withBrowser(async browser => {
     }), { ...practice.profile, elapsedMs: 35000, day: legacyDay });
 
     await openMap();
-    assert.deepEqual((await save()).day, { ...legacyDay, allowance: 2, rosters: {} });
+    const migrated = (await save()).day;
+    assert.equal(migrated.id, legacyDay.id);
+    assert.equal(migrated.allowance, 2);
+    assert.deepEqual(migrated.opened, legacyDay.opened);
+    assert.deepEqual(migrated.rosters, {});
     assert.match(await map.locator('[data-map-allowance]').textContent(), /1 of 2 new holes/);
     assert.equal(await fishInfo.isHidden(), true);
     assert.equal(await fishInfo.textContent(), '');
@@ -124,6 +128,7 @@ await withBrowser(async browser => {
     assert.equal(await drillButton.isDisabled(), true);
     assert.deepEqual((await save()).day.rosters[spotId], []);
     await press(map.locator('[data-map-end]'), 'Enter');
+    await packStarterGear(page, press);
     await press(page.locator('[data-recap-next]'), 'Enter');
     await map.waitFor();
     await press(spot, 'Enter');

@@ -3,7 +3,8 @@ import { practicePage, finishDrilling } from './browser-qa.mjs';
 
 const library = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const useWebKit = process.env.CAMP_BROWSER === 'webkit';
-const browser = await (useWebKit ? library.webkit.launch() : library.chromium.launch({ channel: 'chrome' }));
+const chromiumOptions = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' };
+const browser = await (useWebKit ? library.webkit.launch() : library.chromium.launch(chromiumOptions));
 const size = useWebKit ? { width: 375, height: 812 } : { width: 1366, height: 768 };
 const { page, openGame, press, errors } = await practicePage(browser, { viewport: size, mobile: useWebKit });
 const map = page.locator('.fishing-map[open]');

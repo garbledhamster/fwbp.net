@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { finishIceTravel, practicePage, withBrowser } from './browser-qa.mjs';
+import { practicePage, withBrowser } from './browser-qa.mjs';
 
 const evidence = process.env.FISHING_EVIDENCE_DIR;
 const baseline = process.env.ICE_WALK_BASELINE === '1';
@@ -53,6 +53,8 @@ await withBrowser(async browser => {
       const progress = crossing.getByRole('progressbar', { name: 'Trip progress' });
       const pause = crossing.getByRole('button', { name: 'Pause' });
       const status = crossing.locator('[data-feedback]');
+      const pull = crossing.getByRole('button', { name: 'Pull up' });
+      const pullCount = crossing.locator('[data-recovery-count]');
       assert.equal(await crossing.locator('.ice-travel-destination').textContent(), 'To ' + spot);
       if (!baseline) {
         assert.match(await crossing.locator('[data-context]').textContent(), /Weed edge.*Walk/);
@@ -78,12 +80,16 @@ await withBrowser(async browser => {
       if (mobile) {
         if (reducedMotion) await status.filter({ hasText: /thin ice ahead/i }).waitFor();
         await steer(reducedMotion ? 'left' : 'right');
-        await page.clock.runFor(1050);
-        assert.doesNotMatch(await status.textContent(), /the ice broke/i);
+        for (let tick = 0; tick < 40 && Number(await progress.getAttribute('value')) <= 32 && !await pull.isVisible(); tick++) {
+          await page.clock.runFor(100);
+        }
+        assert.equal(await pull.isVisible(), false, 'steering around thin ice avoids the recovery stop');
+        assert.ok(Number(await progress.getAttribute('value')) > 32, 'the trip advanced past the first patch');
         await shot('dodged');
+        await steer(reducedMotion ? 'right' : 'left');
       } else {
         await page.clock.runFor(800);
-        await status.filter({ hasText: /the ice broke/i }).waitFor();
+        await pull.waitFor();
         const duringFall = await progress.getAttribute('value');
         assert.equal(duringFall, '32');
         await shot('fell');
@@ -92,32 +98,40 @@ await withBrowser(async browser => {
         await page.clock.runFor(1600);
         assert.equal(await progress.getAttribute('value'), duringFall);
         await shot('paused');
-        await page.keyboard.press('Escape');
-        await page.clock.runFor(1200);
+        await open(crossing.getByRole('button', { name: 'Resume', exact: true }));
+        assert.equal(await pullCount.textContent(), '0 / 6');
+        for (let count = 1; count <= 6; count++) {
+          await pull.press('Enter');
+          if (count < 6) assert.equal(await pullCount.textContent(), `${count} / 6`);
+          await page.clock.runFor(count === 6 ? 900 : 500);
+        }
         await status.filter({ hasText: /back on solid ice/i }).waitFor();
         await shot('recovered');
       }
 
       const frames = await page.evaluate(() => [...window.walkFrames].sort((a, b) => a - b));
       assert.deepEqual(frames, reducedMotion ? [] : Array.from({ length: 16 }, (_, index) => index));
-      for (let n = 0; n < 150 && !(await crossing.locator('[data-continue]').isVisible()); n++) {
+      const arrival = crossing.getByRole('button', { name: 'Drill', exact: true });
+      const visitor = crossing.locator('[data-encounter-continue]');
+      for (let n = 0; n < 150 && !(await arrival.isVisible()); n++) {
+        assert.equal(await visitor.isVisible(), false, 'the chosen path passes the visitors without stopping');
         await page.clock.runFor(500);
       }
-      await crossing.getByRole('heading', { name: 'Arrived at ' + spot }).waitFor();
+      await arrival.waitFor();
       await shot('arrived');
-      await open(crossing.getByRole('button', { name: 'Continue', exact: true }));
-      await finishIceTravel(page);
-      const drill = page.locator('.fishing-drill[open]');
+      await open(arrival);
+      const drill = crossing.getByRole('heading', { name: /drill/i });
       await drill.waitFor();
       await shot('drill');
       const after = await readProfile();
-      const receipts = Object.values(after.travel.receipts);
+      const receipts = Object.entries(after.travel.receipts);
       assert.equal(receipts.length, 1);
-      assert.equal(receipts[0].cellId, spot);
-      assert.equal(receipts[0].modeId, 'walk');
-      assert.equal(receipts[0].coins, 0);
+      const [[tripId, receipt]] = receipts;
+      assert.equal(receipt.cellId, spot);
+      assert.equal(receipt.modeId, 'walk');
+      assert.equal(receipt.coins, 0);
       assert.equal(after.coins, before.coins);
-      assert.deepEqual(after.day, { ...before.day, currentSpot: spot });
+      assert.deepEqual(after.day, { ...before.day, currentSpot: spot, arrivalTrip: tripId });
       assert.deepEqual(qa.errors, []);
       console.log(`${spot}, ${mobile ? 'touch' : 'keyboard'}, ${reducedMotion ? 'reduced' : 'normal'} motion: ${frames.length} poses, same spot, one Walk receipt, current spot saved, unchanged wallet`);
     } catch (error) {

@@ -71,6 +71,18 @@ await withBrowser(async browser => {
     assert.equal(await recap.locator('[data-recap-catch]').count(), 2);
     assert.equal(await recap.locator('[data-recap-details]').getByText('9.5 in').count(), 1);
     assert.equal(await recap.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    await recap.getByRole('region', { name: 'Today’s fish rewards' }).waitFor();
+    const art = recap.locator('[data-recap-art]');
+    const decoded = await art.locator('image').evaluate(async artwork => {
+      const image = new Image();
+      image.src = artwork.href.baseVal;
+      await image.decode();
+      return image.naturalWidth;
+    });
+    assert.ok(decoded > 0, 'the selected catch portrait is available');
+    const portrait = await art.boundingBox();
+    const details = await recap.locator('[data-recap-details]').boundingBox();
+    assert.ok(portrait && details && portrait.y + portrait.height <= details.y, 'fish portrait sits above its details');
 
     const evidence = process.env.FISHING_SCREENSHOTS;
     if (evidence) await page.screenshot({ path: `${evidence}/day-recap-${viewport.width}.png` });
@@ -124,11 +136,24 @@ await withBrowser(async browser => {
     await recap.waitFor();
     await press(recap.getByRole('button', { name: 'Start next day' }), 'Enter');
     await map.waitFor();
-    const next = (await command(page)).day;
+    const { day: next } = await command(page);
     assert.notEqual(next.id, day.id);
     assert.deepEqual(next.opened, []);
     assert.ok(next.rare?.fishKey, 'a fresh rare opportunity is available on the next Campaign day');
     assert.equal(next.tentChoice, undefined);
+    const selected = map.locator('[data-map-cell][aria-pressed="true"]');
+    const spot = await selected.getAttribute('data-map-cell');
+    const expected = await page.evaluate(async spot => {
+      const { default: lake } = await import('./game/lake-map-data.mjs');
+      const { campaignGoal, loadProfile } = await import('./game/profile.mjs');
+      const goal = campaignGoal(await loadProfile());
+      const { habitat, depthFt } = lake.cells.find(cell => cell.id === spot);
+      return { habitat, depthFt, goalHabitat: goal.habitat };
+    }, spot);
+    assert.equal(expected.habitat, expected.goalHabitat);
+    assert.equal(await selected.getAttribute('data-guest'), null);
+    assert.equal(await map.locator('#map-hole-title').textContent(), `${spot} · ${expected.habitat}`);
+    assert.equal(await map.locator('[data-selected-depth]').textContent(), `${expected.depthFt} ft`);
     await press(map.getByRole('button', { name: 'End day' }), 'Enter');
     await packStarterGear(page, press);
     await recap.getByText('No fish caught today.').waitFor();

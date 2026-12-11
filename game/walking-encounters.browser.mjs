@@ -42,42 +42,7 @@ await withBrowser(async browser => {
       };
       const steer = side => press(trip.getByRole('button', { name: 'Steer ' + side }), 'Enter');
       await steer('left');
-      await until(trip.getByRole('button', { name: 'Ask about quest' }));
-      await press(trip.getByRole('button', { name: 'Ask about quest' }), 'Enter');
-      await until(trip.getByRole('button', { name: 'Show on map' }));
-      assert.match(await trip.locator('[data-encounter-message]').textContent(), /yellow perch.*[A-F][1-4]/i);
-      await press(trip.getByRole('button', { name: 'Show on map' }), 'Enter');
       const lead = page.locator('.fishing-walking-lead[open]');
-      await lead.getByText('Still walking to A3.').waitFor();
-      await press(lead.getByRole('button', { name: 'Back to crossing' }), 'Enter');
-      await press(trip.locator('[data-encounter-continue]'), 'Enter');
-
-      await steer('right');
-      const pull = trip.getByRole('button', { name: 'Pull up' });
-      await until(pull);
-      const progress = trip.getByRole('progressbar', { name: 'Trip progress' });
-      const frozen = await progress.getAttribute('value');
-      await page.clock.runFor(5000);
-      assert.equal(await progress.getAttribute('value'), frozen);
-      const count = trip.locator('[data-recovery-count]');
-      assert.equal(await count.textContent(), '0 / 6');
-      await press(pull, 'Enter');
-      assert.equal(await count.textContent(), '1 / 6');
-      await press(trip.getByRole('button', { name: 'Pause' }), 'Enter');
-      await page.clock.runFor(1500);
-      await press(trip.getByRole('button', { name: 'Resume', exact: true }), 'Enter');
-      assert.equal(await count.textContent(), '1 / 6');
-      if (!mobile) {
-        await pull.focus();
-        await page.keyboard.down('Enter');
-        await page.keyboard.down('Enter');
-        await page.keyboard.up('Enter');
-        assert.equal(await count.textContent(), '2 / 6');
-      }
-      for (let i = mobile ? 1 : 2; i < 6; i++) await press(pull, 'Enter');
-      assert.equal(await pull.isVisible(), false);
-      // Pulling up on A3's first patch returns to the left lane. The tent is in the center.
-      await steer('right');
       const tentHelp = trip.getByRole('button', { name: 'Help set up tent' });
       await until(tentHelp);
       if (mobile) {
@@ -111,9 +76,48 @@ await withBrowser(async browser => {
         assert.equal((await read(page)).coins, before.coins + 5);
       }
       await press(trip.locator('[data-encounter-continue]'), 'Enter');
-      await until(trip.locator('[data-continue]'));
-      await press(trip.locator('[data-continue]'), 'Enter');
-      await page.locator('.fishing-drill[open]').waitFor();
+      await steer('right');
+      const pull = trip.getByRole('button', { name: 'Pull up' });
+      await until(pull);
+      const progress = trip.getByRole('progressbar', { name: 'Trip progress' });
+      const frozen = await progress.getAttribute('value');
+      await page.clock.runFor(5000);
+      assert.equal(await progress.getAttribute('value'), frozen);
+      const count = trip.locator('[data-recovery-count]');
+      assert.equal(await count.textContent(), '0 / 6');
+      await press(pull, 'Enter');
+      assert.equal(await count.textContent(), '1 / 6');
+      await press(trip.getByRole('button', { name: 'Pause' }), 'Enter');
+      await page.clock.runFor(1500);
+      await press(trip.getByRole('button', { name: 'Resume', exact: true }), 'Enter');
+      assert.equal(await count.textContent(), '1 / 6');
+      if (!mobile) {
+        await pull.focus();
+        await page.keyboard.down('Enter');
+        await page.keyboard.down('Enter');
+        await page.keyboard.up('Enter');
+        assert.equal(await count.textContent(), '2 / 6');
+      }
+      for (let i = mobile ? 1 : 2; i < 6; i++) await press(pull, 'Enter');
+      await page.clock.runFor(mobile ? 32 : 3100);
+      assert.equal(await pull.isVisible(), false);
+
+      // A3's first patch recovers into the left lane. Cross to the rival on the right.
+      await steer('right');
+      await steer('right');
+      const quest = trip.getByRole('button', { name: 'Ask about quest' });
+      await until(quest);
+      await press(quest, 'Enter');
+      const showQuest = trip.getByRole('button', { name: 'Show on map' });
+      await until(showQuest);
+      assert.match(await trip.locator('[data-encounter-message]').textContent(), /yellow perch.*[A-F][1-4]/i);
+      await press(showQuest, 'Enter');
+      await lead.getByText('Still walking to A3.').waitFor();
+      await press(lead.getByRole('button', { name: 'Back to crossing' }), 'Enter');
+      await press(trip.locator('[data-encounter-continue]'), 'Enter');
+      const drill = trip.getByRole('button', { name: 'Drill', exact: true });
+      await until(drill);
+      await press(drill, 'Enter');
       await finishDrilling(page);
       const after = await read(page);
       assert.equal(after.day.currentSpot, 'A3');

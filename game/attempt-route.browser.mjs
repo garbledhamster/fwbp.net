@@ -6,9 +6,15 @@ await withBrowser(async browser => {
   const { page, tray, press, findFish } = q;
   const saved = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
   await q.enter('Campaign');
-  assert.equal((await saved()).day.attempts?.length ?? 0, 0);
-  await q.leave();
-  assert.equal((await saved()).day?.attempts?.length ?? 0, 0, 'leaving before Jig preserves all attempts');
+  const firstDay = (await saved()).day;
+  assert.equal(firstDay.attempts?.length ?? 0, 0);
+  await press(q.button('Menu'), 'Enter');
+  await press(page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'End game' }), 'Enter');
+  await press(page.getByRole('dialog', { name: 'End game?' }).locator('[data-settings-confirm]'), 'Enter');
+  await page.locator('body:not([data-game-session])').waitFor();
+  const resumedDay = (await saved()).day;
+  assert.equal(resumedDay.id, firstDay.id, 'returning to the site keeps the same fishing day');
+  assert.equal(resumedDay.attempts?.length ?? 0, 0, 'exiting before Jig preserves all attempts');
   await q.openGame();
   await q.chooseMode('Campaign');
   await findFish();
