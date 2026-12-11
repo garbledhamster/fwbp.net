@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
+async function endDayInOtherTab(context, fromUrl, dayId, startNext) {
+  const other = await context.newPage();
+  try {
+    await other.goto(new URL('./privacy/', fromUrl).href, { waitUntil: 'domcontentloaded' });
+    return await other.evaluate(async ({ module, dayId, startNext }) => {
+      const { applyProfile } = await import(module);
+      const ended = await applyProfile({ type: 'end-day', dayId });
+      if (ended.status !== 'day-ended') throw Error(ended.status);
+      for (const [itemId, x, y] of [['starter-line', 0, 0], ['starter-hook', 3, 0], ['hand-auger', 0, 1]]) {
+        const placed = await applyProfile({ type: 'pack-gear', dayId, action: 'place', itemId, x, y });
+        if (placed.status !== 'packing-updated') throw Error(placed.status);
+      }
+      const finished = await applyProfile({ type: 'pack-gear', dayId, action: 'finish' });
+      if (finished.status !== 'packing-finished') throw Error(finished.status);
+      if (!startNext) return finished.profile;
+      const next = await applyProfile({ type: 'next-day', dayId });
+      if (next.status !== 'day-started') throw Error(next.status);
+      return next.profile;
+    }, { module: new URL('./game/profile.mjs', fromUrl).href, dayId, startNext });
+  } finally { await other.close(); }
+}
+
 async function check(browser, durable, nextDay = false) {
   let context;
   const sharedProfile = { async newPage(options) {
@@ -69,25 +91,7 @@ async function check(browser, durable, nextDay = false) {
     await catchCard.getByRole('heading', { name: 'Yellow perch', exact: true }).waitFor();
     let newerDayId;
     if (nextDay) {
-      const other = await page.context().newPage();
-      try {
-        await other.goto(new URL('./privacy/', page.url()).href);
-        newerDayId = await other.evaluate(async ({ module, dayId }) => {
-          const { applyProfile } = await import(module);
-          const ended = await applyProfile({ type: 'end-day', dayId });
-          if (ended.status !== 'day-ended') throw Error(ended.status);
-          for (const [itemId, x, y] of [['starter-line', 0, 0], ['starter-hook', 3, 0], ['hand-auger', 0, 1]]) {
-            const placed = await applyProfile({ type: 'pack-gear', dayId, action: 'place', itemId, x, y });
-            if (placed.status !== 'packing-updated') throw Error(placed.status);
-          }
-          const finished = await applyProfile({ type: 'pack-gear', dayId, action: 'finish' });
-          if (finished.status !== 'packing-finished') throw Error(finished.status);
-          const next = await applyProfile({ type: 'next-day', dayId });
-          return next.profile.day.id;
-        }, { module: new URL('./game/profile.mjs', page.url()).href, dayId: pending.dayId });
-      } finally {
-        await other.close();
-      }
+      newerDayId = (await endDayInOtherTab(context, page.url(), pending.dayId, true)).day.id;
       assert.notEqual(newerDayId, pending.dayId);
     }
     if (durable) await press(catchCard.getByRole('button', { name: 'Day Recap', exact: true }));
@@ -112,9 +116,69 @@ async function check(browser, durable, nextDay = false) {
   }
 }
 
+async function checkClosedDayReturn(browser, startNext) {
+  const context = await browser.newContext();
+  const q = await practicePage(context);
+  const { page, action, status } = q;
+  const load = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+  try {
+    await q.enter('Campaign');
+    await q.findFish({ species: 'perch' });
+    await page.keyboard.press('j');
+    await q.waitForBite();
+    await q.tick(700);
+    await page.keyboard.press('r');
+    await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
+    const original = await load();
+    const newer = await endDayInOtherTab(context, page.url(), original.day.id, startNext);
+    if (startNext) assert.notEqual(newer.day.id, original.day.id);
+    else assert.equal(newer.dayRecap.id, original.day.id);
+
+    await page.bringToFront();
+    await action.focus();
+    await q.reelToHole({ keyboard: true });
+    await status.filter({ hasText: /recovery pending.*day ended in another tab/i }).waitFor();
+    const readJournal = () => page.evaluate(() => Object.keys(localStorage)
+      .filter(key => key.startsWith('fwbp:pending-landing:'))
+      .map(key => localStorage.getItem(key)));
+    const entries = await readJournal();
+    assert.equal(entries.length, 1);
+    const pending = JSON.parse(entries[0]);
+    assert.equal(pending.dayId, original.day.id);
+    assert.equal(pending.catch.speciesId, 'perch');
+    assert.equal(await action.innerText(), 'Return to Campaign');
+    assert.equal(await action.evaluate(control => control === document.activeElement), true);
+    await page.keyboard.press('Enter');
+    const map = page.locator('.fishing-map[open]');
+    const recap = page.getByRole('dialog', { name: 'Day Recap' });
+    const destination = startNext ? map : recap;
+    await destination.waitFor();
+    if (startNext) await map.getByText(/catch is still pending/i).waitFor();
+    else await recap.getByText('No fish caught today.').waitFor();
+    const resumed = await load();
+    assert.deepEqual(resumed.day, newer.day);
+    assert.deepEqual(resumed.dayRecap, newer.dayRecap);
+    assert.deepEqual(resumed.awards, newer.awards);
+    assert.deepEqual(resumed.fishRewards, newer.fishRewards);
+    assert.deepEqual(resumed.landedFish, newer.landedFish);
+    assert.deepEqual(await readJournal(), entries);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await q.openGame();
+    await page.getByRole('dialog', { name: 'Choose an outing' }).getByText(/recovery pending/i).waitFor();
+    await q.press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    await destination.waitFor();
+    assert.deepEqual((await load()).day, newer.day);
+    assert.deepEqual((await load()).dayRecap, newer.dayRecap);
+    assert.deepEqual(await readJournal(), entries);
+    assert.deepEqual(q.errors, []);
+  } finally { await context.close(); }
+}
+
 await withBrowser(async browser => {
   await check(browser, true);
   await check(browser, false);
   await check(browser, true, true);
+  await checkClosedDayReturn(browser, false);
+  await checkClosedDayReturn(browser, true);
 });
-console.log('PASS: expired outings save exact catches once, open Day Recap, and respect another tab’s new day');
+console.log('PASS: expired outings save exact catches once, open Day Recap, and preserve pending catches across a return to Campaign');

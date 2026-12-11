@@ -102,6 +102,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   }));
   // An unrelated homepage thumbnail should not delay game entry in browser QA.
   await page.route('https://i.ytimg.com/**', route => route.abort());
+  await page.route('https://www.googletagmanager.com/**', route => route.abort());
   await page.route('https://counts.fwbp.net/**', route => route.fulfill({
     json: { anglers: 24, hotdog: 8 },
   }));
@@ -345,7 +346,8 @@ export async function practicePage(browser, { mobile = false, viewport, configur
           assert.equal(await meter.isVisible(), false, 'the Campaign fish reached the hole');
         }
         if (await tray.getAttribute('data-tutorial') === null) {
-          await landing.or(page.locator('.fishing-catch-popup[open]')).or(action.filter({ hasText: 'Save catch' })).first().waitFor();
+          await landing.or(page.locator('.fishing-catch-popup[open]'))
+            .or(action.filter({ hasText: /^(Save catch|Return to Campaign)$/ })).first().waitFor();
           if (!keepLandingOpen && await landing.isVisible()) await page.clock.runFor(1500);
         }
         return taps;

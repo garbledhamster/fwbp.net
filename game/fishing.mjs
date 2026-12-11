@@ -2450,8 +2450,8 @@ function render() {
   }
   else if (linePhysics && state?.reaction === 'spooked') cue = 'We spooked it. There it goes.';
   else if (linePhysics && state?.reaction === 'timer') {
-    cue = 'Search time ran out before you set a hook.';
-    detail = practice ? 'Fish again and try another depth.' : state.stage === 'done' ? 'Open Day Recap.' : 'Try another depth on your next fish.';
+    cue = 'Search time ran out.';
+    detail = practice ? 'Fish again at another depth.' : state.stage === 'done' ? 'Open Day Recap.' : 'Try another depth on the next fish.';
   } else if (linePhysics && state?.reaction === 'escaped') {
     cue = 'The fish got off the line.';
     detail = touchInput ? 'Next time, tap Reel when the line is clear.' : 'Next time, press R when the line is clear.';
@@ -2464,7 +2464,7 @@ function render() {
       detail = cue;
       cue = catchSaveFailed
         ? catchSaveState === 'unsaved' ? 'Unsaved in this session. Closing could lose this fish. Save catch to retry.'
-          : catchSaveState === 'closed-day' ? 'Recovery pending. This day ended in another tab. The fish is kept, but its day and reward still need a recovery decision.'
+          : catchSaveState === 'closed-day' ? 'Recovery pending. This day ended in another tab. Your fish is still in the recovery record.'
             : catchSaveState === 'conflict' ? 'Recovery pending. This fish is no longer in the hole roster. Its saved record needs review.'
             : 'Recovery pending. This fish is kept for retry. Save catch to try again.'
         : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.'
@@ -2493,9 +2493,10 @@ function render() {
   spokenLine.hidden = lineStatusButton.hidden;
   if (spokenLine.hidden) spokenLine.textContent = '';
   reviewButton.hidden = !tutorial || tutorialLanded;
+  const recoveryAction = catchSaveState === 'closed-day' ? 'Return to Campaign' : 'Save catch';
   const [actionIcon, label] = tutorialLanded && audioTutorial() ? (tutorialAudioMode === 'untimed' ? ['next', 'Try timed catch'] : ['next', 'Start Campaign']) : tutorialLanded ? ['next', 'Open Campaign map'] : tutorialRetry ? ['next', 'Retry tutorial'] : failed ? ['next', 'Practice'] : ({
     seek: quietHole() ? ['next', mode === 'practice' ? 'Fish again' : 'Move hole'] : jigAction(), bite: ['reel', anglerOuting() ? (outingTime.dateNow() - biteAt < (state?.window?.from ?? 0) ? 'Wait' : 'Set hook') : audioTutorial() ? 'Set hook' : 'Reel'], fight: !anglerOuting() && pullUp ? ['lift', 'Pull up'] : ['reel', 'Reel'],
-    landed: linePhysics && catchSaveFailed ? ['next', 'Save catch'] : ['next', practice ? 'Fish again' : expiredCampaignCatch() ? 'Day Recap' : lastFishAtHole() ? 'Move hole' : 'Next fish'],
+    landed: linePhysics && catchSaveFailed ? ['next', recoveryAction] : ['next', practice ? 'Fish again' : expiredCampaignCatch() ? 'Day Recap' : lastFishAtHole() ? 'Move hole' : 'Next fish'],
     missed: ['next', practice ? 'Fish again' : 'Next fish'], done: ['next', campaign ? 'Day Recap' : 'Fish again'],
   }[state?.stage] ?? ['next', 'Wait']);
   setAction(actionIcon, anglerOuting() && state?.stage === 'fight' && run?.campaign?.assists?.hold ? 'Hold to reel' : label);
@@ -3515,7 +3516,11 @@ async function activatePrimary(reelEffort) {
     if (failed) return leave({ next: 'practice' });
     return begin(mode);
   }
-  if (usesLinePhysics() && state.stage === 'landed' && catchSaveFailed) return persistLanding();
+  if (usesLinePhysics() && state.stage === 'landed' && catchSaveFailed) {
+    if (catchSaveState !== 'closed-day') return persistLanding();
+    leave({ next: 'outings' });
+    return showLakeMap(false, undefined, undefined, { notice: 'Your previous catch is still pending recovery.' });
+  }
   if (mode === 'practice' && ['landed', 'missed'].includes(state.stage)) return begin('practice');
   if (state.stage === 'seek' && quietHole()) return mode === 'practice' ? begin('practice') : showLakeMap(true);
   if (state.stage === 'seek' && anglerOuting() && !rigSubmerged()) return nudgeDepth(95);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   const { page, action, button, status, tray, enter, findFish, press, waitForBite } =
@@ -26,6 +26,7 @@ await withBrowser(async browser => {
   assert.match(await status.textContent(), /outing time ran out.*Day Recap/i);
   assert.equal(await tray.getByRole('timer').isVisible(), false);
   await press(action, 'Enter');
+  await packStarterGear(page, press);
   const recap = page.getByRole('dialog', { name: 'Day Recap' });
   await recap.getByText('No fish caught today.').waitFor();
   await press(recap.getByRole('button', { name: 'Start next day' }), 'Enter');
