@@ -88,10 +88,13 @@ async function checkTutorial(browser, input) {
   }
 
   async function checkReelLesson() {
+    if (mobile) await action.focus();
     await tap('r');
     assert.equal(await meter.getAttribute('data-outcome'), 'hold');
     assert.match(await meter.getAttribute('aria-valuetext'), /held/i);
     assert.match(await cue(), /hold.*resisted.*reel again/i);
+    if (mobile) assert.equal(await action.evaluate(el => el === document.activeElement), true,
+      'a touch on the water keeps focus on Reel');
     await capture('hold');
 
     await tick(250);

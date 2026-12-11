@@ -3137,6 +3137,9 @@ campaignViewport.addEventListener('pointerdown', event => {
   if (event.button !== 0
     || event.target.closest('button, a') || event.clientY >= tray.getBoundingClientRect().top
     || !['seek', 'bite', 'fight'].includes(state?.stage)) return;
+  // The mouse event synthesized after a touch release can undo the focus
+  // change made by a hook, reel, or landing in the pointerup handler.
+  if (event.pointerType === 'touch') event.preventDefault();
   stopDepthMotion();
   campaignPointer = {
     id: event.pointerId, stage: state.stage, x: event.clientX, y: event.clientY,
