@@ -100,6 +100,8 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({
     contentType: 'application/javascript', body: '',
   }));
+  // An unrelated homepage thumbnail should not delay game entry in browser QA.
+  await page.route('https://i.ytimg.com/**', route => route.abort());
   await page.route('https://counts.fwbp.net/**', route => route.fulfill({
     json: { anglers: 24, hotdog: 8 },
   }));
