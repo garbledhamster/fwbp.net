@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
+async function abortFirstCatchWrite(page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      const request = put.call(this, value, ...args);
+      if (Object.keys(value.landedFish ?? {}).length) {
+        IDBObjectStore.prototype.put = put;
+        queueMicrotask(() => this.transaction.abort());
+      }
+      return request;
+    };
+  });
+}
+
 async function endDayInOtherTab(context, fromUrl, dayId, startNext) {
   const other = await context.newPage();
   try {
@@ -42,8 +56,9 @@ async function check(browser, durable, nextDay = false) {
     await q.tick(700);
     await page.keyboard.press('r');
     await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
-    await page.evaluate(durable => {
-      if (!durable) {
+    if (durable) await abortFirstCatchWrite(page);
+    else {
+      await page.evaluate(() => {
         const setItem = Storage.prototype.setItem;
         Storage.prototype.setItem = function (key, value) {
           if (key.startsWith('fwbp:pending-landing:') && !window.interruptedCatch) {
@@ -53,18 +68,8 @@ async function check(browser, durable, nextDay = false) {
           }
           return setItem.call(this, key, value);
         };
-        return;
-      }
-      const put = IDBObjectStore.prototype.put;
-      IDBObjectStore.prototype.put = function (value, ...args) {
-        const request = put.call(this, value, ...args);
-        if (Object.keys(value.landedFish ?? {}).length) {
-          IDBObjectStore.prototype.put = put;
-          queueMicrotask(() => this.transaction.abort());
-        }
-        return request;
-      };
-    }, durable);
+      });
+    }
     await q.reelToHole({ keyboard: true });
     const statusText = durable ? /Recovery pending/ : /Unsaved in this session.*Closing could lose this fish/;
     await status.filter({ hasText: statusText }).waitFor();
@@ -174,11 +179,78 @@ async function checkClosedDayReturn(browser, startNext) {
   } finally { await context.close(); }
 }
 
+async function checkSameFishReturn(browser, mobile) {
+  const context = await browser.newContext({
+    hasTouch: mobile,
+    isMobile: mobile,
+    viewport: { width: mobile ? 320 : 1200, height: 720 },
+  });
+  try {
+    const q = await practicePage(context, { mobile });
+    const { page, action, status, press } = q;
+    await q.enter('Campaign');
+    await q.findFish({ species: 'perch' });
+    await page.keyboard.press('j');
+    await q.waitForBite();
+    await q.tick(700);
+    await page.keyboard.press('r');
+    await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
+    await abortFirstCatchWrite(page);
+    await q.reelToHole({ keyboard: true });
+    await status.filter({ hasText: /Recovery pending/ }).waitFor();
+    assert.equal(await action.innerText(), 'Save catch', 'an interrupted write can still be retried');
+
+    const entry = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(key => key.startsWith('fwbp:pending-landing:'));
+      return { key, raw: localStorage.getItem(key) };
+    });
+    const pending = JSON.parse(entry.raw);
+    const other = await context.newPage();
+    let winner;
+    try {
+      await other.goto(new URL('./privacy/', page.url()).href, { waitUntil: 'domcontentloaded' });
+      winner = await other.evaluate(async ({ module, pending }) => {
+        const { applyProfile } = await import(module);
+        return applyProfile({ ...pending, key: 'other-tab-catch:0' });
+      }, { module: new URL('./game/profile.mjs', page.url()).href, pending });
+    } finally { await other.close(); }
+    assert.equal(winner.status, 'awarded', 'the other tab commits the only available specimen');
+    await page.bringToFront();
+    await press(action, 'Enter');
+    await status.filter({ hasText: /this fish is no longer/i }).waitFor();
+    assert.equal(await action.innerText(), 'Return to Campaign');
+    assert.equal(await action.evaluate(control => control === document.activeElement), true);
+    await press(action, 'Enter');
+
+    const map = page.locator('.fishing-map[open]');
+    await map.getByText(/previous catch is still pending/i).waitFor();
+    const assertSavedOutcome = async () => {
+      const profile = await page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+      assert.deepEqual(profile.day, winner.profile.day);
+      assert.deepEqual(profile.awards, winner.profile.awards);
+      assert.deepEqual(profile.fishRewards, winner.profile.fishRewards);
+      assert.deepEqual(profile.landedFish, winner.profile.landedFish);
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), entry.key), entry.raw);
+    };
+    await assertSavedOutcome();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await q.openGame();
+    const outings = page.getByRole('dialog', { name: 'Choose an outing' });
+    await outings.getByText(/recovery pending/i).waitFor();
+    await press(outings.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    await map.waitFor();
+    await assertSavedOutcome();
+    assert.deepEqual(q.errors, []);
+  } finally { await context.close(); }
+}
+
 await withBrowser(async browser => {
   await check(browser, true);
   await check(browser, false);
   await check(browser, true, true);
   await checkClosedDayReturn(browser, false);
   await checkClosedDayReturn(browser, true);
+  await checkSameFishReturn(browser, false);
+  await checkSameFishReturn(browser, true);
 });
-console.log('PASS: expired outings save exact catches once, open Day Recap, and preserve pending catches across a return to Campaign');
+console.log('PASS: catch recovery, closed days and competing catches preserve the correct reward and allow a return to Campaign');
