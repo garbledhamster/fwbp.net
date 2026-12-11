@@ -254,7 +254,10 @@ export async function practicePage(browser, { mobile = false, viewport, configur
     if (await button('Menu').isVisible()) {
       await press(button('Menu'), 'Enter');
       const pause = page.locator('.fishing-pause');
-      await closeDialog(pause, pause.getByRole('button', { name: 'Leave outing', exact: true }));
+      await press(pause.getByRole('button', { name: 'Leave outing', exact: true }), 'Enter');
+      const confirmation = page.getByRole('dialog', { name: 'Leave outing?' });
+      await Promise.race([confirmation.waitFor(), tray.waitFor({ state: 'hidden' })]);
+      if (await confirmation.isVisible()) await press(confirmation.locator('[data-settings-confirm]'), 'Enter');
     } else await press(button('Exit fishing'), 'Enter');
     await tray.waitFor({ state: 'hidden' });
   }

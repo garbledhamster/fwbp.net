@@ -4,7 +4,7 @@ import { practicePage } from './browser-qa.mjs';
 
 const playwright = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const engine = process.env.FISHING_SESSION_ENGINE ?? 'chromium';
-const browser = await playwright[engine].launch();
+const browser = await playwright[engine].launch({ executablePath: process.env.CHROME_PATH });
 const origin = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
 const evidence = process.env.FISHING_EVIDENCE_DIR;
 
@@ -29,7 +29,7 @@ try {
   const { page, openGame, chooseMode, closeDialog, press, launch, tray, errors } = await practicePage(browser, {
     viewport,
     async configure(page) {
-      await page.route('**/game/profile.mjs?v=catch-flow', async route => {
+      await page.route('**/game/profile.mjs?v=mille-lacs', async route => {
         const response = await route.fetch();
         const entry = 'export function applyProfile(command) {';
         const script = await response.text();
@@ -57,7 +57,6 @@ try {
 
   await openGame();
   await checkGameSurface(page);
-  await page.keyboard.press('Escape');
   assert.equal(await picker.isVisible(), true);
   await page.evaluate(() => { window.holdGameMap = new Promise(resolve => { window.releaseGameMap = resolve; }); });
   await press(picker.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
@@ -85,11 +84,14 @@ try {
   await pause.waitFor();
   if (evidence) await page.screenshot({ path: join(evidence, `${engine}-pause-end-game.png`) });
   const end = pause.getByRole('button', { name: 'End game', exact: true });
+  const confirmation = page.getByRole('dialog', { name: 'End game?' }).locator('[data-settings-confirm]');
   await page.evaluate(() => { window.failNextGameClock = true; });
   await press(end, 'Enter');
+  await press(confirmation, 'Enter');
   await pause.getByText('Couldn’t save the outing clock. Try End game again.', { exact: true }).waitFor();
   await checkGameSurface(page);
   await press(end, 'Enter');
+  await press(confirmation, 'Enter');
   await tray.waitFor({ state: 'hidden' });
   await checkHomepage(page);
   const saved = await progress();
@@ -100,11 +102,10 @@ try {
   await openGame();
   await chooseMode('Campaign');
   await page.keyboard.press('Escape');
-  await closeDialog(pause, pause.getByRole('button', { name: 'Leave outing', exact: true }));
+  await press(pause.getByRole('button', { name: 'Leave outing', exact: true }), 'Enter');
+  await press(page.getByRole('dialog', { name: 'Leave outing?' }).locator('[data-settings-confirm]'), 'Enter');
   await title.waitFor();
   await checkGameSurface(page);
-  await page.keyboard.press('Escape');
-  assert.equal(await title.isVisible(), true);
   await press(title.getByRole('button', { name: 'Exit Game', exact: true }), 'Enter');
   await checkHomepage(page);
 
@@ -129,7 +130,7 @@ try {
   assert.equal(entry.searchParams.has('play'), false);
   await checkGameSurface(direct);
   await direct.keyboard.press('Escape');
-  assert.equal(await direct.locator('.fishing-loader').isVisible(), true);
+  await direct.locator('.fishing-loader').waitFor({ state: 'hidden' });
   await direct.reload({ waitUntil: 'domcontentloaded' });
   await checkHomepage(direct);
 

@@ -82,7 +82,7 @@ await withBrowser(async browser => {
         await trip.locator('[data-back]').press('Enter');
         await map.locator('[data-map-cell="E4"][aria-current="location"]').waitFor();
         await press(map.locator('[data-map-drill]'), 'Enter');
-        await page.locator('.fishing-drill[open]').waitFor();
+        await page.locator('.ice-travel-drill .fishing-drill:visible').waitFor();
         await finishDrilling(page);
         await dialog.waitFor();
         await press(dialog.locator('[data-scout-fish]'), 'Enter');

@@ -79,7 +79,7 @@ body dialog.fishing-settings[open] {
   font-weight: 700;
 }
 .fishing-settings-exits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.fishing-settings .fishing-settings-exits button {
+.fishing-settings .fishing-settings-exits button[data-settings-action] {
   min-height: 66px;
   border: 1px solid #b99655;
   border-image: none;

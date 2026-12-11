@@ -132,6 +132,7 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
     await shop.locator('[data-shop-back]').click();
     assert.equal(await catchDialog.isVisible(), true);
     assert.equal(await page.locator('dialog.fishing-pause[open]').count(), 0);
+    await page.waitForFunction(() => document.activeElement.matches('[data-advice-shop]'));
   } else {
     assert.equal(await advice.locator('[data-advice-shop]').count(), 0);
   }
@@ -149,7 +150,9 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
 }
 await withBrowser(async browser => {
   await catchPerch(browser, { viewport: { width: 1200, height: 800 }, trophy: true });
-  await catchPerch(browser, { viewport: { width: 360, height: 740 }, mobile: true });
+  if (!process.argv.includes('--shop')) {
+    await catchPerch(browser, { viewport: { width: 360, height: 740 }, mobile: true });
+  }
   await catchPerch(browser, { viewport: { width: 360, height: 740 }, mobile: true, trophy: true });
 });
 console.log('PASS: saved catch Bryan advice, shop return and skill spending');

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
-const spot = 'B3';
+// The Campaign may place a visiting angler at a non-starter hole.
+const spot = 'E4';
 const candidateScenarios = ['lost-reply', 'reload-after-commit', 'reload-after-abort', 'retry', 'changed-day'];
 
 const useProfile = (page, command) => page.evaluate(async input => {
@@ -42,7 +43,7 @@ async function checkArrival(browser, scenario) {
     const campaign = () => press(page.getByRole('button', { name: 'Campaign', exact: true }));
     const trip = page.getByRole('dialog', { name: 'Crossing the ice' });
     const retry = trip.getByRole('button', { name: 'Retry arrival' });
-    const arrival = trip.getByRole('heading', { name: `Arrived at ${spot}` });
+    const arrival = trip.getByRole('button', { name: 'Fish', exact: true });
     const { profile } = await useProfile(page, { type: 'award', key: 'earlier-outing:0', outcome: 'landed', catch: { points: 100 } });
     await useProfile(page, { type: 'buy', id: 'starter-license', revision: profile.revision });
     await useProfile(page, { type: 'buy-vehicle', vehicleId: 'snowdog' });
@@ -64,7 +65,7 @@ async function checkArrival(browser, scenario) {
     await interruptArrival(page, scenario);
     await press(map.locator('[data-map-drill]'));
     await trip.waitFor();
-    for (let tick = 0; tick < 180 && !await trip.locator('[data-overlay]').isVisible(); tick++) {
+    for (let tick = 0; tick < 180 && !await trip.locator('[data-overlay], [data-stop]').filter({ visible: true }).count(); tick++) {
       await page.clock.runFor(500);
       const pass = trip.locator('[data-encounter-continue]:visible');
       if (await pass.count()) await press(pass);
@@ -86,6 +87,7 @@ async function checkArrival(browser, scenario) {
       await other.openGame();
       await press(other.page.getByRole('button', { name: 'Campaign', exact: true }));
       await press(other.page.locator('.fishing-map[open] [data-map-end]'));
+      await packStarterGear(other.page, other.press);
       await press(other.page.locator('.fishing-day-recap[open] [data-recap-next]'));
       await other.page.locator('.fishing-map[open]').waitFor();
       const fresh = await useProfile(other.page);
@@ -118,8 +120,8 @@ async function checkArrival(browser, scenario) {
     assert.deepEqual(receipt, { dayId: before.day.id, cellId: spot, modeId: 'walk', coins: 0, saveEpoch: before.saveEpoch ?? null });
     assert.equal(after.coins, before.coins + receipt.coins);
     assert.equal(after.elapsedMs, before.elapsedMs);
-    assert.deepEqual(after.day, { ...before.day, currentSpot: spot });
-    await press(trip.getByRole('button', { name: 'Continue', exact: true }));
+    assert.deepEqual(after.day, { ...before.day, currentSpot: spot, arrivalTrip: id });
+    await press(arrival);
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.deepEqual((await load()).travel.receipts, after.travel.receipts);
   } finally {

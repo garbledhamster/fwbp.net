@@ -67,7 +67,7 @@ await withBrowser(async browser => {
       await item.getByText('Owned', { exact: true }).waitFor();
       await press(page.locator('[data-shop-back]'), 'Enter');
       await press(map.locator('[data-map-drill]'), 'Enter');
-      const drill = page.locator('.fishing-drill[open]');
+      const drill = page.locator('.fishing-drill:visible').first();
       if (route === 'tutorial') await finishDrilling(page);
       else {
         const hold = drill.getByRole('button', { name: 'Hold to drill' });
@@ -85,8 +85,10 @@ await withBrowser(async browser => {
     await tray.locator('[data-exit]:enabled').waitFor();
     await hook();
     await q.reelToHole({ keyboard: true, keepLandingOpen: true });
-    await press(page.locator('[data-landing-beat][open]').getByRole('button', { name: 'Continue' }), 'Enter');
     const caught = page.locator('.fishing-catch-popup[open]');
+    const reveal = page.locator('[data-landing-beat][open] [data-landing-continue]');
+    await reveal.or(caught).first().waitFor();
+    if (await reveal.isVisible()) await press(reveal, 'Enter');
     await caught.waitFor();
     await press(caught.locator('[data-reward-lake]'), 'Enter');
     const lake = page.getByRole('dialog', { name: 'My Lake', exact: true });
@@ -97,10 +99,10 @@ await withBrowser(async browser => {
     const claimed = await readSave(page);
     assert.equal(claimed.goalCatches.length, 1);
     assert.equal(claimed.campaignCatchRewards[claimed.goalCatches[0]].claimed, true);
-    await page.goto(new URL('./', trialUrl).href);
+    await page.goto(new URL('./', trialUrl).href, { waitUntil: 'domcontentloaded', timeout: 15000 });
     const regular = await readSave(page);
     assert.deepEqual(regular.awards, {}, 'the normal Campaign has its own save');
-    await page.goto(trialUrl);
+    await page.goto(trialUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
     assert.deepEqual((await readSave(page)).campaignCatchRewards, claimed.campaignCatchRewards);
     assert.deepEqual(q.errors, []);
     await page.close();

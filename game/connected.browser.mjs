@@ -210,7 +210,8 @@ async function connected(browser, viewport, mobile) {
   await closeDialog(lake, lake.getByRole('button', { name: 'Back to catch', exact: true }));
   await closeDialog(reward, reward.locator('[data-reward-close]'));
   await press(tray.getByRole('button', { name: 'Menu', exact: true }));
-  await closeDialog(pause, pause.getByRole('button', { name: 'End game', exact: true }));
+  await press(pause.getByRole('button', { name: 'End game', exact: true }), 'Enter');
+  await press(page.getByRole('dialog', { name: 'End game?' }).locator('[data-settings-confirm]'), 'Enter');
   await tray.waitFor({ state: 'hidden' });
   assert.equal(await launch.isVisible(), true);
   assert.deepEqual(errors, []);

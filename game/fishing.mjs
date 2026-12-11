@@ -1150,9 +1150,8 @@ pause.addEventListener('click', async event => {
   if (!control || shopBusy || leavingOuting) return;
   const current = ++pauseGeneration;
   const destination = control.dataset.action;
-  if (!confirmed && mode === 'campaign' && campaignDayId && (destination === 'leave' || destination === 'end-day')) {
-    const title = destination === 'leave' ? 'Leave outing?' : 'End day?';
-    askSettings({ type: 'outing-action', action: destination }, title, pause.querySelector('#pause-day-consequence').textContent);
+  if (!confirmed && mode === 'campaign' && campaignDayId && Object.hasOwn(outingConfirmations, destination)) {
+    confirmOutingAction(destination);
     return;
   }
   if (destination === 'settings') void showSettings(control);
@@ -3864,6 +3863,21 @@ function askSettings(command, title, message) {
   confirmControl.textContent = title.slice(0, -1);
   confirmSettings.showModal();
 }
+const outingConfirmations = {
+  leave: ['Leave outing?', 'Leave this outing?'],
+  'end-day': ['End day?', 'End this day and pack your gear?'],
+  'end-game': ['End game?', 'Return to the site and keep this outing available?'],
+};
+
+function confirmOutingAction(action) {
+  const [title, prompt] = outingConfirmations[action];
+  const campaign = mode === 'campaign' && campaignDayId;
+  const message = action === 'end-game'
+    ? campaign ? prompt : 'Return to the site?'
+    : [prompt, pause.querySelector('#pause-day-consequence').textContent].join(' ');
+  askSettings({ type: 'outing-action', action }, title, message);
+}
+
 async function saveSettings(command) {
   if (settingsBusy || !settingsProfile) return;
   settingsBusy = true;
@@ -3911,15 +3925,7 @@ settings.addEventListener('click', event => {
   if (button.hasAttribute('data-settings-close')) settings.close();
   const action = button.dataset.settingsAction;
   if (action === 'controls' && pause.open) { settings.close(); showPausePanel('controls'); }
-  if (action && action !== 'controls' && pause.open) {
-    const messages = {
-      leave: 'Leave this outing? ' + pause.querySelector('#pause-day-consequence').textContent,
-      'end-day': 'End this day and pack your gear? ' + pause.querySelector('#pause-day-consequence').textContent,
-      'end-game': 'End the game? ' + pause.querySelector('#pause-day-consequence').textContent,
-    };
-    const titles = { leave: 'Leave outing?', 'end-day': 'End day?', 'end-game': 'End game?' };
-    askSettings({ type: 'outing-action', action }, titles[action], messages[action]);
-  }
+  if (pause.open && Object.hasOwn(outingConfirmations, action)) confirmOutingAction(action);
   if (button.hasAttribute('data-settings-lesson')) showSoundLesson(button);
   if (button.hasAttribute('data-enable-cheats')) askSettings({ type: 'enable-cheats' }, 'Enable Dev mode?', 'Dev mode changes the Campaign experience. It stays on until you start over with a fresh save.');
   if (button.hasAttribute('data-start-over')) askSettings({ type: 'start-over' }, 'Start over?', 'This erases fishing progress, catches, skills, coins, gear and Dev mode in this browser.');

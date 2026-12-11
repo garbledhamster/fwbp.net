@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 const playwright = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const engine = process.env.FISHING_LOADING_ENGINE ?? 'chromium';
-const browser = await playwright[engine].launch();
+const browser = await playwright[engine].launch({ executablePath: process.env.CHROME_PATH });
 const origin = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
 const evidence = process.env.FISHING_EVIDENCE_DIR;
 
@@ -23,7 +23,15 @@ async function record(page, name) {
 
 async function openMenu(page) {
   const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
-  await title.locator('.fishing-title-bryan').evaluate(img => img.decode());
+  await title.locator('.fishing-title-bryan').evaluate(async img => {
+    await img.decode();
+    const bounds = img.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0 || img.naturalWidth < bounds.width) {
+      throw new Error('Bryan must be visible on the title ice at native resolution or smaller.');
+    }
+  });
+  const viewport = page.viewportSize();
+  await record(page, `title-${viewport.width}x${viewport.height}`);
   const start = title.getByRole('button', { name: 'Start Game' });
   await checkFont(start);
   await start.click();
@@ -32,6 +40,7 @@ async function openMenu(page) {
   await checkFont(outings.getByRole('button', { name: 'Settings', exact: true }));
   await checkFont(outings.getByRole('button', { name: 'Campaign', exact: true }));
   await checkFont(outings.getByRole('button', { name: 'Tutorial', exact: true }));
+  assert.equal(await outings.getByRole('button', { name: 'Compare first fish', exact: true }).isVisible(), true);
   return outings;
 }
 

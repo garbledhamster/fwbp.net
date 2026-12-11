@@ -437,8 +437,13 @@ body[data-reduced] .fishing-speech-more .tackle-icon { animation: none; }
   .fishing-settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 430px) {
-  .fishing-tray .fishing-utilities { display: grid; grid-auto-flow: column; grid-auto-columns: 44px; }
-  .fishing-tray[data-tutorial] .fishing-utilities { grid-template-columns: repeat(2, 44px); grid-auto-flow: row; }
+  .fishing-tray .fishing-utilities {
+    --utility-column: max(44px, 1.875rem);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--utility-column);
+  }
+  .fishing-tray[data-tutorial] .fishing-utilities { grid-template-columns: repeat(2, var(--utility-column)); grid-auto-flow: row; }
   .fishing-tray .fishing-utilities button, .fishing-tray[data-line-physics] .fishing-utilities button {
     flex-direction: column;
     gap: 1px;
