@@ -129,7 +129,7 @@ const titleScreen = document.createElement('dialog');
 titleScreen.className = 'fishing-picker fishing-title fishing-frame';
 titleScreen.setAttribute('aria-labelledby', 'fishing-title');
 titleScreen.innerHTML = `
-  <img class="fishing-title-bryan" src="./assets/branding/bryan-full-body-jig.webp" alt="" width="400" height="640">
+  <img class="fishing-title-bryan" src="./assets/branding/bryan-camera.webp" alt="" width="360" height="592">
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions" id="fishing-title-actions">
     <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>

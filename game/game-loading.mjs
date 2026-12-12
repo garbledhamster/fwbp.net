@@ -7,7 +7,7 @@ const augers = ['brushless-auger', 'cordless-auger', 'hand-auger'];
 const tackle = [...augers, 'finesse-hook', 'jig', 'line-control', 'minnow', 'octopus-hook', 'pro-hook',
   'pro-line', 'spoon', 'starter-hook', 'starter-license', 'starter-line', 'stronger-line', 'waxworm-bait'];
 const art = {
-  branding: ['bryan-front-facing', 'bryan-full-body-jig', 'bryan-headshot', 'bryan-pike', 'bryan-walleye-portrait', 'tent-cutaway'],
+  branding: ['bryan-camera', 'bryan-front-facing', 'bryan-headshot', 'bryan-pike', 'bryan-walleye-portrait', 'tent-cutaway'],
   'fishing/augers': [...augers, 'ice-lip'],
   'fishing/fish': species,
   'fishing/lake': ['cutaway-dusk', 'cutaway-midday', 'deep-reef', 'mille-lacs-deep-basin', 'under-the-ice', 'weed-edge'],

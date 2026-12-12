@@ -23,7 +23,9 @@ async function record(page, name) {
 
 async function openMenu(page) {
   const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan' });
-  await title.locator('.fishing-title-bryan').evaluate(async img => {
+  const bryan = title.locator('.fishing-title-bryan');
+  assert.match(await bryan.getAttribute('src'), /\/bryan-camera\.webp$/);
+  await bryan.evaluate(async img => {
     await img.decode();
     const bounds = img.getBoundingClientRect();
     if (bounds.width === 0 || bounds.height === 0 || img.naturalWidth < bounds.width) {
