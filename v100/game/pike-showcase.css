@@ -1,0 +1,249 @@
+/* Pike showcase: separate art surfaces carry the approved composition while
+   the values and actions remain live, selectable, and accessible. */
+dialog.fishing-catch-popup[data-catch-showcase][open] {
+  display: block;
+  box-sizing: border-box;
+  width: min(100%, 950px);
+  max-width: min(100%, 950px);
+  height: min(100dvh, 900px);
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  border: 2px solid #d7a84f;
+  border-radius: 12px;
+  color: #ffdfaa;
+  background: #0c2929;
+  overflow: hidden;
+}
+dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #d7ad65 #102c2b;
+}
+.pike-showcase {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 0 20px;
+  color: #ffe1aa;
+  background: #0c2929 url('../assets/fishing/catch-showcase/water-texture.png') center / cover;
+  font-family: Georgia, serif;
+}
+.pike-bryan {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  box-sizing: border-box;
+  width: 44%;
+  aspect-ratio: 416 / 106;
+  padding: 0;
+  background: url('../assets/fishing/catch-showcase/bryan-desktop.png') center / 100% 100% no-repeat;
+  color: #062522;
+}
+.pike-bryan strong {
+  grid-column: 2;
+  transform: translateY(30%);
+  width: 100%;
+  text-align: center;
+  font: italic 900 clamp(15px, 3.2cqw, 36px)/1 Georgia, serif;
+  white-space: nowrap;
+}
+.pike-bryan .fishing-starburst { background: none; border: 0; clip-path: none; box-shadow: none; }
+.fishing-catch-popup[data-catch-showcase] h2.pike-title {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 46%;
+  min-height: 70px;
+  aspect-ratio: 438 / 70;
+  margin: -1% 0 0;
+  padding: 4px 10px;
+  background: url('../assets/fishing/catch-showcase/title.png') center / 100% 100% no-repeat;
+  color: #ffdfa5;
+  font: 700 clamp(24px, 4.5cqw, 52px)/1.05 Georgia, serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pike-mount {
+  width: 94%;
+  aspect-ratio: 890 / 242;
+  background: url('../assets/fishing/catch-showcase/mount-desktop.png') center / 100% 100% no-repeat;
+}
+.pike-mount.catch-mount {
+  position: relative;
+  background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp');
+  background-size: contain;
+}
+.catch-mount svg {
+  position: absolute;
+  inset: 14%;
+  display: block;
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 3px #2a160daa);
+}
+.pike-plaque {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  box-sizing: border-box;
+  align-items: center;
+  width: 72%;
+  min-height: 82px;
+  aspect-ratio: 681 / 100;
+  margin: 0;
+  padding: 1.2% 4%;
+  background: url('../assets/fishing/catch-showcase/plaque-desktop.png') center / 100% 100% no-repeat;
+  color: #171207;
+  text-align: center;
+}
+.pike-plaque div, .pike-gear div { min-width: 0; border-bottom: 0; }
+.pike-plaque dt { color: #171207; font: 700 clamp(14px, 2.1cqw, 23px)/1 Georgia, serif; }
+.pike-plaque dd {
+  margin: .12em 0 0;
+  font: 700 clamp(17px, 3cqw, 34px)/1 Georgia, serif;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.fishing-catch-popup[data-catch-showcase] .pike-saved {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 46%;
+  min-height: 48px;
+  aspect-ratio: 437 / 54;
+  margin: 1% 0;
+  padding: 5px 12px;
+  background: url('../assets/fishing/catch-showcase/saved.png') center / 100% 100% no-repeat;
+  color: #ffdfa5;
+  font: italic 700 clamp(16px, 2.6cqw, 29px)/1.1 Georgia, serif;
+  text-align: center;
+}
+.pike-gear {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .3em 1.3em;
+  width: 76%;
+  margin: 0;
+  padding: 6px 0 10px;
+  border-top: 1px solid #bd9251;
+  color: #ffe4af;
+  font: clamp(15px, 2cqw, 22px)/1.2 Georgia, serif;
+}
+.pike-gear div { display: flex; gap: .4em; }
+.pike-gear dd { margin: 0; font-weight: 700; }
+.pike-actions {
+  display: flex;
+  justify-content: center;
+  gap: 5%;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2% 0 0;
+  border-top: 1px solid #bb9452;
+}
+dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
+  box-sizing: border-box;
+  width: 28%;
+  min-width: 44px;
+  min-height: 60px;
+  aspect-ratio: 268 / 80;
+  padding: 8px 12px;
+  border: 0;
+  border-image: none;
+  background: url('../assets/fishing/catch-showcase/action.png') center / 100% 100% no-repeat;
+  color: #ffe3ae;
+  font: italic 700 clamp(18px, 3.8cqw, 41px)/1 Georgia, serif;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.fishing-catch-popup[data-catch-showcase] .pike-actions button:enabled:is(:hover, :focus-visible) { filter: brightness(1.18); }
+.fishing-catch-popup[data-catch-showcase] :is(button, a):focus-visible { outline: 3px solid #bceeed; outline-offset: 3px; }
+.fishing-catch-popup[data-catch-showcase] button:disabled { opacity: .6; cursor: default; }
+.pike-showcase-details {
+  box-sizing: border-box;
+  width: 100%;
+  padding: clamp(16px, 3vw, 30px);
+  border-top: 1px solid #b58c4a;
+  background: #102c2a;
+  color: #fff0ce;
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+.pike-showcase-details > * { max-width: 70ch; margin-inline: auto; }
+.pike-showcase-details a { color: #ffdf99; }
+.pike-showcase-details :is(button, a) { min-height: 44px; }
+@container (max-width: 540px) {
+  .pike-bryan {
+    width: 90%;
+    aspect-ratio: 336 / 110;
+    background-image: url('../assets/fishing/catch-showcase/bryan-phone.png');
+  }
+  .pike-bryan strong { font-size: clamp(18px, 6cqw, 28px); }
+  .fishing-catch-popup[data-catch-showcase] h2.pike-title {
+    width: 80%;
+    min-height: 52px;
+    margin-top: 5cqw;
+    font-size: clamp(26px, 8cqw, 42px);
+  }
+  .pike-mount {
+    width: 100%;
+    aspect-ratio: 371 / 162;
+    margin-top: 6.5cqw;
+    background-image: url('../assets/fishing/catch-showcase/mount-phone.png');
+  }
+  .pike-mount.catch-mount { background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp'); }
+  .pike-plaque {
+    width: 100%;
+    min-height: 80px;
+    aspect-ratio: 368 / 91;
+    margin-top: 4.6cqw;
+    padding-inline: 4%;
+    background-image: url('../assets/fishing/catch-showcase/plaque-phone.png');
+  }
+  .pike-plaque dt { font-size: clamp(12px, 3.1cqw, 17px); }
+  .pike-plaque dd { font-size: clamp(15px, 4.3cqw, 23px); }
+  .pike-plaque div:last-child dd { font-size: clamp(13px, 3.9cqw, 21px); }
+  .fishing-catch-popup[data-catch-showcase] .pike-saved {
+    width: 90%;
+    min-height: 48px;
+    margin: 8cqw 0 9cqw;
+    font-size: clamp(18px, 5.2cqw, 24px);
+  }
+  .pike-gear { order: 2; width: 90%; margin-top: 3%; font-size: 16px; }
+  .pike-actions { order: 1; gap: 4%; padding: 6.4cqw 3% 0; }
+  dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { width: 47%; min-height: 68px; font-size: clamp(18px, 6cqw, 28px); }
+}
+/* Keep the real values readable at an effective 160px viewport (for
+   example, a 320px screen at 200% zoom). The art remains the same. */
+@container (max-width: 250px) {
+  .pike-bryan strong { font-size: clamp(12px, 8cqw, 18px); }
+  .fishing-catch-popup[data-catch-showcase] h2.pike-title {
+    min-height: 64px;
+    font-size: clamp(18px, 12cqw, 26px);
+  }
+  .pike-plaque {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 120px;
+    padding: 10px 8%;
+  }
+  .pike-plaque dt { font-size: 12px; }
+  .pike-plaque dd, .pike-plaque div:last-child dd { font-size: 15px; }
+  dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { font-size: 15px; }
+}
+
+@media (max-width: 250px) {
+  .pike-showcase-details .fishing-video-card > .episode-trigger[data-bryan-video] {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+}
