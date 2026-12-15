@@ -8,17 +8,41 @@ const flag = `<svg class="tackle-icon" viewBox="0 0 36 36" aria-hidden="true">
   <path d="M11 3Q17 1 23 4T34 4L31 17Q26 20 21 17T11 17Z" fill="#ff5b31" stroke="#74230d"/>
   <path d="M3 31H27M8 28L24 33" stroke="#e9b363" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
-const rig = `<svg class="tip-rig" viewBox="0 0 120 108" aria-hidden="true">
-  <ellipse cx="60" cy="94" rx="55" ry="12" fill="#8aafbc"/>
-  <ellipse cx="60" cy="91" rx="48" ry="11" fill="#163948" stroke="#f6f7df" stroke-width="3"/>
-  <path d="M58 101V58" stroke="#5f371e" stroke-width="6"/>
-  <path d="M9 84L108 96M11 98L107 84" stroke="#653c21" stroke-width="10"/>
-  <path d="M9 81L108 93M11 95L107 81" stroke="#e8aa50" stroke-width="6"/>
-  <circle cx="57" cy="68" r="12" fill="#284a46" stroke="#ffce70" stroke-width="3"/>
-  <circle cx="57" cy="68" r="4" fill="#ffd483"/>
-  <g class="tip-spring"><path d="M35 85V7" stroke="#303d37" stroke-width="3"/>
-  <path d="M35 7C57 0 61 18 84 10L79 36C61 44 52 26 35 33Z" fill="#ff522a" stroke="#ad371d" stroke-width="2"/></g>
+const rig = suffix => `<svg class="tip-rig" viewBox="-18 0 155 123" aria-hidden="true">
+  <defs>
+    <linearGradient id="cloth-${suffix}" x2="1" y2=".25">
+      <stop stop-color="#b52109"/><stop offset=".23" stop-color="#ff5421"/>
+      <stop offset=".56" stop-color="#ff8c50"/><stop offset=".75" stop-color="#da2909"/><stop offset="1" stop-color="#ff6022"/>
+    </linearGradient>
+  </defs>
+  <image href="./assets/fishing/travel/hole.webp" x="-16" y="70" width="152" height="52"/>
+  <g stroke-linejoin="round">
+    <path d="M62 101V55" stroke="#372e26" stroke-width="6"/>
+    <path d="M63 100V55" stroke="#e3ba7c" stroke-width="2"/>
+    <path d="M5 84L111 100M6 102L111 84" stroke="#462b1d" stroke-width="9"/>
+    <path d="M5 82L111 98M6 100L111 82" stroke="#b57235" stroke-width="6"/>
+    <path d="M5 80L111 96M6 98L111 80" stroke="#ffdb8a" stroke-width="2"/>
+    <path d="M9 82L106 97M15 99L104 84" stroke="#875025" stroke-dasharray="12 7 4 5"/>
+    <circle cx="58" cy="69" r="13" fill="#182e36" stroke="#d4a14c" stroke-width="2"/>
+    <circle cx="58" cy="69" r="9" fill="none" stroke="#63808a" stroke-width="4" stroke-dasharray="5 3"/>
+    <circle cx="58" cy="69" r="3" fill="#ffd483"/>
+    <path d="M46 68L46 98" stroke="#f4e2bf"/>
+  </g>
+  <g class="tip-spring"><path d="M25 89V6" stroke="#222c30" stroke-width="3"/>
+    <path d="M26 89V6" stroke="#c7caca" stroke-width="1"/>
+    <path d="M26 8C47 -3 61 21 83 9L79 38C57 48 48 23 26 37Z" fill="url(#cloth-${suffix})" stroke="#96240e" stroke-width="1.5"/>
+    <path d="M28 10Q43 5 52 10M28 34Q40 25 55 34" fill="none" stroke="#ffc483" stroke-width="1.4"/>
+  </g>
 </svg>`;
+
+export function mountIceTip(parent) {
+  const view = document.createElement('div');
+  view.className = 'tip-on-ice';
+  view.hidden = true;
+  view.innerHTML = rig('ice');
+  parent.append(view);
+  return view;
+}
 
 export function createTipButton() {
   const button = document.createElement('button');
@@ -50,7 +74,7 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   dialog.setAttribute('aria-labelledby', 'tip-title');
   dialog.innerHTML = `<h2 id="tip-title"></h2>
     <div class="tip-lake" aria-hidden="true">
-      <div class="tip-runner"></div>${rig}
+      <div class="tip-station"></div><div class="tip-runner"></div>${rig('panel')}
       <div class="tip-catch"></div>
     </div>
     <p role="status"></p>
@@ -62,6 +86,8 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   const actions = dialog.querySelector('.tip-controls');
   const back = dialog.querySelector('[data-tip-back]');
   const tip = profile.day.tipUp;
+  // Load the actual specimen while the player approaches the flag.
+  if (tip) dialog.querySelector('.tip-catch').innerHTML = illustratedFish(tip.speciesId, 'swim');
   let saving = false, timer, drill;
   back.onclick = () => dialog.close();
   dialog.oncancel = e => { if (saving) e.preventDefault(); };
@@ -89,7 +115,6 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   async function change(type, bait) {
     if (saving) return;
     saving = true;
-    dialog.inert = false;
     for (const b of dialog.querySelectorAll('button')) b.disabled = true;
     try {
       const result = await save(type, tip?.id, bait);
@@ -151,7 +176,6 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
       if (!result) return;
       const fish = result.profile.landedFish[result.key];
       screen('landed', fish.name, `${fish.length} in · ${fish.grade} · +${fish.points} pts · ${baitNames[tip.bait]} at ${tip.cellId}`);
-      dialog.querySelector('.tip-catch').innerHTML = illustratedFish(fish.speciesId, 'swim');
       audio.play('landed');
       back.textContent = result.profile.day.attempts.length === 6 ? 'Day recap' : 'Keep fishing';
       back.focus();
@@ -170,7 +194,7 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
     else option('Pick up tip-up', async () => { if (await change('clear-tip')) dialog.close(); });
   } else if (profile.day.tipHole === hole.id) chooseBait();
   else {
-    screen('drill', 'Set a tip-up', 'Drill a second hole beside ' + hole.id + '. Keep jigging at your first hole while you watch the flag.');
+    screen('drill', 'Set a tip-up', 'Drill a second hole beside ' + hole.id + '. Jig at your first hole while you watch the flag.');
     option('Drill nearby hole', startDrill);
   }
   dialog.showModal();

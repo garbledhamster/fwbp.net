@@ -9,7 +9,7 @@ import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=mille-lacs';
 import { equippedAuger } from './drilling.mjs';
-import { createTipButton, showTipButton, openTipUp } from './tip-up.mjs';
+import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=walking-encounters';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
@@ -98,6 +98,7 @@ scenery.setAttribute('aria-hidden', 'true');
 scenery.innerHTML = '<span class="fishing-sky"></span>';
 lake.before(scenery);
 const iceCampView = mountIceCampView(scenery);
+const iceTip = mountIceTip(scenery);
 const anglerMeter = document.createElement('div');
 anglerMeter.className = 'fishing-angler-meter';
 anglerMeter.hidden = true;
@@ -559,6 +560,7 @@ const scoreProgress = tray.querySelector('.fishing-score-progress');
 const runProgress = tray.querySelector('[data-run-progress]');
 const goalLabel = tray.querySelector('[data-fishing-goal]');
 const holeReport = tray.querySelector('[data-hole-report]');
+holeReport.after(depthHint);
 const phaseLabel = tray.querySelector('[data-phase]');
 const countdown = tray.querySelector('.fishing-countdown');
 const slots = [...tray.querySelectorAll('[data-lure]')];
@@ -3660,8 +3662,10 @@ gearButton.after(tipButton);
 
 function refreshTipUp(elapsed) {
   tipButton.hidden = mode !== 'campaign' || tutorial || !state?.hole || !profile?.day || state.stage === 'done';
+  iceTip.hidden = tipButton.hidden || profile.day.tipUp?.cellId !== state.hole.id;
   if (tipButton.hidden) return;
   const tip = profile.day.tipUp;
+  iceTip.toggleAttribute('data-raised', Boolean(tip && elapsed >= tip.flagAt));
   if (showTipButton(tipButton, tip, elapsed, busy || state.stage !== 'seek' || catchSaveFailed)) {
     announcement.textContent = 'Flag up at ' + tip.cellId + '! ' + (state.stage === 'seek' ? 'Run to the tip-up.' : 'Finish your fish first.');
     void saveCampaignClock(elapsed);
@@ -3705,7 +3709,8 @@ tipButton.addEventListener('click', () => {
       },
     });
   };
-  endAttemptIfNeeded(open);
+  if (profile.day.tipUp && outingElapsed() >= profile.day.tipUp.flagAt) endAttemptIfNeeded(open);
+  else open();
 });
 const tutorialReplay = document.createElement('button');
 tutorialReplay.type = 'button';
