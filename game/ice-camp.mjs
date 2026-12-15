@@ -46,7 +46,8 @@ function interiorMarkup(parts) {
       <img class="ice-camp-seated" src="${new URL('../assets/fishing/camp/seated-player.webp', import.meta.url).href}" alt="">
       <span class="ice-camp-auger-hole"></span>
       <svg class="ice-camp-surface-rig" viewBox="0 0 185 120" aria-hidden="true">
-        <path class="ice-camp-rod" d="M65 67 Q100 38 142 48"></path>
+        <path d="M65 67 Q100 38 142 48" style="stroke:#231c1b;stroke-width:4;vector-effect:non-scaling-stroke"></path>
+        <path class="ice-camp-rod" d="M65 67 Q100 38 142 48" style="stroke:#e8bb72;stroke-width:2;vector-effect:non-scaling-stroke"></path>
         <path class="ice-camp-surface-line" d="M142 48 Q161 71 166 113"></path>
       </svg>
     </div>
