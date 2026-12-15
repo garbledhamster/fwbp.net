@@ -48,3 +48,13 @@ test('Practice uses Campaign hook timing while Ranked retains its own window', (
     window: { from: 550, until: 2100 }, stage: 'seek',
   });
 });
+
+test('legacy minnow hook and bait add their timing to Hot dog locally', () => {
+  const gear = { hook: { lure: 'minnow', windowMs: 200 }, baits: [{ lure: 'minnow', windowMs: 250 }] };
+  assert.deepEqual(tryHook({ species: .55, lure: 'hotdog', campaign: gear, delay: 2550 }), {
+    window: { from: 550, until: 2550 }, stage: 'fight',
+  });
+  assert.deepEqual(tryHook({ species: .55, lure: 'hotdog', campaign: gear, practice: true, delay: 3370 }), {
+    window: { from: 520, until: 3370, buffer: 220 }, stage: 'fight',
+  });
+});

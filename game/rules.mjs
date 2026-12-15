@@ -85,13 +85,14 @@ function hookWindow(run, fish) {
   if (!run.campaign && !run.practice) return reelWindow(run.skills);
   const activeLure = run.stage === 'bite' ? run.biteLure ?? fish?.lure : fish?.lure;
   const config = fightConfig(run);
+  const matches = item => item?.lure === activeLure || (activeLure === 'hotdog' && item?.lure === 'minnow');
   const { hook, line, lineControlRank = 0 } = config;
   if (config.anglerRanks) {
     const ranks = run.biteRanks ?? config.anglerRanks;
     const window = { from: 520, until: 2920 + 180 * ranks.hook + (config.paidHookTimingMs ?? 0), buffer: 220 };
     if (config.tutorial) window.until += 3000;
     for (const item of [hook, line, ...(config.baits ?? [])]) {
-      if (fish && item?.lure === activeLure) window.until += item.windowMs ?? 0;
+      if (fish && matches(item)) window.until += item.windowMs ?? 0;
     }
     return window;
   }
@@ -101,9 +102,9 @@ function hookWindow(run, fish) {
   if (run.campaign.tutorial) window.until += 3000;
   if (run.campaign.tutorialAudio === 'timed') window.until += 2000;
   if (run.campaign.tutorialAudio === 'untimed') window.until = Infinity;
-  if (hook && hook.lure === activeLure) window.until += hook.windowMs;
-  if (line && line.lure === activeLure) window.until += line.windowMs;
-  const bait = run.campaign.baits?.find(item => item.lure === activeLure);
+  if (hook && matches(hook)) window.until += hook.windowMs;
+  if (line && matches(line)) window.until += line.windowMs;
+  const bait = run.campaign.baits?.find(matches);
   if (bait) window.until += bait.windowMs;
   return window;
 }

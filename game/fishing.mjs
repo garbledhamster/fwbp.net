@@ -999,10 +999,10 @@ function renderGear() {
   const expanded = content.querySelector('[data-gear-loadouts]')?.open ?? false;
   const active = outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
   const activeBaits = mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
-  const attachedBait = activeBaits.find(item => item.lure === lure);
+  const attachedBait = activeBaits.find(item => item.lure === lure || (lure === 'hotdog' && item.lure === 'minnow'));
   const hook = shopItems.find(item => item.id === active.hook);
   const activeHook = lure === 'spoon' ? ['spoon', 'Stock treble']
-    : hook?.lure === lure ? [hook.id, hook.name] : ['starter-hook', 'Standard hook'];
+    : hook?.lure === lure || (lure === 'hotdog' && hook?.lure === 'minnow') ? [hook.id, hook.name] : ['starter-hook', 'Standard hook'];
   const rigEntries = [
     ['Line', active.line, equipmentName(active.line)],
     ['Hook', ...activeHook],
