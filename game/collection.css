@@ -46,8 +46,9 @@ body[data-fish-mode] .fish-target[hidden] { display: none !important; }
 .collection-dialog :focus-visible { outline: 3px solid #654916; outline-offset: 2px; }
 
 .collection-wallet {
-  margin-inline-start: auto;
-  align-self: center;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  text-align: right;
   padding-inline: 8px;
   color: #ffdb8f;
   font-weight: 700;
