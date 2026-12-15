@@ -85,8 +85,11 @@ async function checkScenery(browser, mobile) {
 
 async function checkRig(browser, loadout) {
   const q = await practicePage(browser, { configure: async page => {
-    // A Canvas loading failure must still leave visible, equipped tackle.
-    if (loadout.fallback) await page.route('**/game/campaign-scene.mjs*', route => route.abort());
+    // Keep the required loader importable; fail only when the Canvas mounts.
+    if (loadout.fallback) await page.route('**/game/campaign-scene.mjs*', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: 'export function mountCampaignScene() { window.__rigMountAttempts = (window.__rigMountAttempts || 0) + 1; throw new Error("Fixture canvas unavailable"); }',
+    }));
   } });
   const { page, tray, press } = q;
   const line = page.locator('.fishing-line');
@@ -130,6 +133,8 @@ async function checkRig(browser, loadout) {
     const stroke = await line.locator('.fishing-line-path').evaluate(el => getComputedStyle(el).stroke);
     assert.equal(stroke, loadout.stroke);
     if (loadout.fallback) {
+      assert.ok(await page.evaluate(() => window.__rigMountAttempts > 0), 'the scene mount stub was called');
+      assert.equal(await page.locator('.campaign-scene[data-ready]').count(), 0, 'no canvas scene mounted');
       assert.equal(await line.locator('.fishing-line-path').evaluate(el => getComputedStyle(el).opacity), '1');
     } else await page.locator('.campaign-scene[data-ready]').waitFor();
 
