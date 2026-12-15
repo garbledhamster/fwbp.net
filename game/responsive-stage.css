@@ -329,6 +329,15 @@ body dialog.fishing-map[data-first-choice][open] { grid-template-rows: auto minm
   border-image-source: var(--plate-hover);
   color: #fff8de;
 }
+/* Gold actions need dark foregrounds; the textured plates keep their light ink. */
+.fishing-tray[data-line-physics] :is(.fishing-action:not(.fishing-action-quiet), [data-loosen].fishing-recommended) {
+  color: #172e26;
+  text-shadow: none;
+}
+.fishing-tray[data-line-physics] :is(.fishing-action:not(.fishing-action-quiet), [data-loosen].fishing-recommended):is(:disabled, [aria-disabled="true"]) {
+  opacity: 1;
+  filter: grayscale(.7);
+}
 .fishing-tray[data-line-physics] [data-lure][aria-pressed="true"] { box-shadow: inset 0 -3px #f0bb61; }
 .fishing-tray[data-line-physics] :is([data-lure], [data-reel-up], .fishing-action, [data-loosen]):enabled:active { border-image-source: var(--plate-held); }
 .fishing-tray[data-line-physics] .fishing-rack button:disabled .tackle-art { opacity: .86; }
