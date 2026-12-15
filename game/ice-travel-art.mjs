@@ -239,16 +239,22 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     const position = object.at * state.distance;
     const ahead = position - distance;
     if (ahead < -1.1 || ahead > 32) continue;
-    // Passed visitors are behind the walker; keeping their enlarged art in
-    // the foreground obscures the player and the thin-ice recovery opening.
-    if (ahead < 0 && (object.kind === 'camp' || object.kind === 'hole')) continue;
+    const visitor = object.kind === 'camp' || object.kind === 'hole';
+    // Ease passed scenery out to the side instead of popping it offscreen.
+    // During recovery the opening stays clear; reduced motion skips the exit.
+    if (visitor && ahead < 0 && (state.recovery || reduced)) continue;
     // Use the authored outer positions so visitor art stays beside the route.
     const anchor = project.point(position, object.lane);
+    const exit = visitor ? clamp(-ahead / 1.1) : 0;
+    const easedExit = exit * exit * (3 - 2 * exit);
+    if (exit) anchor.x += (object.kind === 'camp' ? -1 : 1) * size * .55 * easedExit;
     const propSize = size * anchor.depth;
     if (object.kind === 'thin-ice') {
       if (!state.recovery && !object.resolved) paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true);
       continue;
     }
+    ctx.save();
+    ctx.globalAlpha *= 1 - easedExit;
     if (object.kind === 'camp') {
       const stage = clamp(state.tentStage ?? 0, 0, 3);
       // The crossing shares the player's insulated pop-up shelter. Keep
@@ -289,6 +295,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       ctx.quadraticCurveTo(holeAnchor.x + .025 * propSize, holeAnchor.y - .14 * propSize, holeAnchor.x, holeAnchor.y);
       ctx.stroke();
     }
+    ctx.restore();
   }
   const target = project.point(state.distance, 1);
   if (state.pitchedShelter) {
