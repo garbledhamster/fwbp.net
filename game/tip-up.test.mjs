@@ -45,6 +45,18 @@ for (const bait of ['hotdog', 'sucker']) test(bait + ' flag survives reload and 
   assert.equal(act(p, 'land-tip', { ...cmd, dayId: 'other' }).status, 'stale-day');
 });
 
+test('setup after a paid jig preserves the rod receipt and rejects a stale tab', () => {
+  const p = fresh();
+  p.day.attempts = ['rod:0'];
+  assert.equal(act(p, 'drill-tip').status, 'attempt-stale');
+  const hole = act(p, 'drill-tip', { index: 1 }).profile;
+  const armed = act(hole, 'set-tip', { index: 1 }).profile;
+  assert.deepEqual(armed.day.attempts, ['rod:0']);
+  assert.equal(armed.day.tipUp.bait, 'hotdog');
+  const saved = act(armed, 'land-tip', { index: 1, elapsedMs: 12100 }).profile;
+  assert.deepEqual(saved.day.attempts, ['rod:0', 'tip-flag:1']);
+});
+
 test('a full day cannot be extended by a tip-up or carry its flag forward', () => {
   const p = set();
   p.day.attempts = Array(6).fill('spent');

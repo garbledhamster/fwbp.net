@@ -3681,7 +3681,10 @@ tipButton.addEventListener('click', () => {
     openTipUp({ hole: state.hole, profile, elapsed, audio: tutorialAudio, reduced: reducedMotion(),
       save: async (type, id, bait) => {
         const result = await applyProfile({ type, id: id ?? createSaveId(), bait, dayId: campaignDayId,
-          saveEpoch: outingSaveEpoch, elapsedMs: elapsed, cellId: state.hole.id, index: run.index });
+          saveEpoch: outingSaveEpoch, elapsedMs: elapsed, cellId: state.hole.id,
+          // A jig pays immediately. Setup can happen while that rod attempt
+          // is still seeking, before the run advances to its next index.
+          index: run.index + Number(Boolean(run.committed)) });
         if (current !== generation) throw Error('Outing changed');
         if (['tip-drilled', 'tip-set', 'tip-cleared', 'awarded'].includes(result.status)) profile = result.profile;
         if (result.status === 'awarded') {
