@@ -58,7 +58,7 @@ async function checkArrival(browser, scenario) {
     await campaign();
     const map = page.locator('.fishing-map[open]');
     await press(map.locator(`[data-map-cell="${spot}"]`));
-    await map.locator('[data-travel-mode]').selectOption('walk');
+    await map.locator('[data-ride="walk"]').click();
     const before = await load();
     assert.equal(before.elapsedMs, 14_000);
     assert.deepEqual(before.day.attempts, ['earlier-attempt:0']);

@@ -1,0 +1,16 @@
+.ride-picker { margin-top: 1rem; padding: .8rem; border: 2px solid #9d7947; border-radius: .65rem; background: #183e46; color: #fff7e8; }
+.ride-picker-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.ride-picker-heading h4, .ride-picker-heading p { margin: 0 0 .55rem; }
+.ride-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.fishing-map .ride-picker-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; min-height: 8rem; padding: .35rem .2rem; gap: .15rem; border: 2px solid #a68b65; border-radius: .45rem; background: #295761; color: #fff8e9; line-height: 1.15; text-align: center; cursor: pointer; }
+.fishing-map .ride-picker-card img { width: 100%; height: 4.1rem; object-fit: contain; image-rendering: auto; }
+.fishing-map .ride-picker-card strong { font-size: .84rem; }
+.fishing-map .ride-picker-card span { font-size: .7rem; }
+.fishing-map .ride-picker-card[aria-pressed="true"] { border-color: #ffe087; outline: 2px solid #ffe087; background: #426b69; }
+.fishing-map .ride-picker-card:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.ride-picker-details { padding-top: .5rem; }
+.ride-picker-details p { margin: .2rem 0; }
+.ride-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.ride-picker-actions [hidden], .ride-picker [hidden] { display: none; }
+.ride-picker [data-travel-notice]:empty { display: none; }
+@media (max-width: 360px) { .ride-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

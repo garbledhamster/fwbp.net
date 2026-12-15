@@ -1,4 +1,8 @@
-export const lures = { jig: 'Jig', spoon: 'Spoon', minnow: 'Minnow' };
+export const lures = { jig: 'Jig', spoon: 'Spoon', minnow: 'Minnow', hotdog: 'Hot dog' };
+
+function takesLure(fish, lure) {
+  return fish.lure === lure || (lure === 'hotdog' && (fish.id === 'pike' || fish.id === 'muskie'));
+}
 const milleLacs = [
   { id: 'perch', pull: 0.65, size: [5, 13, 11], name: 'Yellow perch', rarity: 'Common', points: 10, lure: 'jig', art: ['scenes', 'bi-perch', '0 0 172 66'], weight: 5 },
   { id: 'rock-bass', pull: 0.85, size: [5, 12, 10], name: 'Rock bass', rarity: 'Common', points: 15, lure: 'jig', art: ['fish', 'rock-bass', '0 0 160 92'], weight: 4 },
@@ -79,6 +83,7 @@ export function reelWindow(levels) {
 
 function hookWindow(run, fish) {
   if (!run.campaign && !run.practice) return reelWindow(run.skills);
+  const activeLure = run.stage === 'bite' ? run.biteLure ?? fish?.lure : fish?.lure;
   const config = fightConfig(run);
   const { hook, line, lineControlRank = 0 } = config;
   if (config.anglerRanks) {
@@ -86,7 +91,7 @@ function hookWindow(run, fish) {
     const window = { from: 520, until: 2920 + 180 * ranks.hook + (config.paidHookTimingMs ?? 0), buffer: 220 };
     if (config.tutorial) window.until += 3000;
     for (const item of [hook, line, ...(config.baits ?? [])]) {
-      if (fish && item?.lure === fish.lure) window.until += item.windowMs ?? 0;
+      if (fish && item?.lure === activeLure) window.until += item.windowMs ?? 0;
     }
     return window;
   }
@@ -96,9 +101,9 @@ function hookWindow(run, fish) {
   if (run.campaign.tutorial) window.until += 3000;
   if (run.campaign.tutorialAudio === 'timed') window.until += 2000;
   if (run.campaign.tutorialAudio === 'untimed') window.until = Infinity;
-  if (hook && hook.lure === fish?.lure) window.until += hook.windowMs;
-  if (line && line.lure === fish?.lure) window.until += line.windowMs;
-  const bait = run.campaign.baits?.find(item => item.lure === fish?.lure);
+  if (hook && hook.lure === activeLure) window.until += hook.windowMs;
+  if (line && line.lure === activeLure) window.until += line.windowMs;
+  const bait = run.campaign.baits?.find(item => item.lure === activeLure);
   if (bait) window.until += bait.windowMs;
   return window;
 }
@@ -336,7 +341,8 @@ export function publicRun(run) {
 export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elapsedMs, reelEffort, depthPx } = {}) {
   if (!input || Object.keys(input).some(key => !['action', 'lure', 'skill'].includes(key))) throw Error('Invalid action.');
   if (now >= run.expires) throw Error('This outing expired.');
-  const jig = input.action === 'jig' && run.stage === 'seek' && Object.hasOwn(lures, input.lure);
+  const jig = input.action === 'jig' && run.stage === 'seek' && Object.hasOwn(lures, input.lure)
+    && (input.lure !== 'hotdog' || Boolean(run.campaign || run.practice));
   if (jig && run.holes && !run.holes[run.campaign.holeId].candidates.some(fish => !fish.motion?.flee && !fish.motion?.fled)) throw Error('This hole is quiet for today.');
   if (run.stage === 'seek' && seekExpired(run, now) && (jig || input.action === 'expire')) {
     miss(run);
@@ -360,7 +366,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
       saved.active = 0;
       run.encounters[run.index] = { ...run.encounters[run.index], ...perch };
       run.committed = true;
-      startBite(run, now);
+      startBite(run, now, input.lure);
     } else if (run.holes) {
       run.waterJig = { lure: input.lure };
       run.reaction = null;
@@ -368,8 +374,8 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
         run.committed = true;
         if (!run.campaign.tutorial) run.seekUntil = now + seekWindows.Common;
       }
-    } else if (input.lure === target.lure) {
-      startBite(run, now);
+    } else if (takesLure(target, input.lure)) {
+      startBite(run, now, input.lure);
     } else if (run.campaign || run.practice) {
       run.wrongLures++;
       if (run.wrongLures >= (target.rarity === 'Rare' ? 2 : 3) + (run.campaign?.lureWorkRank ?? 0)) {
@@ -398,7 +404,7 @@ export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elaps
       const grade = length === record ? 'Record' : length >= trophy ? 'Trophy' : 'Standard';
       const gilded = encounter.colorRoll >= .97;
       const points = target.points + (grade === 'Record' ? 60 : grade === 'Trophy' ? 20 : 0) + (gilded ? 30 : 0);
-      run.catch = { name: target.name, rarity: target.rarity, points, lure: target.lure, length, grade, gilded };
+      run.catch = { name: target.name, rarity: target.rarity, points, lure: run.biteLure ?? target.lure, length, grade, gilded };
       if (run.campaign || run.practice) {
         startLineFight(run, target, encounter, now);
       } else {
@@ -498,7 +504,7 @@ function hookCampaignFish(run, target, encounter, now, depthPx, instant = false)
   const points = target.points + (specimen.grade === 'Record' ? 60 : specimen.grade === 'Trophy' ? 20 : 0) + (gilded ? 30 : 0);
   const { hook, line, lineStrength } = fightConfig(run);
   run.catch = {
-    ...specimen, speciesId: target.id, name: target.name, rarity: target.rarity, points, lure: target.lure, gilded,
+    ...specimen, speciesId: target.id, name: target.name, rarity: target.rarity, points, lure: run.biteLure ?? target.lure, gilded,
     hook: { id: hook?.id ?? 'starter-hook', name: hook?.name ?? 'Standard hooks' },
     line: { id: line?.id ?? 'starter-line', name: line?.name ?? 'Starter line' },
     ...(encounter.key && { fishKey: encounter.key }),
@@ -543,7 +549,8 @@ export function advanceCampaignBite(run, now, { depthPx } = {}) {
   return true;
 }
 
-function startBite(run, now) {
+function startBite(run, now, lure) {
+  run.biteLure = lure;
   if (run.campaign || run.practice) run.reaction = null;
   run.stage = 'bite';
   run.biteAt = now;
@@ -575,7 +582,7 @@ function land(run, target) {
   if (run.practice) run.landed = (run.landed ?? run.index) + 1;
   if (run.practice ? run.landed === practiceLevelCatches : !run.campaign) run.skillPoints++;
   if (!run.discoveries.some(entry => entry.fish === target.name)) {
-    run.discoveries.push({ fish: target.name, lure: target.lure });
+    run.discoveries.push({ fish: target.name, lure: run.catch.lure });
   }
   run.stage = 'landed';
   run.cue = `${target.name} · ${length} in · ${rarity}${grade === 'Standard' ? '' : ' · ' + grade}${gilded ? ' · Gilded' : ''} · +${points} points`;
@@ -649,7 +656,7 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
     const dy = eye.y - fish.y;
     const species = lakes[run.lake].fish[candidate.species];
     if (!fish.flee && newJig && seeking && lure === jig.lure && Math.abs(dx) <= reach && Math.abs(dy) <= verticalReach) {
-      const likesLure = species.lure === lure;
+      const likesLure = takesLure(species, lure);
       if (likesLure && (saved.active === undefined || saved.active === slot)) {
         fish.approach = jig;
         fish.away = undefined;
@@ -719,7 +726,7 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
       if (!run.campaign.tutorial) run.seekUntil = seekDeadline(run, now);
     }
     run.waterJig = undefined;
-    startBite(run, now);
+    startBite(run, now, jig.lure);
     run.version++;
   }
   if (spooked && !first) run.reaction = 'spooked';

@@ -1,6 +1,6 @@
 const species = ['muskie', 'perch', 'pike', 'rock-bass', 'smallmouth', 'walleye'];
 const tipDuration = 3250;
-const tips = ['Try a new depth if it’s quiet.', 'Wait for “Set hook.”', 'The first jig costs one attempt.'];
+const tips = ['Try a new depth if it’s quiet.', 'Wait for “Set hook.”', 'Search for walleye and jumbo perch.'];
 const minimumDuration = tips.length * tipDuration;
 const assetProgressLimit = 94;
 const augers = ['brushless-auger', 'cordless-auger', 'hand-auger'];
@@ -19,7 +19,7 @@ const art = {
   fishing: ['conservation-officer', 'landing-ice', 'marnie', 'mille-lacs-dawn', 'tackle-shop', 'visiting-angler'],
 };
 const images = Object.entries(art).flatMap(([folder, files]) => files.map(file => `${folder}/${file}.webp`));
-images.push(...species.map(fish => `fishing/fish/sprites/${fish}.png`),
+images.push('fishing/tackle/hotdog.svg', ...species.map(fish => `fishing/fish/sprites/${fish}.png`),
   'bryan-level-up.webp', 'maps/mille-lacs.svg', 'fish.svg', 'lake-life.svg', 'scenes.svg', 'tackle-icons.svg');
 
 async function refresh(url, signal) {

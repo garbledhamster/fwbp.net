@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="160" height="120">
+  <defs>
+    <linearGradient id="skin" x1=".25" y1=".95" x2=".8" y2=".05">
+      <stop stop-color="#5f2019"/><stop offset=".28" stop-color="#b03920"/>
+      <stop offset=".54" stop-color="#ed6332"/><stop offset=".76" stop-color="#ffab62"/><stop offset="1" stop-color="#bb4925"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#fff4dd"/><stop offset=".5" stop-color="#877669"/><stop offset=".78" stop-color="#fff2cf"/><stop offset="1" stop-color="#90796c"/>
+    </linearGradient>
+    <path id="shank" d="M30 20L104 95C133 122 157 81 133 57"/>
+    <path id="bait" d="M29 37Q48 77 102 80"/>
+  </defs>
+  <g stroke-linecap="round" fill="none">
+    <g stroke="#2b1b17" stroke-width="11"><circle cx="25" cy="15" r="9"/><use href="#shank"/></g>
+    <g stroke="url(#steel)" stroke-width="6"><circle cx="25" cy="15" r="9"/><use href="#shank"/></g>
+    <path fill="#f9e9c6" stroke="#271f1a" stroke-width="3" d="M146 72L131 53L130 77L136 70L140 76"/>
+    <use href="#bait" stroke="#391b14" stroke-width="49"/>
+    <use href="#bait" stroke="url(#skin)" stroke-width="42"/>
+    <path stroke="#ffe2b5" stroke-width="4" d="M34 26Q38 35 44 39M56 50Q77 65 102 66"/>
+    <path stroke="#9c3019" stroke-width="4" d="M59 40L45 60M77 51L66 72M96 58L88 79"/>
+    <ellipse cx="106" cy="81" rx="13" ry="18" fill="#ed8755" stroke="#8d2717" stroke-width="3"/>
+    <path stroke="#a44832" stroke-width="3" d="M103 73l3 2m3 12-4 1"/>
+  </g>
+</svg>

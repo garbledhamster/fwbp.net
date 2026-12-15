@@ -544,7 +544,7 @@ async function checkShop(browser, mobile) {
     assert.deepEqual(saved.camp.ownedDecor, ['perch-print']);
     const lakeMap = map(page);
     await lakeMap.locator('[data-travel-default]').filter({ hasText: 'Snowdog' }).waitFor();
-    await lakeMap.locator('[data-travel-mode]').selectOption('walk');
+    await lakeMap.locator('[data-ride="walk"]').click();
     assert.equal((await load(page)).travel.equipped, 'snowdog', 'one-trip selection preserves the default');
     await press(lakeMap.locator('[data-map-camp]'), 'Enter');
     const camp = page.getByRole('dialog', { name: 'Fishing camp' });

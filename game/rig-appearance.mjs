@@ -3,7 +3,10 @@ const starterHook = 'starter-hook';
 
 // The positions mark the painted eye and hook point in each image. They let
 // the same art hang from its eye or stay attached to the fish by its point.
+export const tacklePath = id => `./assets/fishing/tackle/${id}.${id === 'hotdog' ? 'svg' : 'webp'}`;
+
 const sprites = {
+  hotdog: { width: 34, height: 25.5, eye: [.16, .13], point: [.83, .47] },
   jig: { width: 27, height: 17, eye: [.10, .14], point: [.76, .53] },
   spoon: { width: 23, height: 23, eye: [.22, .13], point: [.72, .74] },
   'starter-hook': { width: 16, height: 18, eye: [.17, .10], point: [.79, .44] },
@@ -50,7 +53,7 @@ export function createRigAppearance(line) {
     rig.dataset.lure = lure;
     rig.dataset.bait = bait;
     rig.toggleAttribute('data-attached', attached);
-    tackle.setAttribute('href', `./assets/fishing/tackle/${art}.webp`);
+    tackle.setAttribute('href', tacklePath(art));
     tackle.setAttribute('x', left);
     tackle.setAttribute('y', top);
     tackle.setAttribute('width', width);

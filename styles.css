@@ -434,7 +434,6 @@ a.species-reference-link:hover { border-color: var(--lamp); }
 .guide-list { margin-top: 30px; display: grid; gap: 26px; }
 .guide { --guide-portrait: clamp(64px, 12vw, 102px); width: min(100%, 720px); }
 .guide-camera { --guide-portrait: clamp(76px, 16vw, 135px); width: min(100%, 810px); }
-.guide-jig { --guide-portrait: clamp(62px, 10vw, 92px); width: min(640px, 100% - 12px); justify-self: center; }
 .guide-identification { justify-self: end; }
 .guide summary {
   cursor: pointer; list-style: none; display: grid; align-items: center;
@@ -448,7 +447,6 @@ a.species-reference-link:hover { border-color: var(--lamp); }
 }
 .guide summary:hover { background: #faf2df; }
 .guide summary::-webkit-details-marker { display: none; }
-.guide-jig summary { grid-template: "art label chevron" / var(--guide-portrait) minmax(0, 1fr) 22px; }
 .guide summary > span { grid-area: label; }
 .guide summary .chevron { grid-area: chevron; }
 .guide summary strong { display: block; font: 500 clamp(18px,3.7vw,32px)/1.13 Georgia,serif; }
@@ -459,7 +457,7 @@ a.species-reference-link:hover { border-color: var(--lamp); }
 .guide-frames { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; list-style: none; margin: 11px 0 0; padding: 0; }
 .fish-frames { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .guide-frames .artwork { border-radius: 4px; background: #d7deca; }
-.guide-clip img, .guide-example img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.guide-clip img { display: block; width: 100%; height: auto; border-radius: 4px; }
 .guide-stills { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .guide-clip { display: block; text-decoration: none; }
 .guide-clip-poster { position: relative; display: block; }
@@ -472,10 +470,6 @@ a.species-reference-link:hover { border-color: var(--lamp); }
 .guide-clip-player { display: block; width: 100%; min-height: 200px; aspect-ratio: 16/9; border: 0; border-radius: 4px; background: var(--ink); }
 .guide-frames figcaption { margin-top: 6px; font-size: .85rem; line-height: 1.35; }
 .guide-frames strong { display: block; }
-.guide-jig-intro { display: grid; grid-template-columns: 1fr clamp(84px, 23vw, 150px); gap: 12px; align-items: center; }
-.guide-jig-intro img { display: block; width: 100%; height: auto; }
-.guide-jig-intro + p, .guide-jig .guide-frames + p { margin-top: 12px; }
-.guide-example { display: inline-grid; grid-template-columns: clamp(86px, 24vw, 134px) minmax(0, 1fr); gap: 12px; align-items: center; margin-top: 16px; }
 .field-reference { margin-top: 14px; color: #43574b; font-size: .79rem; }
 .library-channel, .guide-watch { display: inline-flex; align-items: center; min-height: 44px; margin-top: 10px; font-size: .88rem; }
 .merch { background: var(--deep); padding: clamp(36px, 7vw, 82px) 0; }

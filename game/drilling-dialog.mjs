@@ -34,6 +34,12 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
     <button type="button" data-drill-turn aria-describedby="${cueId}">Tap to clear</button>
     <p data-map-message role="status"></p>
   </div>`;
+  if (inline) {
+    const actions = document.createElement('div');
+    actions.className = 'drill-actions';
+    actions.append(dialog.querySelector('[data-drill-back]'), dialog.querySelector('[data-drill-turn]'));
+    dialog.append(actions);
+  }
   const turn = dialog.querySelector('[data-drill-turn]');
   const stage = dialog.querySelector('.drill-stage');
   const cue = dialog.querySelector('[data-drill-progress]');
@@ -82,7 +88,7 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
     stage.style.setProperty('--chip-rise', String(4 * flight * (1 - flight)));
     stage.style.setProperty('--chip-fade', String(1 - flight));
     stage.style.setProperty('--frost-seal', String(depth === 100 ? 0 : 1 - depth / 100));
-    const sink = round.result === 'manual' ? 46 : 29 * depth / 100 + (pressed ? 10 + pressure * 4 : 0);
+    const sink = .43 * depth;
     stage.style.setProperty('--auger-sink', `${sink}%`);
     const animationFrame = pressed
       ? Math.floor((now - round.pressedAt) / (auger.id === 'hand-auger' ? 74 : 52)) + round.taps + 1

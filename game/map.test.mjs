@@ -236,3 +236,33 @@ test('a saved roster controls the fish when returning and a quiet hole stays emp
   const reloaded = start(5000, () => .3, undefined, { campaign: { hole: shore, roster: [] } });
   assert.deepEqual(publicRun(reloaded).candidates, []);
 });
+
+test('Hot dog and Spoon both land pike and muskie with the selected lure on the receipt', () => {
+  for (const speciesId of ['pike', 'muskie']) {
+    for (const lure of ['hotdog', 'spoon']) {
+      const roster = [{ ...createCampaignRoster(shore, 0, () => .2)[0], speciesId }];
+      const run = start(1000, () => .2, undefined, { campaign: { hole: shore, roster, anglerRanks: { hook: 0, line: 0, rhythm: 0 }, assists: { instant: true } } });
+      const at = nextBite(run, 1200, { ...publicRun(run).candidates[0], lure });
+      const result = reel(run, at + 700);
+      assert.equal(result.catch.speciesId, speciesId);
+      assert.equal(result.catch.lure, lure);
+      assert.equal(result.discoveries[0].lure, lure);
+    }
+  }
+});
+
+test('a perch turns away from a hot dog', () => {
+  const r = setup();
+  const fish = publicRun(r).candidates[0];
+  assert.equal(fish.id, 'perch');
+  const eye = { x: fish.x * 10, y: bands[fish.depth].top + fish.y * 4 };
+  jig(r, 1300, 'hotdog');
+  assert.equal(swim(r, 1316, 'hotdog', eye).fish[0].mood, 'away');
+});
+
+test('Hot dog is playable in Practice and stays out of Ranked', () => {
+  const practice = start(1000, () => .98, undefined, { practice: true });
+  assert.equal(jig(practice, 1300, 'hotdog').stage, 'bite');
+  const ranked = start(1000, () => .98);
+  assert.throws(() => jig(ranked, 1300, 'hotdog'), /unavailable/);
+});

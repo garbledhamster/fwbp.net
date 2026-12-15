@@ -49,7 +49,7 @@ async function openMenu(page) {
 async function checkTips(page, started) {
   const loader = page.locator('.fishing-loader');
   const line = loader.locator('[data-load-tip]');
-  const tips = ['Try a new depth if it’s quiet.', 'Wait for “Set hook.”', 'The first jig costs one attempt.'];
+  const tips = ['Try a new depth if it’s quiet.', 'Wait for “Set hook.”', 'Search for walleye and jumbo perch.'];
   for (const [index, text] of tips.entries()) {
     await line.getByText(text, { exact: true }).waitFor();
     assert.ok(Date.now() - started >= index * 3250 - 150, `tip ${index + 1} did not advance early`);
@@ -177,7 +177,7 @@ try {
   try {
     const start = Date.now();
     await slow.goto(new URL('play/', origin).href, { waitUntil: 'domcontentloaded' });
-    await slow.locator('[data-load-tip]').getByText('The first jig costs one attempt.').waitFor();
+    await slow.locator('[data-load-tip]').getByText('Search for walleye and jumbo perch.').waitFor();
     await new Promise(resolve => setTimeout(resolve, Math.max(0, 10_200 - (Date.now() - start))));
     assert.equal(await slow.locator('.fishing-loader').isVisible(), true);
     assert.equal(await slow.getByRole('button', { name: 'Start Game' }).isVisible(), false);

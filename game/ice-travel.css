@@ -222,11 +222,37 @@ dialog.ice-travel {
 .ice-travel-drill .drill-readout p, .ice-travel-drill [data-map-message] { min-height: 0; margin: 3px 0; }
 .ice-travel-drill [data-map-message]:empty { display: none; }
 .ice-travel-drill .drill-gauges progress, .ice-travel-drill .drill-gauges meter { max-width: 27vw; }
-@media (min-width: 740px) and (orientation: landscape) {
-  .ice-travel-drill { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; width: min(30vw, 350px); max-height: 82dvh; }
-}
 @media (orientation: landscape) and (max-height: 420px) {
   .ice-travel-interact { bottom: max(4.5rem, env(safe-area-inset-bottom)); }
   .ice-travel-stop { max-height: 60dvh; }
-  .ice-travel-drill { left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: min(37vw, 330px); max-height: 90dvh; }
+}
+
+/* Keep the scene behind the centered console. The renderer reserves the
+   distance to its actual top edge for the angler and the ice cutaway. */
+.ice-travel-scene .ice-travel-drill {
+  width: min(96%, 540px);
+  max-height: 53dvh;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  background: #102e2ff7;
+}
+.ice-travel-drill .drill-strokes { justify-content: center; }
+.ice-travel-drill .drill-strokes:empty { display: none; }
+.ice-travel-drill .drill-readout { justify-content: center; gap: 2px 10px; }
+.ice-travel-drill .drill-readout [data-drill-progress] { min-height: 1.35em; }
+.ice-travel-drill .drill-console .drill-gauges label { display: grid; justify-items: center; gap: 2px; }
+.ice-travel-drill .drill-actions { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; margin-top: 10px; }
+.ice-travel-drill .drill-actions button { position: static; width: 100%; min-width: 0; min-height: 44px; padding: 5px; }
+.ice-travel-drill .drill-actions .fishing-back::before { display: none; }
+.ice-travel-drill .drill-actions .fishing-back { font-size: 1rem; }
+.ice-travel-drill .drill-actions [data-plate-held] { border-image-source: var(--plate-held); }
+.ice-travel-drill .fishing-drill .drill-readout [data-drill-progress] { min-height: 1.4em; }
+.ice-travel-drill .drill-actions [data-drill-turn] { touch-action: none; user-select: none; }
+@media (max-height: 500px) {
+  .ice-travel-scene .ice-travel-drill { padding: 5px 10px; font-size: .84rem; }
+  .ice-travel-drill .drill-heading, .ice-travel-drill .drill-readout [data-drill-auger],
+  .ice-travel-drill .drill-readout [data-drill-pass] { display: none; }
+  .ice-travel-drill .drill-actions { margin-top: 6px; }
+  .ice-travel-drill .drill-console .drill-gauges label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .ice-travel-drill .drill-gauges :is(meter, progress) { width: min(15vw, 100px); }
 }

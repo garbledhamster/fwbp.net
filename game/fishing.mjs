@@ -17,7 +17,7 @@ import { openDayRecap } from './day-recap.mjs?v=gear-packing';
 import { pendingGearPacking } from './gear-packing.mjs';
 import { openGearPacking } from './gear-packing-view.mjs';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
-import { createRigAppearance } from './rig-appearance.mjs';
+import { createRigAppearance, tacklePath } from './rig-appearance.mjs';
 import { prepareGame } from './game-loading.mjs?v=walking-encounters';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
@@ -108,7 +108,7 @@ anglerMeter.innerHTML = '<span></span><b>Line out</b><div><i></i></div>';
 const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
-const tackleArt = (id, detail = '') => `<img class="tackle-art" src="./assets/fishing/tackle/${id}.webp" alt="" width="96" height="76"${detail}>`;
+const tackleArt = (id, detail = '') => `<img class="tackle-art" src="${tacklePath(id)}" alt="" width="96" height="76"${detail}>`;
 const itemArt = item => item.category === 'ride'
   ? `<img class="tackle-art" src="./assets/fishing/travel/${item.id}.webp" alt="" width="96" height="76">`
   : item.category === 'decor'
@@ -334,7 +334,7 @@ pause.innerHTML = `
       <dt><kbd>J</kbd></dt><dd>Jig while searching</dd>
       <dt><kbd>R</kbd></dt><dd data-reel-help></dd>
       <dt data-legacy-gestures><kbd>L</kbd></dt><dd data-legacy-gestures>Loosen during a fight</dd>
-      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Jig, Spoon, Minnow while searching</dd>
+      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt><dd>Jig, Spoon, Minnow, Hot dog while searching</dd>
       <dt><kbd>Esc</kbd></dt><dd>Menu / Back / Resume</dd>
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
@@ -2531,9 +2531,11 @@ function render() {
     slot.title = bait ? `${lures[slot.dataset.lure]} with ${bait.name}` : lures[slot.dataset.lure];
     slot.setAttribute('aria-label', slot.title);
     slot.dataset.face = bait?.id ?? slot.dataset.lure;
-    slot.querySelector('img').src = `./assets/fishing/tackle/${bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure}.webp`;
+    slot.querySelector('img').src = tacklePath(bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure);
     slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? 'Live minnow' : 'Waxworm jig') : lures[slot.dataset.lure];
-    slot.hidden = tutorial ? slot.dataset.lure !== 'jig' : !linePhysics && !pressure.hidden;
+    slot.hidden = tutorial ? slot.dataset.lure !== 'jig'
+      : (!linePhysics && !pressure.hidden) || (mode === 'ranked' && slot.dataset.lure === 'hotdog');
+    if (slot.dataset.lure === 'hotdog') slot.title = 'Hot dog · Northern pike and muskie';
     slot.setAttribute('aria-pressed', String(slot.dataset.lure === lure));
   });
   renderTackleControls();
@@ -2971,7 +2973,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   const key = event.key.toLowerCase();
-  if (['j', 'r', 'l', '1', '2', '3'].includes(key)) {
+  if (['j', 'r', 'l', '1', '2', '3', '4'].includes(key)) {
     if (!usesLinePhysics()) return;
     event.preventDefault();
     if (key === 'r' && canHoldReel()) { if (!event.repeat) startReelHold('keyboard'); return; }

@@ -535,7 +535,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         if (state.encounter) showEncounter();
       }
       if (typeof getTentStage === 'function') state.tentStage = Math.max(0, Math.min(3, Number(getTentStage()) || 0));
-      if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches);
+      if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches,
+        state.drill ? drillMount.offsetTop : canvas.clientHeight);
       if (state.arrived && phase === 'travel') void arrive();
       frame = requestAnimationFrame(draw);
     }

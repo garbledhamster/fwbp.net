@@ -743,8 +743,7 @@ body.fishing:has(.fishing-tray[data-mode="campaign"]) .fishing-target[data-candi
   display: grid;
   gap: clamp(4px, .65vmin, 10px);
 }
-[data-line-physics] .fishing-lures { grid-area: lures; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-[data-line-physics] .fishing-lures:has([data-reel-up]:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-line-physics] .fishing-lures { grid-area: lures; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 [data-line-physics] .fishing-actions { grid-area: actions; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fishing-tray[data-line-physics] button {
   border: 2px solid var(--tackle-olive);
@@ -1388,10 +1387,6 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing-map-cells button[aria-pressed="true"] { outline: 3px solid #78f5ff; z-index: 1; }
 .fishing-map :is(button, select):focus-visible { outline: 3px solid #fff5a3; outline-offset: 4px; }
 .fishing-map-inspector { padding: 16px; background: #10212b; border: 1px solid #7fabb7; border-radius: 8px; }
-.fishing-map-inspector :is([data-travel-mode], [data-travel-buy]) {
-  min-block-size: 44px;
-  max-inline-size: 100%;
-}
 .fishing-daily-lead:not([hidden]) {
   display: flex;
   flex-wrap: wrap;

@@ -116,7 +116,7 @@ async function catchPerch(browser, { viewport, mobile = false, trophy = false, s
   if (escape) {
     await page.evaluate(() => { Math.random = () => .1; });
     await tick(4000);
-    await page.getByText('The fish got away.', { exact: true }).waitFor();
+    await page.getByText(/^The fish got off the line\./).first().waitFor();
     assert.equal(await meter.isVisible(), false);
     assert.equal(await page.locator('.fishing-catch-popup').isVisible(), false);
     await page.getByRole('button', { name: 'Next fish', exact: true }).click();

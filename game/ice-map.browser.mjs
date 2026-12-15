@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
 const page = await browser.newPage();
 try {
   const origin = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
@@ -18,17 +18,17 @@ try {
     });
   });
   const map = page.locator('.fishing-map');
-  const mode = map.locator('[data-travel-mode]');
-  assert.equal(await mode.inputValue(), 'snowdog');
+  const ride = id => map.locator(`[data-ride="${id}"]`);
+  assert.equal(await ride('snowdog').getAttribute('aria-pressed'), 'true');
   const first = await map.locator('[data-travel-estimate]').innerText();
-  await mode.selectOption('walk');
+  await ride('walk').click();
   assert.notEqual(await map.locator('[data-travel-estimate]').innerText(), first);
   assert.equal(await map.locator('[data-travel-equip]').isVisible(), true);
   await map.locator('[data-map-drill]').click();
   await page.waitForFunction(() => window.trips.length === 1);
   assert.deepEqual(await page.evaluate(() => window.trips[0]), { cell: 'E4', mode: 'walk' });
   assert.equal(await map.isVisible(), true, 'Back returns to the same map');
-  assert.equal(await mode.inputValue(), 'walk', 'one-trip selection remains on return');
+  assert.equal(await ride('walk').getAttribute('aria-pressed'), 'true', 'one-trip selection remains on return');
   await page.evaluate(() => { window.tripResult = 'arrived'; });
   await map.locator('[data-map-cell="C5"]').click();
   const farther = await map.locator('[data-travel-estimate]').innerText();
@@ -51,20 +51,19 @@ try {
       async onTravelChange(type, vehicleId) { const result = changeVehicle(window.testProfile, { type, vehicleId }); window.testProfile = result.profile; return result; }
     });
   });
-  await map.locator('summary').filter({ hasText: 'Vehicle upgrades' }).click();
-  await map.locator('[data-travel-buy]').selectOption('snowdog');
+  await ride('snowdog').click();
   await map.locator('[data-travel-purchase]').click();
   await page.getByText('Vehicle purchased.', { exact: true }).waitFor();
-  assert.equal(await mode.inputValue(), 'snowdog');
+  assert.equal(await ride('snowdog').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.evaluate(() => window.testProfile.coins), 76);
   await map.locator('[data-travel-equip]').click();
   await page.getByText('Default updated.', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.testProfile.travel.equipped), 'snowdog');
-  await map.locator('[data-travel-buy]').selectOption('truck');
+  await ride('truck').click();
   await map.locator('[data-travel-purchase]').click();
   await page.getByText('Not enough coins for this vehicle.', { exact: true }).waitFor();
-  assert.equal(await mode.inputValue(), 'snowdog', 'a rejected purchase keeps the current trip choice');
-  await mode.selectOption('walk');
+  assert.match(await map.locator('[data-travel-active]').innerText(), /Trip ride: Snowdog/, 'a rejected purchase keeps the current trip choice');
+  await ride('walk').click();
   assert.equal(await page.evaluate(() => window.testProfile.travel.equipped), 'snowdog');
   console.log('ice map: mode, estimate, captured spot, Back, purchase and one-trip override passed');
 } finally { await browser.close(); }
