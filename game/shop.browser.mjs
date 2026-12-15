@@ -182,8 +182,53 @@ async function checkShop(browser, mobile) {
   await page.close();
 }
 
+// A player can open the dialog before its profile read completes. The shared
+// selector must wait for the actual catalog instead of assuming it exists yet.
+async function checkDelayedShopSelection(browser, mobile) {
+  const { page, press, openGame, selectTackle, errors } = await practicePage(browser, { mobile });
+  try {
+    await openGame();
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open('fwbp-campaign', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('profile', 'readwrite');
+        const store = tx.objectStore('profile');
+        window.__releaseShopTestLock = false;
+        let started = false;
+        function hold() {
+          const read = store.get('campaign');
+          read.onsuccess = () => {
+            if (!started) { started = true; resolve(); }
+            if (!window.__releaseShopTestLock) hold();
+          };
+        }
+        hold();
+        tx.oncomplete = () => db.close();
+      };
+    }));
+    await press(page.getByRole('dialog', { name: 'Choose an outing' })
+      .getByRole('button', { name: 'Tackle shop' }), 'Enter');
+    assert.equal(await page.locator('[data-shop-grid]').count(), 0, 'profile read is still pending');
+    const selection = selectTackle('stronger-line');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await page.evaluate(() => { window.__releaseShopTestLock = true; });
+    const item = await selection;
+    assert.match(await item.textContent(), /Stronger line/);
+    assert.equal(await page.getByRole('dialog', { name: 'Tackle shop' }).getAttribute('data-pane'), 'details');
+    assert.match(await (await selectTackle('stronger-line')).textContent(), /Stronger line/);
+    assert.match(await (await selectTackle('line-control')).textContent(), /Line Control/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
 await withBrowser(async browser => {
   for (const mobile of [false, true]) {
+    await checkDelayedShopSelection(browser, mobile);
+    console.log(`PASS: delayed shop selection and switching (${mobile ? '320 px touch' : 'desktop keyboard'})`);
+  }
+  for (const mobile of process.env.FISHING_SHOP_RACE_ONLY ? [] : [false, true]) {
     await checkShop(browser, mobile);
     console.log(`PASS: Campaign catch, shop, reload and matched dusk run (${mobile ? '320 px touch' : 'desktop keyboard'})`);
   }

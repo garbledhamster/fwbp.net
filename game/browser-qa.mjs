@@ -173,7 +173,9 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   async function selectTackle(id) {
     const shop = page.getByRole('dialog', { name: 'Tackle shop' });
     const item = shop.locator(`[data-item="${id}"]`);
-    if (await shop.locator('[data-shop-grid]').count() && !await item.isVisible()) {
+    // The dialog opens before its asynchronous profile read renders the grid.
+    await shop.locator('[data-shop-grid]').waitFor({ state: 'attached' });
+    if (await shop.getAttribute('data-pane') !== 'details' || !await item.isVisible()) {
       const back = shop.locator('[data-shop-grid-back]');
       if (await back.isVisible()) await press(back, 'Enter');
       await press(shop.locator(`[data-shop-select="${id}"]`), 'Enter');
