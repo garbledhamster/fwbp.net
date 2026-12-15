@@ -60,8 +60,12 @@ try {
       const choose = async id => {
         for (let i = 0; i < 6 && await ride(id).getAttribute('aria-pressed') !== 'true'; i++) await step('next');
         assert.equal(await ride(id).getAttribute('aria-pressed'), 'true');
-        const tops = await map.locator('[data-ride]:visible').evaluateAll(cards => cards.map(c => c.offsetTop));
-        assert.equal(new Set(tops).size, 1, 'vehicles occupy a single row');
+        const visible = await map.locator('[data-ride]:visible').evaluateAll(cards => cards
+          .map(c => ({ top: c.offsetTop, left: c.offsetLeft, lit: getComputedStyle(c).filter === 'none',
+            id: c.dataset.ride })).sort((a, b) => a.left - b.left));
+        assert.equal(new Set(visible.map(card => card.top)).size, 1, 'vehicles occupy a single row');
+        assert.deepEqual(visible.map(card => card.lit), [false, true, false]);
+        assert.equal(visible[1].id, id);
         await press(ride(id), 'Enter');
       };
       await step('prev');

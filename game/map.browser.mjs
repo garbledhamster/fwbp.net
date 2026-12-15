@@ -3,7 +3,7 @@ import { withBrowser, practicePage } from './browser-qa.mjs';
 import map from './lake-map-data.mjs';
 
 const shore = map.cells.find(cell => cell.area === 'starter-shore');
-const reef = map.cells.find(cell => cell.depthFt >= 30);
+
 
 async function checkMapLayout(dialog, viewport) {
   const layout = await dialog.evaluate(el => {
@@ -28,7 +28,7 @@ async function checkMapLayout(dialog, viewport) {
   assert.ok(Math.abs(layout.boardWidth - layout.boardHeight) < 1, `the lake map must stay square at ${size}`);
   if (viewport.width <= 600 && viewport.width <= viewport.height) {
     assert.ok(Math.abs(layout.boardWidth - layout.mapWidth) < 1, `the map must fill its column at ${size}`);
-    assert.ok(Math.abs(layout.inspectorWidth - layout.mapWidth) < 1, `the spot details must fill the same column at ${size}`);
+    assert.equal(layout.inspectorWidth, 0, 'a spot must be activated before showing its menu');
   }
 }
 
@@ -41,6 +41,7 @@ async function checkShortPortraitMap(browser) {
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     await dialog.waitFor();
     await checkMapLayout(dialog, viewport);
+    await press(dialog.locator(`[data-map-cell="${shore.id}"]`), 'Enter');
     await press(dialog.locator('[data-map-drill]'), 'Enter');
     await press(page.locator('[data-permit-shop]'), 'Enter');
     const shop = page.locator('.fishing-shop');
@@ -52,7 +53,7 @@ async function checkShortPortraitMap(browser) {
     const selected = dialog.locator(`[data-map-cell="${shore.id}"]`);
     const position = await selected.evaluate(cell => {
       const box = cell.getBoundingClientRect();
-      const footer = cell.closest('dialog').querySelector('.fishing-map-actions').getBoundingClientRect();
+      const footer = cell.closest('dialog').querySelector('.map-extras').getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       return { focused: cell === document.activeElement, hittable: cell.contains(hit), cellBottom: box.bottom, footerTop: footer.top };
     });
@@ -91,19 +92,21 @@ await withBrowser(async browser => {
     assert.equal(await cell(shore.id).getAttribute('aria-pressed'), 'true');
     assert.equal(await cell(shore.id).getAttribute('data-hole-open'), '');
 
-    await press(cell(reef.id), 'Enter');
-    assert.equal(await cell(reef.id).getAttribute('aria-pressed'), 'true');
-    assert.equal(await cell(reef.id).getAttribute('data-spot-access'), 'unlocked');
+    const nextReef = await dialog.locator('[data-depth="deep"][data-map-cell]:not([data-guest])').first().getAttribute('data-map-cell');
+    await press(cell(nextReef), 'Enter');
+    assert.equal(await cell(nextReef).getAttribute('aria-pressed'), 'true');
+    assert.equal(await cell(nextReef).getAttribute('data-spot-access'), 'unlocked');
     assert.equal(await dialog.locator('[data-map-drill]').textContent(), 'Drill hole');
     if (process.env.FISHING_EVIDENCE_DIR) {
       await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/map-${viewport.width}.png` });
     }
-    assert.equal(await cell(reef.id).getAttribute('aria-pressed'), 'true');
+    assert.equal(await cell(nextReef).getAttribute('aria-pressed'), 'true');
+    await press(dialog.locator('[data-spot-close]'), 'Enter');
     await press(cell(shore.id), 'Enter');
     assert.equal(await dialog.locator('[data-map-drill]').textContent(), 'Fish this hole');
     await press(dialog.locator('[data-map-drill]'), 'Enter');
     await dialog.waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('.fishing-drill').isVisible(), false);
+    assert.equal(await page.locator('.fishing-drill:visible').count(), 0);
     assert.match(await progress.textContent(), /1\/6/);
 
     await findFish({ species: 'perch' });

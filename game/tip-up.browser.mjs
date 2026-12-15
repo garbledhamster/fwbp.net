@@ -24,7 +24,7 @@ await withBrowser(async browser => {
     page.setDefaultTimeout(10000);
     try {
       await enter('Campaign', 'A3');
-      await press(page.locator('[data-lure="hotdog"]'), 'Enter');
+      await press(page.locator('button[data-lure="hotdog"]'), 'Enter');
       assert.match(await page.locator('[data-rig-art]').getAttribute('href'), /hotdog\.webp$/);
       assert.equal(await page.locator('.fishing-bobber use[href$="#hotdog"]').count(), 0);
       await shot('controls');
@@ -45,9 +45,9 @@ await withBrowser(async browser => {
       await tick(300);
       const armed = await profile();
       assert.equal(armed.day.tipHole, undefined);
-      assert.equal(await page.locator('[data-lure="minnow"]:visible').count(), 0);
-      assert.equal(await page.locator('[data-lure="hotdog"]:visible').count(), 1);
-      assert.equal(await page.locator('[data-lure="hotdog"]').isDisabled(), true);
+      assert.equal(await page.locator('button[data-lure="minnow"]:visible').count(), 0);
+      assert.equal(await page.locator('button[data-lure="hotdog"]:visible').count(), 1);
+      assert.equal(await page.locator('button[data-lure="hotdog"]').isDisabled(), true);
       assert.equal(armed.day.attempts?.length ?? 0, 0);
       assert.equal(await page.locator('.fishing-line').evaluate(el => getComputedStyle(el).visibility), 'hidden');
       await page.keyboard.press('ArrowDown');
@@ -59,7 +59,7 @@ await withBrowser(async browser => {
       await choose('Pick up tip-up');
       await page.locator('.tip-panel').waitFor({ state: 'detached' });
       assert.equal((await profile()).day.tipUp, undefined);
-      assert.equal(await page.locator('[data-lure="hotdog"]').isEnabled(), true);
+      assert.equal(await page.locator('button[data-lure="hotdog"]').isEnabled(), true);
       await press(button, 'Enter');
       await choose('Hot dog');
       await page.locator('.tip-panel').waitFor({ state: 'detached' });
