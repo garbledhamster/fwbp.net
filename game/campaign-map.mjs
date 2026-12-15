@@ -40,51 +40,51 @@ map.innerHTML = `<header class="fishing-map-heading">
       <button type="button" data-map-end>End day</button>
     </div>
     <div id="map-quest" hidden>
-  <section class="fishing-daily-lead" aria-labelledby="map-daily-title" hidden>
-    <div>
-      <h3 id="map-daily-title">Daily perch</h3>
-      <p data-daily-progress role="status" tabindex="-1"></p>
-      <p data-daily-tip>Try a jig along the shallow weed edge.</p>
-    </div>
-    <button type="button" data-daily-spot hidden>Show a perch spot</button>
-    <button type="button" data-daily-claim hidden></button>
-    <p data-daily-notice role="status" hidden></p>
-  </section>
+      <section class="fishing-daily-lead" aria-labelledby="map-daily-title" hidden>
+        <div>
+          <h3 id="map-daily-title">Daily perch</h3>
+          <p data-daily-progress role="status" tabindex="-1"></p>
+          <p data-daily-tip>Try a jig along the shallow weed edge.</p>
+        </div>
+        <button type="button" data-daily-spot hidden>Show a perch spot</button>
+        <button type="button" data-daily-claim hidden></button>
+        <p data-daily-notice role="status" hidden></p>
+      </section>
     </div>
     <div id="map-layers" hidden>
-<div class="fishing-map-tools">
-    <fieldset class="fishing-map-overlays"><legend>Map layer</legend>
-      <label><input type="radio" name="map-layer" data-map-depth checked> Depth</label>
-      <label><input type="radio" name="map-layer" data-map-temperature> Temperature</label>
-    </fieldset>
-    <div data-map-legend>
-      <ul data-depth-legend aria-label="Depth legend">
-        <li><span data-depth="shallow" aria-hidden="true"></span>10–15 ft</li>
-        <li><span data-depth="middle" aria-hidden="true"></span>16–25 ft</li>
-        <li><span data-depth="deep" aria-hidden="true"></span>26–35 ft</li>
-      </ul>
-      <ul data-temperature-legend aria-label="Water temperature legend" hidden>
-        <li><span data-temperature="35" aria-hidden="true"></span>35 °F</li>
-        <li><span data-temperature="36" aria-hidden="true"></span>36 °F</li>
-        <li><span data-temperature="37" aria-hidden="true"></span>37 °F</li>
-        <li><span data-temperature="38" aria-hidden="true"></span>38 °F</li>
-      </ul>
-    </div>
-    <ul class="fishing-map-markers fishing-map-access-key" aria-label="Spot access legend">
-      <li><span class="fishing-map-unlocked-mark" aria-hidden="true"></span>Unlocked</li>
-      <li>${lockMark}Locked · permit needed</li>
-    </ul>
-      <ul class="fishing-map-markers" aria-label="Map markers">
-        <li>${currentSpotMark}Your location</li>
-        <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
-        <li><span class="fishing-map-guest-mark" aria-hidden="true">●</span>Visiting angler</li>
-        <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
-      </ul>
+    <div class="fishing-map-tools">
+        <fieldset class="fishing-map-overlays"><legend>Map layer</legend>
+          <label><input type="radio" name="map-layer" data-map-depth checked> Depth</label>
+          <label><input type="radio" name="map-layer" data-map-temperature> Temperature</label>
+        </fieldset>
+        <div data-map-legend>
+          <ul data-depth-legend aria-label="Depth legend">
+            <li><span data-depth="shallow" aria-hidden="true"></span>10–15 ft</li>
+            <li><span data-depth="middle" aria-hidden="true"></span>16–25 ft</li>
+            <li><span data-depth="deep" aria-hidden="true"></span>26–35 ft</li>
+          </ul>
+          <ul data-temperature-legend aria-label="Water temperature legend" hidden>
+            <li><span data-temperature="35" aria-hidden="true"></span>35 °F</li>
+            <li><span data-temperature="36" aria-hidden="true"></span>36 °F</li>
+            <li><span data-temperature="37" aria-hidden="true"></span>37 °F</li>
+            <li><span data-temperature="38" aria-hidden="true"></span>38 °F</li>
+          </ul>
+        </div>
+        <ul class="fishing-map-markers fishing-map-access-key" aria-label="Spot access legend">
+          <li><span class="fishing-map-unlocked-mark" aria-hidden="true"></span>Unlocked</li>
+          <li>${lockMark}Locked · permit needed</li>
+        </ul>
+          <ul class="fishing-map-markers" aria-label="Map markers">
+            <li>${currentSpotMark}Your location</li>
+            <li><span class="fishing-map-open-mark" aria-hidden="true"></span>Open hole today</li>
+            <li><span class="fishing-map-guest-mark" aria-hidden="true">●</span>Visiting angler</li>
+            <li><span class="fishing-map-past-mark" aria-hidden="true"></span>Past catch</li>
+          </ul>
 
-  </div>
-  <p class="fishing-map-note">Depths are rounded from Minnesota DNR contours. Near-bottom temperatures are game estimates.</p>
-  <small>Bathymetry © Minnesota Department of Natural Resources. Simplified for gameplay only.
-    <a href="https://www.dnr.state.mn.us/sitetools/data_software_license.html" target="_blank" rel="noopener">Data terms</a></small>
+      </div>
+      <p class="fishing-map-note">Depths are rounded from Minnesota DNR contours. Near-bottom temperatures are game estimates.</p>
+      <small>Bathymetry © Minnesota Department of Natural Resources. Simplified for gameplay only.
+        <a href="https://www.dnr.state.mn.us/sitetools/data_software_license.html" target="_blank" rel="noopener">Data terms</a></small>
     </div>
   </div>
   </div>
@@ -482,7 +482,8 @@ function fillTravelOptions(selectedMode) {
   else if (!owned.has(activeRide)) activeRide = context.equippedTravel ?? 'walk';
   const grid = map.querySelector('[data-ride-grid]');
   const index = all.findIndex(item => item.id === selectedRide);
-  const start = Math.max(0, Math.min(index - 1, all.length - 3));
+  const previous = (index + all.length - 1) % all.length;
+  const next = (index + 1) % all.length;
   map.querySelector('[data-ride-count]').textContent = `${index + 1} / ${all.length}`;
   for (const arrow of map.querySelectorAll('[data-ride-prev], [data-ride-next]')) arrow.disabled = all.length < 2;
   grid.replaceChildren(...all.map((item, position) => {
@@ -490,10 +491,15 @@ function fillTravelOptions(selectedMode) {
     button.type = 'button';
     button.className = 'ride-picker-card';
     button.dataset.ride = item.id;
-    button.toggleAttribute('data-outside-window', position < start || position >= start + 3);
+    // Keep both neighbors in view, including the wrap from Walk to the tractor.
+    button.hidden = ![previous, index, next].includes(position);
+    const place = position === index ? 0 : position === previous ? -1 : 1;
+    button.dataset.place = String(place);
+    button.style.gridColumn = String(place + 2);
     button.setAttribute('aria-pressed', String(item.id === selectedRide));
     const status = owned.has(item.id) ? (item.id === context.equippedTravel ? 'Default' : 'Owned')
       : `${item.cost} coins`;
+    button.setAttribute('aria-label', `${item.label ?? item.name} · ${status}`);
     const img = document.createElement('img');
     img.src = `./assets/fishing/travel/crossing/${rideArtwork[item.id]}`;
     img.alt = '';
@@ -528,22 +534,33 @@ function updateBuyEstimate() {
   map.querySelector('[data-travel-buy-estimate]').textContent = route
     ? `About ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`} from the ramp` : '';
 }
-function selectRide(id, focusCard = false) {
+function selectRide(id, focusCard = false, direction = 0) {
   if (saving || !id) return;
   map.querySelector('[data-travel-notice]').textContent = '';
   fillTravelOptions(id);
   drawMap();
+  if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.body.hasAttribute('data-reduced')) {
+    for (const card of spotMenu.querySelectorAll('[data-ride]:not([hidden])')) {
+      const fromCenter = Number(card.dataset.place) === -direction;
+      const toCenter = card.dataset.ride === id;
+      card.animate([
+        { translate: `${direction * 100}%`, opacity: toCenter ? .55 : fromCenter ? 1 : 0 },
+        { translate: '0%', opacity: 1 },
+      ], { duration: 210, easing: 'cubic-bezier(.2,.72,.2,1)' });
+    }
+  }
   if (focusCard) map.querySelector(`[data-ride="${selectedRide}"]`).focus({ preventScroll: true });
 }
 function stepRide(delta, focusCard) {
   const modes = context.allTravelModes ?? context.travelModes ?? [];
   const index = modes.findIndex(mode => mode.id === selectedRide);
-  if (index !== -1) selectRide(modes[(index + delta + modes.length) % modes.length].id, focusCard);
+  if (index !== -1) selectRide(modes[(index + delta + modes.length) % modes.length].id, focusCard, delta);
 }
 map.querySelector('[data-ride-prev]').onclick = () => stepRide(-1);
 map.querySelector('[data-ride-next]').onclick = () => stepRide(1);
 map.querySelector('[data-ride-grid]').addEventListener('click', event => {
-  selectRide(event.target.closest('[data-ride]')?.dataset.ride, true);
+  const card = event.target.closest('[data-ride]');
+  if (card) selectRide(card.dataset.ride, true, Number(card.dataset.place));
 });
 spotMenu.addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || map.querySelector('.ride-picker').hidden) return;

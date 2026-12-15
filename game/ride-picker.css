@@ -106,7 +106,23 @@ body dialog.fishing-map[open]:not([data-first-choice]) {
   align-items: center;
   margin: 9px 0;
 }
-.ride-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.ride-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  overflow: clip;
+  overflow-clip-margin: 5px;
+}
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card[hidden] { display: none; }
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="false"] {
+  transform: scale(.89);
+  filter: brightness(.55) saturate(.65);
+  box-shadow: inset 0 0 24px #001a21;
+}
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="false"]:focus-visible {
+  outline: 3px solid white;
+  filter: brightness(.8);
+}
 .fishing-map .ride-row button:is([data-ride-prev], [data-ride-next]) {
   display: grid;
   place-items: center;
@@ -119,7 +135,7 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card {
   box-sizing: border-box;
   min-width: 0;
   display: grid;
-  grid-template-rows: 74px 1.25em 1.22em;
+  grid-template-rows: 90px 1.25em 1.22em;
   place-items: center;
   padding: 5px 1px 7px;
   border: 2px solid #68928a;
@@ -156,7 +172,6 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
 .fishing-map .spot-footer .fishing-map-commands [data-map-drill] { --plate: var(--plate-hover); color: #ffdf95; }
 
 @media (max-width: 780px) {
-  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[data-outside-window] { display: none; }
   .fishing-map dialog[data-spot-menu][open] { width: min(560px, calc(100vw - 14px)); max-height: calc(100dvh - 14px); }
   .ride-row { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
 }
@@ -181,7 +196,6 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .spot-notes { margin-top: 8px; }
 }
 @media (max-width: 369px) {
-  dialog.fishing-map .ride-row .ride-track button.ride-picker-card:not([aria-pressed="true"]) { display: none; }
   dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 54px 1.25em 1.2em; font-size: 17px; }
 }
 @media (max-height: 480px) {
@@ -210,7 +224,6 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .fishing-map .spot-body [data-map-message] { grid-column: 1 / -1; }
   .fishing-map .ride-row { margin-block: 5px; gap: 6px; }
   dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 46px 1.3em 1.15em; font-size: 15px; padding-block: 2px 4px; }
-  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[data-outside-window] { display: none; }
   .ride-picker .ride-picker-actions button { margin-top: 4px; }
   .fishing-map .ride-picker-heading { font-size: 15px; }
   .fishing-map .ride-picker-details { font-size: 15px; }
@@ -246,4 +259,24 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .fishing-map .fishing-map-scroll .fishing-map-layout { width: min(100%, calc(100dvh - 42px)); justify-self: center; }
   .fishing-map .map-extras:has(> div[id]:not([hidden])) { grid-column: 1 / -1; }
   .fishing-map .fishing-map-scroll:has(.map-extras > div[id]:not([hidden])) .fishing-map-layout { grid-column: 1 / -1; }
+}
+
+@media (max-width: 440px) {
+  .ride-row { gap: 4px; }
+  .ride-track { grid-template-columns: minmax(0, 1fr) minmax(85px, 1.45fr) minmax(0, 1fr); gap: 3px; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="false"] {
+    display: flex;
+    align-items: center;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    transform: none;
+  }
+  .ride-picker-card[aria-pressed="false"] :is(strong, span) { display: none; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="true"] {
+    grid-template-rows: 61px 1.35em 1.2em;
+    font-size: 15px;
+  }
+  .fishing-map .ride-picker-card img { width: 100%; max-height: 66px; }
 }
