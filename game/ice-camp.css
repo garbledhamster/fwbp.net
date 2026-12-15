@@ -219,3 +219,24 @@
 
 .ice-camp-shelter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
 .ice-camp-shelter-actions [aria-pressed="true"] { outline: 2px solid #ffdf99; outline-offset: -3px; }
+
+/* In short landscape shelters, keep the location card off the seated angler. */
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 480px) {
+  body:has(.ice-camp-scene:is([data-shelter="tent"], [data-shelter="ice-castle"]):not([hidden])) .fishing-location {
+    position: fixed;
+    top: calc(max(var(--game-edge), env(safe-area-inset-top)) + var(--game-control) + 6px);
+    right: max(var(--game-edge), env(safe-area-inset-right));
+    max-width: min(235px, 40vw);
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 480px) and (max-width: 639px) {
+  body:has(.ice-camp-scene:is([data-shelter="tent"], [data-shelter="ice-castle"]):not([hidden])) .fishing-hud {
+    top: env(safe-area-inset-top);
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 480px) and (max-width: 639px) {
+  body:has(.ice-camp-scene:is([data-shelter="tent"], [data-shelter="ice-castle"]):not([hidden])) .fishing-tray .fishing-utilities button {
+    font-size: .75rem;
+    padding-inline: 4px;
+  }
+}
