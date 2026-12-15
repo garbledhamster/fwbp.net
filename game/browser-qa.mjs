@@ -198,7 +198,24 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       const drill = page.locator('.fishing-drill:visible').first();
       const wallet = tray.locator('[data-wallet]');
       const recap = page.locator('.fishing-day-recap[open]');
-      await map.and(page.locator('[open]')).or(recap).waitFor();
+      const packing = page.getByRole('dialog', { name: 'Pack your gear' });
+      await map.and(page.locator('[open]')).or(recap).or(packing).waitFor();
+      if (await packing.isVisible()) {
+        // Pack the visible inventory, including purchases, through the real UI.
+        // Largest pieces first mirrors a player avoiding blocked spaces.
+        const pieces = await packing.locator('.packing-pieces [data-packing-item]').evaluateAll(items => items.map(item => {
+          const [, width, height] = item.getAttribute('aria-label').match(/(\d+) by (\d+)/);
+          return { id: item.dataset.packingItem, width: Number(width), height: Number(height) };
+        }));
+        pieces.sort((a, b) => b.height - a.height || b.width - a.width);
+        for (const { id } of pieces) {
+          await press(packing.locator(`[data-packing-item="${id}"]`), 'Enter');
+          await press(packing.locator('[data-packing-cell]:enabled').first(), 'Enter');
+          await packing.locator(`.packing-placed[data-packing-item="${id}"]`).waitFor();
+        }
+        await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+        await packing.waitFor({ state: 'hidden' });
+      }
       if (await recap.isVisible()) await press(recap.locator('[data-recap-next]'), 'Enter');
       await map.waitFor();
       const openSpot = async () => {

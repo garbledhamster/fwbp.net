@@ -29,12 +29,10 @@ async function checkTraining(browser, mobile) {
   }
 
   async function tryBite(lure, delay, canHook) {
-    await page.evaluate(() => {
-      const rolls = [.05, .2, .5, .4, .1];
-      let draw = 0;
-      Math.random = () => rolls[draw++ % rolls.length];
-    });
-    await enter('Campaign', 'A2');
+    // A visiting angler can occupy A2. Use a starter-shore hole and
+    // the same species roll even if the crossing consumes extra draws.
+    await page.evaluate(() => { Math.random = () => .28; });
+    await enter('Campaign', 'A3');
     await select(tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name: lure, exact: true }));
     await findFish({ species: lure === 'Jig' ? 'perch' : 'walleye' });
     const tap = () => mobile ? page.touchscreen.tap(38, 114) : page.mouse.click(38, 114);
@@ -46,7 +44,7 @@ async function checkTraining(browser, mobile) {
       await tap();
       await meter.waitFor();
     } else {
-      assert.match(await status.textContent(), /slipped the hook/i);
+      assert.match(await status.textContent(), /hook window passed/i);
       assert.equal(await meter.isVisible(), false);
     }
     await leave();
