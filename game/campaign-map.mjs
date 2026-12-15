@@ -413,7 +413,7 @@ function drawMap() {
   accessLabel.dataset.spotAccess = accessible ? 'unlocked' : 'locked';
   accessLabel.textContent = access;
   map.querySelector('[data-map-permit-name]').textContent =
-    permitOwned ? 'Mille Lacs permit · Owned' : accessible ? 'Starter access · Get a permit to move' : 'Mille Lacs permit · Required';
+    permitOwned ? 'Mille Lacs permit · Owned' : accessible ? 'Starter access · Get a permit to move' : 'Mille Lacs permit · Free';
   const present = new Set(roster?.map((fish) => fish.speciesId));
   const familiar = collectibleSpecies.filter(({ id }) => present.has(id) && recognized.has(id)).map(({ name }) => name);
   const fishInfo = map.querySelector('[data-map-fish]');
@@ -621,16 +621,21 @@ function showGuest() {
   if (!guest) return;
   const day = context.day;
   const cell = mapCells.find(c => c.id === guest.cellId);
-  const canFish = candidate => context.hasAccess(candidate.area, candidate) && !residentAt(candidate.id)
-    && (day.opened.includes(candidate.id) ? day.rosters[candidate.id]?.length > 0 : day.opened.length < day.allowance);
+  const viable = candidate => !residentAt(candidate.id)
+    && (day.opened.includes(candidate.id) ? day.rosters?.[candidate.id]?.length > 0 : day.opened.length < day.allowance);
+  const canFish = candidate => context.hasAccess(candidate.area, candidate) && viable(candidate);
   const suggested = guestAlternative({ ...day, guest }, context.hasAccess);
-  const alternative = suggested && canFish(suggested) ? suggested : mapCells.find(canFish);
+  const accessibleAlternative = suggested && canFish(suggested) ? suggested : mapCells.find(canFish);
+  const alternative = accessibleAlternative ?? mapCells.find(candidate => !context.hasAccess(candidate.area, candidate) && viable(candidate));
+  const needsPermit = alternative && !accessibleAlternative;
   guestCard.querySelector('[data-guest-dialogue]').textContent = alternative
     ? `“I’m set up here for today. You’ve got some room over at ${alternative.id}.”`
     : '“I’m set up here for today. I’ll be off the ice by tonight.”';
   guestCard.querySelector('[data-guest-message]').textContent = `${cell.id} is occupied today.`;
   guestCard.querySelector('[data-guest-alternative]').textContent = alternative
-    ? `${alternative.id} is available: ${alternative.depthFt} ft at the ${alternative.habitat.toLowerCase()}.`
+    ? needsPermit
+      ? `You’ll need the free Mille Lacs permit to fish ${alternative.id}.`
+      : `${alternative.id} is available: ${alternative.depthFt} ft at the ${alternative.habitat.toLowerCase()}.`
     : 'No other fishing spot is available today. Return to the map or end the day.';
   const tryButton = guestCard.querySelector('[data-guest-try]');
   tryButton.hidden = !alternative;
@@ -640,13 +645,13 @@ function showGuest() {
     context.onSelect?.(selected);
     guestCard.close();
     drawMap();
-    focusSelectedCell();
+    showSpot();
   };
   guestCard.showModal();
   (alternative ? tryButton : guestCard.querySelector('[data-guest-back]')).focus();
 }
 guestCard.querySelector('[data-guest-back]').onclick = () => guestCard.close();
-guestCard.addEventListener('close', () => focusSelectedCell());
+guestCard.addEventListener('close', () => { if (!spotMenu.open) focusSelectedCell(); });
 
 function focusSelectedCell() {
   const cell = map.querySelector(`[data-map-cell="${selected}"]`);
