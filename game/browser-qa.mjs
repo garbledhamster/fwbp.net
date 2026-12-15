@@ -372,7 +372,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
         if (!await revealIsOpen()) {
           assert.equal(await meter.isVisible(), false, 'the Campaign fish reached the hole');
         }
-        if (await tray.getAttribute('data-tutorial') === null) {
+        if (await tray.getAttribute('data-tutorial') === null && await tray.getAttribute('data-mode') !== 'practice') {
           await landing.or(page.locator('.fishing-catch-popup[open]'))
             .or(action.filter({ hasText: /^(Save catch|Return to Campaign)$/ })).first().waitFor();
           if (!keepLandingOpen && await landing.isVisible()) await page.clock.runFor(1500);

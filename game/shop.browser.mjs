@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { lineDepth, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function checkShop(browser, mobile) {
-  const { leave, page, openGame, tray, action, button, enter, press, closeDialog, tick, findFish, waitForBite, errors, reelToHole, closeSavedCatch } =
+  const { leave, page, openGame, tray, action, button, enter, press, closeDialog, tick, findFish, waitForBite, errors, reelToHole, closeSavedCatch, selectTackle } =
     await practicePage(browser, { mobile, configure: async page => {
       await page.route('https://www.youtube-nocookie.com/**', route => route.abort());
       await page.route('https://www.youtube.com/iframe_api', route => route.abort());
@@ -89,7 +89,9 @@ async function checkShop(browser, mobile) {
 
   await startWith('perch', 'Jig');
   await reelToHole();
-  await popup.locator('.fishing-reward-art svg').waitFor();
+  const catchArt = popup.getByRole('img', { name: 'Illustrated Yellow perch on a carved wooden mount' });
+  await catchArt.waitFor();
+  assert.match(await catchArt.locator('image').getAttribute('href'), /perch\.webp$/);
   assert.equal(await popup.locator('h2').textContent(), 'Yellow perch');
   const credit = await popup.locator('.fishing-catch-credit').textContent();
   assert.match(credit, /\+10 Campaign XP · \+1 practice point/);
@@ -112,7 +114,7 @@ async function checkShop(browser, mobile) {
   await phase.filter({ hasText: 'Dusk' }).waitFor();
   await leave();
 
-  // Reopen the same hole and let the same unlanded pike run on each setup.
+  // Compare pike runs with a deterministic random sequence for each setup.
   await startWith('pike', 'Spoon');
   assert.equal(await phase.textContent(), 'Dusk');
   const starterDive = await idleDive();
@@ -127,12 +129,10 @@ async function checkShop(browser, mobile) {
   assert.equal(await balance.textContent(), `${reward - 10} coins`);
   await press(equip(stronger));
   await textVisible(stronger, /^Equipped for next outing$/i);
-  await press(shop.locator('[data-shop-category="line"]'));
-  await press(shop.locator('[data-shop-select="starter-line"]'));
+  await selectTackle('starter-line');
   await press(equip(starter));
   await textVisible(starter, /^Equipped for next outing$/i);
-  await press(shop.locator('[data-shop-category="line"]'));
-  await press(shop.locator('[data-shop-select="stronger-line"]'));
+  await selectTackle('stronger-line');
   await press(equip(stronger));
   await textVisible(stronger, /^Equipped for next outing$/i);
 
@@ -149,11 +149,11 @@ async function checkShop(browser, mobile) {
   assert.equal(await phase.textContent(), 'Dusk', 'reload preserves the light phase for the matched surge');
   const strongerDive = await idleDive();
   assert.ok(strongerDive > 0 && strongerDive < starterDive,
-    `the same run takes less line on the 12 lb setup (${strongerDive} vs ${starterDive})`);
+    `the seeded pike takes less line on the 12 lb setup (${strongerDive} vs ${starterDive})`);
   assert.equal(await wallet.textContent(), `${reward - 10} coins`);
   await capture('stronger-dive');
   await reelToHole();
-  await popup.locator('.fishing-catch-stats').getByText('Stronger line', { exact: true }).waitFor();
+  await popup.locator('.pike-gear').getByText('Stronger line', { exact: true }).waitFor();
   assert.equal(await wallet.textContent(), `${reward - 10} coins`, 'the second catch also waits for a claim');
   await leave();
   const savedProfile = () => page.evaluate(async () => {
