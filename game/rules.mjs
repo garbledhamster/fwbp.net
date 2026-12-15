@@ -809,7 +809,7 @@ const specimenRanges = {
   muskie: { length: [30, 55], age: [6, 18], offense: [24, 45], rating: 1.8 },
 };
 
-function campaignSpecimen(fish, encounter) {
+export function campaignSpecimen(fish, encounter) {
   const { length: [min, max], age: [young, old], offense: [low, high], rating } = specimenRanges[fish.id];
   const size = clamp(encounter.sizeRoll ?? 0, 0, 1);
   const trophyAt = .86;

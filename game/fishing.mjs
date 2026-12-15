@@ -9,6 +9,7 @@ import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
 import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=mille-lacs';
 import { equippedAuger } from './drilling.mjs';
+import { createTipButton, showTipButton, openTipUp } from './tip-up.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
 import { openYourLake } from './collection.mjs?v=walking-encounters';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
@@ -708,6 +709,7 @@ function tickOutingClock() {
     return;
   }
   const elapsedMs = outingElapsed();
+  refreshTipUp(elapsedMs);
   const phase = campaignPhase(elapsedMs);
   if (phase === current.phase && elapsedMs - current.checkpoint < 5000) return;
   current.phase = phase;
@@ -2414,6 +2416,7 @@ function render() {
   mapButton.hidden = !campaign || tutorialLanded;
   mapButton.querySelector('span').textContent = tutorial ? 'Skip tutorial' : 'Move hole';
   mapButton.disabled = busy || !state || !['seek', 'bite', 'fight'].includes(state.stage);
+  refreshTipUp(outingElapsed());
   tray.dataset.mode = mode;
   tray.toggleAttribute('data-tutorial', tutorial);
   tray.toggleAttribute('data-line-physics', linePhysics);
@@ -3652,6 +3655,58 @@ mapButton.dataset.openMap = '';
 mapButton.innerHTML = `${icon('move-hole')}<span>Move hole</span>`;
 mapButton.hidden = true;
 exit.after(mapButton);
+const tipButton = createTipButton();
+gearButton.after(tipButton);
+
+function refreshTipUp(elapsed) {
+  tipButton.hidden = mode !== 'campaign' || tutorial || !state?.hole || !profile?.day || state.stage === 'done';
+  if (tipButton.hidden) return;
+  const tip = profile.day.tipUp;
+  if (showTipButton(tipButton, tip, elapsed, busy || state.stage !== 'seek' || catchSaveFailed)) {
+    announcement.textContent = 'Flag up at ' + tip.cellId + '! ' + (state.stage === 'seek' ? 'Run to the tip-up.' : 'Finish your fish first.');
+    void saveCampaignClock(elapsed);
+  }
+}
+
+tipButton.addEventListener('click', () => {
+  if (gameBlocked() || tipButton.disabled || tipButton.hidden) return;
+  const open = () => {
+    const release = acquireSuspension();
+    const elapsed = outingElapsed();
+    const current = generation;
+    openTipUp({ hole: state.hole, profile, elapsed, audio: tutorialAudio, reduced: reducedMotion(),
+      save: async (type, id, bait) => {
+        const result = await applyProfile({ type, id: id ?? createSaveId(), bait, dayId: campaignDayId,
+          saveEpoch: outingSaveEpoch, elapsedMs: elapsed, cellId: state.hole.id, index: run.index });
+        if (current !== generation) throw Error('Outing changed');
+        if (['tip-drilled', 'tip-set', 'tip-cleared', 'awarded'].includes(result.status)) profile = result.profile;
+        if (result.status === 'awarded') {
+          const fish = profile.landedFish[result.key];
+          run.index = profile.day.attempts.length;
+          run.score += fish.points;
+          run.version++;
+          if (!run.discoveries.some(item => item.fish === fish.name)) run.discoveries.push({ fish: fish.name, lure: fish.lure });
+          if (run.index === run.encounters.length) {
+            run.stage = 'done';
+            run.cue = 'Outing complete.';
+          }
+          state = publicRun(run);
+          document.dispatchEvent(new CustomEvent('fishing:catch-saved', { detail: { mode, key: result.key,
+            speciesId: fish.speciesId, profile, milestoneReached: result.milestoneReached === true } }));
+        }
+        return result;
+      },
+      onClose: () => {
+        release();
+        if (current !== generation) return;
+        render();
+        if (state.stage === 'done') focusPrimaryControl();
+        else tipButton.focus({ preventScroll: true });
+      },
+    });
+  };
+  endAttemptIfNeeded(open);
+});
 const tutorialReplay = document.createElement('button');
 tutorialReplay.type = 'button';
 tutorialReplay.dataset.tutorialReplay = '';

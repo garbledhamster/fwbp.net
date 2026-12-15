@@ -1,4 +1,4 @@
-import { anglerSkillLimits, campaignGoals, createCampaignRoster, lakes } from './rules.mjs?v=walking-encounters';
+import { anglerSkillLimits, campaignGoals, campaignSpecimen, createCampaignRoster, lakes } from './rules.mjs?v=walking-encounters';
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
@@ -846,8 +846,64 @@ function trainAngler(profile, { type, id, revision, betweenOutings }) {
   };
 }
 
+// The side hole is beside a visited spot, not a new map destination. The flag
+// and its fish belong to the day so leaving the browser cannot reroll a bite.
+export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs, index, saveEpoch }) {
+  const { day } = profile;
+  const reject = status => ({ profile, status });
+  if (!day || day.id !== dayId) return reject('stale-day');
+  if ((saveEpoch ?? null) !== (profile.saveEpoch ?? null)) return reject('stale-save');
+  if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0 || typeof id !== 'string' || !id) return reject('invalid');
+  if (currentCampaignSpot(profile)?.id !== cellId || !day.opened.includes(cellId)) return reject('spot-changed');
+  const tip = day.tipUp;
+  const next = { ...profile, revision: profile.revision + 1, day: { ...day },
+    elapsedMs: Math.max(elapsedMs, profile.elapsedMs) };
+  if (type === 'clear-tip') {
+    if (tip?.id !== id) return reject('tip-changed');
+    delete next.day.tipUp;
+    return { profile: next, status: 'tip-cleared' };
+  }
+  const used = day.attempts?.length ?? 0;
+  if (index !== used || used >= 6) return reject('attempt-stale');
+  if (type === 'drill-tip' || type === 'set-tip') {
+    if (tip) return reject('tip-busy');
+    if (type === 'drill-tip') {
+      next.day.tipHole = cellId;
+      return { profile: next, status: 'tip-drilled' };
+    }
+    if (day.tipHole !== cellId) return reject('no-tip-hole');
+    if (!['sucker', 'hotdog'].includes(bait)) return reject('invalid');
+    const roll = Math.random();
+    const speciesId = roll < .12 ? 'muskie' : bait === 'sucker' && roll < .67 ? 'walleye' : 'pike';
+    next.day.tipUp = { id, cellId, bait, speciesId, sizeRoll: Math.random(), flagAt: elapsedMs + 12000 };
+    return { profile: next, status: 'tip-set' };
+  }
+  if (type !== 'land-tip' || tip?.id !== id) return reject('tip-changed');
+  if (elapsedMs < tip.flagAt) return reject('tip-waiting');
+  const target = lakes['mille-lacs'].fish.find(fish => fish.id === tip.speciesId);
+  const fishKey = 'tip-' + id;
+  const key = fishKey + ':' + index;
+  const receipt = commitAttempt(next, { dayId, index, key });
+  if (receipt.status !== 'attempt-committed') return reject(receipt.status);
+  const saved = receipt.profile;
+  delete saved.day.tipUp;
+  // Supply the side-hole specimen to the usual location/quest checks. award
+  // removes this exact key, leaving the jigging roster unchanged. One IDB
+  // transaction publishes the receipt, the catch and the cleared flag.
+  const spot = tip.cellId;
+  saved.day.rosters = { ...day.rosters, [spot]: [...day.rosters[spot], { key: fishKey, speciesId: target.id }] };
+  const specimen = campaignSpecimen(target, tip);
+  const result = award(saved, { key, outcome: 'landed', dayId, cellId: spot, fishKey, speciesId: target.id,
+    catch: { ...specimen, speciesId: target.id, name: target.name, rarity: target.rarity, fishKey,
+      points: target.points + (specimen.grade === 'Record' ? 60 : specimen.grade === 'Trophy' ? 20 : 0),
+      lure: tip.bait === 'hotdog' ? 'hotdog' : 'minnow', tipBait: tip.bait,
+      hook: { id: 'tip-up', name: 'Tip-up' }, line: { id: 'hand-line', name: 'Hand line' } } });
+  return result.status === 'awarded' ? { ...result, key } : reject(result.status);
+}
+
 export function applyProfile(command) {
   const update = () => readProfile(profile => {
+    if (['drill-tip', 'set-tip', 'clear-tip', 'land-tip'].includes(command?.type)) return changeTipUp(profile, command);
     if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
     if (command?.type === 'commit-attempt') return commitAttempt(profile, command);
