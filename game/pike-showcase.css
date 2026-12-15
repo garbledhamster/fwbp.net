@@ -45,7 +45,8 @@ dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   width: 44%;
   aspect-ratio: 416 / 106;
   padding: 0;
-  background: url('../assets/fishing/catch-showcase/bryan-desktop.png') center / 100% 100% no-repeat;
+  background: url('../assets/fishing/catch-showcase/bryan-desktop.png') center / 100% 100% no-repeat,
+    linear-gradient(to right, transparent 42%, #f0c76e 42%);
   color: #062522;
 }
 .pike-bryan strong {
@@ -101,7 +102,7 @@ dialog.fishing-catch-popup[data-catch-showcase] > [data-reward-body] {
   aspect-ratio: 681 / 100;
   margin: 0;
   padding: 1.2% 4%;
-  background: url('../assets/fishing/catch-showcase/plaque-desktop.png') center / 100% 100% no-repeat;
+  background: #e4b66f url('../assets/fishing/catch-showcase/plaque-desktop.png') center / 100% 100% no-repeat;
   color: #171207;
   text-align: center;
 }
@@ -159,7 +160,7 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   padding: 8px 12px;
   border: 0;
   border-image: none;
-  background: url('../assets/fishing/catch-showcase/action.png') center / 100% 100% no-repeat;
+  background: #154b37 url('../assets/fishing/catch-showcase/action.png') center / 100% 100% no-repeat;
   color: #ffe3ae;
   font: italic 700 clamp(18px, 3.8cqw, 41px)/1 Georgia, serif;
   text-align: center;
@@ -186,7 +187,8 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   .pike-bryan {
     width: 90%;
     aspect-ratio: 336 / 110;
-    background-image: url('../assets/fishing/catch-showcase/bryan-phone.png');
+    background-image: url('../assets/fishing/catch-showcase/bryan-phone.png'),
+      linear-gradient(to right, transparent 42%, #f0c76e 42%);
   }
   .pike-bryan strong { font-size: clamp(18px, 6cqw, 28px); }
   .fishing-catch-popup[data-catch-showcase] h2.pike-title {
@@ -245,5 +247,13 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   .pike-showcase-details .fishing-video-card > .episode-trigger[data-bryan-video] {
     grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
+  }
+}
+
+/* Fit the primary receipt actions on short desktop screens; the details
+   remain scrollable inside the dialog. */
+@media (min-width: 541px) and (max-height: 760px) {
+  dialog.fishing-catch-popup[data-catch-showcase][open] {
+    width: min(100%, 950px, 120dvh);
   }
 }
