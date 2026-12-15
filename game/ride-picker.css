@@ -132,6 +132,7 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="f
 }
 .ride-row button svg { width: 25px; fill: none; stroke: #ffe196; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 dialog.fishing-map .ride-row .ride-track button.ride-picker-card {
+  grid-row: 1;
   box-sizing: border-box;
   min-width: 0;
   display: grid;
