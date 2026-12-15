@@ -66,6 +66,7 @@ export function loadCrossingArt(route, modeId) {
     climb: image(`${spriteRoot}crossing/action-climb-rim.png`),
     rider: image(`${spriteRoot}${modeId}.webp`),
     shelters: { tent: image(`${spriteRoot}tent.webp`), 'ice-castle': image(`${spriteRoot}ice-castle.webp`) },
+    interiors: { tent: image('../assets/fishing/camp/tent-interior.webp'), 'ice-castle': image('../assets/fishing/camp/ice-castle-interior.webp') },
   };
   if (modeId === 'walk') {
     art.cycle = image(`${spriteRoot}walk-cycle.webp`);
@@ -238,9 +239,11 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     const position = object.at * state.distance;
     const ahead = position - distance;
     if (ahead < -1.1 || ahead > 32) continue;
-    // Visitors occupy the same outer lanes that trigger walking contact.
-    const visitorLane = object.kind === 'camp' ? 0 : object.kind === 'hole' ? 2 : object.lane;
-    const anchor = project.point(position, visitorLane);
+    // Passed visitors are behind the walker; keeping their enlarged art in
+    // the foreground obscures the player and the thin-ice recovery opening.
+    if (ahead < 0 && (object.kind === 'camp' || object.kind === 'hole')) continue;
+    // Use the authored outer positions so visitor art stays beside the route.
+    const anchor = project.point(position, object.lane);
     const propSize = size * anchor.depth;
     if (object.kind === 'thin-ice') {
       if (!state.recovery && !object.resolved) paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true);
@@ -291,11 +294,14 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
   if (state.pitchedShelter) {
     // The shelter covers this same fishing spot; paint it before the flag,
     // opening and auger so the in-scene drill remains visible.
-    contactShadow(ctx, target, size * .60, size * .11);
-    drawSprite(ctx, art.shelters[state.pitchedShelter], target, size * 1.04);
+    const shelterBase = { x: target.x, y: target.y + size * .17 };
+    contactShadow(ctx, shelterBase, size * .60, size * .11);
+    drawSprite(ctx, art.shelters[state.pitchedShelter], shelterBase, size * (state.drill ? 1.16 : 1.04));
   }
   const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
-  if (state.arrived || state.holeOpen) {
+  // A pitched shelter covers the fishing spot. Only expose the opening or
+  // drill marker while drilling, rather than drawing another hole outside it.
+  if ((state.arrived || state.holeOpen) && (!state.pitchedShelter || state.drill)) {
     const opened = state.holeOpen || state.drill?.phase === 'complete';
     if (opened) paintIceOpening(ctx, art.hole, target, size * .34);
     else {
@@ -668,6 +674,23 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced, 
   const approach = t * t * (3 - 2 * t);
   const cameraLane = lerp(lane, 0, approach);
   const project = groundProjection(w, sceneHeight, distance, cameraLane, approach, Boolean(state.drill));
+  const interior = state.drill && state.pitchedShelter && art.interiors?.[state.pitchedShelter];
+  if (interior) {
+    // Keep the interior floor on the same plane as the drill and extend its
+    // foreground below the scene where the controls overlay the canvas.
+    ctx.fillStyle = '#293d4b';
+    ctx.fillRect(0, 0, w, h);
+    if (drawable(interior)) {
+      const scale = Math.max(w / interior.naturalWidth, sceneHeight / interior.naturalHeight);
+      const width = interior.naturalWidth * scale;
+      const height = interior.naturalHeight * scale;
+      const x = (w - width) / 2;
+      ctx.drawImage(interior, x, 0, width, height);
+      if (height < h) ctx.drawImage(interior, 0, interior.naturalHeight - 1, interior.naturalWidth, 1, x, height, width, h - height);
+    }
+    paintDrill(ctx, art, project.point(state.distance, 1), size, state.drill, reduced);
+    return;
+  }
   paintLake(ctx, art, route, project, w, h, distance, cameraLane, reduced);
   paintMarks(ctx, state, project, h, w, size);
   paintLandmarks(ctx, art, state, project, route, distance, size, reduced);
