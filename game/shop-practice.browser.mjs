@@ -39,6 +39,7 @@ await withBrowser(async browser => {
     assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= (mobile ? 320 : 1440));
     await press(shop.locator('[data-shop-select="stronger-line"]'), 'Enter');
     await press(line.getByRole('button', { name: 'Buy Stronger line' }), 'Enter');
+    await shop.locator('[data-shop-message]').getByText('Stronger line purchased.', { exact: true }).waitFor();
     await press(line.getByRole('button', { name: 'Equip Stronger line' }), 'Enter');
     await line.getByText('Equipped for next outing').waitFor();
     const purchased = await saved();

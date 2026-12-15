@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, start } from './rules.mjs';
+import { shopItems } from './profile.mjs';
 
 const finesseHook = { lure: 'jig', windowMs: 200 };
 const biteAt = 1300;
@@ -57,4 +58,18 @@ test('legacy minnow hook and bait add their timing to Hot dog locally', () => {
   assert.deepEqual(tryHook({ species: .55, lure: 'hotdog', campaign: gear, practice: true, delay: 3370 }), {
     window: { from: 520, until: 3370, buffer: 220 }, stage: 'fight',
   });
+});
+
+
+test('legacy purchased bait retains its price, identity and timing in Campaign and Practice', () => {
+  const bait = shopItems.find(item => item.id === 'live-minnow');
+  assert.equal(bait.name, 'Hot dog upgrade');
+  assert.equal(bait.cost, 75);
+  assert.equal(bait.level, 10);
+  assert.equal(bait.windowMs, 250);
+  for (const [practice, limit] of [[false, 2350], [true, 3170]]) {
+    assert.equal(tryHook({ species: .55, lure: 'hotdog', campaign: { baits: [bait] }, practice, delay: limit }).stage, 'fight');
+    assert.equal(tryHook({ species: .55, lure: 'hotdog', campaign: { baits: [bait] }, practice, delay: limit + 1 }).stage, 'seek');
+  }
+  assert.equal(tryHook({ species: .55, lure: 'minnow', delay: 2101 }).stage, 'seek', 'Ranked keeps its existing timing');
 });

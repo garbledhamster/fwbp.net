@@ -111,11 +111,13 @@ const anglerMeterCaption = anglerMeter.querySelector('span');
 
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="${tacklePath(id)}" alt="" width="96" height="76"${detail}>`;
+const itemFace = item => item.id === 'live-minnow' ? 'hotdog' : item.id;
+const baitName = item => item.id === 'live-minnow' ? 'Hot dog upgrade' : item.name;
 const itemArt = item => item.category === 'ride'
   ? `<img class="tackle-art" src="./assets/fishing/travel/${item.id}.webp" alt="" width="96" height="76">`
   : item.category === 'decor'
     ? `<span class="ice-camp-prop shop-decor-art" data-item="${item.id}" aria-hidden="true"></span>`
-    : tackleArt(item.id === 'live-minnow' ? 'minnow' : item.id);
+    : tackleArt(item.id === 'live-minnow' ? 'hotdog' : item.id);
 const practiceFish = lakes['mille-lacs'].fish;
 const starterPracticeGear = { line: 'starter-line', hook: 'starter-hook' };
 const practiceGearCategories = { line: 'Line', hook: 'Hooks', bait: 'Bait' };
@@ -903,7 +905,7 @@ function renderShop() {
   shop.dataset.pane = shopPane;
   shop.querySelector('[data-shop-categories]').innerHTML = Object.entries(shopLabels).map(([id, label]) =>
     `<button type="button" data-shop-category="${id}">${categoryArt[id] ? tackleArt(categoryArt[id]) : ''} ${label}</button>`).join('');
-  shopList.innerHTML = `<section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected item">
+  shopList.innerHTML = `<section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${itemFace(selected)}" tabindex="-1" aria-label="Selected item">
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3>${selectedState.owned ? '' : `<p>${selectedState.status}</p>`}</div></div>
       <p>${selected.effect}</p></div>
       <div class="fishing-shop-grid" data-shop-grid>` +
@@ -913,7 +915,7 @@ function renderShop() {
       return `<section aria-labelledby="shop-${category}" data-category="${category}"><h3 id="shop-${category}" tabindex="-1">${label}</h3>
         <div class="fishing-item-grid">${items.map(item => {
           const state = shopItemState(item);
-          return `<button type="button" data-shop-select="${item.id}" data-face="${item.id}" ${categoryArt[item.category] ? `data-menu-help="${item.id}"` : ''} aria-pressed="${item.id === shopSelection}">
+          return `<button type="button" data-shop-select="${item.id}" data-face="${itemFace(item)}" ${categoryArt[item.category] ? `data-menu-help="${item.id}"` : ''} aria-pressed="${item.id === shopSelection}">
             ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${state.owned ? (state.equipped ? 'Equipped' : 'In your inventory') : `${coins(item.cost)} · ${state.status}`}</small></span></button>`;
         }).join('')}</div></section>`;
     }).join('') + `</div>
@@ -985,7 +987,7 @@ function renderPracticeGear(content) {
       const items = inventory.filter(item => item.category === category);
       return `<section><h3>${label}</h3>${items.length ? `<div class="fishing-item-grid">${items.map(item => {
         const active = category === 'bait' ? baits.includes(item) : equipped[category] === item.id;
-        return `<button type="button" data-practice-gear="${item.id}" data-face="${item.id}" aria-pressed="${active}" ${canChange ? '' : 'disabled'}>
+        return `<button type="button" data-practice-gear="${item.id}" data-face="${itemFace(item)}" aria-pressed="${active}" ${canChange ? '' : 'disabled'}>
           ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong>${active ? `<small aria-hidden="true">${category === 'bait' ? 'On lure' : 'Equipped'}</small>` : ''}</span>
         </button>`;
       }).join('')}</div>` : '<p>No bait in your tackle box.</p>'}</section>`;
@@ -1007,10 +1009,10 @@ function renderGear() {
     ['Line', active.line, equipmentName(active.line)],
     ['Hook', ...activeHook],
     ['Lure', lure, lures[lure]],
-    ['Bait', attachedBait?.id === 'live-minnow' ? 'minnow' : attachedBait?.id, attachedBait?.name ?? 'No added bait'],
+    ['Bait', attachedBait?.id === 'live-minnow' ? 'hotdog' : attachedBait?.id, attachedBait ? baitName(attachedBait) : 'No added bait'],
   ];
   const nextBaits = shopItems.filter(item => item.category === 'bait' && profile.owned.includes(item.id));
-  const baitNames = items => items.length ? items.map(item => item.name).join(', ') : 'Basic lures · no added bait';
+  const baitNames = items => items.length ? items.map(baitName).join(', ') : 'Basic lures · no added bait';
   const selected = shopItems.find(item => item.id === gearSelection) ?? shopItems[0];
   gearSelection = selected.id;
   content.dataset.pane = gearPane;
@@ -1022,7 +1024,7 @@ function renderGear() {
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
     <p>Equipment and newly bought bait apply next Campaign outing.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
-    ${Object.entries(shopLabels).filter(([category]) => category !== 'ride' && category !== 'decor').map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${item.id}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
+    ${Object.entries(shopLabels).filter(([category]) => category !== 'ride' && category !== 'decor').map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${itemFace(item)}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
     ${['ride', 'decor'].map(category => {
       const owned = shopCatalog.filter(item => item.category === category && shopItemState(item).owned);
       return `<section><h3>${shopLabels[category]}</h3>${owned.length
@@ -1030,7 +1032,7 @@ function renderGear() {
         : '<p>None owned yet.</p>'}</section>`;
     }).join('')}
     <div data-gear-milestone></div>
-    </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected gear">
+    </div><section class="fishing-gear-inspector" data-gear-inspector data-item="${selected.id}" data-face="${itemFace(selected)}" tabindex="-1" aria-label="Selected gear">
       <button type="button" data-gear-grid-back>Back to inventory</button>
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${gearItemStatus(selected)}</p></div></div><p>${selected.effect}</p></div>
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
@@ -1347,7 +1349,7 @@ async function changeShopItem(event) {
     profile = result.profile;
     if (source === shop) renderShop(); else renderGear();
     const notices = {
-      bought: `${item.name} purchased.`, equipped: `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
+      bought: `${item.name} ${item.category === 'license' && item.cost === 0 ? 'claimed' : 'purchased'}.`, equipped: `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
       'vehicle-bought': `${item.name} purchased.`, 'vehicle-equipped': `${item.name} is your default ride.`,
       'decor-bought': `${item.name} purchased. Place it in Fishing camp.`,
       stale: 'Your tackle changed in another tab. Check your updated gear and balance.',
@@ -2534,12 +2536,12 @@ function render() {
     pullsText.textContent = `${tension >= 60 ? 'Tight line' : 'Line clear'} · ${pulls} to land`;
   }
   slots.forEach(slot => {
-    const bait = run?.campaign?.baits?.find(item => item.lure === slot.dataset.lure);
-    slot.title = bait ? `${lures[slot.dataset.lure]} with ${bait.name}` : lures[slot.dataset.lure];
+    const bait = run?.campaign?.baits?.find(item => item.lure === slot.dataset.lure || (mode !== 'ranked' && slot.dataset.lure === 'hotdog' && item.id === 'live-minnow'));
+    slot.title = bait ? (bait.id === 'live-minnow' && slot.dataset.lure === 'hotdog' ? 'Hot dog with upgrade' : `${lures[slot.dataset.lure]} with ${mode === 'ranked' && bait.id === 'live-minnow' ? 'Live minnow' : baitName(bait)}`) : lures[slot.dataset.lure];
     slot.setAttribute('aria-label', slot.title);
-    slot.dataset.face = bait?.id ?? slot.dataset.lure;
+    slot.dataset.face = bait ? (mode === 'ranked' ? bait.id : itemFace(bait)) : slot.dataset.lure;
     slot.querySelector('img').src = tacklePath(bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure);
-    slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? 'Live minnow' : 'Waxworm jig') : lures[slot.dataset.lure];
+    slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? (slot.dataset.lure === 'hotdog' ? 'Hot dog +' : 'Live minnow') : 'Waxworm jig') : lures[slot.dataset.lure];
     slot.hidden = tutorial ? slot.dataset.lure !== 'jig'
       : (!linePhysics && !pressure.hidden) || (mode === 'ranked' ? slot.dataset.lure === 'hotdog' : slot.dataset.lure === 'minnow');
     slot.setAttribute('aria-pressed', String(slot.dataset.lure === lure));

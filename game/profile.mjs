@@ -24,7 +24,7 @@ export const shopItems = [
   { id: 'stronger-line', category: 'line', name: 'Stronger line', cost: 10, level: 2, effect: '12 lb line. Fish take less line when they run.', strength: 12 },
   { id: 'starter-hook', category: 'hook', name: 'Standard hooks', cost: 0, effect: 'Standard hook timing with any lure.' },
   { id: 'finesse-hook', category: 'hook', name: 'Fine-wire jig setup', cost: 15, level: 2, effect: 'Adds 200 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 200, targetDiameter: 56 },
-  { id: 'octopus-hook', category: 'hook', name: 'Octopus minnow setup', cost: 15, level: 2, effect: '200 ms more with Hot dog or Minnow; stock hooks and timing with Jig or Spoon.', lure: 'minnow', windowMs: 200 },
+  { id: 'octopus-hook', category: 'hook', name: 'Octopus hook', cost: 15, level: 2, effect: 'Get an extra 200 ms to set the hook with a hot dog. Jig and Spoon keep their standard timing.', lure: 'minnow', windowMs: 200 },
   { id: 'line-control', category: 'training', name: 'Line Control', cost: 20, effect: 'Adds 350 ms to set the hook with any lure.', rank: 1 },
   { id: 'starter-license', category: 'license', name: 'Mille Lacs permit', cost: 0, effect: 'Free game access to every fishing spot on Mille Lacs.', area: 'starter-shore' },
   { id: 'pro-line', category: 'line', name: 'Pro line', cost: 100, level: 10, effect: '18 lb line. Fish take even less line when they run.', strength: 18 },
@@ -33,7 +33,7 @@ export const shopItems = [
   ...augers.map(auger => ({ ...auger, category: 'auger' })),
   { id: 'fish-finder', category: 'sonar', name: 'Fish finder', cost: 25, level: 2, effect: 'Scan an open hole for fish returns before you fish.' },
   { id: 'underwater-camera', category: 'camera', name: 'Underwater camera', cost: 80, level: 4, effect: 'Look below an open hole before you fish.' },
-  { id: 'live-minnow', category: 'bait', name: 'Live minnow', cost: 75, level: 10, effect: 'Carry for 250 ms more to set the hook with Hot dog or Minnow.', lure: 'minnow', windowMs: 250 },
+  { id: 'live-minnow', category: 'bait', name: 'Hot dog upgrade', cost: 75, level: 10, effect: 'Carry this to get an extra 250 ms to set the hook with a hot dog.', lure: 'minnow', windowMs: 250 },
 ];
 
 // XP is a projection of the existing, once-only Campaign payout ledger. Spending

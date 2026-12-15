@@ -22,6 +22,8 @@ await withBrowser(async browser => {
     await press(guide.getByRole('button', { name: 'Back to map' }));
     await map.waitFor();
     assert.equal(await reef.evaluate(el => el === document.activeElement), true);
+    assert.equal(await map.locator('[data-spot-menu]').isVisible(), false);
+    await press(reef);
     await press(mapAction);
     await guide.getByText(/claim your free Mille Lacs permit/i).waitFor();
     await press(permitShop);
@@ -29,11 +31,14 @@ await withBrowser(async browser => {
     const permit = shop.locator('[data-item="starter-license"]');
     await press(permit.getByRole('button', { name: /^(Buy|Claim) Mille Lacs permit$/ }));
     await permit.getByText('Owned', { exact: true }).waitFor();
+    assert.equal(await shop.locator('[data-shop-message]').textContent(), 'Mille Lacs permit claimed.');
     assert.equal(await shop.locator('[data-item="deep-reef-license"]').count(), 0);
     await closeDialog(shop, shop.locator('[data-shop-back]'));
     await map.waitFor();
     assert.equal(await reef.evaluate(el => el === document.activeElement), true);
     assert.equal(await tray.isHidden(), true, 'claiming the permit does not drill the selected spot');
+    assert.equal(await map.locator('[data-spot-menu]').isVisible(), false);
+    await press(reef);
     await press(mapAction);
     await finishDrilling(page);
     await tray.locator('[data-exit]:enabled').waitFor();
