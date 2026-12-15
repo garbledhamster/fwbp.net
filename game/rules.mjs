@@ -1,7 +1,7 @@
 export const lures = { jig: 'Jig', spoon: 'Spoon', minnow: 'Minnow', hotdog: 'Hot dog' };
 
 function takesLure(fish, lure) {
-  return fish.lure === lure || (lure === 'hotdog' && (fish.id === 'pike' || fish.id === 'muskie'));
+  return fish.lure === lure || (lure === 'hotdog' && (fish.lure === 'minnow' || fish.id === 'pike' || fish.id === 'muskie'));
 }
 const milleLacs = [
   { id: 'perch', pull: 0.65, size: [5, 13, 11], name: 'Yellow perch', rarity: 'Common', points: 10, lure: 'jig', art: ['scenes', 'bi-perch', '0 0 172 66'], weight: 5 },
@@ -38,7 +38,7 @@ export const campaignAreas = {
 export const campaignGoals = [
   { speciesId: 'perch', habitat: 'Weed edge', clue: 'Look for yellow perch along weed edges in 10–15 ft. Try a jig near the weeds on Starter Shore.' },
   { speciesId: 'pike', habitat: 'Weed edge', clue: 'Look for northern pike along weed edges in 10–15 ft. Try a spoon where pike can hide in the weeds.' },
-  { speciesId: 'walleye', habitat: 'Reef edge', area: 'deep-reef', clue: 'Look for walleye along reef edges around 25 ft. Try a minnow on Mille Lacs, especially toward dusk.' },
+  { speciesId: 'walleye', habitat: 'Reef edge', area: 'deep-reef', clue: 'Look for walleye along reef edges around 25 ft. Try a hot dog on Mille Lacs, especially toward dusk.' },
 ];
 const seekWindows = { Common: 30000, Uncommon: 25000, Rare: 20000 };
 const phaseWeights = {

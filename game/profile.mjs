@@ -804,13 +804,14 @@ export function updateDay(profile, command) {
 
 // The fishing day is manually ended, not a calendar-day quota. Serialize
 // first-Jig receipts so another tab cannot spend the same remaining slot.
-function commitAttempt(profile, { dayId, key, index }) {
+function commitAttempt(profile, { dayId, key, index }, tipLanding = false) {
   const day = profile.day;
   if (!day || day.id !== dayId) return { profile, status: 'stale-day' };
   if (typeof key !== 'string' || !key || !Number.isInteger(index) || index < 0 || index >= 6) return { profile, status: 'invalid' };
   const receipts = day.attempts ?? [];
   if (receipts[index] === key) return { profile, status: 'attempt-current' };
   if (receipts.length !== index) return { profile, status: 'attempt-stale' };
+  if (!tipLanding && day.tipUp && day.tipUp.cellId === currentCampaignSpot(profile)?.id) return { profile, status: 'tip-busy' };
   return { profile: { ...profile, revision: profile.revision + 1,
     day: { ...day, attempts: [...receipts, key] } }, status: 'attempt-committed' };
 }
@@ -846,8 +847,7 @@ function trainAngler(profile, { type, id, revision, betweenOutings }) {
   };
 }
 
-// The side hole is beside a visited spot, not a new map destination. The flag
-// and its fish belong to the day so leaving the browser cannot reroll a bite.
+// The tip-up uses the current hole. The saved flag and fish survive reloads.
 export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs, index, saveEpoch }) {
   const { day } = profile;
   const reject = status => ({ profile, status });
@@ -865,16 +865,11 @@ export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs,
   }
   const used = day.attempts?.length ?? 0;
   if (index !== used || used >= 6) return reject('attempt-stale');
-  if (type === 'drill-tip' || type === 'set-tip') {
+  if (type === 'set-tip') {
     if (tip) return reject('tip-busy');
-    if (type === 'drill-tip') {
-      next.day.tipHole = cellId;
-      return { profile: next, status: 'tip-drilled' };
-    }
-    if (day.tipHole !== cellId) return reject('no-tip-hole');
-    if (!['sucker', 'hotdog'].includes(bait)) return reject('invalid');
+    if (bait !== 'hotdog') return reject('invalid');
     const roll = Math.random();
-    const speciesId = roll < .12 ? 'muskie' : bait === 'sucker' && roll < .67 ? 'walleye' : 'pike';
+    const speciesId = roll < .12 ? 'muskie' : 'pike';
     next.day.tipUp = { id, cellId, bait, speciesId, sizeRoll: Math.random(), flagAt: elapsedMs + 12000 };
     return { profile: next, status: 'tip-set' };
   }
@@ -883,11 +878,11 @@ export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs,
   const target = lakes['mille-lacs'].fish.find(fish => fish.id === tip.speciesId);
   const fishKey = 'tip-' + id;
   const key = fishKey + ':' + index;
-  const receipt = commitAttempt(next, { dayId, index, key });
+  const receipt = commitAttempt(next, { dayId, index, key }, true);
   if (receipt.status !== 'attempt-committed') return reject(receipt.status);
   const saved = receipt.profile;
   delete saved.day.tipUp;
-  // Supply the side-hole specimen to the usual location/quest checks. award
+  // Supply the tip-up specimen to the usual location/quest checks. award
   // removes this exact key, leaving the jigging roster unchanged. One IDB
   // transaction publishes the receipt, the catch and the cleared flag.
   const spot = tip.cellId;

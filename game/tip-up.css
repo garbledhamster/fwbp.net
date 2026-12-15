@@ -76,7 +76,7 @@
 .tip-panel button:disabled { opacity: .65; }
 .tip-controls { display: grid; gap: 10px; }
 .tip-controls:empty { display: none; }
-.tip-panel[data-step="bait"] .tip-controls { grid-template-columns: 1fr 1fr; }
+.tip-panel[data-step="bait"] .tip-controls { grid-template-columns: 1fr; }
 .tip-controls img { display: block; margin: auto; width: 76px; height: 56px; object-fit: contain; }
 .tip-controls progress { width: 100%; height: 14px; accent-color: #ffbc56; }
 .tip-lake {
@@ -103,8 +103,7 @@
 .tip-panel:is([data-step="bait"],[data-step="waiting"],[data-step="drill"]) .tip-spring,
 .tip-on-ice:not([data-raised]) .tip-spring { transform: rotate(68deg); }
 .tip-on-ice { position: absolute; z-index: 1; inset: 0 0 auto; height: max(0px, var(--rim-y)); overflow: hidden; pointer-events: none; }
-.tip-on-ice .tip-rig { left: 17%; height: clamp(23px, 3.85vw, 56px); bottom: 1.5%; }
-.fishing-scenery:has(.ice-camp-angler[data-side="left"]) .tip-on-ice .tip-rig { left: 82%; }
+.tip-on-ice .tip-rig { left: 50%; height: clamp(23px, 3.85vw, 56px); bottom: 1.5%; }
 @media (prefers-reduced-motion: no-preference) {
   body:not([data-reduced]) .tip-on-ice .tip-spring { transition: transform .32s cubic-bezier(.23,1.65,.48,1); }
 }

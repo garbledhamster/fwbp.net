@@ -62,8 +62,8 @@ await withBrowser(async browser => {
     assert.equal(await tray.getByRole('button', { name: 'Live minnow', exact: true }).count(), 0);
     await findFish({ species: 'walleye' });
     await tray.getByRole('button', { name: 'Reel up' }).waitFor();
-    await press(tray.getByRole('button', { name: 'Minnow', exact: true }));
-    assert.equal(await tray.getByRole('button', { name: 'Minnow', exact: true }).getAttribute('aria-pressed'), 'true');
+    await press(tray.getByRole('button', { name: 'Hot dog', exact: true }));
+    assert.equal(await tray.getByRole('button', { name: 'Hot dog', exact: true }).getAttribute('aria-pressed'), 'true');
 
     await press(tray.getByRole('button', { name: 'Gear', exact: true }), 'Enter');
     const gear = page.getByRole('dialog', { name: 'Gear', exact: true });
@@ -105,7 +105,7 @@ await withBrowser(async browser => {
     assert.deepEqual(await page.evaluate(() => window.practiceSaves), []);
     await press(action);
     await page.locator('.fishing-swimmer[data-species="walleye"]').waitFor();
-    assert.equal(await tray.getByRole('button', { name: 'Minnow', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await tray.getByRole('button', { name: 'Hot dog', exact: true }).getAttribute('aria-pressed'), 'true');
     if (!mobile) {
       await findFish({ species: 'walleye' });
       await page.keyboard.press('j');

@@ -336,7 +336,7 @@ pause.innerHTML = `
       <dt><kbd>J</kbd></dt><dd>Jig while searching</dd>
       <dt><kbd>R</kbd></dt><dd data-reel-help></dd>
       <dt data-legacy-gestures><kbd>L</kbd></dt><dd data-legacy-gestures>Loosen during a fight</dd>
-      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt><dd>Jig, Spoon, Minnow, Hot dog while searching</dd>
+      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Jig, Spoon, Hot dog while searching (Ranked: Minnow)</dd>
       <dt><kbd>Esc</kbd></dt><dd>Menu / Back / Resume</dd>
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
@@ -647,6 +647,7 @@ export function acquireSuspension() {
 
 const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
 const gameBlocked = () => tray.hidden || busy || outingTime.suspended || dialogOpen();
+const tipOccupiesHole = () => mode === 'campaign' && Boolean(profile?.day?.tipUp && state?.hole && profile.day.tipUp.cellId === state.hole.id);
 const gameViewOpen = () => document.body.hasAttribute('data-game-session');
 
 // Safari exposes pinch as a gesture event. Cancel it only while playing or in a game menu.
@@ -1490,7 +1491,7 @@ function iceHole(hole = iceCeiling.getBoundingClientRect()) {
 const hookedGesture = phase => phase === 'reel' || phase === 'lift';
 
 function lineGesturePhase() {
-  if (mode !== 'campaign' || tray.hidden || outingTime.suspended || dialogOpen() || failed) return;
+  if (mode !== 'campaign' || tray.hidden || outingTime.suspended || dialogOpen() || failed || tipOccupiesHole()) return;
   if (state?.stage === 'seek' && (state.hole ? !quietHole() : fishInView())) return 'jig';
   if (state?.stage === 'bite') return 'hook';
   if (state?.stage === 'fight') return state.fight?.pullUp ? 'lift' : 'reel';
@@ -2005,6 +2006,7 @@ function stopDepthMotion() {
 }
 
 function grabCampaignDepth(depth) {
+  if (tipOccupiesHole()) return;
   const water = lake.getBoundingClientRect();
   const iceDepth = iceHole().y - water.top;
   const max = water.height - iceDepth - (campaignViewport.clientHeight - cameraCenter().y);
@@ -2040,7 +2042,7 @@ function renderTackleControls() {
   const seeking = state?.stage === 'seek';
   const submerged = rigSubmerged();
   if (seeking && anglerOuting() && !quietHole()) setAction(...jigAction(submerged));
-  const blocked = busy || !seeking;
+  const blocked = busy || !seeking || tipOccupiesHole();
   const returned = seeking && !submerged && document.activeElement === reelUp;
   for (const slot of slots) slot.disabled = blocked || (submerged && mode !== 'practice');
   reelUp.hidden = audioTutorial() || !seeking || !submerged;
@@ -2070,7 +2072,7 @@ function advanceDepth(now) {
 }
 
 function nudgeDepth(delta) {
-  if (state?.stage !== 'seek' || depthPosition === undefined) return;
+  if (state?.stage !== 'seek' || depthPosition === undefined || tipOccupiesHole()) return;
   const water = lake.getBoundingClientRect();
   const iceDepth = iceHole().y - water.top;
   const max = water.height - iceDepth - (campaignViewport.clientHeight - cameraCenter().y);
@@ -2509,7 +2511,7 @@ function render() {
   // The focused action stays available for switch control and screen readers through the cue.
   updateTutorialAnnouncements();
   renderDialogue(linePhysics);
-  action.disabled = busy || !state;
+  action.disabled = busy || !state || (state.stage === 'seek' && tipOccupiesHole());
   exit.disabled = usesLinePhysics() && (busy || !state || catchSaveFailed);
   exit.innerHTML = usesLinePhysics() ? `${icon('pause')}<span>${busy ? state ? 'Saving…' : 'Opening…' : 'Menu'}</span>` : 'Exit fishing';
   action.classList.toggle('fishing-action-quiet', tight);
@@ -2539,8 +2541,7 @@ function render() {
     slot.querySelector('img').src = tacklePath(bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure);
     slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? 'Live minnow' : 'Waxworm jig') : lures[slot.dataset.lure];
     slot.hidden = tutorial ? slot.dataset.lure !== 'jig'
-      : (!linePhysics && !pressure.hidden) || (mode === 'ranked' && slot.dataset.lure === 'hotdog');
-    if (slot.dataset.lure === 'hotdog') slot.title = 'Hot dog · Northern pike and muskie';
+      : (!linePhysics && !pressure.hidden) || (mode === 'ranked' ? slot.dataset.lure === 'hotdog' : slot.dataset.lure === 'minnow');
     slot.setAttribute('aria-pressed', String(slot.dataset.lure === lure));
   });
   renderTackleControls();
@@ -2987,7 +2988,7 @@ document.addEventListener('keydown', event => {
     if (key === 'r' && ['bite', 'fight'].includes(state?.stage) && !action.disabled) action.click();
     if (key === 'r' && !reelUp.hidden && !reelUp.disabled) reelUp.click();
     if (key === 'l' && !anglerOuting() && state?.stage === 'fight' && !loosen.disabled) loosen.click();
-    const slot = slots[Number(key) - 1];
+    const slot = slots.filter(item => !item.hidden)[Number(key) - 1];
     if (slot && !slot.hidden && !slot.disabled) slot.click();
     return;
   }
@@ -3328,7 +3329,7 @@ function anglerDepth() {
 }
 
 async function perform(move, input = {}, { reelEffort, keepDepth } = {}) {
-  if (busy || outingTime.suspended || !state) return;
+  if (busy || outingTime.suspended || !state || (move === 'jig' && tipOccupiesHole())) return;
   if (move === 'jig' && anglerOuting() && !rigSubmerged()) return;
   if (move === 'next') {
     campaignMilestoneNotice = false;
@@ -3661,13 +3662,14 @@ const tipButton = createTipButton();
 gearButton.after(tipButton);
 
 function refreshTipUp(elapsed) {
+  line.style.visibility = tipOccupiesHole() ? 'hidden' : '';
   tipButton.hidden = mode !== 'campaign' || tutorial || !state?.hole || !profile?.day || state.stage === 'done';
   iceTip.hidden = tipButton.hidden || profile.day.tipUp?.cellId !== state.hole.id;
   if (tipButton.hidden) return;
   const tip = profile.day.tipUp;
   iceTip.toggleAttribute('data-raised', Boolean(tip && elapsed >= tip.flagAt));
   if (showTipButton(tipButton, tip, elapsed, busy || state.stage !== 'seek' || catchSaveFailed)) {
-    announcement.textContent = 'Flag up at ' + tip.cellId + '! ' + (state.stage === 'seek' ? 'Run to the tip-up.' : 'Finish your fish first.');
+    announcement.textContent = 'Flag up at ' + tip.cellId + '! Pull the tip-up line.';
     void saveCampaignClock(elapsed);
   }
 }
@@ -3712,7 +3714,8 @@ tipButton.addEventListener('click', () => {
       },
     });
   };
-  if (profile.day.tipUp && outingElapsed() >= profile.day.tipUp.flagAt) endAttemptIfNeeded(open);
+  if (!profile.day.tipUp) endAttemptIfNeeded(() => { run.waterJig = undefined; resetDepth(); open(); });
+  else if (outingElapsed() >= profile.day.tipUp.flagAt) endAttemptIfNeeded(open);
   else open();
 });
 const tutorialReplay = document.createElement('button');
@@ -4488,6 +4491,10 @@ function startCampaignSwimmers() {
 }
 
 function renderCampaignSearch(eye) {
+  if (tipOccupiesHole()) {
+    depthHint.hidden = true;
+    return setStatus('Tip-up is set. Wait for the flag or pick it up to use your rod.');
+  }
   eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());
   if (quietHole()) {
     depthHint.hidden = true;

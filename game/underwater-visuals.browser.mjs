@@ -138,12 +138,11 @@ async function checkRig(browser, loadout) {
     assert.equal(await waxworm.isVisible(), loadout.baits.includes('waxworm-bait'));
     assert.match(await art.getAttribute('href'), loadout.jig);
     await captureRig('jig');
-    await press(lures.getByRole('button', { name: /Minnow/ }));
-    assert.equal(await rig.getAttribute('data-hook'), loadout.hook === 'octopus-hook' ? 'octopus-hook' : 'starter-hook');
-    assert.equal(await rig.getAttribute('data-bait'), loadout.baits.includes('live-minnow') ? 'live-minnow' : '');
-    assert.equal(await rig.locator('[data-rig-minnow]').isVisible(), true);
+    await press(lures.getByRole('button', { name: 'Hot dog', exact: true }));
+    assert.match(await art.getAttribute('href'), /hotdog\.webp$/);
+    assert.equal(await rig.locator('[data-rig-minnow]').isHidden(), true);
     assert.equal(await waxworm.isHidden(), true);
-    await captureRig('minnow');
+    await captureRig('hotdog');
     await press(lures.getByRole('button', { name: 'Spoon', exact: true }));
     assert.match(await art.getAttribute('href'), /spoon\.webp$/);
     assert.equal(await rig.locator('[data-rig-minnow]').isHidden(), true);

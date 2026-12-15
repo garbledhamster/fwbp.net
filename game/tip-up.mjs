@@ -1,5 +1,3 @@
-import { createDrillingDialog } from './drilling-dialog.mjs';
-import { equippedAuger } from './drilling.mjs';
 import { illustratedFish } from './species-catalog.mjs?v=painted-fish';
 
 const baitNames = { hotdog: 'Hot dog', sucker: 'Sucker minnow' };
@@ -40,6 +38,7 @@ export function mountIceTip(parent) {
   view.className = 'tip-on-ice';
   view.hidden = true;
   view.innerHTML = rig('ice');
+  view.querySelector('image').remove();
   parent.append(view);
   return view;
 }
@@ -61,13 +60,12 @@ export function showTipButton(button, tip, elapsed, blocked) {
   const label = raised ? 'Flag up!' : tip ? 'Set · ' + tip.cellId : 'Tip-up';
   const span = button.querySelector('span');
   if (span.textContent !== label) span.textContent = label;
-  button.title = tip ? baitNames[tip.bait] + ' at ' + tip.cellId + (blocked ? ' · Finish your fight first' : '') : 'Drill and set a tip-up';
+  button.title = tip ? baitNames[tip.bait] + ' at ' + tip.cellId + (blocked ? ' · Finish your fight first' : '') : 'Set a tip-up in this hole';
   button.disabled = blocked;
   return changed;
 }
 
-// Open one native modal over the suspended outing. Its own drill, approach
-// and hand pulls never advance a rod fight or the fishing clock.
+// The modal suspends the outing while the player handles the tip-up.
 export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduced }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'tip-panel';
@@ -88,12 +86,11 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   const tip = profile.day.tipUp;
   // Load the actual specimen while the player approaches the flag.
   if (tip) dialog.querySelector('.tip-catch').innerHTML = illustratedFish(tip.speciesId, 'swim');
-  let saving = false, timer, drill;
+  let saving = false, timer;
   back.onclick = () => dialog.close();
   dialog.oncancel = e => { if (saving) e.preventDefault(); };
   dialog.onclose = () => {
     clearTimeout(timer);
-    drill?.dispose();
     dialog.remove();
     onClose();
   };
@@ -129,31 +126,11 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
     back.focus();
   }
   function chooseBait() {
-    screen('bait', 'Bait the tip-up', 'Hot dogs draw pike and muskie. Sucker minnows can also draw walleye.');
-    for (const [bait, label] of Object.entries(baitNames)) {
-      option(label, async () => {
-        if (await change('set-tip', bait)) dialog.close();
-      }, bait === 'hotdog' ? 'hotdog.svg' : 'minnow.webp');
-    }
+    screen('bait', 'Bait the tip-up', 'Set a hot dog in this hole for pike and muskie.');
+    option('Hot dog', async () => {
+      if (await change('set-tip', 'hotdog')) dialog.close();
+    }, 'hotdog.webp');
     actions.firstElementChild.focus();
-  }
-  function startDrill() {
-    const dispose = () => {
-      drill.dialog.close();
-      drill.dispose();
-      drill = undefined;
-    };
-    drill = createDrillingDialog({
-      onBack: () => { dispose(); actions.firstElementChild.focus(); },
-      onFinish: async () => {
-        dispose();
-        if (await change('drill-tip')) chooseBait();
-      },
-    });
-    document.body.append(drill.dialog);
-    drill.dialog.querySelector('h2').textContent = 'Drill the tip-up hole';
-    drill.dialog.querySelector('[data-drill-back]').textContent = 'Back to tip-up';
-    drill.open(hole, equippedAuger(profile), audio, { oneHold: true });
   }
   function pullByHand() {
     screen('pull', 'Hand over hand', 'Pull four times to land the fish. The last pull uses one attempt.');
@@ -189,17 +166,9 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   if (tip) {
     const ready = elapsed >= tip.flagAt;
     screen(ready ? 'flag' : 'waiting', ready ? 'Flag up!' : 'Tip-up set',
-      baitNames[tip.bait] + ' · ' + tip.cellId + (ready ? ' · Something’s taking line!' : ' · Keep fishing until the flag pops.'));
-    if (ready) option('Run to flag', () => {
-      screen('running', 'Across the ice', 'Heading to the flag at ' + tip.cellId + '…');
-      if (reduced) pullByHand();
-      else timer = setTimeout(pullByHand, 1450);
-    });
+      baitNames[tip.bait] + ' · ' + tip.cellId + (ready ? ' · Something’s taking line!' : ' · Wait for the flag or pick up the tip-up to fish with your rod.'));
+    if (ready) option('Pull the line', pullByHand);
     else option('Pick up tip-up', async () => { if (await change('clear-tip')) dialog.close(); });
-  } else if (profile.day.tipHole === hole.id) chooseBait();
-  else {
-    screen('drill', 'Set a tip-up', 'Drill a second hole beside ' + hole.id + '. Jig at your first hole while you watch the flag.');
-    option('Drill nearby hole', startDrill);
-  }
+  } else chooseBait();
   dialog.showModal();
 }
