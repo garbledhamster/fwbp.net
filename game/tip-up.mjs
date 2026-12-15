@@ -1,5 +1,3 @@
-import { illustratedFish } from './species-catalog.mjs?v=painted-fish';
-
 const baitNames = { hotdog: 'Hot dog', sucker: 'Sucker minnow' };
 const flag = `<svg class="tackle-icon" viewBox="0 0 36 36" aria-hidden="true">
   <path d="M10 32V3" stroke="#fff1c5" stroke-width="3"/>
@@ -72,7 +70,7 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   dialog.setAttribute('aria-labelledby', 'tip-title');
   dialog.innerHTML = `<h2 id="tip-title"></h2>
     <div class="tip-lake" aria-hidden="true">
-      <div class="tip-station"></div><div class="tip-runner"></div>${rig('panel')}
+      <div class="tip-station"></div>${rig('panel')}
       <div class="tip-catch"></div>
     </div>
     <p role="status"></p>
@@ -84,13 +82,16 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
   const actions = dialog.querySelector('.tip-controls');
   const back = dialog.querySelector('[data-tip-back]');
   const tip = profile.day.tipUp;
-  // Load the actual specimen while the player approaches the flag.
-  if (tip) dialog.querySelector('.tip-catch').innerHTML = illustratedFish(tip.speciesId, 'swim');
-  let saving = false, timer;
+  const catchArt = new Image();
+  catchArt.alt = '';
+  if (tip) {
+    catchArt.src = './assets/fishing/fish/' + tip.speciesId + '.webp';
+    dialog.querySelector('.tip-catch').append(catchArt);
+  }
+  let saving = false;
   back.onclick = () => dialog.close();
   dialog.oncancel = e => { if (saving) e.preventDefault(); };
   dialog.onclose = () => {
-    clearTimeout(timer);
     dialog.remove();
     onClose();
   };
@@ -115,7 +116,7 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
     for (const b of dialog.querySelectorAll('button')) b.disabled = true;
     try {
       const result = await save(type, tip?.id, bait);
-      if (['tip-drilled', 'tip-set', 'tip-cleared', 'awarded'].includes(result.status)) return result;
+      if (['tip-set', 'tip-cleared', 'awarded'].includes(result.status)) return result;
       screen('error', 'Check your outing', 'The saved day changed. Reopen Campaign before trying again.');
     } catch {
       message.textContent = 'Couldn’t save. Try again or return to fishing.';
@@ -167,7 +168,16 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
     const ready = elapsed >= tip.flagAt;
     screen(ready ? 'flag' : 'waiting', ready ? 'Flag up!' : 'Tip-up set',
       baitNames[tip.bait] + ' · ' + tip.cellId + (ready ? ' · Something’s taking line!' : ' · Wait for the flag or pick up the tip-up to fish with your rod.'));
-    if (ready) option('Pull the line', pullByHand);
+    if (ready) {
+      const start = option('Pull the line', pullByHand);
+      // Decode before the pull sequence. A missing image must never block a catch.
+      if (!catchArt.complete) {
+        start.disabled = true;
+        const enable = () => { start.disabled = false; };
+        const fallback = setTimeout(enable, 1200);
+        catchArt.decode().catch(() => {}).finally(() => { clearTimeout(fallback); enable(); });
+      }
+    }
     else option('Pick up tip-up', async () => { if (await change('clear-tip')) dialog.close(); });
   } else chooseBait();
   dialog.showModal();

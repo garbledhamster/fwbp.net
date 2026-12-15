@@ -898,7 +898,7 @@ export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs,
 
 export function applyProfile(command) {
   const update = () => readProfile(profile => {
-    if (['drill-tip', 'set-tip', 'clear-tip', 'land-tip'].includes(command?.type)) return changeTipUp(profile, command);
+    if (['set-tip', 'clear-tip', 'land-tip'].includes(command?.type)) return changeTipUp(profile, command);
     if (['learn-angler', 'reset-angler'].includes(command?.type)) return trainAngler(profile, command);
     if (['learn', 'reset-skills'].includes(command?.type)) return train(profile, command);
     if (command?.type === 'commit-attempt') return commitAttempt(profile, command);

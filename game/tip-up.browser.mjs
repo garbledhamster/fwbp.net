@@ -24,10 +24,15 @@ await withBrowser(async browser => {
     page.setDefaultTimeout(10000);
     try {
       await enter('Campaign', 'A3');
+      await press(page.locator('[data-lure="hotdog"]'), 'Enter');
+      assert.match(await page.locator('[data-rig-art]').getAttribute('href'), /hotdog\.webp$/);
+      assert.equal(await page.locator('.fishing-bobber use[href$="#hotdog"]').count(), 0);
       await shot('controls');
       await press(button, 'Enter');
       assert.equal(await page.locator('.fishing-drill[open]').count(), 0);
       await stage('bait');
+      assert.equal(await panel.locator('.tip-lake image[href$="hole.webp"]').count(), 1);
+      assert.doesNotMatch(await panel.locator('.tip-station').evaluate(el => getComputedStyle(el).backgroundImage), /\/angler\.webp/);
       await shot('bait');
       assert.equal(await panel.locator('.tip-controls img').evaluate(img => img.complete && img.naturalWidth > 0), true);
       await choose('Back to fishing');
@@ -66,6 +71,7 @@ await withBrowser(async browser => {
       assert.equal(await button.locator('span').textContent(), 'Set · A3', 'the paused outing never trips the flag');
       await tick(12000);
       await page.locator('[data-tip-up][data-flag-up]').waitFor();
+      await page.getByText(/Flag up!.*pull/i).first().waitFor();
       await shot('flag');
       await press(button, 'Enter');
       await stage('flag');
@@ -76,6 +82,7 @@ await withBrowser(async browser => {
       assert.equal((await profile()).day.attempts?.length ?? 0, 0);
       await choose('Pull line');
       await stage('landed');
+      assert.ok(await panel.locator('.tip-catch img').evaluate(img => img.complete && img.naturalWidth > 0));
       await shot('landed');
       const saved = await profile();
       assert.equal(saved.day.attempts.length, 1);

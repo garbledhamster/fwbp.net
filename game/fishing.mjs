@@ -2519,7 +2519,7 @@ function render() {
   if (practiceBite && !practiceError) showPracticeBite(outingTime.dateNow() - biteAt);
   if (bobber.dataset.lure !== lure) {
     bobber.dataset.lure = lure;
-    bobber.innerHTML = icon(lure);
+    bobber.innerHTML = lure === 'hotdog' ? tackleArt(lure) : icon(lure);
   }
   pressure.hidden = anglerOuting() || !(state?.fight || state?.snap) || failed;
   loosen.hidden = anglerOuting() || baitOnly || (!linePhysics && pressure.hidden);
@@ -3669,6 +3669,7 @@ function refreshTipUp(elapsed) {
   const tip = profile.day.tipUp;
   iceTip.toggleAttribute('data-raised', Boolean(tip && elapsed >= tip.flagAt));
   if (showTipButton(tipButton, tip, elapsed, busy || state.stage !== 'seek' || catchSaveFailed)) {
+    if (tipOccupiesHole()) setStatus(flagCue);
     announcement.textContent = 'Flag up at ' + tip.cellId + '! Pull the tip-up line.';
     void saveCampaignClock(elapsed);
   }
@@ -3688,7 +3689,7 @@ tipButton.addEventListener('click', () => {
           // is still seeking, before the run advances to its next index.
           index: run.index + Number(Boolean(run.committed)) });
         if (current !== generation) throw Error('Outing changed');
-        if (['tip-drilled', 'tip-set', 'tip-cleared', 'awarded'].includes(result.status)) profile = result.profile;
+        if (['tip-set', 'tip-cleared', 'awarded'].includes(result.status)) profile = result.profile;
         if (result.status === 'awarded') {
           const fish = profile.landedFish[result.key];
           run.index = profile.day.attempts.length;
@@ -4490,9 +4491,11 @@ function startCampaignSwimmers() {
   animateCampaignFish();
 }
 
+const flagCue = 'Flag up! Select the flag to pull in your fish.';
 function renderCampaignSearch(eye) {
   if (tipOccupiesHole()) {
     depthHint.hidden = true;
+    if (outingElapsed() >= profile.day.tipUp.flagAt) return setStatus(flagCue);
     return setStatus('Tip-up is set. Wait for the flag or pick it up to use your rod.');
   }
   eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());

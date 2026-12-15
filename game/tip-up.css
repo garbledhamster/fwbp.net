@@ -90,8 +90,8 @@
 }
 .tip-station {
   position: absolute;
-  left: 6%; bottom: 22%; height: 54%; width: 31%;
-  background: url("../assets/fishing/travel/angler.webp") bottom center / contain no-repeat;
+  left: 19%; bottom: 13%; height: 72%; width: 40%;
+  background: url("../assets/fishing/travel/crossing/walk-right.webp") bottom center / contain no-repeat;
   filter: drop-shadow(1px 2px 2px #27304388);
 }
 .tip-rig {
@@ -100,37 +100,18 @@
   filter: drop-shadow(-2px 2px 1px #18284255) saturate(.88);
 }
 .tip-spring { transform-origin: 25px 89px; }
-.tip-panel:is([data-step="bait"],[data-step="waiting"],[data-step="drill"]) .tip-spring,
+.tip-panel:is([data-step="bait"],[data-step="waiting"]) .tip-spring,
 .tip-on-ice:not([data-raised]) .tip-spring { transform: rotate(68deg); }
 .tip-on-ice { position: absolute; z-index: 1; inset: 0 0 auto; height: max(0px, var(--rim-y)); overflow: hidden; pointer-events: none; }
 .tip-on-ice .tip-rig { left: 50%; height: clamp(23px, 3.85vw, 56px); bottom: 1.5%; }
 @media (prefers-reduced-motion: no-preference) {
   body:not([data-reduced]) .tip-on-ice .tip-spring { transition: transform .32s cubic-bezier(.23,1.65,.48,1); }
 }
-.tip-panel:is([data-step="running"],[data-step="landed"]) .tip-station { display: none; }
-.tip-panel[data-step="running"] .tip-rig { height: 36%; bottom: 26%; }
-.tip-panel[data-step="pull"] .tip-station { left: 26%; bottom: 11%; height: 66%; width: 35%; }
-.tip-panel[data-step="pull"] .tip-rig { left: 64%; bottom: 12%; height: 42%; }
-.tip-runner { display: none; }
-.tip-panel[data-step="running"] .tip-runner {
-  display: block;
-  position: absolute;
-  z-index: 1;
-  left: 16%;
-  bottom: -14%;
-  height: 89%;
-  aspect-ratio: 1 / 2;
-  background: url("../assets/fishing/travel/walk-cycle.webp") 0 0 / 400% 400%;
-  transform-origin: bottom;
-  animation: tip-stride .16s steps(4) infinite, tip-row .64s steps(4) infinite, tip-run 1.45s linear forwards;
-}
-@keyframes tip-stride { to { background-position-x: 133.3333%; } }
-@keyframes tip-row { to { background-position-y: 133.3333%; } }
-@keyframes tip-run { to { left: 39%; bottom: 24%; transform: scale(.57); } }
-.tip-panel[data-step="landed"] .tip-rig { display: none; }
+.tip-panel[data-step="pull"] .tip-station { left: 24%; }
+.tip-panel[data-step="landed"] :is(.tip-station, .tip-rig) { display: none; }
 .tip-panel:not([data-step="landed"]) .tip-catch { visibility: hidden; }
-.tip-catch, .tip-catch svg { height: 100%; width: 100%; }
-.tip-catch svg { box-sizing: border-box; padding: 8px; filter: drop-shadow(0 4px 3px #23414666); }
+.tip-catch, .tip-catch img { height: 100%; width: 100%; }
+.tip-catch img { display: block; box-sizing: border-box; padding: 8px; object-fit: contain; filter: drop-shadow(0 4px 3px #23414666); }
 @media (max-height: 430px) {
   .tip-panel[open] { grid-template-columns: minmax(90px, .8fr) 1.2fr; width: min(96vw, 620px); gap: 8px 12px; }
   .tip-panel .tip-lake { grid-area: 1 / 1 / 5; height: 100%; }
