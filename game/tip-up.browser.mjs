@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
-  for (const [width, height, mobile, reduced, bait] of [
+  for (const [width, height, mobile, reduced, bait] of process.env.FISHING_RECOVERY_ONLY ? [] : [
     [1200, 760, false, false, 'Hot dog'],
     [320, 640, true, true, 'Hot dog'],
     [720, 320, true, false, 'Hot dog'],
@@ -103,4 +103,118 @@ await withBrowser(async browser => {
       throw e;
     } finally { await page.close(); }
   }
+});
+
+// A saved flag must survive reload, an aborted local transaction must remain
+// retryable, and a stale landing command must not spend or award twice.
+await withBrowser(async browser => {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 720 } });
+  const sharedBrowser = { newPage: () => context.newPage() };
+  const q = await practicePage(sharedBrowser);
+  const { page, press, enter, tick, errors } = q;
+  let second;
+  const profile = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+  const tipButton = page.locator('[data-tip-up]');
+  const panel = page.locator('.tip-panel[open]');
+  const choose = name => press(panel.getByRole('button', { name, exact: true }), 'Enter');
+  const stage = name => page.locator(`.tip-panel[open][data-step="${name}"]`).waitFor();
+  const reenter = async () => {
+    await page.reload({ waitUntil: 'load' });
+    await enter('Campaign', 'A3');
+  };
+  try {
+    await enter('Campaign', 'A3');
+    const initial = await profile();
+    await press(tipButton, 'Enter');
+    await stage('bait');
+    await choose('Hot dog');
+    await page.locator('.tip-panel').waitFor({ state: 'detached' });
+    const armed = await profile();
+    assert.equal(armed.day.tipUp.bait, 'hotdog');
+    assert.equal(armed.day.attempts?.length ?? 0, 0);
+    await reenter();
+    const restored = await profile();
+    assert.deepEqual(restored.day.tipUp, armed.day.tipUp);
+    assert.deepEqual(restored.day.rosters, initial.day.rosters);
+    assert.equal(await page.locator('.fishing-line').evaluate(el => getComputedStyle(el).visibility), 'hidden');
+    console.log('PASS armed flag and rod roster survive reload');
+    await tick(13000);
+    await page.locator('[data-tip-up][data-flag-up]').waitFor();
+    await page.waitForFunction(async () => {
+      const p = await (await import('./game/profile.mjs')).loadProfile();
+      return p.elapsedMs >= p.day.tipUp.flagAt;
+    });
+    await reenter();
+    await page.locator('[data-tip-up][data-flag-up]').waitFor();
+    const flagged = await profile();
+    assert.equal(flagged.day.tipUp.id, armed.day.tipUp.id);
+    console.log('PASS raised flag survives reload');
+    // Another tab sees the same saved flag and starts pulling before this tab
+    // finishes. Its stale final pull must not award a second catch.
+    second = await practicePage(sharedBrowser);
+    await second.enter('Campaign', 'A3');
+    const otherPanel = second.page.locator('.tip-panel[open]');
+    const otherChoose = name => second.press(otherPanel.getByRole('button', { name, exact: true }), 'Enter');
+    await second.press(second.page.locator('[data-tip-up]'), 'Enter');
+    await otherPanel.locator('button').filter({ hasText: 'Pull the line' }).waitFor();
+    await otherChoose('Pull the line');
+    for (let i = 0; i < 3; i++) await otherChoose('Pull line');
+    await press(tipButton, 'Enter');
+    await stage('flag');
+    await choose('Pull the line');
+    await stage('pull');
+    for (let i = 0; i < 3; i++) await choose('Pull line');
+    // Abort precisely the landing write, leaving all earlier IDB transactions real.
+    await page.evaluate(() => {
+      const original = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function(value, ...args) {
+        if (value.day?.catchKeys?.length && !value.day?.tipUp && !window.__tipSaveAborted) {
+          window.__tipSaveAborted = true;
+          throw new DOMException('Simulated interrupted landing', 'AbortError');
+        }
+        return original.call(this, value, ...args);
+      };
+    });
+    await choose('Pull line');
+    await panel.getByText('Couldn’t save. Try again or return to fishing.', { exact: true }).waitFor();
+    const failed = await profile();
+    assert.equal(failed.day.tipUp.id, armed.day.tipUp.id);
+    assert.equal(failed.day.attempts?.length ?? 0, 0);
+    assert.equal(failed.day.catchKeys?.length ?? 0, 0);
+    console.log('PASS interrupted landing leaves flag and attempt intact');
+    await reenter();
+    await page.locator('[data-tip-up][data-flag-up]').waitFor();
+    assert.equal((await profile()).day.tipUp.id, armed.day.tipUp.id);
+    await press(tipButton, 'Enter');
+    await stage('flag');
+    await choose('Pull the line');
+    for (let i = 0; i < 4; i++) await choose('Pull line');
+    await stage('landed');
+    const saved = await profile();
+    assert.equal(saved.day.attempts.length, 1);
+    assert.equal(saved.day.catchKeys.length, 1);
+    assert.equal(saved.day.tipUp, undefined);
+    assert.deepEqual(saved.day.rosters, initial.day.rosters);
+    assert.equal(saved.landedFish[saved.day.catchKeys[0]].tipBait, 'hotdog');
+    await otherChoose('Pull line');
+    await otherPanel.getByText('The saved day changed. Reopen Campaign before trying again.', { exact: true }).waitFor();
+    console.log('PASS stale second tab receives recovery guidance');
+    assert.deepEqual(second.errors, []);
+    const stale = await page.evaluate(async ({ armed, flagged }) => {
+      const { applyProfile } = await import('./game/profile.mjs');
+      return applyProfile({ type: 'land-tip', id: armed.day.tipUp.id, bait: 'hotdog',
+        dayId: armed.day.id, saveEpoch: armed.saveEpoch, elapsedMs: flagged.elapsedMs,
+        cellId: armed.day.tipUp.cellId, index: 0 });
+    }, { armed, flagged });
+    assert.notEqual(stale.status, 'awarded');
+    const after = await profile();
+    assert.deepEqual(after.day.attempts, saved.day.attempts);
+    assert.deepEqual(after.day.catchKeys, saved.day.catchKeys);
+    assert.deepEqual(after.day.rosters, initial.day.rosters);
+    assert.deepEqual(errors, []);
+    console.log(`PASS retry saves once; stale command rejected (${stale.status})`);
+  } catch (error) {
+    console.log('RECOVERY FAILURE', await panel.allTextContents(), errors);
+    throw error;
+  } finally { await context.close(); }
 });
