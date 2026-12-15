@@ -1,16 +1,249 @@
-.ride-picker { margin-top: 1rem; padding: .8rem; border: 2px solid #9d7947; border-radius: .65rem; background: #183e46; color: #fff7e8; }
-.ride-picker-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.ride-picker-heading h4, .ride-picker-heading p { margin: 0 0 .55rem; }
-.ride-picker-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
-.fishing-map .ride-picker-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; min-height: 8rem; padding: .35rem .2rem; gap: .15rem; border: 2px solid #a68b65; border-radius: .45rem; background: #295761; color: #fff8e9; line-height: 1.15; text-align: center; cursor: pointer; }
-.fishing-map .ride-picker-card img { width: 100%; height: 4.1rem; object-fit: contain; image-rendering: auto; }
-.fishing-map .ride-picker-card strong { font-size: .84rem; }
-.fishing-map .ride-picker-card span { font-size: .7rem; }
-.fishing-map .ride-picker-card[aria-pressed="true"] { border-color: #ffe087; outline: 2px solid #ffe087; background: #426b69; }
-.fishing-map .ride-picker-card:focus-visible { outline: 3px solid white; outline-offset: 2px; }
-.ride-picker-details { padding-top: .5rem; }
-.ride-picker-details p { margin: .2rem 0; }
-.ride-picker-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
-.ride-picker-actions [hidden], .ride-picker [hidden] { display: none; }
-.ride-picker [data-travel-notice]:empty { display: none; }
-@media (max-width: 360px) { .ride-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Leave the chart clear until the player activates a fishing spot. */
+body dialog.fishing-map[open]:not([data-first-choice]) {
+  grid-template-rows: auto minmax(0, 1fr);
+  background: linear-gradient(#071c20e8, #071d22a6 55%, #061a1df2),
+    url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
+}
+.fishing-map .fishing-map-scroll { overscroll-behavior: contain; }
+.fishing-map:not([data-first-choice]) .fishing-map-scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fishing-map .fishing-map-scroll .fishing-map-layout {
+  display: block;
+  flex: none;
+  width: min(100%, max(275px, calc(100dvh - 194px)), 850px);
+}
+.fishing-map .fishing-map-layout .fishing-map-water {
+  width: 100%;
+  box-shadow: 0 0 0 2px #96774e, 0 10px 28px #001619b3;
+  border-radius: 8px;
+}
+.fishing-map .map-extras { flex: none; width: min(100%, 650px); padding-bottom: 3px; }
+.map-extras-actions { display: flex; justify-content: center; gap: 6px; }
+.fishing-map .map-extras-actions button { padding: 6px 13px; min-width: 0; }
+.map-extras [data-map-alert]:empty { display: none; }
+.map-extras [data-map-alert] { margin: 0 0 8px; color: #fff4af; text-align: center; }
+.map-extras :is(#map-layers, #map-quest) { margin-top: .6rem; background: #0a2424; padding: 10px; }
+.map-extras .fishing-daily-lead:not([hidden]) { display: grid; justify-content: stretch; margin: 0; }
+.map-extras .fishing-map-markers { width: 100%; }
+
+.fishing-map dialog[data-spot-menu]:not([open]), .fishing-map [data-spot-menu] [hidden] { display: none; }
+.fishing-map dialog[data-spot-menu][open] {
+  --rim: clamp(15px, 3vmin, 27px);
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(890px, calc(100vw - 24px));
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: var(--rim);
+  overflow: hidden;
+  border: 0;
+  border-image: var(--case-frame) 150 / var(--rim) stretch;
+  background: #0a2727 url('../assets/fishing/ui/face-panel.webp') 50% / cover;
+  box-shadow: 0 22px 70px #000a;
+  font: 600 clamp(17px, 2.4vmin, 21px)/1.17 var(--sign-caption);
+  color: #fff1d3;
+}
+.fishing-map [data-spot-menu]::backdrop { background: #02151adc; backdrop-filter: blur(3px); }
+.fishing-map [data-spot-menu] :is(p, h3, h4) { margin: 0; }
+.fishing-map [data-spot-menu] p:empty { display: none; }
+.spot-body {
+  padding: 3px clamp(6px, 1.5vmin, 14px) 8px;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #c49d5c #13312e;
+  scrollbar-width: thin;
+}
+.spot-body > * + * { margin-top: 9px; }
+.spot-header, .ride-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fishing-map .spot-header h3, .spot-header > strong {
+  color: #ffda93;
+  font: 400 clamp(22px, 3.6vmin, 34px)/1.18 var(--sign-lettering);
+  text-shadow: 0 2px 0 #301f14;
+}
+.fishing-map dialog[data-spot-menu] .spot-header h3:focus { outline: none; }
+.fishing-map dialog[data-spot-menu] .spot-body p { font-size: inherit; line-height: 1.2; }
+.fishing-map .spot-facts p[data-map-budget], .fishing-map .spot-facts p[data-travel-wallet] { color: inherit; }
+.fishing-map .spot-facts p[data-travel-wallet] { color: #ffda93; }
+.fishing-map .spot-body .ride-picker-details { font-size: .95em; }
+.fishing-map .spot-body [data-travel-buy-estimate] { color: #bbe4df; }
+.ride-picker-details [data-travel-notice]:not(:empty) { flex-basis: 100%; }
+.fishing-map .spot-notes summary:focus-visible { outline: 2px solid #ffda93; outline-offset: -2px; }
+.spot-header > strong { white-space: nowrap; }
+.fishing-map .spot-body [data-map-permit] { margin: 7px 0 12px; }
+.fishing-map .spot-body [data-map-access-label] { font-size: .9em; padding: 1px 7px; }
+.fishing-map .spot-body [data-map-access-label][data-spot-access="locked"] { color: #ffc089; }
+.spot-stats {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 0;
+  color: #c8f3eb;
+  border-block: 1px solid #91d9cb4d;
+  font-variant-numeric: tabular-nums;
+}
+.spot-stats > p { flex: 1; text-align: center; }
+.spot-stats > p + p { border-left: 1px solid #91d9cb4d; }
+.spot-stats [data-travel-wallet] { color: #ffda93; }
+.fishing-map .spot-body :is([data-map-fish], [data-map-history], [data-travel-estimate], [data-map-walking-lead], [data-map-message]) { margin-top: 8px; }
+.ride-picker { margin-top: 16px; }
+.ride-picker-heading h4 { font: 400 1em var(--sign-lettering); }
+.ride-picker-heading span { color: #c8e1d6; font-variant-numeric: tabular-nums; }
+.ride-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 10px;
+  align-items: center;
+  margin: 9px 0;
+}
+.ride-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.fishing-map .ride-row button:is([data-ride-prev], [data-ride-next]) {
+  display: grid;
+  place-items: center;
+  height: 62px;
+  min-width: 0;
+  padding: 0;
+}
+.ride-row button svg { width: 25px; fill: none; stroke: #ffe196; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card {
+  box-sizing: border-box;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 74px 1.25em 1.22em;
+  place-items: center;
+  padding: 5px 1px 7px;
+  border: 2px solid #68928a;
+  border-radius: 8px;
+  border-image: none;
+  background: linear-gradient(#225051, #0d3033);
+  color: #fff3da;
+  font: 600 18px/1.05 var(--sign-caption);
+  cursor: pointer;
+}
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card:hover { border-color: #d1f6e4; }
+dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="true"] {
+  border-color: #ffd278;
+  color: #ffdf9f;
+  background: radial-gradient(ellipse at top, #6f7544, #273b2d 85%);
+  box-shadow: inset 0 0 0 2px #382616, 0 0 0 1px #ffda89;
+}
+.fishing-map .ride-picker-card img { width: 100%; height: 100%; min-width: 0; object-fit: contain; filter: drop-shadow(0 2px 3px #00151688); }
+.fishing-map .ride-picker-card strong { font-weight: 600; white-space: nowrap; }
+.fishing-map .ride-picker-card span { font-size: .87em; color: #c4e9e0; }
+.fishing-map .ride-picker-card[aria-pressed="true"] span { color: #ffedc2; }
+.ride-picker-details { display: flex; justify-content: center; gap: 4px 10px; flex-wrap: wrap; text-align: center; }
+.ride-picker-details [data-travel-notice] { color: #ffcd74; }
+.ride-picker-actions { display: flex; justify-content: center; }
+.ride-picker .ride-picker-actions button { margin-top: 8px; }
+.spot-notes { border-top: 1px solid #91d9cb4d; margin-top: 12px; }
+.spot-notes summary { cursor: pointer; padding: 10px 1px; color: #ffda93; }
+.fishing-map .spot-notes p { margin-bottom: 8px; }
+.fishing-map .spot-notes [data-map-info] { padding: 0; border: 0; font: inherit; }
+.spot-footer { display: grid; gap: 7px; padding: 8px 5px 0; border-top: 1px solid #91d9cb4d; text-align: center; }
+.fishing-map .spot-footer [data-map-trip-summary] { color: #ffdb99; font-size: 1.05em; font-weight: 600; }
+.spot-footer .fishing-map-commands { display: flex; justify-content: center; gap: 8px; }
+.fishing-map .spot-footer .fishing-map-commands button { flex: 1; max-width: 265px; min-width: 0; padding: 9px; }
+.fishing-map .spot-footer .fishing-map-commands [data-map-drill] { --plate: var(--plate-hover); color: #ffdf95; }
+
+@media (max-width: 780px) {
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[data-outside-window] { display: none; }
+  .fishing-map dialog[data-spot-menu][open] { width: min(560px, calc(100vw - 14px)); max-height: calc(100dvh - 14px); }
+  .ride-row { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
+}
+@media (max-width: 520px) {
+  .fishing-map .fishing-map-scroll .fishing-map-layout { width: 100%; }
+  .fishing-map .map-extras-actions button { flex: 1; padding-inline: 4px; font-size: .9rem; }
+  .spot-body { padding-inline: 2px; }
+  .spot-header > strong, .fishing-map .spot-header h3 { font-size: clamp(18px, 5.4vw, 24px); }
+  .spot-stats { font-size: clamp(14px, 4vw, 17px); padding: 7px 0; gap: 2px; }
+  .ride-picker { margin-top: 10px; }
+  .ride-row { gap: 5px; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .ride-track { gap: 4px; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card {
+    grid-template-rows: 54px 2.1em 1.25em;
+    font-size: clamp(14px, 3.8vw, 17px);
+    padding: 2px 0 5px;
+  }
+  .fishing-map .ride-picker-card strong { white-space: normal; }
+  .fishing-map .spot-footer .fishing-map-commands button { font-size: .92rem; padding: 7px 4px; }
+  .spot-footer { padding-inline: 0; }
+  .spot-footer .fishing-map-commands { gap: 4px; }
+  .spot-notes { margin-top: 8px; }
+}
+@media (max-width: 369px) {
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card:not([aria-pressed="true"]) { display: none; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 54px 1.25em 1.2em; font-size: 17px; }
+}
+@media (max-height: 480px) {
+  .fishing-map .spot-body { padding-block: 0; }
+  .fishing-map dialog[data-spot-menu][open] { --rim: 12px; }
+  .fishing-map .spot-footer { padding-top: 3px; gap: 2px; }
+  .fishing-map .spot-footer .fishing-map-commands button { padding: 5px; }
+}
+
+/* On a short screen the facts sit beside the selector. Only the body scrolls. */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  .fishing-map dialog[data-spot-menu][open] { width: min(940px, calc(100vw - 16px)); }
+  .fishing-map .spot-body:has(.ride-picker:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(205px, 36%) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 14px;
+  }
+  .fishing-map .spot-body .ride-picker { margin-top: 0; grid-area: 1 / 2 / 3 / 3; }
+  .fishing-map .spot-header > strong, .fishing-map .spot-header h3 { font-size: clamp(16px, 2.7vw, 22px); }
+  .fishing-map .spot-facts { font-size: 15px; }
+  .fishing-map .spot-stats { flex-wrap: wrap; padding-block: 5px; }
+  .fishing-map .spot-stats p { flex: 1 0 auto; padding-inline: 4px; border: 0; }
+  .fishing-map .spot-notes { grid-column: 1; margin-top: 4px; }
+  .fishing-map .spot-notes[open] { grid-column: 1 / -1; grid-row: 3; }
+  .fishing-map .spot-body [data-map-message] { grid-column: 1 / -1; }
+  .fishing-map .ride-row { margin-block: 5px; gap: 6px; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 46px 1.3em 1.15em; font-size: 15px; padding-block: 2px 4px; }
+  dialog.fishing-map .ride-row .ride-track button.ride-picker-card[data-outside-window] { display: none; }
+  .ride-picker .ride-picker-actions button { margin-top: 4px; }
+  .fishing-map .ride-picker-heading { font-size: 15px; }
+  .fishing-map .ride-picker-details { font-size: 15px; }
+  .fishing-map .spot-footer [data-map-trip-summary] { font-size: 16px; }
+}
+
+/* Give short, wide displays a full lake between two smaller control groups. */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  body dialog.fishing-map[open]:not([data-first-choice]) {
+    grid-template-columns: 23% minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .fishing-map:not([data-first-choice]) .fishing-map-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 3px;
+  }
+  .fishing-map:not([data-first-choice]) .fishing-map-heading h2 { font: 17px/1.05 var(--sign-lettering); }
+  .fishing-map:not([data-first-choice]) .fishing-map-heading [data-map-back] { align-self: stretch; }
+  .fishing-map:not([data-first-choice]) .fishing-map-heading .fishing-map-shortcuts,
+  .fishing-map:not([data-first-choice]) .map-extras-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .fishing-map:not([data-first-choice]) .fishing-map-heading button,
+  .fishing-map:not([data-first-choice]) .map-extras-actions button { font-size: 15px; padding: 4px; justify-content: center; }
+  .fishing-map:not([data-first-choice]) .fishing-map-scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30%;
+    align-items: center;
+    gap: 7px;
+  }
+  .fishing-map .fishing-map-scroll .fishing-map-layout { width: min(100%, calc(100dvh - 42px)); justify-self: center; }
+  .fishing-map .map-extras:has(> div[id]:not([hidden])) { grid-column: 1 / -1; }
+  .fishing-map .fishing-map-scroll:has(.map-extras > div[id]:not([hidden])) .fishing-map-layout { grid-column: 1 / -1; }
+}

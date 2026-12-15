@@ -37,16 +37,43 @@ try {
       await map.waitFor();
       const explore = map.locator('[data-explore-map]:visible');
       if (await explore.count()) await press(explore, 'Enter');
+      const menu = map.locator('[data-spot-menu]');
+      const spot = map.locator('[data-map-cell="A3"]');
+      assert.equal(await map.locator('[data-map-drill]').isVisible(), false, 'map starts without the trip menu');
+      assert.equal(await map.locator('.ride-picker').isVisible(), false);
+      await press(spot, 'Enter');
+      await menu.waitFor();
+      const bounds = await menu.boundingBox();
+      const { width, height } = page.viewportSize();
+      assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) < 2);
+      assert.ok(Math.abs(bounds.y + bounds.height / 2 - height / 2) < 2);
+      assert.match(await menu.locator('#map-hole-title').textContent(), /A3/);
+      await press(menu.locator('[data-spot-close]'), 'Enter');
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await spot.evaluate(el => el === document.activeElement), true);
+      await press(spot, 'Enter');
       const cards = map.locator('[data-ride]');
       assert.equal(await cards.count(), 6);
       await page.waitForFunction(() => [...document.querySelectorAll('[data-ride] img')].every(el => el.complete && el.naturalWidth > 0));
       const ride = id => map.locator(`[data-ride="${id}"]`);
-      await press(ride('car'), 'Enter');
+      const step = async dir => press(map.locator(`[data-ride-${dir}]`), 'Enter');
+      const choose = async id => {
+        for (let i = 0; i < 6 && await ride(id).getAttribute('aria-pressed') !== 'true'; i++) await step('next');
+        assert.equal(await ride(id).getAttribute('aria-pressed'), 'true');
+        const tops = await map.locator('[data-ride]:visible').evaluateAll(cards => cards.map(c => c.offsetTop));
+        assert.equal(new Set(tops).size, 1, 'vehicles occupy a single row');
+        await press(ride(id), 'Enter');
+      };
+      await step('prev');
+      assert.equal(await ride('walk').getAttribute('aria-pressed'), 'false');
+      await step('next');
+      assert.equal(await ride('walk').getAttribute('aria-pressed'), 'true');
+      await choose('car');
       await press(map.locator('[data-travel-purchase]'), 'Enter');
       await map.getByText('Unlock the Snowdog first.').waitFor();
       assert.equal(((await profile(page)).travel?.owned ?? []).includes('car'), false);
       for (const id of ['snowdog', 'car', 'snow-tractor', 'truck']) {
-        await press(ride(id), 'Enter');
+        await choose(id);
         assert.equal(await ride(id).getAttribute('aria-pressed'), 'true');
         await press(map.locator('[data-travel-purchase]'), 'Enter');
         await map.getByText('Vehicle purchased.').waitFor();
@@ -62,7 +89,8 @@ try {
       const overflow = await map.locator('.ride-picker').evaluate(el => el.scrollWidth > el.clientWidth);
       assert.equal(overflow, false, 'picker fits its container');
       for (const [id, art] of [['car', 'car'], ['snow-tractor', 'tractor'], ['truck', 'truck']]) {
-        await press(ride(id), 'Enter');
+        if (!await menu.isVisible()) await press(spot, 'Enter');
+        await choose(id);
         await press(map.locator('[data-map-drill]'), 'Enter');
         await page.locator('.ice-travel[open]').waitFor();
         // The simulated game clock and real image decoding advance separately.
@@ -73,7 +101,7 @@ try {
           if (!drawn.length) await page.waitForTimeout(50);
         }
         assert.ok(drawn.includes(`ride-${art}-straight.webp`), `${id} crossing, drew ${drawn.join(', ')}`);
-        await page.reload();
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
         assert.equal((await profile(page)).travel.equipped, 'truck');
         if (id !== 'truck') {
           await openGame();

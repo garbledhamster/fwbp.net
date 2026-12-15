@@ -201,7 +201,14 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       await map.and(page.locator('[open]')).or(recap).waitFor();
       if (await recap.isVisible()) await press(recap.locator('[data-recap-next]'), 'Enter');
       await map.waitFor();
-      if (spot) await press(map.locator(`[data-map-cell="${spot}"]`), 'Enter');
+      const openSpot = async () => {
+        // The current Campaign opens a trip menu only on spot activation.
+        // Archived builds can still drill directly from the chart.
+        if (spot || await map.locator('[data-spot-menu]').count()) {
+          await press(map.locator(spot ? `[data-map-cell="${spot}"]` : '[data-map-cell][aria-pressed="true"]'), 'Enter');
+        }
+      };
+      await openSpot();
       await press(map.locator('[data-map-drill]'), 'Enter');
       await permit.or(drill).or(wallet).filter({ visible: true }).first().waitFor();
       if (await permit.isVisible()) {
@@ -211,6 +218,7 @@ export async function practicePage(browser, { mobile = false, viewport, configur
         await shop.locator('[data-item="starter-license"]').getByText('Owned', { exact: true }).waitFor();
         await closeDialog(shop, shop.locator('[data-shop-back]'));
         await map.waitFor();
+        await openSpot();
         await press(map.locator('[data-map-drill]'), 'Enter');
         await drill.or(wallet).filter({ visible: true }).first().waitFor();
       }

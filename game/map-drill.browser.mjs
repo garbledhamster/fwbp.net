@@ -105,13 +105,15 @@ await withBrowser(async (browser) => {
 
     const deepSpot = await map.locator('[data-map-cell][data-depth="deep"]:not([data-guest])').first().getAttribute('data-map-cell');
     assert.ok(deepSpot, 'an unoccupied deep-water spot is available');
+    await press(map.locator('[data-layer-toggle]'), 'Enter');
+    await map.getByRole('radio', { name: 'Temperature' }).check();
     await press(cell(deepSpot), 'Enter');
     assert.match(await map.locator('[data-map-permit]').textContent(), /Mille Lacs permit.*Owned/);
     assert.equal(await cell(deepSpot).locator('.fishing-map-lock-mark').isVisible(), false);
-    await map.getByRole('radio', { name: 'Temperature' }).check();
     assert.match(await map.locator('[data-map-info]').textContent(), new RegExp(`${deepSpot} · Unlocked · .*°F`));
     assert.equal(await open.isDisabled(), true, 'the daily limit applies to deep water too');
 
+    await press(map.locator('[data-spot-close]'), 'Enter');
     await press(map.locator('[data-map-back]'), 'Enter');
     await map.waitFor({ state: 'hidden' });
     await press(tray.locator('[data-exit]'), 'Enter');
