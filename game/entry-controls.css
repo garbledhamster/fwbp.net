@@ -2,7 +2,16 @@
 .fishing-shop-categories { scrollbar-width: thin; scrollbar-color: #f1cb7a #17383d; }
 .fishing-shop-categories::-webkit-scrollbar { height: 7px; }
 .fishing-shop-categories::-webkit-scrollbar-thumb { background: #f1cb7a; border-radius: 6px; }
-.fishing-category-hint { flex: 0 0 auto; align-self: center; color: #fff2d8; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.fishing-category-controls { min-width: 0; }
+.fishing-category-hint { display: block; margin-bottom: 4px; color: #fff2d8; font-size: .75rem; font-weight: 700; }
+/* A selected item and its action stay together; the catalog is its own view. */
+dialog.fishing-shop[open] { grid-template-columns: minmax(0, 1fr); }
+dialog.fishing-shop[data-pane="details"][open] { height: fit-content; }
+dialog.fishing-shop[data-pane] .fishing-shop-inspector { grid-template-rows: auto; }
+dialog.fishing-shop[data-pane="details"] .fishing-shop-inspector { grid-template-rows: auto; }
+dialog.fishing-shop[data-pane="grid"] :is(.fishing-inspector-content, .fishing-inspector-action) { display: none; }
+dialog.fishing-shop[data-pane="details"] .fishing-shop-grid { display: none; }
+dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { display: block; justify-self: start; }
 .fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
 
 .fishing-first-fish {

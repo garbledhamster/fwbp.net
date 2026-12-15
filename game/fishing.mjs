@@ -272,7 +272,7 @@ shop.innerHTML = `
     <img class="fishing-dialog-art" src="./assets/fishing/outings/tackle-shop.webp" alt="" width="768" height="768" loading="lazy">
   </div>
   <p data-shop-message role="status"></p>
-  <nav class="fishing-shop-categories" aria-label="Shop categories; scroll sideways for more" data-shop-categories></nav>
+  <div class="fishing-category-controls"><span class="fishing-category-hint" aria-hidden="true">Categories · scroll →</span><nav class="fishing-shop-categories" aria-label="Shop categories; scroll sideways for more" data-shop-categories></nav></div>
   <div data-shop-items></div>`;
 const permitDialog = document.createElement('dialog');
 permitDialog.className = 'fishing-picker fishing-permit';
@@ -901,12 +901,11 @@ function renderShop() {
   if (previousGrid?.offsetHeight) shopGridScroll = previousGrid.scrollTop;
   shopBalance.textContent = coinBalance(profile);
   shop.dataset.pane = shopPane;
-  shop.querySelector('[data-shop-categories]').innerHTML = '<span class="fishing-category-hint" aria-hidden="true">Categories · scroll →</span>' + Object.entries(shopLabels).map(([id, label]) =>
+  shop.querySelector('[data-shop-categories]').innerHTML = Object.entries(shopLabels).map(([id, label]) =>
     `<button type="button" data-shop-category="${id}">${categoryArt[id] ? tackleArt(categoryArt[id]) : ''} ${label}</button>`).join('');
   shopList.innerHTML = `<section class="fishing-shop-inspector" data-shop-inspector data-item="${selected.id}" data-face="${selected.id}" tabindex="-1" aria-label="Selected item">
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 tabindex="-1" data-selected-title>${selected.name}</h3>${selectedState.owned ? '' : `<p>${selectedState.status}</p>`}</div></div>
       <p>${selected.effect}</p></div>
-      <button type="button" data-shop-grid-back>Browse items</button>
       <div class="fishing-shop-grid" data-shop-grid>` +
     Object.entries(shopLabels).map(([category, label]) => {
       const items = shopCatalog.filter(item => item.category === category);
@@ -918,22 +917,23 @@ function renderShop() {
             ${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${state.owned ? (state.equipped ? 'Equipped' : 'In your inventory') : `${coins(item.cost)} · ${state.status}`}</small></span></button>`;
         }).join('')}</div></section>`;
     }).join('') + `</div>
-      <div class="fishing-inspector-action">${shopPurchase(selected)}</div></section>`;
+      <div class="fishing-inspector-action">${shopPurchase(selected)}</div>
+      <button type="button" data-shop-grid-back>Browse items</button></section>`;
   shopList.querySelector('[data-shop-grid]').scrollTop = shopGridScroll;
 }
 function shopPurchase(item) {
   const { owned, equipped, canEquip, shortfall, locked } = shopItemState(item);
   if (owned) return equipped ? `<strong>${item.category === 'ride' ? 'Default ride' : ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
     ? `<span>Owned</span><button type="button" data-shop-action="equip" aria-label="Equip ${item.name}">Equip</button>` : '<strong>Owned</strong>';
-  return `<button type="button" data-shop-action="buy" aria-label="Buy ${item.name}" ${shortfall || locked ? 'disabled' : ''}>Buy · ${coins(item.cost)}</button>`;
+  const freePermit = item.category === 'license' && item.cost === 0;
+  return `<button type="button" data-shop-action="buy" aria-label="${freePermit ? `Claim ${item.name}` : `Buy ${item.name}`}" ${shortfall || locked ? 'disabled' : ''}>${freePermit ? `Claim ${item.name}` : `Buy · ${coins(item.cost)}`}</button>`;
 }
 function selectShopItem(id) {
   if (shopBusy) return;
   shopSelection = id;
   shopPane = 'details';
   renderShop();
-  if (compactTackle.matches) shopList.querySelector('[data-selected-title]').focus();
-  else shopList.querySelector(`[data-shop-select="${id}"]`)?.focus({ preventScroll: true });
+  shopList.querySelector('[data-selected-title]').focus();
 }
 shop.addEventListener('click', event => {
   const tile = event.target.closest('[data-shop-select]');
@@ -1114,7 +1114,7 @@ export function openPause(panel = 'menu') {
   pauseOpener = panel === 'gear' ? gearButton : document.activeElement;
   pauseRelease = acquireSuspension();
   pause.querySelector('#pause-day-consequence').textContent = mode === 'campaign' && campaignDayId
-    ? `End day opens Day Recap. Leave outing ends this day and returns to the game title.${run?.committed ? ' Both release the fish and end the spent attempt.' : ''} End game keeps your saved day.`
+    ? `End day takes you to gear packing, then Day Recap. Leave outing ends this day and returns to the game title.${run?.committed ? ' Both release the fish and end the spent attempt.' : ''} End game keeps your saved day.`
     : 'Leave outing closes this run.';
   pause.querySelector('[data-pause-end]').hidden = mode !== 'campaign' || (!campaignDayId && state?.stage !== 'done');
   pause.querySelectorAll('[data-tutorial-hide]').forEach(button => {
@@ -3946,7 +3946,7 @@ function askSettings(command, title, message) {
 }
 const outingConfirmations = {
   leave: ['Leave outing?', 'Leave this outing?'],
-  'end-day': ['End day?', 'End this day and pack your gear?'],
+  'end-day': ['End day?', 'End this day?'],
   'end-game': ['End game?', 'Return to the site and keep this outing available?'],
 };
 
