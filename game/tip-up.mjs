@@ -176,6 +176,10 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
       if (!result) return;
       const fish = result.profile.landedFish[result.key];
       screen('landed', fish.name, `${fish.length} in · ${fish.grade} · +${fish.points} pts · ${baitNames[tip.bait]} at ${tip.cellId}`);
+      const reward = document.createElement('span');
+      reward.className = 'tip-reward';
+      reward.textContent = result.pendingCoins + ' coins to collect in My Lake';
+      message.append(reward);
       audio.play('landed');
       back.textContent = result.profile.day.attempts.length === 6 ? 'Day recap' : 'Keep fishing';
       back.focus();

@@ -56,6 +56,7 @@
 .tip-panel[open] { display: grid; gap: 12px; }
 .tip-panel::backdrop { background: #041d25ad; }
 .tip-panel :is(h2,p) { margin: 0; color: inherit; }
+.tip-panel .tip-reward { display: block; color: #ffd174; margin-top: 4px; }
 .tip-panel h2 { font: 400 clamp(1.4rem, 4vmin, 2rem)/1.1 "Carter One", Georgia, serif; }
 .tip-panel button {
   padding: 9px 6px;
@@ -93,18 +94,24 @@
   background: url("../assets/fishing/travel/angler.webp") bottom center / contain no-repeat;
   filter: drop-shadow(1px 2px 2px #27304388);
 }
-.tip-rig { position: absolute; height: 79%; max-width: 59%; left: 69%; bottom: 2%; transform: translateX(-50%); filter: drop-shadow(1px 2px 1px #18284255); }
+.tip-rig {
+  position: absolute; height: 46%; max-width: 42%; left: 69%; bottom: 10%;
+  transform: translateX(-50%);
+  filter: drop-shadow(-2px 2px 1px #18284255) saturate(.88);
+}
 .tip-spring { transform-origin: 25px 89px; }
 .tip-panel:is([data-step="bait"],[data-step="waiting"],[data-step="drill"]) .tip-spring,
 .tip-on-ice:not([data-raised]) .tip-spring { transform: rotate(68deg); }
 .tip-on-ice { position: absolute; z-index: 1; inset: 0 0 auto; height: max(0px, var(--rim-y)); overflow: hidden; pointer-events: none; }
-.tip-on-ice .tip-rig { left: 17%; height: clamp(38px, 6.5vw, 84px); bottom: 0; }
+.tip-on-ice .tip-rig { left: 17%; height: clamp(23px, 3.85vw, 56px); bottom: 1.5%; }
 .fishing-scenery:has(.ice-camp-angler[data-side="left"]) .tip-on-ice .tip-rig { left: 82%; }
 @media (prefers-reduced-motion: no-preference) {
   body:not([data-reduced]) .tip-on-ice .tip-spring { transition: transform .32s cubic-bezier(.23,1.65,.48,1); }
 }
 .tip-panel:is([data-step="running"],[data-step="landed"]) .tip-station { display: none; }
-.tip-panel[data-step="running"] .tip-rig { height: 52%; bottom: 26%; }
+.tip-panel[data-step="running"] .tip-rig { height: 36%; bottom: 26%; }
+.tip-panel[data-step="pull"] .tip-station { left: 26%; bottom: 11%; height: 66%; width: 35%; }
+.tip-panel[data-step="pull"] .tip-rig { left: 64%; bottom: 12%; height: 42%; }
 .tip-runner { display: none; }
 .tip-panel[data-step="running"] .tip-runner {
   display: block;
