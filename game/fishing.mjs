@@ -3663,16 +3663,24 @@ exit.after(mapButton);
 const tipButton = createTipButton();
 gearButton.after(tipButton);
 
+let tipAnnouncement = '';
+function clearTipAnnouncement() {
+  if (tipAnnouncement && announcement.textContent === tipAnnouncement) announcement.textContent = '';
+  tipAnnouncement = '';
+}
+
 function refreshTipUp(elapsed) {
   line.style.visibility = tipOccupiesHole() ? 'hidden' : '';
   tipButton.hidden = mode !== 'campaign' || tutorial || !state?.hole || !profile?.day || state.stage === 'done';
   iceTip.hidden = tipButton.hidden || profile.day.tipUp?.cellId !== state.hole.id;
+  if (tipButton.hidden || !profile?.day?.tipUp) clearTipAnnouncement();
   if (tipButton.hidden) return;
   const tip = profile.day.tipUp;
   iceTip.toggleAttribute('data-raised', Boolean(tip && elapsed >= tip.flagAt));
   if (showTipButton(tipButton, tip, elapsed, busy || state.stage !== 'seek' || catchSaveFailed)) {
     if (tipOccupiesHole()) setStatus(flagCue);
-    announcement.textContent = 'Flag up at ' + tip.cellId + '! Pull the tip-up line.';
+    tipAnnouncement = 'Flag up at ' + tip.cellId + '! Pull the tip-up line.';
+    announcement.textContent = tipAnnouncement;
     void saveCampaignClock(elapsed);
   }
 }
@@ -3680,6 +3688,7 @@ function refreshTipUp(elapsed) {
 tipButton.addEventListener('click', () => {
   if (gameBlocked() || tipButton.disabled || tipButton.hidden) return;
   const open = () => {
+    clearTipAnnouncement();
     const release = acquireSuspension();
     const elapsed = outingElapsed();
     const current = generation;

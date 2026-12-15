@@ -92,9 +92,15 @@ await withBrowser(async browser => {
       assert.equal(saved.landedFish[saved.day.catchKeys[0]].tipBait, 'hotdog');
       await choose('Keep fishing');
       await tick(300);
+      const notice = page.locator('.fishing-announcement[role="status"]');
+      assert.equal(await notice.textContent(), '', 'the handled flag announcement clears');
       await press(button, 'Enter');
       await stage('bait');
-      await choose('Back to fishing');
+      await choose('Hot dog');
+      await page.locator('.tip-panel').waitFor({ state: 'detached' });
+      await tick(12500);
+      await page.locator('[data-tip-up][data-flag-up]').waitFor();
+      assert.match(await notice.textContent(), /Flag up at A3/, 'a later flag is announced again');
       assert.deepEqual(errors, []);
       console.log('PASS', width, height, bait, 'shared hole, pause, flag, pull, save and reuse');
     } catch (e) {
