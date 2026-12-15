@@ -19,7 +19,7 @@ const art = {
   fishing: ['conservation-officer', 'landing-ice', 'marnie', 'mille-lacs-dawn', 'tackle-shop', 'visiting-angler'],
 };
 const images = Object.entries(art).flatMap(([folder, files]) => files.map(file => `${folder}/${file}.webp`));
-images.push('fishing/tackle/hotdog.svg', ...species.map(fish => `fishing/fish/sprites/${fish}.png`),
+images.push('fishing/tackle/hotdog.webp', ...species.map(fish => `fishing/fish/sprites/${fish}.png`),
   'bryan-level-up.webp', 'maps/mille-lacs.svg', 'fish.svg', 'lake-life.svg', 'scenes.svg', 'tackle-icons.svg');
 
 async function refresh(url, signal) {
