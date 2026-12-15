@@ -3955,7 +3955,9 @@ function confirmOutingAction(action) {
   const campaign = mode === 'campaign' && campaignDayId;
   const message = action === 'end-game'
     ? campaign ? prompt : 'Return to the site?'
-    : [prompt, pause.querySelector('#pause-day-consequence').textContent].join(' ');
+    : campaign
+      ? `${action === 'end-day' ? 'Pack your gear, then review your day.' : 'This ends your day and returns you to the game title.'}${run?.committed ? ' This releases the fish and ends the spent attempt.' : ''}`
+      : [prompt, pause.querySelector('#pause-day-consequence').textContent].join(' ');
   askSettings({ type: 'outing-action', action }, title, message);
 }
 
