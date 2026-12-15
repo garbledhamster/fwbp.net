@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { activeDrillLimit, drillPasses, starterAuger } from './drilling.mjs';
+import { gearFits } from './gear-packing.mjs';
 import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function seedWallet(page) {
@@ -19,7 +20,7 @@ await withBrowser(async (browser) => {
     await qa.openGame();
     await press(page.locator('[data-mode="campaign"][data-area="starter-shore"]'), 'Enter');
     const map = page.locator('.fishing-map');
-    const drill = page.locator('.fishing-drill');
+    const drill = page.locator('.ice-travel-drill .fishing-drill');
     const drillProgress = drill.locator('[data-drill-depth]');
     const pressure = drill.locator('[data-drill-pressure]');
     const turn = drill.locator('[data-drill-turn]');
@@ -36,6 +37,8 @@ await withBrowser(async (browser) => {
     await press(turn);
     assert.ok(Number(await drillProgress.getAttribute('value')) > 0);
     await press(drill.locator('[data-drill-back]'), 'Enter');
+    await press(page.locator('.ice-travel [data-stop-back]'), 'Enter');
+    await map.waitFor();
     assert.equal(await map.locator('[data-hole-open]').count(), 0);
     assert.match(await map.locator('[data-map-allowance]').textContent(), /2 of 2 new holes/);
 
@@ -100,11 +103,13 @@ await withBrowser(async (browser) => {
     await map.waitFor();
     assert.match(await map.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);
 
-    await press(cell('C1'), 'Enter');
+    const deepSpot = await map.locator('[data-map-cell][data-depth="deep"]:not([data-guest])').first().getAttribute('data-map-cell');
+    assert.ok(deepSpot, 'an unoccupied deep-water spot is available');
+    await press(cell(deepSpot), 'Enter');
     assert.match(await map.locator('[data-map-permit]').textContent(), /Mille Lacs permit.*Owned/);
-    assert.equal(await cell('C1').locator('.fishing-map-lock-mark').isVisible(), false);
+    assert.equal(await cell(deepSpot).locator('.fishing-map-lock-mark').isVisible(), false);
     await map.getByRole('radio', { name: 'Temperature' }).check();
-    assert.match(await map.locator('[data-map-info]').textContent(), /C1 · Unlocked · .*°F/);
+    assert.match(await map.locator('[data-map-info]').textContent(), new RegExp(`${deepSpot} · Unlocked · .*°F`));
     assert.equal(await open.isDisabled(), true, 'the daily limit applies to deep water too');
 
     await press(map.locator('[data-map-back]'), 'Enter');
@@ -137,11 +142,38 @@ await withBrowser(async (browser) => {
     assert.equal(await page.locator('.lake > .dive:visible').count(), 7, 'exiting the game restores the site lake');
     await qa.openGame();
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
-    await press(page.locator('[data-recap-next]'), 'Enter');
+    const recap = page.locator('.fishing-day-recap[open]');
+    const packing = page.getByRole('dialog', { name: 'Pack your gear' });
+    await map.and(page.locator('[open]')).or(recap).or(packing).waitFor();
+    if (await map.isVisible()) {
+      await press(map.locator('[data-map-end]'), 'Enter');
+      await packing.or(recap).waitFor();
+    }
+    if (await packing.isVisible()) {
+      const state = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).gearPacking);
+      for (const item of state.items) {
+        let spot;
+        for (let y = 0; y < state.rows && !spot; y++) for (let x = 0; x < state.columns && !spot; x++) {
+          if (gearFits(state, item, { x, y, rotated: false })) spot = { x, y, rotated: false };
+        }
+        assert.ok(spot, `there is room to pack ${item.id}`);
+        await press(packing.locator(`[data-packing-item="${item.id}"]`), 'Enter');
+        await press(packing.locator(`[data-packing-cell="${spot.x},${spot.y}"]`), 'Enter');
+        await packing.locator(`.packing-placed[data-packing-item="${item.id}"]`).waitFor();
+        state.placements[item.id] = spot;
+      }
+      await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+    }
+    await press(recap.locator('[data-recap-exit]'), 'Enter');
+    await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+    await press(recap.locator('[data-recap-next]'), 'Enter');
     await map.waitFor();
-    await press(map.locator('[data-map-end]'), 'Enter');
-    await press(page.locator('[data-recap-exit]'), 'Enter');
-    await qa.chooseMode('Campaign', 'C1');
+    const nextDeep = await map.locator('[data-map-cell="C1"]:not([data-guest]), [data-map-cell="B2"]:not([data-guest]), [data-map-cell="C2"]:not([data-guest])').first().getAttribute('data-map-cell');
+    assert.ok(nextDeep, 'an unoccupied deep-water spot is available next day');
+    await press(cell(nextDeep), 'Enter');
+    await press(open, 'Enter');
+    await finishDrilling(page);
+    await tray.locator('[data-exit]:enabled').waitFor();
     assert.equal(await tray.locator('meter').getAttribute('max'), '12', 'new equipment applies next outing');
     assert.ok(await page.locator('.lake > .dive:visible').count() > bands, 'deep holes extend the playable water');
     assert.deepEqual(qa.errors, []);
