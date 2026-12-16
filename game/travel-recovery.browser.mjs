@@ -58,7 +58,8 @@ async function checkArrival(browser, scenario) {
     await campaign();
     const map = page.locator('.fishing-map[open]');
     await press(map.locator(`[data-map-cell="${spot}"]`));
-    await map.locator('[data-ride="walk"]').click();
+    assert.equal(await map.locator('.ride-picker').isVisible(), false, 'travel from an open hole is on foot');
+    assert.match(await map.locator('[data-travel-active]').textContent(), /walk/i);
     const before = await load();
     assert.equal(before.elapsedMs, 14_000);
     assert.deepEqual(before.day.attempts, ['earlier-attempt:0']);
@@ -99,6 +100,8 @@ async function checkArrival(browser, scenario) {
       await press(trip.getByRole('button', { name: 'Back to map' }));
       await map.getByText(/the map shows the current day/i).waitFor();
       assert.equal(await map.locator('[data-map-cell="A3"]').evaluate(cell => cell === document.activeElement), true);
+      assert.equal(await map.locator('[data-spot-menu]').isVisible(), false);
+      await press(map.locator('[data-map-cell="A3"]'));
       assert.equal(await map.locator('[data-map-drill]').isEnabled(), true);
       assert.deepEqual(await load(), fresh, 'the stale arrival never updates the new day or wallet');
       return;

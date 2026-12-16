@@ -70,6 +70,7 @@ try {
   }
   await chooseCampaign();
   await press(map.locator('[data-map-cell="A3"]'), 'Enter');
+  await press(map.locator('[data-spot-close]'), 'Enter');
   await openCamp();
   if (output) await page.screenshot({ path: output + '/camp-first-open-phone.png' });
   await press(camp.getByRole('button', { name: 'Preview Tent' }), 'Enter');
@@ -119,6 +120,8 @@ try {
 
   await press(camp.getByRole('button', { name: 'Back to map' }), 'Enter');
   await map.waitFor();
+  assert.equal(await map.locator('[data-spot-menu]').isVisible(), false);
+  await press(map.locator('[data-map-cell="A3"]'), 'Enter');
   assert.match(await map.locator('#map-hole-title').innerText(), /A3/);
   await press(map.locator('[data-map-drill]'), 'Enter');
   const drill = page.locator('.fishing-drill[open], .ice-travel-drill .fishing-drill:visible').first();
