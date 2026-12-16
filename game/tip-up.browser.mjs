@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
+async function equipHotDog(page) {
+  await page.evaluate(async () => {
+    const { applyProfile } = await import('./game/profile.mjs');
+    const credit = await applyProfile({ type: 'award', key: 'bait:0', outcome: 'landed', catch: { points: 100 } });
+    const bought = await applyProfile({ type: 'buy', id: 'live-minnow', revision: credit.profile.revision });
+    const equipped = await applyProfile({ type: 'equip', id: 'live-minnow', revision: bought.profile.revision });
+    if (equipped.status !== 'equipped') throw Error('Could not equip Hot dog');
+  });
+}
+
 await withBrowser(async browser => {
   for (const [width, height, mobile, reduced, bait] of process.env.FISHING_RECOVERY_ONLY ? [] : [
     [1200, 760, false, false, 'Hot dog'],
@@ -23,6 +33,7 @@ await withBrowser(async browser => {
     const stage = name => page.locator('.tip-panel[open][data-step="' + name + '"]').waitFor();
     page.setDefaultTimeout(10000);
     try {
+      await equipHotDog(page);
       await enter('Campaign', 'A3');
       await press(page.locator('button[data-lure="hotdog"]'), 'Enter');
       assert.match(await page.locator('[data-rig-art]').getAttribute('href'), /hotdog\.webp$/);
@@ -129,6 +140,7 @@ await withBrowser(async browser => {
     await enter('Campaign', 'A3');
   };
   try {
+    await equipHotDog(page);
     await enter('Campaign', 'A3');
     const initial = await profile();
     await press(tipButton, 'Enter');

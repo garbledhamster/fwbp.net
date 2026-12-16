@@ -106,3 +106,31 @@ body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-10px); }
 }
+
+/* A purchase saves before this optional equipment choice. */
+dialog.bait-offer {
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto;
+  padding: 22px;
+  text-align: center;
+  background: #102e29;
+  color: #fff1ce;
+  border: 3px double #e0b957;
+  border-radius: 12px;
+  box-shadow: 0 15px 50px #00131399;
+}
+dialog.bait-offer::backdrop { background: #001719bd; }
+.bait-offer img { display: block; width: 104px; height: 74px; object-fit: contain; margin: auto; }
+.bait-offer h2 { margin: 6px 0; color: #ffdc8d; font-size: 1.5rem; }
+.bait-offer p { margin: 8px 0 16px; line-height: 1.35; }
+.bait-offer form { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
+.bait-offer button { min-height: 46px; border: 1px solid #e7c974; border-radius: 6px; background: #225044; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.bait-offer button:first-child { background: #f8d285; color: #102e29; }
+.bait-offer button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-height: 400px) {
+  dialog.bait-offer { padding: 14px; }
+  .bait-offer img { height: 44px; }
+}

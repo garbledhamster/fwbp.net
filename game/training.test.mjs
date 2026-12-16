@@ -61,11 +61,11 @@ test('legacy minnow hook and bait add their timing to Hot dog locally', () => {
 });
 
 
-test('legacy purchased bait retains its price, identity and timing in Campaign and Practice', () => {
+test('Hot dog retains its saved identity and timing in Campaign and Practice', () => {
   const bait = shopItems.find(item => item.id === 'live-minnow');
-  assert.equal(bait.name, 'Hot dog upgrade');
-  assert.equal(bait.cost, 75);
-  assert.equal(bait.level, 10);
+  assert.equal(bait.name, 'Hot dog');
+  assert.equal(bait.cost, 100);
+  assert.equal(bait.level ?? 1, 1);
   assert.equal(bait.windowMs, 250);
   for (const [practice, limit] of [[false, 2350], [true, 3170]]) {
     assert.equal(tryHook({ species: .55, lure: 'hotdog', campaign: { baits: [bait] }, practice, delay: limit }).stage, 'fight');

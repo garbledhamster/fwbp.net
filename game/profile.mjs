@@ -24,7 +24,7 @@ export const shopItems = [
   { id: 'stronger-line', category: 'line', name: 'Stronger line', cost: 10, level: 2, effect: '12 lb line. Fish take less line when they run.', strength: 12 },
   { id: 'starter-hook', category: 'hook', name: 'Standard hooks', cost: 0, effect: 'Standard hook timing with any lure.' },
   { id: 'finesse-hook', category: 'hook', name: 'Fine-wire jig setup', cost: 15, level: 2, effect: 'Adds 200 ms to set the hook with Jig. Standard timing with other lures.', lure: 'jig', windowMs: 200, targetDiameter: 56 },
-  { id: 'octopus-hook', category: 'hook', name: 'Octopus hook', cost: 15, level: 2, effect: 'Get an extra 200 ms to set the hook with a hot dog. Jig and Spoon keep their standard timing.', lure: 'minnow', windowMs: 200 },
+  { id: 'octopus-hook', category: 'hook', name: 'Octopus hook', cost: 15, level: 2, effect: 'Get an extra 200 ms to set the hook with Minnow or Hot dog. Jig and Spoon keep their standard timing.', lure: 'minnow', windowMs: 200 },
   { id: 'line-control', category: 'training', name: 'Line Control', cost: 20, effect: 'Adds 350 ms to set the hook with any lure.', rank: 1 },
   { id: 'starter-license', category: 'license', name: 'Mille Lacs permit', cost: 0, effect: 'Free game access to every fishing spot on Mille Lacs.', area: 'starter-shore' },
   { id: 'pro-line', category: 'line', name: 'Pro line', cost: 100, level: 10, effect: '18 lb line. Fish take even less line when they run.', strength: 18 },
@@ -33,7 +33,7 @@ export const shopItems = [
   ...augers.map(auger => ({ ...auger, category: 'auger' })),
   { id: 'fish-finder', category: 'sonar', name: 'Fish finder', cost: 25, level: 2, effect: 'Scan an open hole for fish returns before you fish.' },
   { id: 'underwater-camera', category: 'camera', name: 'Underwater camera', cost: 80, level: 4, effect: 'Look below an open hole before you fish.' },
-  { id: 'live-minnow', category: 'bait', name: 'Hot dog upgrade', cost: 75, level: 10, effect: 'Carry this to get an extra 250 ms to set the hook with a hot dog.', lure: 'minnow', windowMs: 250 },
+  { id: 'live-minnow', category: 'bait', name: 'Hot dog', cost: 100, effect: 'Replaces Minnow on your rod and tip-up. Attracts pike and muskie and gives you 250 ms more to set the hook.', lure: 'hotdog', windowMs: 250 },
 ];
 
 // XP is a projection of the existing, once-only Campaign payout ledger. Spending
@@ -108,10 +108,15 @@ export function campaignTraining(profile, ranks = campaignSkillRanks(profile)) {
     drillReduction: Math.floor(ranks.drilling / 20),
   };
 }
+// Saved games through v101 automatically carried this purchase under its original ID.
+export function hotDogEquipped(profile) {
+  return !!profile?.owned?.includes('live-minnow') && profile.equipped?.bait !== null;
+}
+
 export function shopAvailability(profile, item) {
   const level = item.level ?? 1;
   const owned = profile?.owned?.includes(item.id);
-  const equipped = profile?.equipped?.[item.category] === item.id;
+  const equipped = item.id === 'live-minnow' ? hotDogEquipped(profile) : profile?.equipped?.[item.category] === item.id;
   const locked = !owned && campaignProgress(profile).level < level;
   const shortfall = profile?.cheats?.unlimited ? 0 : Math.max(0, item.cost - (profile?.coins ?? 0));
   return { level, owned, equipped, locked, shortfall, status: owned ? equipped ? 'equipped' : 'owned' : locked ? 'locked' : shortfall ? 'unaffordable' : 'available' };
@@ -127,7 +132,9 @@ export function hasAreaAccess(profile) {
 
 // Each goal receipt is the catch key, in the same order as the goals. Old saves begin at the first.
 export function campaignGoal(profile) {
-  return campaignGoals[profile?.goalCatches?.length ?? 0];
+  const goal = campaignGoals[profile?.goalCatches?.length ?? 0];
+  return goal?.speciesId === 'walleye' && hotDogEquipped(profile)
+    ? { ...goal, clue: goal.clue.replace('a minnow', 'a hot dog') } : goal;
 }
 
 // The payout ledger holds Campaign awards only; Practice collection credit lives separately.
@@ -593,7 +600,7 @@ function study(profile, speciesId) {
   };
 }
 
-function shop(profile, { type, id, revision }) {
+export function changeTackle(profile, { type, id, revision }) {
   if (profile.revision !== revision) return { profile, status: 'stale' };
   const item = shopItems.find(item => item.id === id);
   if (!item) return { profile, status: 'invalid' };
@@ -603,11 +610,19 @@ function shop(profile, { type, id, revision }) {
     if (shopAvailability(profile, item).locked) return { profile, status: 'locked' };
     if (!profile.cheats?.unlimited && profile.coins < item.cost) return { profile, status: 'unaffordable' };
     return {
-      profile: { ...profile, revision: profile.revision + 1, coins: profile.coins - (profile.cheats?.unlimited ? 0 : item.cost), owned: [...profile.owned, id] },
+      profile: { ...profile, revision: profile.revision + 1, coins: profile.coins - (profile.cheats?.unlimited ? 0 : item.cost), owned: [...profile.owned, id],
+        ...(id === 'live-minnow' && { equipped: { ...profile.equipped, bait: null } }) },
       status: 'bought',
     };
   }
-  if (!Object.hasOwn(profile.equipped, item.category)) return { profile, status: 'invalid' };
+  if (id === 'live-minnow' && ['equip', 'unequip'].includes(type)) {
+    if (!owned) return { profile, status: 'not-owned' };
+    const equip = type === 'equip';
+    if (hotDogEquipped(profile) === equip) return { profile, status: 'already-equipped' };
+    return { profile: { ...profile, revision: profile.revision + 1,
+      equipped: { ...profile.equipped, bait: equip ? id : null } }, status: equip ? 'equipped' : 'unequipped' };
+  }
+  if (type !== 'equip' || item.category === 'bait' || !Object.hasOwn(profile.equipped, item.category)) return { profile, status: 'invalid' };
   if (!owned) return { profile, status: 'not-owned' };
   if (profile.equipped[item.category] === id) return { profile, status: 'already-equipped' };
   return {
@@ -867,7 +882,7 @@ export function changeTipUp(profile, { type, dayId, cellId, id, bait, elapsedMs,
   if (index !== used || used >= 6) return reject('attempt-stale');
   if (type === 'set-tip') {
     if (tip) return reject('tip-busy');
-    if (bait !== 'hotdog') return reject('invalid');
+    if (bait !== (hotDogEquipped(profile) ? 'hotdog' : 'sucker')) return reject('invalid');
     const roll = Math.random();
     const speciesId = roll < .12 ? 'muskie' : 'pike';
     next.day.tipUp = { id, cellId, bait, speciesId, sizeRoll: Math.random(), flagAt: elapsedMs + 12000 };
@@ -946,7 +961,7 @@ export function applyProfile(command) {
         cheats: { ...profile.cheats, [command.id]: command.enabled } }, status: 'cheats-updated' };
     }
     if (['collect-fish', 'collect-catch', 'collect-quest'].includes(command?.type)) return claimLakeReward(profile, command);
-    if (command?.type === 'buy' || command?.type === 'equip') return shop(profile, command);
+    if (['buy', 'equip', 'unequip'].includes(command?.type)) return changeTackle(profile, command);
     return { profile, status: 'invalid' };
   });
   if (command?.type === 'end-day') return withLandingLock(update);

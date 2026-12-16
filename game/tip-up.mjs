@@ -1,3 +1,4 @@
+import { hotDogEquipped } from './profile.mjs?v=v101';
 const baitNames = { hotdog: 'Hot dog', sucker: 'Sucker minnow' };
 const flag = `<svg class="tackle-icon" viewBox="0 0 36 36" aria-hidden="true">
   <path d="M10 32V3" stroke="#fff1c5" stroke-width="3"/>
@@ -127,10 +128,11 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
     back.focus();
   }
   function chooseBait() {
-    screen('bait', 'Bait the tip-up', 'Set a hot dog in this hole for pike and muskie.');
-    option('Hot dog', async () => {
-      if (await change('set-tip', 'hotdog')) dialog.close();
-    }, 'hotdog.webp');
+    const bait = hotDogEquipped(profile) ? 'hotdog' : 'sucker';
+    screen('bait', 'Bait the tip-up', 'Set your bait in this hole for pike and muskie.');
+    option(baitNames[bait], async () => {
+      if (await change('set-tip', bait)) dialog.close();
+    }, bait === 'hotdog' ? 'hotdog.webp' : 'minnow.webp');
     actions.firstElementChild.focus();
   }
   function pullByHand() {

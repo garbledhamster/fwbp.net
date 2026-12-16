@@ -7,7 +7,7 @@ import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmE
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=v101';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=v101';
+import { hotDogEquipped, areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=v101';
 import { equippedAuger } from './drilling.mjs';
 import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=v101';
@@ -114,7 +114,10 @@ const anglerMeterCaption = anglerMeter.querySelector('span');
 const icon = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
 const tackleArt = (id, detail = '') => `<img class="tackle-art" src="${tacklePath(id)}" alt="" width="96" height="76"${detail}>`;
 const itemFace = item => item.id === 'live-minnow' ? 'hotdog' : item.id;
-const baitName = item => item.id === 'live-minnow' ? 'Hot dog upgrade' : item.name;
+const baitName = item => item.name;
+const carriedBait = (item, owner) => item.category === 'bait' && (item.id === 'live-minnow'
+  ? hotDogEquipped(owner) : owner?.owned.includes(item.id));
+const usingHotDog = () => mode !== 'ranked' && !!run?.campaign?.baits?.some(item => item.id === 'live-minnow');
 const itemArt = item => item.category === 'ride'
   ? `<img class="tackle-art" src="./assets/fishing/travel/${item.id}.webp" alt="" width="96" height="76">`
   : item.category === 'decor'
@@ -341,7 +344,7 @@ pause.innerHTML = `
       <dt><kbd>J</kbd></dt><dd>Jig while searching</dd>
       <dt><kbd>R</kbd></dt><dd data-reel-help></dd>
       <dt data-legacy-gestures><kbd>L</kbd></dt><dd data-legacy-gestures>Loosen during a fight</dd>
-      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Jig, Spoon, Hot dog while searching (Ranked: Minnow)</dd>
+      <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Jig, Spoon, Minnow or equipped Hot dog (Ranked: Minnow)</dd>
       <dt><kbd>Esc</kbd></dt><dd>Menu / Back / Resume</dd>
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
@@ -884,10 +887,10 @@ function shopItemState(item) {
   }
   const availability = shopAvailability(profile, item);
   const { owned, equipped, shortfall, locked, level } = availability;
-  const canEquip = Object.hasOwn(profile.equipped, item.category);
+  const canEquip = item.category === 'bait' ? item.id === 'live-minnow' : Object.hasOwn(profile.equipped, item.category);
   const active = mode === 'campaign' && !tray.hidden && outingEquipment?.[item.category] === item.id;
   const statuses = {
-    equipped: ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : active ? 'Equipped this outing and next' : 'Equipped for next outing',
+    equipped: item.id === 'live-minnow' ? 'Equipped' : ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : active ? 'Equipped this outing and next' : 'Equipped for next outing',
     owned: active ? 'Equipped this outing' : 'Owned',
     locked: `Level ${level} required`,
     unaffordable: `Need ${coins(shortfall)}`,
@@ -928,6 +931,9 @@ function renderShop() {
 }
 function shopPurchase(item) {
   const { owned, equipped, canEquip, shortfall, locked } = shopItemState(item);
+  if (owned && item.id === 'live-minnow') return equipped
+    ? '<strong>Equipped</strong><button type="button" data-shop-action="unequip">Use Minnow</button>'
+    : '<strong>Owned</strong><button type="button" data-shop-action="equip">Equip Hot dog</button>';
   if (owned) return equipped ? `<strong>${item.category === 'ride' ? 'Default ride' : ['auger', 'sonar', 'camera'].includes(item.category) ? 'Equipped for your next hole' : 'Equipped for next outing'}</strong>` : canEquip
     ? `<span>Owned</span><button type="button" data-shop-action="equip" aria-label="Equip ${item.name}">Equip</button>` : '<strong>Owned</strong>';
   const freePermit = item.category === 'license' && item.cost === 0;
@@ -955,6 +961,7 @@ let gearSelection = 'starter-line';
 let gearPane = 'grid';
 let gearGridScroll = 0;
 function gearItemStatus(item) {
+  if (item.id === 'live-minnow') return shopItemState(item).status;
   if (item.category !== 'bait') {
     const state = shopItemState(item);
     return state.equipped && item.category !== 'auger' ? 'Equipped next outing' : state.status;
@@ -971,7 +978,7 @@ function readPracticeLoadout(savedProfile) {
     const id = savedProfile?.equipped?.[category];
     if (inventory.some(item => item.category === category && item.id === id)) equipped[category] = id;
   }
-  return { inventory, equipped, baits: inventory.filter(item => item.category === 'bait') };
+  return { inventory, equipped, baits: inventory.filter(item => carriedBait(item, savedProfile)) };
 }
 
 function practiceTackle() {
@@ -1014,7 +1021,7 @@ function renderGear() {
     ['Lure', lure, lures[lure]],
     ['Bait', attachedBait?.id === 'live-minnow' ? 'hotdog' : attachedBait?.id, attachedBait ? baitName(attachedBait) : 'No added bait'],
   ];
-  const nextBaits = shopItems.filter(item => item.category === 'bait' && profile.owned.includes(item.id));
+  const nextBaits = shopItems.filter(item => carriedBait(item, profile));
   const baitNames = items => items.length ? items.map(baitName).join(', ') : 'Basic lures · no added bait';
   const selected = shopItems.find(item => item.id === gearSelection) ?? shopItems[0];
   gearSelection = selected.id;
@@ -1025,7 +1032,7 @@ function renderGear() {
   </section><details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
     <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
-    <p>Equipment and newly bought bait apply next Campaign outing.</p></details>
+    <p>Hot dog replaces Minnow when equipped. Other gear changes apply next outing.</p></details>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
     ${Object.entries(shopLabels).filter(([category]) => category !== 'ride' && category !== 'decor').map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${itemFace(item)}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
     ${['ride', 'decor'].map(category => {
@@ -1039,7 +1046,7 @@ function renderGear() {
       <button type="button" data-gear-grid-back>Back to inventory</button>
       <div class="fishing-inspector-content"><div class="fishing-item-hero">${itemArt(selected)}<div><h3 data-gear-title tabindex="-1">${selected.name}</h3><p>${gearItemStatus(selected)}</p></div></div><p>${selected.effect}</p></div>
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
-      ${!profile.owned.includes(selected.id) ? `<button type="button" data-view-shop="${selected.id}">View in shop</button>` : shopItemState(selected).canEquip && !shopItemState(selected).equipped ? `<button type="button" data-shop-action="equip" aria-label="Equip ${selected.name}">Equip</button>` : ''}</div>
+      ${!profile.owned.includes(selected.id) ? `<button type="button" data-view-shop="${selected.id}">View in shop</button>` : selected.id === 'live-minnow' && hotDogEquipped(profile) ? '<button type="button" data-shop-action="unequip">Use Minnow</button>' : shopItemState(selected).canEquip && !shopItemState(selected).equipped ? `<button type="button" data-shop-action="equip" aria-label="Equip ${selected.name}">Equip</button>` : ''}</div>
     </section></div><p data-gear-message role="status"></p>`;
   const milestone = campaignMilestone(profile);
   content.querySelector('[data-gear-milestone]').textContent = `${milestone.name}: ${milestone.earned ? 'earned' : `${milestone.catches} / ${milestone.goal} Campaign catches saved`}. ${milestone.description}`;
@@ -1278,7 +1285,7 @@ export async function openShop({ itemId, onClose, backLabel = 'Back', view, focu
     shopPane = view?.pane ?? (targeted ? 'details' : 'grid');
     shopGridScroll = view?.scroll ?? 0;
     renderShop();
-    shopMessage.textContent = returnToPause ? 'Equipment changes apply to your next Campaign outing.' : '';
+    shopMessage.textContent = returnToPause ? 'Hot dog can be equipped now. Other gear changes apply next outing.' : '';
     if (targeted && !focusPractice && shopPane === 'details') {
       shopList.querySelector('[data-item]')?.focus({ preventScroll: true });
     }
@@ -1329,6 +1336,38 @@ shop.addEventListener('cancel', event => {
 shop.addEventListener('submit', event => { if (shopBusy) event.preventDefault(); });
 shop.querySelector('[data-shop-resume]').addEventListener('click', () => { if (!shopBusy) { shopResumeRequested = true; shop.close(); } });
 
+function offerHotDog() {
+  const prompt = document.createElement('dialog');
+  prompt.className = 'fishing-frame bait-offer';
+  prompt.setAttribute('aria-labelledby', 'bait-question');
+  prompt.setAttribute('aria-describedby', 'bait-swap');
+  prompt.innerHTML = `<div>${tackleArt('hotdog')}<h2 id="bait-question">Equip Hot dog now?</h2>
+    <p id="bait-swap">Hot dog replaces Minnow on your rod and tip-up. You can switch back for free.</p></div>
+    <form method="dialog"><button value="equip" autofocus>Equip now</button><button value="later">Later</button></form>`;
+  document.body.append(prompt);
+  prompt.addEventListener('close', () => {
+    prompt.remove();
+    if (!shop.open || shopSelection !== 'live-minnow') return;
+    const equip = shopList.querySelector('[data-shop-action="equip"]');
+    if (prompt.returnValue === 'equip') equip?.click();
+    else {
+      shopMessage.textContent = 'Hot dog saved. Equip it anytime in Gear or the shop.';
+      equip?.focus();
+    }
+  }, { once: true });
+  prompt.showModal();
+}
+
+function syncRodBait() {
+  if (!run?.campaign || tutorial || tray.hidden) return;
+  const baits = (run.campaign.baits ?? []).filter(item => item.id !== 'live-minnow');
+  if (hotDogEquipped(profile)) baits.push(shopItems.find(item => item.id === 'live-minnow'));
+  run.campaign.baits = baits;
+  if (mode === 'practice' && practiceLoadout) practiceLoadout = readPracticeLoadout(profile);
+  render();
+  positionLine();
+}
+
 async function changeShopItem(event) {
   const control = event.target.closest('[data-shop-action]');
   if (!control || shopBusy) return;
@@ -1350,9 +1389,10 @@ async function changeShopItem(event) {
     const result = await applyProfile(command);
     if (source === shop && (current !== shopGeneration || !shop.open)) return;
     profile = result.profile;
+    if (id === 'live-minnow' && ['equipped', 'unequipped'].includes(result.status)) syncRodBait();
     if (source === shop) renderShop(); else renderGear();
     const notices = {
-      bought: `${item.name} ${item.category === 'license' && item.cost === 0 ? 'claimed' : 'purchased'}.`, equipped: `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
+      bought: `${item.name} ${item.category === 'license' && item.cost === 0 ? 'claimed' : 'purchased'}.`, unequipped: 'Minnow equipped.', equipped: id === 'live-minnow' ? 'Hot dog equipped.' : `${item.name} equipped for ${item.category === 'auger' ? 'your next new hole' : 'the next Campaign outing'}.`,
       'vehicle-bought': `${item.name} purchased.`, 'vehicle-equipped': `${item.name} is your default ride.`,
       'decor-bought': `${item.name} purchased. Place it in Fishing camp.`,
       stale: 'Your tackle changed in another tab. Check your updated gear and balance.',
@@ -1362,6 +1402,7 @@ async function changeShopItem(event) {
     (source === shop ? message : pause.querySelector('[data-gear-message]')).textContent = notices[result.status] ?? 'That change is unavailable.';
     const updated = [...source.querySelectorAll('[data-item]')].find(row => row.dataset.item === id);
     (updated?.querySelector('[data-shop-action]:not(:disabled)') ?? updated)?.focus({ preventScroll: true });
+    if (source === shop && id === 'live-minnow' && result.status === 'bought') offerHotDog();
   } catch {
     if (source === shop) renderShop(); else renderGear();
     (source === shop ? shopMessage : pause.querySelector('[data-gear-message]')).textContent = 'Couldn’t save that change. Try again.';
@@ -1397,7 +1438,7 @@ function openDetails(id, opener) {
   if (!item) return;
   detailsOpener = opener;
   itemDetails.querySelector('h2').textContent = item.name;
-  itemDetails.querySelector('[data-item-description]').innerHTML = `${itemArt(item)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? profile.equipped[item.category] === id ? item.category === 'auger' ? 'Equipped for your next new hole.' : 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
+  itemDetails.querySelector('[data-item-description]').innerHTML = `${itemArt(item)}<p>${item.effect}</p><p>${profile.owned.includes(id) ? id === 'live-minnow' ? (hotDogEquipped(profile) ? 'Equipped.' : 'Owned.') : profile.equipped[item.category] === id ? item.category === 'auger' ? 'Equipped for your next new hole.' : 'Equipped for the next Campaign outing.' : 'Owned.' : `Price: ${coins(item.cost)}.`}</p>`;
   itemDetails.showModal();
 }
 itemDetails.addEventListener('close', () => detailsOpener?.focus({ preventScroll: true }));
@@ -2326,7 +2367,7 @@ function placeFish() {
   target.setAttribute('aria-hidden', 'true');
   target.style.setProperty('--x', `${x}%`);
   target.style.setProperty('--y', `${y}%`);
-  encounterTip = usesLinePhysics() && profile?.studiedSpecies?.includes(state.fish.id) ? lureTip(state.fish.id) : undefined;
+  encounterTip = usesLinePhysics() && profile?.studiedSpecies?.includes(state.fish.id) ? lureTip(state.fish.id, usingHotDog()) : undefined;
   target.innerHTML = illustratedFish(id, 'swim');
   target.addEventListener('animationend', updateSearch);
   target.addEventListener('transitionend', updateSearch);
@@ -2364,12 +2405,13 @@ function renderStudiedCue() {
       .map(swimmer => campaignSwimmers.get(swimmer.slot))
       .find(fish => fish?.hasAttribute('data-studied') && fishInView(fish))?.dataset.species;
   }
-  const tip = id && lureTip(id);
+  const tip = id && lureTip(id, usingHotDog());
   const visible = usesLinePhysics() && tip && ['seek', 'bite', 'fight'].includes(state.stage);
   studiedCue.hidden = !visible;
-  if (visible && studiedCue.dataset.species !== id) {
+  if (visible && (studiedCue.dataset.species !== id || studiedCue.dataset.lure !== tip.lure)) {
     studiedCue.dataset.species = id;
-    studiedCue.innerHTML = icon(tip.lure);
+    studiedCue.dataset.lure = tip.lure;
+    studiedCue.innerHTML = tip.lure === 'hotdog' ? tackleArt(tip.lure) : icon(tip.lure);
     studiedCue.append(document.createTextNode(tip.text));
   }
 }
@@ -2408,6 +2450,8 @@ function renderHoleReport() {
 }
 
 function render() {
+  const thirdLure = usingHotDog() ? 'hotdog' : 'minnow';
+  if (state?.stage === 'seek' && (lure === 'minnow' || lure === 'hotdog')) lure = thirdLure;
   renderStudiedCue();
   renderCatchActions();
   renderSavedCatch();
@@ -2539,14 +2583,15 @@ function render() {
     pullsText.textContent = `${tension >= 60 ? 'Tight line' : 'Line clear'} · ${pulls} to land`;
   }
   slots.forEach(slot => {
-    const bait = run?.campaign?.baits?.find(item => item.lure === slot.dataset.lure || (mode !== 'ranked' && slot.dataset.lure === 'hotdog' && item.id === 'live-minnow'));
-    slot.title = bait ? (bait.id === 'live-minnow' && slot.dataset.lure === 'hotdog' ? 'Hot dog with upgrade' : `${lures[slot.dataset.lure]} with ${mode === 'ranked' && bait.id === 'live-minnow' ? 'Live minnow' : baitName(bait)}`) : lures[slot.dataset.lure];
+    const id = slot.dataset.lure;
+    const worm = id === 'jig' && run?.campaign?.baits?.some(item => item.id === 'waxworm-bait');
+    slot.title = worm ? 'Jig with Waxworm bait' : lures[id];
     slot.setAttribute('aria-label', slot.title);
-    slot.dataset.face = bait ? (mode === 'ranked' ? bait.id : itemFace(bait)) : slot.dataset.lure;
-    slot.querySelector('img').src = tacklePath(bait?.id === 'waxworm-bait' ? bait.id : slot.dataset.lure);
-    slot.querySelector('span').textContent = bait ? (bait.id === 'live-minnow' ? (slot.dataset.lure === 'hotdog' ? 'Hot dog +' : 'Live minnow') : 'Waxworm jig') : lures[slot.dataset.lure];
-    slot.hidden = tutorial ? slot.dataset.lure !== 'jig'
-      : (!linePhysics && !pressure.hidden) || (mode === 'ranked' ? slot.dataset.lure === 'hotdog' : slot.dataset.lure === 'minnow');
+    slot.dataset.face = worm ? 'waxworm-bait' : id;
+    slot.querySelector('img').src = tacklePath(slot.dataset.face);
+    slot.querySelector('span').textContent = worm ? 'Waxworm jig' : lures[id];
+    slot.hidden = tutorial ? id !== 'jig'
+      : (!linePhysics && !pressure.hidden) || ((id === 'hotdog' || id === 'minnow') && id !== thirdLure);
     slot.setAttribute('aria-pressed', String(slot.dataset.lure === lure));
   });
   renderTackleControls();
@@ -2657,7 +2702,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
     const line = equippedLine && { ...equippedLine };
     const equippedHook = shopItems.find(item => item.id === outingEquipment.hook);
     const hook = equippedHook && { ...equippedHook };
-    const baits = shopItems.filter(item => item.category === 'bait' && equipment?.owned.includes(item.id));
+    const baits = shopItems.filter(item => carriedBait(item, equipment));
     const elapsedMs = mode === 'campaign' ? profile?.elapsedMs ?? 0 : 0;
     const now = outingTime.dateNow();
     run = tutorial ? startTutorial(now, tutorialAudioMode) : start(now, () => Math.random(), undefined, {
@@ -4629,7 +4674,7 @@ function animateCampaignFish() {
     const band = bands[state.fish.depth];
     campaignBiteAnchor = { slot: swimPositions.slot, x: eye.x / water.width, depth: (eye.y - band.top) / band.height };
     biteAt = now;
-    encounterTip = target.hasAttribute('data-studied') ? lureTip(state.fish.id) : undefined;
+    encounterTip = target.hasAttribute('data-studied') ? lureTip(state.fish.id, usingHotDog()) : undefined;
     practiceError = undefined;
     clearBite();
     stopCountdown();

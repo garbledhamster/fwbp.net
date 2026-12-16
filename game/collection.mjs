@@ -1,4 +1,4 @@
-import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=v101';
+import { applyProfile, dailyLakeQuest, loadProfile, hotDogEquipped } from './profile.mjs?v=v101';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=v101';
 import { spriteHref } from './lake-sprites.mjs';
@@ -18,7 +18,7 @@ const svg = id => {
 // The site card and paused-outing card share the same content and explicit study action.
 export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpots = false, gameArt = false } = {}) {
   const fish = fishProfiles[id];
-  const tip = lureTip(id);
+  const tip = lureTip(id, hotDogEquipped(profile));
   container.innerHTML = `<div class="collection-guide">${portrait}<div><p class="collection-eyebrow">Bryan’s fish guide</p><h2></h2><p data-family></p></div></div>
     ${gameArt ? illustratedFish(id, 'full', 'collection-fish-art') : svg(id)}<dl><dt>How to spot it</dt><dd data-feature></dd><dt>Where it lives</dt><dd data-habitat></dd></dl>
     <p data-note></p><a data-source target="_blank" rel="noopener">Species reference ↗</a>
@@ -58,7 +58,13 @@ export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpo
     status.textContent = !tip ? 'Reference species. This fish is outside the six-species game collection.'
       : !caught ? 'Catch this species in Campaign or Practice to learn its lure tip.'
       : studied ? tip.text : 'Learn this tip to recognize its lure in a later encounter.';
-    if (studied) {
+    if (studied && tip.lure === 'hotdog') {
+      const art = document.createElement('img');
+      art.src = './assets/fishing/tackle/hotdog.webp';
+      art.alt = '';
+      art.width = 36;
+      status.prepend(art);
+    } else if (studied) {
       const lureIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       lureIcon.setAttribute('viewBox', '0 0 24 24');
       lureIcon.setAttribute('aria-hidden', 'true');

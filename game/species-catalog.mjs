@@ -64,9 +64,9 @@ export function illustratedFish(id, treatment, cssClass = "") {
 
 export const collectibleSpecies = lakes["mille-lacs"].fish;
 export { fishProfiles };
-export function lureTip(id) {
+export function lureTip(id, hotDog = false) {
   const fish = collectibleSpecies.find(fish => fish.id === id);
   if (!fish) return;
-  const lure = fish.lure === 'minnow' ? 'hotdog' : fish.lure;
+  const lure = hotDog && fish.lure === 'minnow' ? 'hotdog' : fish.lure;
   return { lure, text: `Try ${lures[lure]} for ${fishProfiles[id].name}.` };
 }

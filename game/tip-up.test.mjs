@@ -4,7 +4,7 @@ import { changeTipUp, updateDay } from './profile.mjs';
 test.before(() => { globalThis.localStorage = { length: 0 }; });
 
 const fresh = () => ({
-  revision: 3, coins: 0, owned: ['starter-license'], equipped: {}, awards: {}, collectionAwards: {},
+  revision: 3, coins: 0, owned: ['starter-license', 'live-minnow'], equipped: {}, awards: {}, collectionAwards: {},
   caughtSpecies: [], elapsedMs: 100, day: { id: 'day', allowance: 2, opened: ['A3'], currentSpot: 'A3',
     rosters: { A3: [{ key: 'rod', speciesId: 'perch', lane: 0, sizeRoll: .3 }] } },
 });

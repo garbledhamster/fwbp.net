@@ -248,11 +248,18 @@ test('a saved roster controls the fish when returning and a quiet hole stays emp
   assert.deepEqual(publicRun(reloaded).candidates, []);
 });
 
+test('Campaign rejects bait outside the equipped slot', () => {
+  const r = setup();
+  assert.throws(() => jig(r, 1300, 'hotdog'), /unavailable/);
+  r.campaign.baits = [{ lure: 'hotdog' }];
+  assert.throws(() => jig(r, 1300, 'minnow'), /unavailable/);
+});
+
 test('Hot dog and Spoon both land pike and muskie with the selected lure on the receipt', () => {
   for (const speciesId of ['pike', 'muskie']) {
     for (const lure of ['hotdog', 'spoon']) {
       const roster = [{ ...createCampaignRoster(shore, 0, () => .2)[0], speciesId }];
-      const run = start(1000, () => .2, undefined, { campaign: { hole: shore, roster, anglerRanks: { hook: 0, line: 0, rhythm: 0 }, assists: { instant: true } } });
+      const run = start(1000, () => .2, undefined, { campaign: { hole: shore, roster, baits: [{ lure: 'hotdog' }], anglerRanks: { hook: 0, line: 0, rhythm: 0 }, assists: { instant: true } } });
       const at = nextBite(run, 1200, { ...publicRun(run).candidates[0], lure });
       const result = reel(run, at + 700);
       assert.equal(result.catch.speciesId, speciesId);
@@ -264,6 +271,7 @@ test('Hot dog and Spoon both land pike and muskie with the selected lure on the 
 
 test('a perch turns away from a hot dog', () => {
   const r = setup();
+  r.campaign.baits = [{ lure: 'hotdog' }];
   const fish = publicRun(r).candidates[0];
   assert.equal(fish.id, 'perch');
   const eye = { x: fish.x * 10, y: bands[fish.depth].top + fish.y * 4 };

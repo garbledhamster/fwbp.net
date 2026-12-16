@@ -98,7 +98,7 @@ async function checkTray(browser, mobile) {
 
   const box = await tray.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= (mobile ? 320 : 1000));
-  const slots = await Promise.all(['Jig', 'Spoon', 'Hot dog'].map(name =>
+  const slots = await Promise.all(['Jig', 'Spoon', 'Minnow'].map(name =>
     tray.getByRole('group', { name: 'Lures' }).getByRole('button', { name, exact: true }).boundingBox()));
   assert.ok(slots.every(slot => slot && slot.width >= 44 && slot.height >= 44 && slot.x + slot.width <= box.x + box.width));
   const lureContents = await tray.locator('[data-lure]:visible').evaluateAll(buttons => buttons.map(button => {

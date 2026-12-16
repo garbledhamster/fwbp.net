@@ -20,7 +20,7 @@ await withBrowser(async browser=>{
       const { chooseMode } = fixture;
       await chooseMode('Campaign');
     } else await enter('Campaign');
-    // A purchase during an outing belongs to the next carried loadout only.
+    // Simulate a legacy purchase in another tab while this outing is active.
     await page.evaluate(async()=>{
       const {loadProfile}=await import('./game/profile.mjs?v=connected-rpg'); const p=await loadProfile();p.owned.push('live-minnow');
       await new Promise(resolve=>{const r=indexedDB.open('fwbp-campaign',1);r.onsuccess=()=>{const db=r.result,t=db.transaction('profile','readwrite');t.objectStore('profile').put(p,'campaign');t.oncomplete=()=>{db.close();resolve();};};});
@@ -45,8 +45,8 @@ await withBrowser(async browser=>{
     const inventorySizes=await gear.locator('[data-gear-select] strong').evaluateAll(labels => labels.map(el => parseFloat(getComputedStyle(el).fontSize)));
     assert.ok(inventorySizes.every(size => size >= 17.7));
     assert.match(await gear.locator('[data-gear-active-bait]').textContent(),/Waxworm bait/);
-    assert.doesNotMatch(await gear.locator('[data-gear-active-bait]').textContent(),/Hot dog upgrade/);
-    assert.match(await gear.locator('[data-gear-next-bait]').textContent(),/Waxworm bait.*Hot dog upgrade/);
+    assert.doesNotMatch(await gear.locator('[data-gear-active-bait]').textContent(),/Hot dog/);
+    assert.match(await gear.locator('[data-gear-next-bait]').textContent(),/Waxworm bait.*Hot dog/);
     const tile=id=>gear.locator(`[data-gear-select="${id}"]`);
     assert.match(await tile('octopus-hook').textContent(), /Octopus hook/);
     assert.doesNotMatch(await tile('octopus-hook').textContent(), /minnow/i);
@@ -57,9 +57,9 @@ await withBrowser(async browser=>{
     await page.keyboard.press('Home');
     assert.equal(await grid.locator('[data-gear-select]').first().evaluate(el=>el===document.activeElement),true,'Home returns to the first inventory tile');
     await press(tile('live-minnow'));
-    assert.match(await gear.locator('[data-gear-inspector]').textContent(), /Hot dog upgrade.*250 ms/s);
+    assert.match(await gear.locator('[data-gear-inspector]').textContent(), /Hot dog.*250 ms/s);
     assert.match(await tile('live-minnow').locator('img').getAttribute('src'), /hotdog\.webp$/);
-    assert.match(await gear.locator('[data-gear-inspector]').textContent(),/Carried next outing/);
+    assert.match(await gear.locator('[data-gear-inspector]').textContent(),/Equipped/);
     if(viewport.width<600) await press(gear.locator('[data-gear-grid-back]'));
     await tile('starter-license').scrollIntoViewIfNeeded();
     const scroll=gear.locator('[data-gear-content]');

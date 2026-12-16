@@ -81,7 +81,7 @@ async function checkTraining(browser, mobile) {
   await closeShop();
 
   await tryBite('Jig', 3100, true);
-  await tryBite('Hot dog', 3000, false);
+  await tryBite('Minnow', 3000, false);
   await tryBite('Jig', 3310, false);
 
   await openShop();
@@ -110,7 +110,7 @@ async function checkTraining(browser, mobile) {
   ]);
   await closeShop();
   await tryBite('Jig', 3310, true);
-  await tryBite('Hot dog', 3050, true);
+  await tryBite('Minnow', 3050, true);
   assert.deepEqual(errors, []);
   await page.close();
 }

@@ -38,7 +38,7 @@ export const campaignAreas = {
 export const campaignGoals = [
   { speciesId: 'perch', habitat: 'Weed edge', clue: 'Look for yellow perch along weed edges in 10–15 ft. Try a jig near the weeds on Starter Shore.' },
   { speciesId: 'pike', habitat: 'Weed edge', clue: 'Look for northern pike along weed edges in 10–15 ft. Try a spoon where pike can hide in the weeds.' },
-  { speciesId: 'walleye', habitat: 'Reef edge', area: 'deep-reef', clue: 'Look for walleye along reef edges around 25 ft. Try a hot dog on Mille Lacs, especially toward dusk.' },
+  { speciesId: 'walleye', habitat: 'Reef edge', area: 'deep-reef', clue: 'Look for walleye along reef edges around 25 ft. Try a minnow on Mille Lacs, especially toward dusk.' },
 ];
 const seekWindows = { Common: 30000, Uncommon: 25000, Rare: 20000 };
 const phaseWeights = {
@@ -342,8 +342,10 @@ export function publicRun(run) {
 export function apply(run, input, now, { campaignElapsedMs = run.campaign?.elapsedMs, reelEffort, depthPx } = {}) {
   if (!input || Object.keys(input).some(key => !['action', 'lure', 'skill'].includes(key))) throw Error('Invalid action.');
   if (now >= run.expires) throw Error('This outing expired.');
+  const thirdBait = run.campaign?.baits?.some(item => item.lure === 'hotdog' || item.lure === 'minnow') ? 'hotdog' : 'minnow';
   const jig = input.action === 'jig' && run.stage === 'seek' && Object.hasOwn(lures, input.lure)
-    && (input.lure !== 'hotdog' || Boolean(run.campaign || run.practice));
+    && (run.campaign ? !['hotdog', 'minnow'].includes(input.lure) || input.lure === thirdBait
+      : input.lure !== 'hotdog' || run.practice);
   if (jig && run.holes && !run.holes[run.campaign.holeId].candidates.some(fish => !fish.motion?.flee && !fish.motion?.fled)) throw Error('This hole is quiet for today.');
   if (run.stage === 'seek' && seekExpired(run, now) && (jig || input.action === 'expire')) {
     miss(run);
