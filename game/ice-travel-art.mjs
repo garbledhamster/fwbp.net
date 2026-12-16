@@ -315,7 +315,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       ctx.beginPath();
       if (headset) {
         // Coordinates in the 214 × 292 frames, transformed exactly as drawSprite.
-        const [tipX, tipY] = [[3, 123], [5, 84], [5, 70], [5, 84]][poseIndex];
+        const [tipX, tipY] = [[3, 121], [4, 83], [5, 68], [5, 68]][poseIndex];
         const spriteHeight = propSize * .91;
         const spriteWidth = spriteHeight * 214 / 292;
         ctx.moveTo(anchor.x + spriteWidth * (tipX / 214 - .62), anchor.y - spriteHeight * (1 - tipY / 292));
