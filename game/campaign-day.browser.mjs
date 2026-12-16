@@ -85,7 +85,15 @@ await withBrowser(async browser => {
   const selected = page.locator('[data-map-cell][aria-pressed="true"]');
   assert.equal(await selected.getAttribute('data-spot-access'), 'unlocked');
   assert.match(await page.locator('[data-map-permit]').textContent(), /Mille Lacs permit/);
-  const atLimit = await profileCommand(page, open('B1'));
+  const freeCell = await page.evaluate(async () => {
+    const { loadProfile, campaignDayAnglers } = await import('./game/profile.mjs');
+    const { day } = await loadProfile();
+    const occupied = new Set(campaignDayAnglers(day).map(angler => angler.cellId));
+    return [...document.querySelectorAll('[data-map-cell][data-spot-access="unlocked"]')]
+      .map(cell => cell.dataset.mapCell).find(id => !day.opened.includes(id) && !occupied.has(id));
+  });
+  assert.ok(freeCell, 'the limit check needs an unlocked, unoccupied spot');
+  const atLimit = await profileCommand(page, open(freeCell));
   assert.equal(atLimit.status, 'daily-limit');
   assert.deepEqual(atLimit.profile.day, savedDay);
   await press(marked, 'Enter');
@@ -146,6 +154,7 @@ await withBrowser(async browser => {
 
   await press(recap.locator('[data-recap-next]'), 'Enter');
   assert.match(await page.locator('.fishing-map[open] [data-map-allowance]').textContent(), /2 of 2 new holes/);
+  await press(page.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
   await press(page.locator('[data-map-drill]'), 'Enter');
   await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();

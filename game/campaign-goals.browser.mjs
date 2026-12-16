@@ -119,6 +119,7 @@ async function buyPermit(qa, id, area) {
 
 async function drillSelected(qa, map) {
   const { page, press, tray } = qa;
+  await press(map.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
   await press(map.locator('[data-map-drill]'), 'Enter');
   await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();

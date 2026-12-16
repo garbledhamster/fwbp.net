@@ -4,7 +4,7 @@ import { practicePage, withBrowser } from './browser-qa.mjs';
 // Catches wall-clock expiry, fight sampling and shortcuts running behind menus.
 await withBrowser(async browser => {
   for (const mobile of [false, true]) {
-    const { page, tray, action, enter, findFish, tick, press, reelToHole, errors } = await practicePage(browser, { mobile });
+    const { page, tray, action, enter, findFish, tick, press, reelToHole, waitForBite, errors } = await practicePage(browser, { mobile });
     // Scheduled work retains its remaining delay, even when queued or cancelled
     // during a nested hold. This also covers retraction and swim-away callbacks.
     await page.evaluate(async () => {
@@ -48,7 +48,7 @@ await withBrowser(async browser => {
       countdown: el.querySelector('.fishing-countdown').textContent,
       phase: el.querySelector('[data-phase]').textContent,
       position: el.querySelector('.fishing-timing').style.getPropertyValue('--position'),
-      load: el.querySelector('meter').value,
+      load: document.querySelector('.fishing-angler-meter')?.getAttribute('aria-valuenow') ?? null,
       lure: el.querySelector('[data-lure][aria-pressed="true"]').dataset.lure,
       action: el.querySelector('.fishing-action').textContent,
       fish: document.querySelector('.fishing-target')?.className ?? null,
@@ -90,14 +90,16 @@ await withBrowser(async browser => {
     assert.equal(await tray.locator('[data-lure="spoon"]').getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('1');
     await page.keyboard.press('j');
+    await waitForBite();
     await tick(650);
     await dwell();
     await page.keyboard.press('r');
-    await tray.locator('.fishing-pressure').waitFor();
+    await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
     await dwell();
-    const load = await tray.locator('meter').evaluate(el => el.value);
+    const load = await page.getByRole('meter', { name: 'Reel feedback' }).getAttribute('aria-valuenow');
+    await page.keyboard.press('r');
     await tick(600);
-    assert.notEqual(await tray.locator('meter').evaluate(el => el.value), load, 'fight resumes normally');
+    assert.notEqual(await page.getByRole('meter', { name: 'Reel feedback' }).getAttribute('aria-valuenow'), load, 'fight responds to reeling after resume');
 
     // Independent callers, including video, cannot resume another caller’s pause.
     await page.evaluate(async () => {
@@ -120,23 +122,26 @@ await withBrowser(async browser => {
     assert.equal(await tray.isVisible(), true, 'Escape resumes without exiting');
 
     // Finish this fish and preserve its landed result without advancing it.
-    await reelToHole();
-    await press(action);
+    await reelToHole({ keyboard: true });
+    const landing = page.locator('.fishing-landing-beat[open]');
+    if (await landing.isVisible()) await press(landing.getByRole('button', { name: 'Continue' }), 'Enter');
     await page.waitForFunction(() => !document.querySelector('[data-exit]').disabled);
-    assert.match(await action.textContent(), /Next fish/);
+    assert.match(await action.textContent(), /Fish again/);
     await dwell();
     await press(action);
     await findFish();
-    await page.keyboard.press('2');
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('j'); await tick(300); }
-    assert.equal(await page.locator('.fishing-target.is-escaping').count(), mobile ? 0 : 1,
-      'reduced motion removes the fish immediately; normal motion schedules its exit');
+    // Keep the swimmer away while exercising an uninterrupted seek deadline.
+    await page.locator('.fishing-route').evaluate(el => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 1500, bubbles: true, cancelable: true })));
+    await tick(1800);
+    await page.keyboard.press('j');
+    await page.clock.fastForward(29000);
+    const countdown = tray.getByRole('timer');
+    assert.match(await countdown.textContent(), /1s/);
     await dwell();
-    await tick(400);
-    assert.equal(await page.locator('.fishing-target').count(), mobile ? 0 : 1,
-      'animated exit retains its remaining delay while paused');
-    await tick(100);
-    assert.equal(await page.locator('.fishing-target').count(), 0, 'pending swim-away removal completes only after resuming');
+    assert.match(await countdown.textContent(), /1s/, 'Pause retains the remaining seek time');
+    await page.clock.fastForward(1000);
+    assert.match(await action.textContent(), /Fish again/, 'the fish escapes only after the remaining time resumes');
+    assert.match(await tray.getByRole('status').textContent(), /search time ran out/i);
     assert.deepEqual(errors, []);
     await page.close();
   }
