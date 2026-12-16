@@ -257,3 +257,21 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
     width: min(100%, 950px, 120dvh);
   }
 }
+
+@media (orientation: landscape) and (min-width: 541px) and (max-height: 460px) {
+  dialog.fishing-catch-popup[data-catch-showcase][open] { width: min(100%, 950px); }
+  .pike-showcase { display: grid; grid-template-columns: 43% 1fr; grid-template-areas:
+      'bryan title' 'mount plaque' 'mount saved' 'mount reward' 'mount actions' 'gear gear';
+    align-items: center; gap: 4px 12px; padding: 6px 12px 10px; }
+  .pike-bryan { grid-area: bryan; width: 75%; }
+  .fishing-catch-popup[data-catch-showcase] h2.pike-title { grid-area: title; width: 100%; min-height: 42px; aspect-ratio: auto; margin: 0; font-size: 25px; }
+  .pike-mount { grid-area: mount; width: 100%; }
+  .pike-plaque { grid-area: plaque; width: 100%; min-height: 55px; aspect-ratio: auto; padding: 5px 8%; }
+  .pike-plaque dt { font-size: 13px; }
+  .pike-plaque dd { font-size: 17px; }
+  .fishing-catch-popup[data-catch-showcase] .pike-saved { grid-area: saved; width: 100%; min-height: 32px; aspect-ratio: auto; margin: 0; font-size: 16px; }
+  .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward { grid-area: reward; margin: 0; padding: 4px; text-align: center; }
+  .pike-actions { grid-area: actions; padding: 2px 0; gap: 6px; }
+  dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { width: 50%; min-height: 44px; aspect-ratio: auto; font-size: 17px; }
+  .pike-gear { grid-area: gear; width: 100%; }
+}

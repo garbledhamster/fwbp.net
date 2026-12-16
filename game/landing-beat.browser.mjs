@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 async function checkLanding(browser, reducedMotion) {
-  const q = await practicePage(browser, { mobile: true });
+  const q = await practicePage(browser, { mobile: true,
+    ...(reducedMotion && { viewport: { width: 844, height: 390 } }) });
   const { page, findFish, waitForBite, tick, press } = q;
   try {
     await page.emulateMedia({ reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
@@ -42,6 +43,13 @@ async function checkLanding(browser, reducedMotion) {
     }
     await card.waitFor({ state: 'visible' });
     assert.match(await card.getByRole('heading').innerText(), /yellow perch/i);
+    if (reducedMotion) {
+      const body = await card.locator('[data-reward-body]').boundingBox();
+      for (const selector of ['.pike-mount', '.pike-saved', '.fishing-catch-reward', '[data-reward-next]', '[data-reward-lake]']) {
+        const box = await card.locator(selector).boundingBox();
+        assert.ok(box && box.y >= body.y && box.y + box.height <= body.y + body.height, `${selector} stays visible in landscape`);
+      }
+    }
     const after = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).landedFish);
     assert.deepEqual(after, before, 'resize and skipping presentation preserve the exact saved fish');
     assert.deepEqual(q.errors, []);

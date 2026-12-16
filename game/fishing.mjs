@@ -4791,7 +4791,6 @@ function renderSavedCatch() {
       <button type="button" data-reward-close>Back</button>`;
   const advice = '<section class="fishing-bryan-advice" data-bryan-advice aria-label="Bryan’s advice" hidden></section>';
   const details = `<p class="fishing-catch-credit">${fish.points} outing points · +${xp} Campaign XP · +1 practice point</p>
-      <p class="fishing-catch-reward"></p>
       <p data-reward-goal></p>
       <div data-reward-video></div>`;
   catchPopup.innerHTML = `
@@ -4804,6 +4803,7 @@ function renderSavedCatch() {
           : `<div class="pike-mount catch-mount" role="img" aria-label="Illustrated ${fish.name} on a carved wooden mount">${illustratedFish(speciesId, 'full')}</div>`}
         <dl class="fishing-catch-stats pike-plaque">${statRows(stats.slice(0, 4))}</dl>
         <p class="fishing-catch-saved pike-saved" role="status">Saved to My Lake</p>
+        <p class="fishing-catch-reward"></p>
         <dl class="fishing-catch-stats pike-gear">${statRows(stats.slice(4))}</dl>
         <div class="pike-actions">${mainActions}</div>
       </div>
