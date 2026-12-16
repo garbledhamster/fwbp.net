@@ -42,6 +42,7 @@ export function attachChangelog(trigger) {
   const select = nav.querySelector('select');
   const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
   let entries;
+  let loading = false;
 
   function display(index) {
     const entry = entries[index];
@@ -49,8 +50,8 @@ export function attachChangelog(trigger) {
     const active = document.activeElement;
     newer.disabled = index === 0;
     older.disabled = index === entries.length - 1;
-    if (active === newer && newer.disabled || active === older && older.disabled) select.focus();
-    const label = select.selectedOptions[0].text;
+    if ((active === newer && newer.disabled) || (active === older && older.disabled)) select.focus();
+    const label = entry.build === 'preview' ? 'Preview' : entry.build;
     reader.querySelector('.log-date').textContent = label + ' · ' + dateFormat.format(new Date(entry.date));
     reader.querySelector('h3').textContent = entry.title;
     reader.querySelector('ul').replaceChildren(...entry.notes.map(note => {
@@ -61,6 +62,7 @@ export function attachChangelog(trigger) {
     missing.hidden = true;
     photo.hidden = false;
     // A slow download must never leave the previous build visible under new notes.
+    photo.disabled = true;
     image.style.visibility = 'hidden';
     image.alt = entry.alt;
     image.src = new URL('../assets/fishing/changelog/' + entry.build + '.webp', import.meta.url);
@@ -70,27 +72,42 @@ export function attachChangelog(trigger) {
   trigger.addEventListener('click', async () => {
     if (!reader.isConnected) document.body.append(reader, viewer);
     reader.showModal();
-    if (entries) return;
+    if (entries || loading) return;
+    loading = true;
     status.textContent = 'Loading history…';
     try {
       const response = await fetch(new URL('./changelog.json', import.meta.url));
       if (!response.ok) throw new Error('Archive unavailable');
       const data = await response.json();
-      select.replaceChildren(...data.map(({ build }) =>
-        new Option(build === 'preview' ? 'Preview' : build, build)));
+      // Dates are the publication commits. Several builds can share a day.
+      const groups = new Map();
+      for (const { build, date } of data) {
+        if (!groups.has(date)) {
+          const group = document.createElement('optgroup');
+          group.label = dateFormat.format(new Date(date));
+          groups.set(date, group);
+        }
+        groups.get(date).append(new Option(build === 'preview' ? 'Preview' : build, build));
+      }
+      select.replaceChildren(...groups.values());
       entries = data;
       status.hidden = true;
       article.hidden = nav.hidden = false;
       display(0);
     } catch {
       status.textContent = 'History unavailable. Close and reopen to try again.';
+    } finally {
+      loading = false;
     }
   });
   close.onclick = () => reader.close();
   newer.onclick = () => display(select.selectedIndex - 1);
   older.onclick = () => display(select.selectedIndex + 1);
   select.onchange = () => display(select.selectedIndex);
-  image.onload = () => { image.style.visibility = ''; };
+  image.onload = () => {
+    photo.disabled = false;
+    image.style.visibility = '';
+  };
   image.onerror = () => {
     photo.hidden = true;
     missing.hidden = false;

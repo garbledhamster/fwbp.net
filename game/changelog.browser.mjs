@@ -58,13 +58,27 @@ await withBrowser(async browser => {
     assert.equal(art.length, 1);
     await press(button('Older'));
     await check('v100');
+    await shot('catch');
+    if (width === 320) {
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const bounds = await reader.evaluate(el => {
+        const select = el.querySelector('select');
+        const close = el.querySelector('button');
+        return { picker: select.clientWidth, available: el.querySelector('nav').clientWidth,
+          closeRight: close.getBoundingClientRect().right, right: el.getBoundingClientRect().right };
+      });
+      assert.ok(bounds.picker >= bounds.available - 6);
+      assert.ok(bounds.closeRight <= bounds.right);
+      await shot('large');
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    }
     await select.selectOption('v7');
     await check('v7');
     await shot('first');
     assert.ok(await button('Older').isDisabled());
     await press(button('Newer'));
     await check('v8');
-    await press(image.locator('..'));
+    await press(button('Enlarge screenshot'));
     await page.getByRole('dialog', { name: 'Screenshot' }).waitFor();
     await shot('zoom');
     const zoom = button('Zoom');

@@ -7,7 +7,7 @@
       "Pick a hole on the map and browse rides for the trip.",
       "Set a tip-up with a hot dog and watch for the flag."
     ],
-    "alt": "Walk sits between the snow tractor and Snowdog in the trip menu for B1.",
+    "alt": "The B1 trip menu offers a snow tractor, walking and a Snowdog.",
     "commit": "177eae5"
   },
   {
@@ -18,7 +18,7 @@
       "The buttons are easier to read when you land a fish."
     ],
     "commit": "41c6a6d8",
-    "alt": "The v100 Campaign lake map."
+    "alt": "The v100 catch showcase displays a fish, measurements and action buttons."
   },
   {
     "build": "v99",
@@ -29,7 +29,7 @@
       "Touching the water keeps you in the Tutorial."
     ],
     "commit": "d610d416",
-    "alt": "The v99 Campaign lake map."
+    "alt": "The v99 return-to-Campaign prompt after a simulated competing catch."
   },
   {
     "build": "v98",
@@ -39,7 +39,7 @@
       "You can continue Campaign if the game stops trying to recover a catch."
     ],
     "commit": "354c4b38",
-    "alt": "The v98 Campaign lake map."
+    "alt": "The v98 catch recovery prompt after a simulated local save interruption."
   },
   {
     "build": "v97",
@@ -66,11 +66,11 @@
     "date": "2026-12-07",
     "title": "Catch receipts and thin ice",
     "notes": [
-      "Check the receipt after a catch.",
-      "When you break through thin ice, the warning gives way to the recovery steps."
+      "Check your catch receipt.",
+      "On thin ice, the warning gives way to recovery steps."
     ],
     "commit": "7106ea36",
-    "alt": "The v95 Campaign lake map."
+    "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons."
   },
   {
     "build": "v94",
@@ -100,7 +100,7 @@
       "The tent matching game shows supplies in place of colored shapes."
     ],
     "commit": "b1752ea5",
-    "alt": "The outing menu in v92."
+    "alt": "The v92 tent matching game shows tent supplies."
   },
   {
     "build": "v91",
@@ -110,7 +110,7 @@
       "Meet an angler on the ice and help set up a tent by matching shapes."
     ],
     "commit": "e3c34a2f",
-    "alt": "The v91 tent setup puzzle."
+    "alt": "The v91 tent matching game uses colored shapes."
   },
   {
     "build": "v90",
@@ -150,7 +150,7 @@
       "Bryan offers advice after a catch, and the crossing view adds perspective."
     ],
     "commit": "7cf4f944",
-    "alt": "The outing menu in v87."
+    "alt": "Bryan gives a tip after a yellow perch catch in v87."
   },
   {
     "build": "v86",
@@ -241,7 +241,7 @@
       "Meet a visiting angler on the lake."
     ],
     "commit": "22f25782",
-    "alt": "The outing menu in v78."
+    "alt": "The v78 fish finder displays fish returns at different depths."
   },
   {
     "build": "v77",
@@ -271,7 +271,7 @@
       "The landing scene scales the ice opening with the size of the fish."
     ],
     "commit": "38f78aea",
-    "alt": "Underwater practice session in v75."
+    "alt": "A yellow perch is landed at the ice hole in v75."
   },
   {
     "build": "v74",
@@ -301,7 +301,7 @@
       "The loading screen has a clearer tip callout and a smoother progress bar."
     ],
     "commit": "5d12bee6",
-    "alt": "The outing menu in v72."
+    "alt": "The v72 loading screen shows a fishing tip and progress."
   },
   {
     "build": "v71",
@@ -311,7 +311,7 @@
       "Read Bryan’s tips while the game loads."
     ],
     "commit": "814a0b4e",
-    "alt": "The outing menu in v71."
+    "alt": "The v71 game loading screen shows the game ready to fish."
   },
   {
     "build": "v70",
@@ -341,7 +341,7 @@
       "See chips fly as the auger cuts and a splash when it breaks through."
     ],
     "commit": "82868683",
-    "alt": "The v68 ice-hole drilling controls."
+    "alt": "Manual drilling breaks through the ice in v68, with a splash."
   },
   {
     "build": "v67",
@@ -358,8 +358,8 @@
     "date": "2026-12-01",
     "title": "Drill your own holes",
     "notes": [
-      "Work the auger with taps and pressure holds.",
-      "Upgrade your auger and earn more daily holes through practice."
+      "Tap and hold to drill.",
+      "Upgrade your auger and practice to earn more holes each day."
     ],
     "commit": "75e598a6",
     "alt": "The v66 ice-hole drilling controls."
@@ -442,7 +442,7 @@
       "Mille Lacs’ deep basin gets its own underwater scene."
     ],
     "commit": "c9bb9436",
-    "alt": "Underwater practice session in v58."
+    "alt": "Fishing at the deep basin in v58."
   },
   {
     "build": "v57",
@@ -593,7 +593,7 @@
       "The Campaign map adjusts for portrait and short landscape screens."
     ],
     "commit": "dc73d701",
-    "alt": "The v39 Campaign lake map."
+    "alt": "The v39 Campaign map in a landscape phone-sized browser."
   },
   {
     "build": "v37",
@@ -803,7 +803,7 @@
       "A celebration marks your catch and skill progress."
     ],
     "commit": "ae165259",
-    "alt": "Underwater fishing controls in v8."
+    "alt": "The v8 game celebrates a catch and awards a skill point."
   },
   {
     "build": "v7",
