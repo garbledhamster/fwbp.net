@@ -22,6 +22,14 @@ body dialog.fishing-map[open]:not([data-first-choice]) {
   border-radius: 8px;
 }
 .fishing-map .map-extras { flex: none; width: min(100%, 650px); padding-bottom: 3px; }
+@media (orientation: portrait) and (max-width: 600px) {
+  body dialog.fishing-map[open]:not([data-first-choice]) {
+    width: calc(100% - 24px);
+    height: fit-content;
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+  }
+}
 .map-extras-actions { display: flex; justify-content: center; gap: 6px; }
 .fishing-map .map-extras-actions button { padding: 6px 13px; min-width: 0; }
 .map-extras [data-map-alert]:empty { display: none; }
