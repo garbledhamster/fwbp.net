@@ -183,6 +183,13 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
 .pike-showcase-details > * { max-width: 70ch; margin-inline: auto; }
 .pike-showcase-details a { color: #ffdf99; }
 .pike-showcase-details :is(button, a) { min-height: 44px; }
+.fishing-catch-popup[data-catch-showcase] .pike-showcase-details footer {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
 @container (max-width: 540px) {
   .pike-bryan {
     width: 90%;
@@ -264,11 +271,12 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
       'bryan title' 'mount plaque' 'mount saved' 'mount reward' 'mount actions' 'gear gear';
     align-items: center; gap: 4px 12px; padding: 6px 12px 10px; }
   .pike-bryan { grid-area: bryan; width: 75%; }
+  .pike-bryan strong { font-size: 20px; }
   .fishing-catch-popup[data-catch-showcase] h2.pike-title { grid-area: title; width: 100%; min-height: 42px; aspect-ratio: auto; margin: 0; font-size: 25px; }
   .pike-mount { grid-area: mount; width: 100%; }
-  .pike-plaque { grid-area: plaque; width: 100%; min-height: 55px; aspect-ratio: auto; padding: 5px 8%; }
+  .pike-plaque { grid-area: plaque; width: 100%; min-height: 55px; aspect-ratio: auto; padding: 5px 3%; }
   .pike-plaque dt { font-size: 13px; }
-  .pike-plaque dd { font-size: 17px; }
+  .pike-plaque dd { font-size: 15px; white-space: nowrap; }
   .fishing-catch-popup[data-catch-showcase] .pike-saved { grid-area: saved; width: 100%; min-height: 32px; aspect-ratio: auto; margin: 0; font-size: 16px; }
   .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward { grid-area: reward; margin: 0; padding: 4px; text-align: center; }
   .pike-actions { grid-area: actions; padding: 2px 0; gap: 6px; }

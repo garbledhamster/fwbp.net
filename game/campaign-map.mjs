@@ -462,7 +462,7 @@ function drawMap() {
   const estimate = route ? context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec` : '';
   map.querySelector('[data-travel-estimate]').textContent = alreadyHere ? 'You’re here.'
     : returning ? 'You reached this spot earlier today. Return directly.'
-    : from ? `Walk from ${from.id} · about ${estimate}` : estimate ? `From the ramp · about ${estimate}` : '';
+    : from ? `Walk from ${from.id} · about ${estimate}. Vehicles leave from the ramp.` : estimate ? `From the ramp · about ${estimate}` : '';
   map.querySelector('[data-map-trip-summary]').textContent =
     [cell.id, alreadyHere ? 'You’re here' : returning ? 'Return directly' : `Trip ride · ${rideName}`, estimate].filter(Boolean).join(' · ');
 

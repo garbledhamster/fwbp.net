@@ -171,6 +171,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       reward.querySelector('button').addEventListener('click', () => collectReward(reward, { type: 'collect-fish', speciesId: id }));
       refreshRewards();
     }
+    content.scrollTop = 0;
     back.focus({ preventScroll: true });
   };
   const list = () => {
