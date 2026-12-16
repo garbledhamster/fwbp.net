@@ -24,7 +24,7 @@ body dialog.fishing-map[open]:not([data-first-choice]) {
 .fishing-map .map-extras { flex: none; width: min(100%, 650px); padding-bottom: 3px; }
 @media (orientation: portrait) and (max-width: 600px) {
   body dialog.fishing-map[open]:not([data-first-choice]) {
-    width: calc(100% - 24px);
+    width: min(100%, max(320px, calc(100% - 24px)));
     height: fit-content;
     max-height: calc(100dvh - 24px);
     margin: auto;
@@ -205,6 +205,7 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .spot-notes { margin-top: 8px; }
 }
 @media (max-width: 369px) {
+  .fishing-map .map-extras-actions button { font-size: 13px; }
   dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 54px 1.25em 1.2em; font-size: 17px; }
 }
 @media (max-height: 480px) {
