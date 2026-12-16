@@ -85,7 +85,7 @@ for (const [depth, band] of water.entries()) {
 }
 const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)?.[1]
   ?? document.querySelector('meta[name="fishing-build"]')?.content;
-const buildLabel = `Build ${buildVersion}`;
+const buildLabel = buildVersion === 'v101' ? 'Preview · Based on v101' : `Build ${buildVersion}`;
 const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · ${buildLabel}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');

@@ -1,5 +1,16 @@
 [
   {
+    "build": "preview",
+    "date": "2026-12-16",
+    "title": "Hot dog at the tackle shop",
+    "notes": [
+      "Start with Minnow. Buy Hot dog once for 100 coins.",
+      "Equip it now or later in Gear. Switch back to Minnow for free."
+    ],
+    "alt": "The shop asks whether to equip Hot dog now or keep it for later.",
+    "commit": "c0ee02e9"
+  },
+  {
     "build": "v101",
     "date": "2026-12-16",
     "title": "Choose your ride",
