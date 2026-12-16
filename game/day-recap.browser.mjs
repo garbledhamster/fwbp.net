@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const command = (page, input) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -51,7 +51,7 @@ await withBrowser(async browser => {
       path: `${process.env.FISHING_SCREENSHOTS}/outings-${viewport.width}.png`,
     });
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
-    await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await endMapDay(map, press);
     await packStarterGear(page, press);
     await recap.waitFor();
     await recap.getByText('Catch coins earned', { exact: true }).waitFor();
@@ -162,7 +162,7 @@ await withBrowser(async browser => {
     assert.equal(await selected.getAttribute('data-guest'), null);
     assert.equal(await map.locator('#map-hole-title').textContent(), `${spot} · ${expected.habitat}`);
     assert.equal(await map.locator('[data-selected-depth]').textContent(), `${expected.depthFt} ft`);
-    await press(map.getByRole('button', { name: 'End day' }), 'Enter');
+    await endMapDay(map, press);
     await packStarterGear(page, press);
     await recap.getByText('No fish caught today.').waitFor();
     assert.equal(await recap.locator('[data-recap-best]').textContent(), `${total} coins`);

@@ -13,11 +13,17 @@ Once the last fish is caught, the hole stays quiet for that day. The catch scree
 
 The starting allowance is two new holes per day. Angler Skills tracks completed manual drills. At three, eight and sixteen completed holes, the daily allowance grows by one starting the next day. The equipped auger governs tap and hold effort. Revisiting an open hole uses no drilling slot.
 
+## Campaign navigation
+
+Start or Escape opens a menu over the lake. Resume closes it. Gear, Shop, Camp and Practice are available both from Start and in a separate shortcut strip. Main menu saves the active clock and opens Choose an outing. Return to fishing is available when the player came from a live hole. Only End day asks to finish the day and move on to packing.
+
+Keep Map key, Ask Bryan and the daily catch target attached to the chart. Show progress on the challenge button. Tapping it opens the perch spot hint and the reward. Run `node game/map-start.browser.mjs` to check the menu and the active-day round trip.
+
 ## Information cards
 
 Optional information must open over the current view. Keep the selected hole and main controls clear wherever space allows. The player should never have to scroll below the map for the key. Keep trip cost, drilling limits, progress and urgent warnings visible in the main view.
 
-Use `bindInfoCard` from `game/info-card.mjs` for the map key, Daily perch, Ask Bryan, fishing notes, gear comparison, camera requirements and the Ranked catch log. Give the dialog an accessible name. Close with ×, Escape or a tap outside. Return focus to the opener without moving the view. A deliberate action such as showing a perch spot can change selection.
+Use `bindInfoCard` from `game/info-card.mjs` for the map key, daily challenge, Ask Bryan, fishing notes, gear comparison, camera requirements and the Ranked catch log. Give the dialog an accessible name. Close with ×, Escape or a tap outside. Return focus to the opener without moving the view. A deliberate action such as showing a perch spot can change selection.
 
 Check the lake position before opening and after dismissal, switch layers, rotate a phone-sized view and confirm the selection survives. Run `node game/info-card.browser.mjs` with the browser QA setup.
 

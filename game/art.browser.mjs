@@ -193,7 +193,8 @@ await withBrowser(async browser => {
     await map.waitFor();
     await fillsViewport(page, map, `${size} campaign map`);
     await capture(page, `${size}-campaign-map`);
-    await closeDialog(map, map.locator('[data-map-back]'));
+    await press(map.locator('[data-map-start]'));
+    await closeDialog(map, map.locator('[data-map-main]'));
     await picker.waitFor();
     await closeDialog(picker, picker.getByRole('button', { name: 'Back to the site' }));
     const launch = page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('button', { name: 'Go ice fishing with Bryan', exact: true });

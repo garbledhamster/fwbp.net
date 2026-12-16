@@ -230,7 +230,8 @@ async function checkToolbar(browser, viewport, mobile, text) {
     await camp.getByRole('heading', { name: /Tent preview/ }).waitFor();
     await press(camp.getByRole('button', { name: /back to map/i }), 'Enter');
     await page.waitForFunction(() => document.activeElement.matches('[data-map-camp]'));
-    await press(map(page).locator('[data-map-back]'), 'Enter');
+    await press(map(page).locator('[data-map-start]'), 'Enter');
+    await press(map(page).locator('[data-return-fishing]'), 'Enter');
     await page.waitForFunction(() => document.activeElement.matches('[data-open-map]'));
     assert.deepEqual(q.errors, []);
     console.log(`PASS #131: Gear, Menu, Move hole, Shelters, and focus in ${label}`);

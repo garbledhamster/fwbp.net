@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 // The Campaign may place a visiting angler at a non-starter hole.
 const spot = 'E4';
@@ -87,7 +87,7 @@ async function checkArrival(browser, scenario) {
       const other = await practicePage(context);
       await other.openGame();
       await press(other.page.getByRole('button', { name: 'Campaign', exact: true }));
-      await press(other.page.locator('.fishing-map[open] [data-map-end]'));
+      await endMapDay(other.page, other.press);
       await packStarterGear(other.page, other.press);
       await press(other.page.locator('.fishing-day-recap[open] [data-recap-next]'));
       await other.page.locator('.fishing-map[open]').waitFor();

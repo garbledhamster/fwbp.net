@@ -15,18 +15,46 @@ map.setAttribute('aria-labelledby', 'lake-map-title');
 const starterSpots = mapCells.filter(cell => cell.area === 'starter-shore');
 const currentSpotMark = '<svg class="fishing-map-current-mark" viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M8 19 2.4 10.8A6.5 6.5 0 1 1 13.6 10.8Z" fill="#fff5a3" stroke="#112831" stroke-width="1.5"/><circle cx="8" cy="7" r="2.5" fill="#112831"/></svg>';
 const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>';
+const symbol = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
+const destinations = [
+  ['gear', 'Gear', 'Gear', 'gear'],
+  ['shop', 'Tackle shop', 'Shop', 'shop'],
+  ['camp', 'Fishing camp', 'Camp', 'tent'],
+  ['practice', 'Practice', 'Practice', 'training'],
+];
 map.innerHTML = `<header class="fishing-map-heading">
-    <button type="button" data-map-back class="fishing-back">Back</button>
     <h2 id="lake-map-title">Campaign · Mille Lacs</h2>
-    <div class="fishing-map-shortcuts">
-      <button type="button" data-map-shop aria-haspopup="dialog">Tackle shop</button>
-      <button type="button" data-map-practice aria-haspopup="dialog">Practice</button>
-      <button type="button" data-map-camp aria-haspopup="dialog">Fishing camp</button>
-      <button type="button" data-map-help>
-        <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
-      </button>
-    </div>
+    <button type="button" data-map-start aria-haspopup="dialog" aria-controls="campaign-start">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M2 4h16M2 10h16M2 16h16"/></svg>Start
+    </button>
+    <nav class="fishing-map-shortcuts" aria-label="Campaign shortcuts">
+      ${destinations.map(([id, label, short, art]) => `<button type="button" data-map-${id} aria-label="${label}" aria-haspopup="dialog">${symbol(art)}<span>${short}</span></button>`).join('')}
+    </nav>
   </header>
+  <dialog id="campaign-start" aria-label="Start menu">
+    <div class="start-scene">
+      <small>Campaign</small>
+      <h3>Mille Lacs</h3>
+      <div class="start-stats">
+        <span data-start-spot></span><span data-start-attempts></span>
+        <span>${symbol('coin')}<span data-start-coins></span></span>
+      </div>
+    </div>
+    <div class="start-options">
+      <button type="button" data-start-resume autofocus>${symbol('play')}Resume</button>
+      ${destinations.map(([id, label, , art]) => `<button type="button" data-start-go="${id}" aria-haspopup="dialog">${symbol(art)}${label}</button>`).join('')}
+      <button type="button" data-return-fishing>${symbol('jig')}Return to fishing</button>
+      <button type="button" data-map-end aria-haspopup="dialog">${symbol('sunset')}End day</button>
+      <button type="button" data-map-main>${symbol('home')}Main menu</button>
+    </div>
+    <p data-start-error role="status"></p>
+    <dialog id="map-end-check" aria-labelledby="map-end-title">
+      <h3 id="map-end-title">End this fishing day?</h3>
+      <p>You’ll leave the ice and give up any unused attempts.</p>
+      <div><button type="button" data-end-stay autofocus>Keep playing</button>
+      <button type="button" data-end-day-confirm>End day</button></div>
+    </dialog>
+  </dialog>
   <div class="fishing-map-scroll">
   <div class="map-next-step" data-map-next-step>
     <p data-map-guidance></p>
@@ -36,16 +64,20 @@ map.innerHTML = `<header class="fishing-map-heading">
     <span class="fishing-map-guest-label" data-map-guest-label hidden><span aria-hidden="true">●</span> Visiting angler</span>
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
     <div class="fishing-map-cells">${mapCells.map((cell) => `<button type="button" aria-haspopup="dialog" data-map-cell="${cell.id}" style="left:${cell.x / 5}%;top:${cell.y / 5}%">${cell.id}${lockMark}${currentSpotMark}</button>`).join('')}</div></div>
-  </div>
   <div class="map-extras">
     <p role="status" data-map-alert></p>
-    <div class="map-extras-actions">
-      <button type="button" data-layer-toggle>Map key</button>
-      <button type="button" data-quest-toggle>Daily perch</button>
-      <button type="button" data-map-end>End day</button>
+    <div class="map-extras-actions" role="group" aria-label="Map tools">
+      <button type="button" data-layer-toggle>${symbol('chart')}Map key</button>
+      <button type="button" data-quest-toggle>
+        <img src="./assets/fishing/fish/perch.webp" alt="" width="48" height="30">
+        <span><small data-quest-status></small><span data-quest-goal></span></span>
+      </button>
+      <button type="button" data-map-help>
+        <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
+      </button>
     </div>
-    <dialog id="map-quest" aria-label="Daily perch">
-      <section class="fishing-daily-lead" aria-label="Daily perch" hidden>
+    <dialog id="map-quest" aria-label="Daily challenge">
+      <section class="fishing-daily-lead" aria-label="Perch progress" hidden>
         <div>
           <p data-daily-progress role="status" tabindex="-1"></p>
           <p data-daily-tip>Try a jig along the shallow weed edge.</p>
@@ -89,6 +121,7 @@ map.innerHTML = `<header class="fishing-map-heading">
       <p class="fishing-map-note">Rounded depths · Estimated bottom temperatures</p>
       <small>Bathymetry © Minnesota DNR · <a href="https://www.dnr.state.mn.us/sitetools/data_software_license.html" target="_blank" rel="noopener">Data terms</a></small>
     </dialog>
+  </div>
   </div>
   </div>
   <dialog id="map-help" aria-label="Bryan’s map tips">
@@ -209,6 +242,7 @@ spotMenu.addEventListener('click', event => {
 });
 function closeMap() {
   mapSession++;
+  if (startMenu.open) startMenu.close();
   if (spotMenu.open) spotMenu.close();
   map.close();
 }
@@ -302,7 +336,10 @@ function drawDailyLead() {
   if (dailyLead.hidden) return;
   const complete = quest.count >= quest.target;
   dailyProgress.textContent = quest.claimed ? `${quest.coins} coins collected` : `${quest.count} of ${quest.target} yellow perch · ${quest.coins} coins`;
-  questToggle.textContent = complete && !quest.claimed ? 'Claim reward' : 'Daily perch';
+  questToggle.querySelector('[data-quest-status]').textContent = quest.claimed ? 'Daily complete' : `Daily · ${quest.count}/${quest.target}`;
+  questToggle.querySelector('[data-quest-goal]').textContent = complete
+    ? (quest.claimed ? 'Reward claimed' : 'Claim reward')
+    : `Catch ${quest.target} perch`;
   dailyTip.hidden = complete;
   dailySpot.hidden = complete || !dailyPerchSpot();
   dailyClaim.hidden = !complete || quest.claimed;
@@ -711,7 +748,7 @@ function showMap(focusShortcut) {
   mapAlert.textContent = '';
   drawMap();
   map.showModal();
-  const shortcut = { practice: practiceButton, shop: shopButton, camp: campButton }[focusShortcut];
+  const shortcut = { gear: gearButton, practice: practiceButton, shop: shopButton, camp: campButton }[focusShortcut];
   if (shortcut) shortcut.focus({ preventScroll: true });
   else if (firstChoice.hidden) focusSelectedCell();
   else firstChoice.querySelector('h3').focus();
@@ -750,17 +787,85 @@ map.addEventListener('keydown', (e) => {
   }
 });
 map.querySelectorAll('input').forEach((input) => input.addEventListener('change', () => { if (!saving) drawMap(); }));
-function back() {
+const startButton = map.querySelector('[data-map-start]');
+const startMenu = map.querySelector('#campaign-start');
+const endCheck = map.querySelector('#map-end-check');
+const gearButton = map.querySelector('[data-map-gear]');
+const resume = startMenu.querySelector('[data-start-resume]');
+const startError = startMenu.querySelector('[data-start-error]');
+
+function openStart() {
+  if (saving || startMenu.open || map.querySelector('dialog[open]')) return;
+  startMenu.querySelector('[data-start-spot]').textContent = 'Spot ' + selected;
+  startMenu.querySelector('[data-start-attempts]').textContent = (context.budget ?? 6) + (context.budget === 1 ? ' attempt' : ' attempts');
+  startMenu.querySelector('[data-start-coins]').textContent = (context.travelCoins ?? 0) + ' coins';
+  startMenu.querySelector('[data-return-fishing]').hidden = !context.active;
+  startError.textContent = '';
+  startMenu.showModal();
+  resume.focus({ preventScroll: true });
+}
+function resumeMap() {
+  if (saving) return;
+  startMenu.close();
+  startButton.focus({ preventScroll: true });
+}
+function moveSelection(event) {
+  if (!event.target.matches('button') || event.target.closest('dialog') === endCheck) return;
+  const twoColumns = event.currentTarget === startMenu &&
+    getComputedStyle(startMenu.querySelector('.start-options')).gridTemplateColumns.split(' ').length === 2;
+  const row = twoColumns ? 2 : 1;
+  const step = { ArrowDown: row, ArrowRight: 1, ArrowUp: -row, ArrowLeft: -1 }[event.key];
+  if (!step) return;
+  const buttons = [...event.currentTarget.querySelectorAll('button')].filter(b => b.getClientRects().length);
+  event.preventDefault();
+  buttons[(buttons.indexOf(event.target) + step + buttons.length) % buttons.length].focus();
+}
+map.querySelector('nav').addEventListener('keydown', moveSelection);
+startMenu.addEventListener('keydown', moveSelection);
+startButton.onclick = openStart;
+resume.onclick = resumeMap;
+map.addEventListener('cancel', event => {
+  event.preventDefault();
+  openStart();
+});
+startMenu.addEventListener('cancel', event => {
+  event.preventDefault();
+  resumeMap();
+});
+gearButton.onclick = () => {
   if (saving) return;
   closeMap();
-  context.onBack();
-}
-map.addEventListener('cancel', (e) => {
-  e.preventDefault();
-  back();
+  context.onGear(!firstChoice.hidden);
+};
+startMenu.querySelectorAll('[data-start-go]').forEach(button => {
+  button.onclick = () => {
+    if (saving) return;
+    startMenu.close();
+    const shortcut = map.querySelector('[data-map-' + button.dataset.startGo + ']');
+    shortcut.focus({ preventScroll: true });
+    shortcut.click();
+  };
 });
-map.querySelector('[data-map-back]').onclick = back;
-map.querySelector('[data-map-end]').onclick = () => void save(map, { type: 'end-day' }, context.onEnd);
+startMenu.querySelector('[data-return-fishing]').onclick = () => {
+  if (saving) return;
+  closeMap();
+  context.onReturnFishing();
+};
+startMenu.querySelector('[data-map-main]').onclick = async () => {
+  if (saving) return;
+  saving = true;
+  try {
+    if (await context.onMain(closeMap)) return;
+    startError.textContent = 'Couldn’t save the clock. Try Main menu again.';
+  } finally { saving = false; }
+};
+startMenu.querySelector('[data-map-end]').onclick = () => { if (!saving) endCheck.showModal(); };
+endCheck.querySelector('[data-end-stay]').onclick = () => endCheck.close();
+endCheck.querySelector('[data-end-day-confirm]').onclick = () => {
+  endCheck.close();
+  resumeMap();
+  void save(map, { type: 'end-day' }, context.onEnd);
+};
 map.querySelector('[data-map-scout]').onclick = () => {
   if (saving || !spotMenu.open || !context.canScout || !context.day.opened.includes(selected)) return;
   const cell = mapCells.find(cell => cell.id === selected);

@@ -5,7 +5,7 @@ await withBrowser(async browser => {
   const context = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const { page, openGame, press, errors } = await practicePage(context, { mobile: true });
   const map = page.locator('.fishing-map[open]');
-  const daily = map.getByRole('region', { name: 'Daily perch' });
+  const daily = map.getByRole('region', { name: 'Perch progress' });
   const status = daily.locator('[data-daily-progress]');
   const claim = daily.getByRole('button', { name: 'Collect 15 coins' });
   const command = input => page.evaluate(async input => {
@@ -22,7 +22,8 @@ await withBrowser(async browser => {
   };
   const backToOutings = async () => {
     if (await daily.isVisible()) await press(map.locator('#map-quest [data-info-close]'));
-    await press(map.getByRole('button', { name: 'Back', exact: true }), 'Enter');
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-map-main]'), 'Enter');
     await page.getByRole('dialog', { name: 'Choose an outing' }).waitFor();
   };
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs?v=auger');
@@ -58,7 +58,8 @@ await withBrowser(async browser => {
   await showMap();
   const first = (await profileCommand(page)).day;
   assert.equal(first.allowance, 2);
-  await press(map.locator('[data-map-back]'), 'Enter');
+  await press(map.locator('[data-map-start]'), 'Enter');
+  await press(map.locator('[data-map-main]'), 'Enter');
   await showSkills();
   assert.match(await skills.locator('[data-skill-bank]').textContent(), /1 practice point available/);
   assert.match(await skills.locator('[data-drilling-skill]').textContent(), /0 holes.*3 to the next milestone/s);
@@ -75,7 +76,8 @@ await withBrowser(async browser => {
   await qa.closeDialog(skills, skills.locator('[data-skills-close]'));
   await showMap();
   assert.match(await allowance.textContent(), /2 of 2 new holes/);
-  await press(map.locator('[data-map-back]'), 'Enter');
+  await press(map.locator('[data-map-start]'), 'Enter');
+  await press(map.locator('[data-map-main]'), 'Enter');
   // Give the open day the allowance and turn reduction already earned in a legacy save.
   await page.evaluate(async () => {
     await new Promise((resolve, reject) => {
@@ -158,7 +160,7 @@ await withBrowser(async browser => {
   await showMap();
   assert.equal(await marks.count(), 3);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
-  await press(map.locator('[data-map-end]'), 'Enter');
+  await endMapDay(map, press);
   await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
   assert.equal(await marks.count(), 0);

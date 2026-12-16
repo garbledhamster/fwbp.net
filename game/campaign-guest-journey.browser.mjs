@@ -86,8 +86,8 @@ await withBrowser(async browser => {
 
     await press(tray.getByRole('button', { name: 'Move hole', exact: true }), 'Enter');
     await map.waitFor();
-    await press(map.getByRole('button', { name: 'Claim reward', exact: true }), 'Enter');
-    const quest = map.getByRole('region', { name: 'Daily perch' });
+    await press(map.getByRole('button', { name: /Claim reward/i }), 'Enter');
+    const quest = map.getByRole('region', { name: 'Perch progress' });
     await quest.getByText(/2 of 2 yellow perch/).waitFor();
     await press(quest.getByRole('button', { name: 'Collect 15 coins' }), 'Enter');
     await quest.getByText('15 coins collected', { exact: true }).waitFor();

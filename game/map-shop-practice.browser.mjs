@@ -41,6 +41,7 @@ await withBrowser(async browser => {
     assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= (mobile ? 320 : 1440));
     await press(map.locator('[data-map-cell=E4]'), 'Enter');
     const initial = await readHole();
+    await press(map.locator('[data-spot-close]'));
     const beforeBrowsing = await read();
     if (screenshots) await page.screenshot({ path: screenshots + '/map-' + size + '.png' });
     await press(shopButton, 'Enter');
@@ -51,7 +52,8 @@ await withBrowser(async browser => {
     assert.deepEqual(await read(), beforeBrowsing);
 
     // Open an actual Campaign hole and spend an attempt before shopping.
-    await press(map.getByRole('button', { name: 'Back', exact: true }), 'Enter');
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-map-main]'), 'Enter');
     await chooseMode('Campaign', 'A3');
     await page.keyboard.press('ArrowDown');
     await tick(700);
@@ -120,6 +122,7 @@ await withBrowser(async browser => {
     assert.equal(await readHole(), selected);
     assert.ok(await shopButton.evaluate(el => el === document.activeElement));
     assert.deepEqual(await read(), paused, 'Practice leaves the purchase, opened hole, attempt and selected day intact');
+    await press(map.locator('[data-map-cell][aria-pressed=true]'));
     await press(map.getByRole('button', { name: 'Fish this hole', exact: true }), 'Enter');
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.equal(await tray.getAttribute('data-mode'), 'campaign');

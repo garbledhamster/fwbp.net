@@ -970,7 +970,7 @@ function gearItemStatus(item) {
     const state = shopItemState(item);
     return state.equipped && item.category !== 'auger' ? 'Equipped next outing' : state.status;
   }
-  const carried = mode === 'campaign' && run?.campaign?.baits?.some(bait => bait.id === item.id);
+  const carried = !tray.hidden && mode === 'campaign' && run?.campaign?.baits?.some(bait => bait.id === item.id);
   const owned = profile.owned.includes(item.id);
   return carried ? 'Carried this outing and next' : owned ? 'Carried next outing' : shopItemState(item).status;
 }
@@ -1012,13 +1012,19 @@ function renderGear() {
   const content = pause.querySelector('[data-gear-content]');
   if (mode === 'practice' && practiceLoadout) return renderPracticeGear(content);
   if (!profile) { content.textContent = 'Couldn’t read your gear. Return to Pause and try Gear again.'; return; }
-  const active = outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
-  const activeBaits = mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
+  const planning = Boolean(mapGearReturn && tray.hidden);
+  const active = planning ? profile.equipped : outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
+  const activeBaits = planning ? shopItems.filter(item => carriedBait(item, profile)) : mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
   const attachedBait = activeBaits.find(item => item.lure === lure || (lure === 'hotdog' && item.lure === 'minnow'));
   const hook = shopItems.find(item => item.id === active.hook);
   const activeHook = lure === 'spoon' ? ['spoon', 'Stock treble']
     : hook?.lure === lure || (lure === 'hotdog' && hook?.lure === 'minnow') ? [hook.id, hook.name] : ['starter-hook', 'Standard hook'];
-  const rigEntries = [
+  const rigEntries = planning ? [
+    ['Line', active.line, equipmentName(active.line)],
+    ['Hook', active.hook, equipmentName(active.hook)],
+    ['Bait', hotDogEquipped(profile) ? 'hotdog' : 'minnow', hotDogEquipped(profile) ? 'Hot dog' : 'Minnow'],
+    ['Auger', active.auger ?? 'hand-auger', equipmentName(active.auger ?? 'hand-auger')],
+  ] : [
     ['Line', active.line, equipmentName(active.line)],
     ['Hook', ...activeHook],
     ['Lure', lure, lures[lure]],
@@ -1030,9 +1036,9 @@ function renderGear() {
   gearSelection = selected.id;
   content.dataset.pane = gearPane;
   content.innerHTML = `<section class="fishing-active-tackle" aria-labelledby="fishing-active-tackle-title">
-    <h3 id="fishing-active-tackle-title">On your line</h3>
+    <h3 id="fishing-active-tackle-title">${planning ? 'Next outing' : 'On your line'}</h3>
     <dl>${rigEntries.map(([label, art, name]) => `<div class="fishing-rig-slot">${art ? tackleArt(art) : icon('hook')}<dt>${label}</dt><dd>${name}</dd></div>`).join('')}</dl>
-  </section><div class="fishing-gear-loadouts"><button type="button" data-compare-gear>Compare gear</button>
+  </section><div class="fishing-gear-loadouts" ${planning ? 'hidden' : ''}><button type="button" data-compare-gear>Compare gear</button>
     <dialog id="gear-loadouts" aria-label="Gear by outing" data-gear-loadouts>
     <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
@@ -1124,6 +1130,17 @@ function showPausePanel(panel) {
 }
 
 let pauseFromGear = false;
+let mapGearReturn;
+function openMapGear(onClose) {
+  mapGearReturn = onClose;
+  gearPane = 'grid';
+  pauseFromGear = true;
+  pause.setAttribute('data-quick-gear', '');
+  pause.querySelector('[data-action="resume"]').textContent = 'Return to map';
+  showPausePanel('gear');
+  pause.showModal();
+  pause.querySelector('h2').focus({ preventScroll: true });
+}
 export function openPause(panel = 'menu') {
   if (tray.hidden || !usesLinePhysics() || busy || catchSaveFailed || !state) return;
   if (pause.open) return;
@@ -1150,6 +1167,12 @@ pause.addEventListener('close', () => {
   pauseGeneration++;
   pauseRelease?.();
   pauseRelease = undefined;
+  if (mapGearReturn) {
+    const reopen = mapGearReturn;
+    mapGearReturn = undefined;
+    pause.querySelector('[data-action="resume"]').textContent = 'Resume fishing';
+    return reopen();
+  }
   if (!tray.hidden) {
     render();
     (pauseOpener?.isConnected ? pauseOpener : exit).focus({ preventScroll: true });
@@ -1250,9 +1273,10 @@ export async function openShop({ itemId, onClose, backLabel = 'Back', view, focu
   if (!tray.hidden && (busy || catchSaveFailed || !usesLinePhysics())) return;
   if (shopBusy || shop.open) return;
   const current = ++shopGeneration;
-  const returnToPause = !tray.hidden && usesLinePhysics();
+  const returnToPause = Boolean(mapGearReturn) || (!tray.hidden && usesLinePhysics());
+  shopPractice.hidden = Boolean(mapGearReturn);
   shopResumeRequested = false;
-  shop.querySelector('[data-shop-resume]').hidden = !returnToPause || Boolean(onClose);
+  shop.querySelector('[data-shop-resume]').hidden = !returnToPause || Boolean(onClose || mapGearReturn);
   const opener = document.activeElement;
   const parentScroll = pause.querySelector('[data-gear-content]').scrollTop;
   const parentItem = opener?.closest('[data-item]')?.dataset.item;
@@ -1273,7 +1297,7 @@ export async function openShop({ itemId, onClose, backLabel = 'Back', view, focu
   });
   shopRelease = acquireSuspension();
   if (picker.open) picker.close();
-  shop.querySelector('[data-shop-back]').textContent = onClose ? backLabel : returnToPause ? 'Back to Pause' : 'Back to outings';
+  shop.querySelector('[data-shop-back]').textContent = onClose ? backLabel : mapGearReturn ? 'Return to Gear' : returnToPause ? 'Back to Pause' : 'Back to outings';
   setShopBusy(true);
   shopBalance.textContent = '';
   shopList.replaceChildren();
@@ -4440,6 +4464,20 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       } catch { /* Return to the map if camp cannot be opened. */ }
       void showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'camp' });
     },
+    active,
+    onGear: firstChoice => openMapGear(() => showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'gear' })),
+    onMain: async close => {
+      if (active && clock?.save) {
+        const saved = await saveCampaignClock(outingElapsed());
+        if (!['clock-saved', 'clock-current'].includes(saved?.status)) return false;
+        clock.save = false;
+      }
+      close();
+      releaseMap();
+      if (active) leave({ next: 'outings' });
+      showOutingPicker(preferredArea);
+      return true;
+    },
     onShop: firstChoice => openShop({
       backLabel: 'Back to map',
       onClose: () => showLakeMap(active, day.id, undefined, { firstChoice, focusShortcut: 'shop' }),
@@ -4468,7 +4506,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       return hasAreaAccess(profile);
     },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
-    onBack: () => { releaseMap(); if (!active) showOutingPicker(preferredArea); else mapButton.focus(); },
+    onReturnFishing: () => { releaseMap(); mapButton.focus(); },
     save: async command => {
       const result = await (command.type === 'end-day' ? endSavedDay(command.dayId)
         : applyProfile({ ...command, elapsedMs: active ? outingElapsed() : profile.elapsedMs }));

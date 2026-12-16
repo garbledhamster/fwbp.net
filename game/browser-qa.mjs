@@ -12,6 +12,12 @@ export function lineDepth(page) {
 const outingSeed = [.05, .35, .55, .98, .05, .35].flatMap(species =>
   [species, .2, .5, .4, .1]);
 
+export async function endMapDay(map, press) {
+  await press(map.locator('[data-map-start]'), 'Enter');
+  await press(map.locator('[data-map-end]'), 'Enter');
+  await press(map.locator('[data-end-day-confirm]'), 'Enter');
+}
+
 export async function packStarterGear(page, press) {
   const packing = page.getByRole('dialog', { name: 'Pack your gear' });
   await packing.waitFor();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { activeDrillLimit, drillPasses, starterAuger } from './drilling.mjs';
 import { gearFits } from './gear-packing.mjs';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function seedWallet(page) {
   await page.evaluate(async () => {
@@ -115,7 +115,8 @@ await withBrowser(async (browser) => {
     assert.equal(await open.isDisabled(), true, 'the daily limit applies to deep water too');
 
     await press(map.locator('[data-spot-close]'), 'Enter');
-    await press(map.locator('[data-map-back]'), 'Enter');
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-return-fishing]'), 'Enter');
     await map.waitFor({ state: 'hidden' });
     await press(tray.locator('[data-exit]'), 'Enter');
     await press(page.locator('.fishing-pause [data-action="shop"]'), 'Enter');
@@ -149,7 +150,7 @@ await withBrowser(async (browser) => {
     const packing = page.getByRole('dialog', { name: 'Pack your gear' });
     await map.and(page.locator('[open]')).or(recap).or(packing).waitFor();
     if (await map.isVisible()) {
-      await press(map.locator('[data-map-end]'), 'Enter');
+      await endMapDay(map, press);
       await packing.or(recap).waitFor();
     }
     if (await packing.isVisible()) {

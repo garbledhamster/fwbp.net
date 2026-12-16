@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const command = (page, input) => page.evaluate(async input => {
   const api = await import('./game/profile.mjs');
@@ -57,7 +57,7 @@ await withBrowser(async browser => {
     await press(map.locator('[data-spot-close]'), 'Enter');
     assert.deepEqual((await command(page)).day, before.day);
     if (!mobile) {
-      await press(map.locator('[data-map-end]'), 'Enter');
+      await endMapDay(map, press);
       await packStarterGear(page, press);
       await page.locator('.fishing-day-recap[open]').waitFor();
       const id = '00000000-0000-4000-8000-000000000017';

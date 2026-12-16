@@ -26,6 +26,7 @@ await withBrowser(async browser => {
     const selected = () => map.locator('h3#map-hole-title').textContent();
     await press(map.locator('[data-map-cell="A3"]'));
     const firstHole = await selected();
+    await press(map.locator('[data-spot-close]'));
     const firstDay = await load();
     await press(practice, 'Enter');
     await pick.waitFor();
@@ -49,7 +50,8 @@ await withBrowser(async browser => {
     assert.equal(await selected(), firstHole);
     assert.deepEqual(await load(), firstDay);
 
-    await press(map.getByRole('button', { name: 'Back', exact: true }), 'Enter');
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-map-main]'), 'Enter');
     await chooseMode('Campaign');
     await findFish({ species: 'perch' });
     if (mobile) await page.touchscreen.tap(38, 200);
@@ -74,6 +76,7 @@ await withBrowser(async browser => {
     assert.equal(await selected(), savedHole);
     assert.ok(await focusRestored());
     assert.deepEqual(await load(), pausedDay);
+    await press(map.locator('[data-map-cell][aria-pressed=true]'));
     await press(map.getByRole('button', { name: 'Fish this hole', exact: true }), 'Enter');
     await tray.locator('[data-exit]:enabled').waitFor();
     assert.equal(await tray.getAttribute('data-mode'), 'campaign');

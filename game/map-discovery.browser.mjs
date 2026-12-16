@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   const qa = await practicePage(browser);
@@ -140,7 +140,7 @@ await withBrowser(async browser => {
     assert.equal(await drillButton.isDisabled(), true);
     assert.deepEqual((await save()).day.rosters[spotId], []);
     if (await drillButton.isVisible()) await press(map.locator('[data-spot-close]'));
-    await press(map.locator('[data-map-end]'), 'Enter');
+    await endMapDay(map, press);
     await packStarterGear(page, press);
     await press(page.locator('[data-recap-next]'), 'Enter');
     await map.waitFor();

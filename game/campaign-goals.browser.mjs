@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -129,7 +129,7 @@ async function drillSelected(qa, map) {
 async function nextDay(qa) {
   const { page, press } = qa;
   const map = page.locator('.fishing-map[open]');
-  await press(map.locator('[data-map-end]'), 'Enter');
+  await endMapDay(map, press);
   await packStarterGear(page, press);
   await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
@@ -271,7 +271,7 @@ async function verifyOuting(browser) {
   await assertGoalClue(resumed.locator('[data-map-goal]'), pikeClue);
   assert.equal(await resumed.locator('[data-map-cell="A3"]').getAttribute('data-hole-open'), '');
   assert.deepEqual((await profileCommand(page)).day, saved.day);
-  await press(resumed.locator('[data-map-end]'), 'Enter');
+  await endMapDay(resumed, press);
   await packStarterGear(page, press);
   const recap = page.getByRole('dialog', { name: 'Day Recap' });
   await recap.waitFor();

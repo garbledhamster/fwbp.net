@@ -1,3 +1,4 @@
+import { endMapDay } from './browser-qa.mjs';
 import assert from 'node:assert/strict';
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
@@ -45,7 +46,7 @@ async function check({ viewport, touch, full, race }) {
       const unlocked = await command(page, { type: 'unlock-gear', saveEpoch: enabled.profile.saveEpoch });
       assert.equal(unlocked.status, 'gear-unlocked');
     }
-    await activate(map(page).getByRole('button', { name: 'End day', exact: true }));
+    await endMapDay(map(page), activate);
     const dialog = packing(page);
     await dialog.waitFor();
     const finish = dialog.getByRole('button', { name: 'Finish packing' });
@@ -145,7 +146,7 @@ async function check({ viewport, touch, full, race }) {
     if (viewport.width === 390) {
       let previous = next.day.id;
       for (const version of ['mirror', 'bottom']) {
-        await activate(map(page).getByRole('button', { name: 'End day', exact: true }));
+        await endMapDay(map(page), activate);
         await dialog.getByText(`0 / ${size} packed`, { exact: true }).waitFor();
         const setup = (await source(page)).gearPacking;
         assert.equal(setup.dayId, previous);

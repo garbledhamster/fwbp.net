@@ -126,7 +126,8 @@ await withBrowser(async browser => {
     await press(confirm.locator('[data-end-confirm]'), 'Enter');
     await dialog.waitFor();
     assert.match(await dialog.locator('[data-map-budget]').textContent(), /5 of 6/);
-    await press(dialog.locator('[data-map-back]'), 'Enter');
+    await press(dialog.locator('[data-map-start]'), 'Enter');
+    await press(dialog.locator('[data-return-fishing]'), 'Enter');
     assert.match(await progress.textContent(), /2\/6/);
     assert.equal(await feedback.isVisible(), false);
     assert.equal(await tray.locator('[data-wallet]').textContent(), '0 coins', 'release has no catch payout');

@@ -33,18 +33,14 @@ export async function checkStageLayout(browser) {
       const viewport = { width, height };
       await page.setViewportSize(viewport);
       await tick(180);
-      const back = await onScreen(map.locator('[data-map-back]'), viewport);
-      assert.ok(back.x < width * .24 && back.y < 44, 'map Back stays in the upper left');
-      await onScreen(map.locator('[data-map-drill]'), viewport);
-      const [water, callout] = await Promise.all([
-        map.locator('.fishing-map-water').boundingBox(), map.locator('.fishing-map-inspector').boundingBox(),
-      ]);
-      if (width > height) {
-        assert.ok(Math.abs(callout.y - water.y) < 1 && callout.x >= water.x + water.width,
-          'landscape inspector aligns with the chart');
-      } else assert.ok(callout.y >= water.y + water.height, 'portrait places the inspector below the chart');
+      const start = await onScreen(map.locator('[data-map-start]'), viewport);
+      const shortcuts = await onScreen(map.locator('.fishing-map-shortcuts'), viewport);
+      assert.ok(start.x + start.width <= shortcuts.x || start.y + start.height <= shortcuts.y);
+      assert.equal(await map.locator('[data-spot-menu]').isVisible(), false);
+      await onScreen(map.locator('.fishing-map-water'), viewport);
     }
-    await press(map.locator('[data-map-back]'));
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-map-main]'), 'Enter');
     await fixture.chooseMode('Campaign', 'D2');
     assert.equal(await tray.locator('.fishing-tray-inner [data-exit]').count(), 0);
     for (const [width, height] of dimensions) {

@@ -1209,8 +1209,7 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 }
 .fishing-map-heading h2 { margin: 0; }
 .fishing-map[data-first-choice] .fishing-map-scroll > :not(.fishing-map-heading, .fishing-first-choice),
-.fishing-map[data-first-choice] .fishing-map-heading button,
-.fishing-map[data-first-choice] .fishing-map-actions > :not([data-map-back]) { display: none; }
+.fishing-map[data-first-choice] .fishing-map-actions { display: none; }
 .fishing-first-choice { max-width: 36rem; margin: 1rem auto; }
 .fishing-first-choice h3 { margin: 0; }
 .fishing-starter-spots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; margin: 1rem 0; }

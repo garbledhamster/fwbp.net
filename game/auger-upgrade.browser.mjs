@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { drillPasses, augers } from './drilling.mjs';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, practicePage, withBrowser } from './browser-qa.mjs';
 
 const evidence = process.env.FISHING_EVIDENCE_DIR;
 if (evidence) await mkdir(evidence, { recursive: true });
@@ -65,7 +65,7 @@ await withBrowser(async browser => {
     await map.waitFor();
   };
   const nextDay = async () => {
-    await press(map.locator('[data-map-end]'));
+    await endMapDay(map, press);
     await press(page.locator('[data-recap-next]'));
     await map.waitFor();
   };
@@ -194,7 +194,8 @@ await withBrowser(async browser => {
   await drill.waitFor({ state: 'hidden' });
   assert.equal((await profileCommand(page)).drilledHoles, 1);
   await mapFromLake();
-  await press(map.locator('[data-map-back]'));
+  await press(map.locator('[data-map-start]'), 'Enter');
+  await press(map.locator('[data-return-fishing]'), 'Enter');
   await press(tray.locator('[data-exit]'));
   const pause = page.locator('.fishing-pause');
   await press(pause.locator('[data-action="shop"]'));

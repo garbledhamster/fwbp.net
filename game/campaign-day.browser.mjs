@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
+import { endMapDay, finishDrilling, packStarterGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs');
@@ -123,7 +123,7 @@ await withBrowser(async browser => {
   assert.equal((await profileCommand(page, open('A3'))).status, 'stale-day');
   assert.equal((await profileCommand(page, { type: 'end-day', dayId: first.id })).status, 'stale-day');
   assert.deepEqual((await profileCommand(page)).day, next);
-  await press(page.locator('[data-map-end]'), 'Enter');
+  await endMapDay(page, press);
   await packStarterGear(page, press);
   await recap.waitFor();
   assert.equal((await profileCommand(page)).day, undefined);
@@ -141,7 +141,7 @@ await withBrowser(async browser => {
   assert.match(await page.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);
   // Close the connections after the map has loaded to simulate a stale cached handle.
   await page.evaluate(() => window.campaignConnections.forEach(connection => connection.close()));
-  await press(page.locator('[data-map-end]'), 'Enter');
+  await endMapDay(page, press);
   const saveError = page.locator('.fishing-map[open]').getByText('Couldn’t end the day. Try again.', { exact: true });
   await packing.or(saveError).waitFor();
   assert.ok(await packing.isVisible(), 'End day must recover from a closed save connection');

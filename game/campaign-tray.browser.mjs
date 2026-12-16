@@ -229,7 +229,8 @@ async function checkOuting(browser) {
     await press(page.locator('[data-recap-next]'), 'Enter');
     await tray.waitFor({ state: 'hidden' });
     await map.waitFor();
-    await press(map.locator('[data-map-back]'), 'Enter');
+    await press(map.locator('[data-map-start]'), 'Enter');
+    await press(map.locator('[data-map-main]'), 'Enter');
     const picker = page.getByRole('dialog', { name: 'Choose an outing' });
     await picker.waitFor();
     await page.keyboard.press('Escape');
