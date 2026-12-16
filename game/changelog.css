@@ -1,0 +1,124 @@
+/* Use the same case and brass plates as the rest of the title menu. */
+dialog.game-log[open] {
+  --gap: clamp(10px, 2vmin, 22px);
+  --case-rim: clamp(24px, 5vmin, 42px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--gap);
+  box-sizing: border-box;
+  width: min(1120px, 97vw);
+  height: min(680px, 95dvh);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: var(--case-rim);
+  overflow: hidden;
+  background: radial-gradient(ellipse at top left, #214741, #0a2424 75%);
+  font: 500 clamp(1rem, 1.65vw, 1.22rem)/1.45 system-ui, sans-serif;
+}
+.game-log [hidden] { display: none !important; }
+.game-log :is(header, nav) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-width: 0;
+}
+.game-log :is(h2, h3, p, ul) { margin: 0; color: inherit; }
+.game-log :is(h2, h3) {
+  font: 400 clamp(1.4rem, 4vmin, 2.5rem)/1.14 var(--sign-lettering);
+  text-shadow: 1px 2px #0a211c;
+  text-wrap: balance;
+}
+.game-log header {
+  background: transparent;
+  border-bottom: 1px solid #d2ac6966;
+  padding-bottom: var(--gap);
+}
+.game-log article {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: safe center;
+  gap: clamp(14px, 3vw, 38px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  outline-offset: -3px;
+}
+.game-log .log-date {
+  color: var(--fishing-gold);
+  font: 600 clamp(1.05rem, 2.4vmin, 1.35rem)/1.2 var(--sign-caption);
+  margin-bottom: .5em;
+}
+.game-log ul { padding-inline-start: 1.1em; margin-top: .7em; }
+.game-log li + li { margin-top: .4em; }
+.game-log li::marker { color: var(--fishing-gold); }
+.game-log :is(button, select), dialog.log-viewer button {
+  min-height: 44px;
+  font: 400 clamp(.95rem, 2.6vmin, 1.25rem)/1.1 var(--sign-lettering);
+  padding: 8px clamp(10px, 2vw, 28px);
+  cursor: pointer;
+}
+.game-log select {
+  color: #172d26;
+  background: #ffe1aa;
+  border: 2px solid #d5a965;
+  border-radius: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.game-log button:disabled { opacity: .55; cursor: default; }
+.game-log :focus-visible, .log-viewer :focus-visible { outline: 3px solid #ffdb86; outline-offset: 2px; }
+dialog.game-log.fishing-frame button.log-photo:not([hidden]) {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-image: none;
+  border: 2px solid #dbb971;
+  background: #071b1c;
+  box-shadow: 0 5px 10px #02161699;
+  cursor: zoom-in;
+}
+.log-photo img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: contain; }
+.log-photo::after {
+  content: '⤢';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0 6px;
+  font: 700 24px/1.25 system-ui, sans-serif;
+  background: #082a28ed;
+  color: #ffe1aa;
+  border-radius: 4px;
+}
+dialog.log-viewer[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  padding: 8px;
+  border: 0;
+  background: #031415;
+}
+.log-viewer > div:first-child { width: 100%; overflow: auto; overscroll-behavior: contain; }
+.log-viewer .zoomed img { width: max(150%, 960px); max-width: none; height: auto; }
+.log-viewer img { width: 100%; height: 100%; object-fit: contain; }
+.log-viewer button { background: #ffd18a; color: #0a2424; border-radius: 6px; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .game-log article { grid-template-columns: 1fr; align-content: safe center; }
+  .game-log nav { gap: 4px; }
+  .game-log :is(button, select) { padding-inline: 8px; }
+}
+@media (max-height: 480px) {
+  dialog.game-log[open] { --gap: 6px; --case-rim: 18px; height: 100dvh; }
+  .game-log header { padding-bottom: 0; border: 0; }
+  .game-log article { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .game-log h3 { font-size: 1.2rem; }
+}

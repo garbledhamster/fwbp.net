@@ -17,6 +17,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=gear-packing';
 import { pendingGearPacking } from './gear-packing.mjs';
 import { openGearPacking } from './gear-packing-view.mjs';
+import { attachChangelog } from './changelog.mjs';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance, tacklePath } from './rig-appearance.mjs';
 import { prepareGame } from './game-loading.mjs?v=walking-encounters';
@@ -84,7 +85,8 @@ for (const [depth, band] of water.entries()) {
 }
 const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)?.[1]
   ?? document.querySelector('meta[name="fishing-build"]')?.content;
-const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · Build ${buildVersion}</small>` : '';
+const buildLabel = buildVersion === 'v100' ? 'Preview · Based on v100' : `Build ${buildVersion}`;
+const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · ${buildLabel}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');
 const depthHint = document.createElement('p');
@@ -137,6 +139,7 @@ titleScreen.innerHTML = `
   <h2 id="fishing-title">Ice Fishing<br>with Bryan</h2>
   <form method="dialog" class="fishing-title-actions" id="fishing-title-actions">
     <button type="button" data-start-game autofocus aria-label="Start Game">Start</button>
+    <button type="button" data-changelog>Changelog</button>
   </form>
   <button form="fishing-title-actions" class="fishing-title-exit fishing-back" aria-label="Exit Game">Exit</button>${versionMark}`;
 
@@ -2842,6 +2845,7 @@ for (const menu of [titleScreen, picker]) {
     endGame();
   });
 }
+attachChangelog(titleScreen.querySelector('[data-changelog]'));
 titleScreen.addEventListener('cancel', event => {
   event.preventDefault();
   endGame();
