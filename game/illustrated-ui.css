@@ -518,6 +518,29 @@ dialog.fishing-day-recap .recap-fish-details h3 {
   .recap-fish-details dd { font-size: .75rem; }
 }
 
+/* Keep the selected catch and collection action visible in a short landscape. */
+@media (orientation: landscape) and (max-height: 460px) and (min-width: 601px) {
+  .recap-header { grid-template-columns: minmax(245px, .9fr) minmax(0, 1.4fr); }
+  .recap-header > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 8px; }
+  .recap-header > div > button { grid-row: 1 / 3; }
+  .recap-header p { grid-column: 2; grid-row: 2; margin: 0; font-size: .85rem; }
+  .recap-header h2 { grid-column: 2; grid-row: 1; font-size: 1.5rem; white-space: nowrap; }
+  .recap-totals > div { padding-block: 3px; }
+  .recap-totals dd { margin-top: 1px; }
+  .recap-body { display: grid; grid-template-columns: minmax(150px, 24%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: clip; }
+  .recap-body > [data-recap-empty] { grid-column: 1 / -1; }
+  .recap-rewards { min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+  .recap-catch-list { display: grid; flex: 1 1 auto; grid-template-columns: 1fr; overflow-y: auto; min-height: 0; }
+  .recap-rewards h3 { font-size: .9rem; }
+  .recap-catch-list button { grid-template-columns: 1fr; padding: 5px; }
+  .recap-catch-list svg { display: none; }
+  .recap-catch-list span { font-size: .9rem; }
+  .recap-catch-list small { font-size: .8rem; }
+  .recap-inspection { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; width: 100%; height: 100%; min-height: 0; overflow-y: auto; }
+  .recap-fish-art { min-height: 120px; }
+  .recap-fish-details button { min-height: 44px; }
+}
+
 .fishing-item-grid button[aria-pressed="true"] { padding: 10px; }
 .fishing-lesson-art { background: #1b3734; }
 .fishing-lesson-art img {

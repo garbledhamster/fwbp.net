@@ -25,6 +25,15 @@ try {
     await map.waitFor();
     assert.equal(await map.locator('[data-spot-menu][open]').count(), 0);
     assert.match(await map.locator('[data-map-guidance]').textContent(), /free.*permit/i);
+    if (process.env.FISHING_EVIDENCE) await page.screenshot({ path: `${process.env.FISHING_EVIDENCE}/map-before-permit-${viewport.width}.png` });
+    if (viewport.width === 1280) {
+      const visible = await map.locator('.map-extras-actions').evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const parent = el.closest('.fishing-map-scroll').getBoundingClientRect();
+        return box.bottom <= parent.bottom && box.top >= parent.top;
+      });
+      assert.equal(visible, true, 'map actions are visible before claiming the permit');
+    }
     // Fail one save transaction, then retry the same UI action.
     await page.evaluate(() => {
       const original = IDBDatabase.prototype.transaction;

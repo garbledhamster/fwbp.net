@@ -82,7 +82,15 @@ await withBrowser(async browser => {
     assert.ok(decoded > 0, 'the selected catch portrait is available');
     const portrait = await art.boundingBox();
     const details = await recap.locator('[data-recap-details]').boundingBox();
-    assert.ok(portrait && details && portrait.y + portrait.height <= details.y, 'fish portrait sits above its details');
+    assert.ok(portrait && details);
+    if (viewport.width > 600 && viewport.height <= 460) {
+      const claim = await recap.locator('[data-recap-claim]').boundingBox();
+      const body = await recap.locator('.recap-body').boundingBox();
+      assert.ok(portrait.x + portrait.width <= details.x, 'compact landscape places portrait beside details');
+      assert.ok(claim.y >= body.y && claim.y + claim.height <= body.y + body.height, 'collect is visible without scrolling');
+    } else {
+      assert.ok(portrait.y + portrait.height <= details.y, 'fish portrait sits above its details');
+    }
 
     const evidence = process.env.FISHING_SCREENSHOTS;
     if (evidence) await page.screenshot({ path: `${evidence}/day-recap-${viewport.width}.png` });

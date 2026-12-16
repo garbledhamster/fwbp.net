@@ -222,6 +222,7 @@ spotMenu.addEventListener('click', event => {
       event.clientY < rect.top || event.clientY > rect.bottom) dismissSpot();
 });
 function closeMap() {
+  mapSession++;
   if (spotMenu.open) spotMenu.close();
   map.close();
 }
@@ -253,6 +254,7 @@ firstChoice.addEventListener('click', event => {
 let context,
   drillCell,
   selected = firstShoreHole,
+  mapSession = 0,
   saving = false,
   confirmCallback;
 const habitatTips = {
@@ -535,7 +537,7 @@ function fillTravelOptions(selectedMode) {
   const active = modes.find(mode => mode.id === activeRide);
   const needsSnowdog = !isOwned && selectedRide !== 'snowdog' && !owned.has('snowdog');
   map.querySelector('[data-travel-active]').textContent = isOwned
-    ? selectedRide === 'walk' ? 'Walk with your gear sled' : `${active?.label ?? active?.name} selected for this trip`
+    ? selectedRide === 'walk' ? 'Walk with your gear sled. Steer left or right around pale cracks.' : `${active?.label ?? active?.name} selected for this trip`
     : needsSnowdog ? 'Requires Snowdog' : item.cost > context.travelCoins
       ? `Need ${item.cost - context.travelCoins} more coins` : 'Buy to use on this trip';
   const current = modes.find(mode => mode.id === context.equippedTravel) ?? modes[0];
@@ -612,13 +614,14 @@ practiceButton.onclick = () => {
 };
 map.querySelector('[data-map-free-permit]').onclick = async () => {
   if (saving) return;
+  const session = mapSession;
   saving = true;
   const button = map.querySelector('[data-map-free-permit]');
   button.disabled = true;
   mapAlert.textContent = 'Claiming your permit…';
   try {
     const claimed = await context.onClaimPermit();
-    if (!map.open) return;
+    if (!map.open || session !== mapSession) return;
     drawMap();
     if (claimed) {
       mapAlert.textContent = 'Permit claimed.';
@@ -629,7 +632,7 @@ map.querySelector('[data-map-free-permit]').onclick = async () => {
       button.focus({ preventScroll: true });
     }
   } catch {
-    if (!map.open) return;
+    if (!map.open || session !== mapSession) return;
     mapAlert.textContent = 'Couldn’t save your permit. Try again.';
     button.disabled = false;
     button.focus({ preventScroll: true });
@@ -703,6 +706,7 @@ function focusSelectedCell() {
 }
 
 export function openCampaignMap(options) {
+  mapSession++;
   context = options;
   selectedRide = options.equippedTravel ?? 'walk';
   activeRide = selectedRide;
