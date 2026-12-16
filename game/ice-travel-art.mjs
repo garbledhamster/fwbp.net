@@ -80,6 +80,25 @@ export function loadCrossingArt(route, modeId) {
   return art;
 }
 
+// The trip must not advance while its player and terrain are still invisible.
+// A failed or stalled image releases the gate so the player can still travel.
+export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000) {
+  const required = [portrait ? art.portrait : art.panorama, art.ice,
+    modeId === 'walk' ? art.walk[0] : art.rides.straight];
+  const settled = Promise.all(required.map(image => {
+    if (image.complete) return Promise.resolve(Boolean(image.naturalWidth));
+    return new Promise(resolve => {
+      image.addEventListener('load', () => resolve(true), { once: true });
+      image.addEventListener('error', () => resolve(false), { once: true });
+    });
+  }));
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); });
+  const results = await Promise.race([settled, timeout]);
+  clearTimeout(timer);
+  return Boolean(results?.every(Boolean));
+}
+
 function groundProjection(w, h, distance, lane, drillFocus, drilling) {
   const horizon = h * .36;
   const feet = drilling ? h * .74 : h * lerp(.80, w < h ? .57 : h < 460 ? .77 : .66, drillFocus);

@@ -1,7 +1,7 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
 import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=continuous-crossing';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
-import { paintIceTravel, loadCrossingArt } from './ice-travel-art.mjs?v=continuous-crossing';
+import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=continuous-crossing';
 
 const stylesheet = new URL('./ice-travel.css?v=continuous-crossing', import.meta.url).href;
 function ensureStyles() {
@@ -228,7 +228,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     }
 
     function move(direction) {
-      if (phase !== 'travel' || state.recovery || state.arrived) return;
+      if (!artReady || phase !== 'travel' || state.recovery || state.arrived) return;
       steerTravel(state, direction);
       cue.hidden = true;
     }
@@ -445,6 +445,21 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     dialog.addEventListener('keydown', keys);
     document.addEventListener('visibilitychange', visibility);
     dialog.showModal();
+    let artReady = atSpot || arrivalCoins !== undefined;
+    if (!artReady) {
+      left.disabled = right.disabled = true;
+      cue.textContent = 'Preparing the ice crossing…';
+      void waitCrossingArt(art, modeId, canvas.clientWidth / canvas.clientHeight < .92).then(loaded => {
+        if (phase === 'settled') return;
+        artReady = true;
+        last = null;
+        left.disabled = right.disabled = false;
+        cue.textContent = loaded
+          ? 'Use Left and Right to steer around pale cracks.'
+          : 'Some scene art is unavailable. Use Left and Right to steer around cracks.';
+        if (phase === 'travel' && !document.hidden) left.focus({ preventScroll: true });
+      });
+    }
     if (atSpot && typeof getStopAction === 'function') {
       state.elapsed = route.durationMs;
       state.arrived = true;
@@ -520,8 +535,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       if (phase === 'settled') return;
       const dt = last === null ? 0 : Math.max(0, Math.min(100, now - last));
       last = now;
-      if (!state.paused && !document.hidden) state.sceneTime += dt;
-      if (phase === 'travel' && !document.hidden) {
+      if (artReady && !state.paused && !document.hidden) state.sceneTime += dt;
+      if (artReady && phase === 'travel' && !document.hidden) {
         advanceTravelVisual(state, dt, vehicle.turnMs, motion.matches);
         advanceTravel(state, dt);
         recordTravelMarks(state);
