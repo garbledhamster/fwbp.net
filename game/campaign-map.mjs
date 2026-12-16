@@ -1,11 +1,11 @@
 import { bindInfoCard } from './info-card.mjs';
-import { createDrillingDialog } from './drilling-dialog.mjs?v=v101';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=v102';
 import lakeMap from './lake-map-data.mjs';
-import { collectibleSpecies } from './species-catalog.mjs?v=v101';
+import { collectibleSpecies } from './species-catalog.mjs?v=v102';
 import { guestAlternative } from './guest-anglers.mjs';
 const rideStyle = document.createElement('link');
 rideStyle.rel = 'stylesheet';
-rideStyle.href = new URL('./ride-picker.css', import.meta.url).href;
+rideStyle.href = new URL('./ride-picker.css?v=v102', import.meta.url).href;
 document.head.append(rideStyle);
 export const mapCells = lakeMap.cells;
 export const firstShoreHole = mapCells.find((cell) => cell.area === 'starter-shore').id;
@@ -15,7 +15,7 @@ map.setAttribute('aria-labelledby', 'lake-map-title');
 const starterSpots = mapCells.filter(cell => cell.area === 'starter-shore');
 const currentSpotMark = '<svg class="fishing-map-current-mark" viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M8 19 2.4 10.8A6.5 6.5 0 1 1 13.6 10.8Z" fill="#fff5a3" stroke="#112831" stroke-width="1.5"/><circle cx="8" cy="7" r="2.5" fill="#112831"/></svg>';
 const lockMark = '<span class="fishing-map-lock-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>';
-const symbol = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg#${id}"/></svg>`;
+const symbol = id => `<svg class="tackle-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./assets/tackle-icons.svg?v=v102#${id}"/></svg>`;
 const destinations = [
   ['gear', 'Gear', 'Gear', 'gear'],
   ['shop', 'Tackle shop', 'Shop', 'shop'],
@@ -493,7 +493,7 @@ function travelAction(id) {
   return id === 'snowdog' || id === 'snowmobile' ? 'Ride to hole' : 'Drive to hole';
 }
 const rideArtwork = {
-  walk: 'walk-sled.webp', snowdog: 'ride-snowdog-straight.webp',
+  walk: 'walk-sled.webp?v=v102', snowdog: 'ride-snowdog-straight.webp',
   snowmobile: 'ride-snowmobile-straight.webp', car: 'ride-car-straight.webp',
   truck: 'ride-truck-straight.webp', 'snow-tractor': 'ride-tractor-straight.webp',
 };

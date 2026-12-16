@@ -4,7 +4,7 @@ Choose **Changelog** beside **Start** on the title screen. Open the build picker
 
 ## What the numbers mean
 
-The numbers follow the site’s archived builds. Dates come from their publication commits. They do not establish when a player first reached the build on the live site. Game 1.0 appears at site build v53. The v101 entry covers the Campaign changes through 0667255.
+The numbers follow the site’s archived builds. Dates come from their publication commits. They do not establish when a player first reached the build on the live site. Game 1.0 appears at site build v53. The v101 entry covers the Campaign changes through 0667255. The v102 entry covers the shop, map, crossing and drilling changes through 338a9b6.
 
 The backfill includes 80 entries between [v7](../v7/) and [v100](../v100/). The early [v7 publication commit](https://github.com/garbledhamster/fwbp.net/commit/fbda7d6b) introduced the game. Folders v1 through v6 have no playable game. The links in the archive are historical source files. Use the current reader for local review.
 

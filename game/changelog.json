@@ -1,6 +1,6 @@
 [
   {
-    "build": "preview",
+    "build": "v102",
     "date": "2026-12-16",
     "title": "Hot dog at the tackle shop",
     "notes": [
@@ -15,7 +15,7 @@
       "Watch your equipped auger cut through the ice until water shows through the shavings."
     ],
     "alt": "The shop asks whether to equip Hot dog now or keep it for later.",
-    "commit": "c0ee02e9"
+    "commit": "338a9b61"
   },
   {
     "build": "v101",

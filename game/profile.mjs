@@ -1,4 +1,4 @@
-import { anglerSkillLimits, campaignGoals, campaignSpecimen, createCampaignRoster, lakes } from './rules.mjs?v=v101';
+import { anglerSkillLimits, campaignGoals, campaignSpecimen, createCampaignRoster, lakes } from './rules.mjs?v=v102';
 import lakeMap from './lake-map-data.mjs';
 import { augers, starterAuger, drillPracticeMilestones } from './drilling.mjs';
 import { createSaveId } from './save-id.mjs';
@@ -6,7 +6,7 @@ import { vehicleById, routeFor } from './ice-travel-catalog.mjs?v=hole-travel';
 import { applyCampChange, campState, campShelters } from './ice-camp-model.mjs';
 import { applyTentAction } from './tent-puzzle.mjs?v=walking-encounters';
 import { createGearPacking, pendingGearPacking, updateGearPacking } from './gear-packing.mjs';
-export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=v101';
+export { anglerSkillLimits, anglerSkills } from './rules.mjs?v=v102';
 
 // Private VPN previews can run over HTTP, where randomUUID is unavailable.
 export function randomId() {

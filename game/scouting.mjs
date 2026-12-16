@@ -1,7 +1,7 @@
 import { bindInfoCard } from './info-card.mjs';
 import Phaser from '../assets/vendor/phaser-4.2.1.esm.js';
-import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=v101';
-import { shopItems } from './profile.mjs?v=v101';
+import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=v102';
+import { shopItems } from './profile.mjs?v=v102';
 
 // One projection feeds both instruments; the roster remains the saved day's source.
 export function scoutingReturns(cell, roster) {

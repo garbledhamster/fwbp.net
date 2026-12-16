@@ -1,4 +1,4 @@
-import { hotDogEquipped } from './profile.mjs?v=v101';
+import { hotDogEquipped } from './profile.mjs?v=v102';
 const baitNames = { hotdog: 'Hot dog', sucker: 'Sucker minnow' };
 const flag = `<svg class="tackle-icon" viewBox="0 0 36 36" aria-hidden="true">
   <path d="M10 32V3" stroke="#fff1c5" stroke-width="3"/>

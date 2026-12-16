@@ -1,11 +1,11 @@
-import { applyProfile, dailyLakeQuest, loadProfile, hotDogEquipped } from './profile.mjs?v=v101';
+import { applyProfile, dailyLakeQuest, loadProfile, hotDogEquipped } from './profile.mjs?v=v102';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
-import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=v101';
+import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=v102';
 import { spriteHref } from './lake-sprites.mjs';
 
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = new URL('./collection.css?v=v101', import.meta.url).href;
+stylesheet.href = new URL('./collection.css?v=v102', import.meta.url).href;
 document.head.append(stylesheet);
 
 export const collectionIntroduction = 'Open a fish to collect your Campaign reward or learn its lure tip.';
@@ -68,7 +68,7 @@ export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpo
       const lureIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       lureIcon.setAttribute('viewBox', '0 0 24 24');
       lureIcon.setAttribute('aria-hidden', 'true');
-      lureIcon.innerHTML = `<use href="./assets/tackle-icons.svg#${tip.lure}"/>`;
+      lureIcon.innerHTML = `<use href="./assets/tackle-icons.svg?v=v102#${tip.lure}"/>`;
       status.prepend(lureIcon);
     }
   };

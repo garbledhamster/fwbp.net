@@ -1,5 +1,5 @@
-import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=v101';
-import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=v101';
+import { anglerProgress, applyProfile, campaignDayCatch, loadProfile } from './profile.mjs?v=v102';
+import { illustratedFish, collectibleSpecies } from './species-catalog.mjs?v=v102';
 
 const species = new Map(collectibleSpecies.map(fish => [fish.id, fish]));
 const coins = amount => `${amount.toLocaleString()} ${amount === 1 ? 'coin' : 'coins'}`;

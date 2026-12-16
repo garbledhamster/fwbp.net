@@ -1,4 +1,4 @@
-import { applyProfile, shopItems } from './profile.mjs?v=v101';
+import { applyProfile, shopItems } from './profile.mjs?v=v102';
 import { gearFits, gearFootprint, pendingGearPacking } from './gear-packing.mjs';
 
 const labels = new Map(shopItems.map(item => [item.id, item]));
