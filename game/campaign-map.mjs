@@ -1,6 +1,6 @@
-import { createDrillingDialog } from './drilling-dialog.mjs?v=first-fish';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=v101';
 import lakeMap from './lake-map-data.mjs';
-import { collectibleSpecies } from './species-catalog.mjs';
+import { collectibleSpecies } from './species-catalog.mjs?v=v101';
 import { guestAlternative } from './guest-anglers.mjs';
 const rideStyle = document.createElement('link');
 rideStyle.rel = 'stylesheet';

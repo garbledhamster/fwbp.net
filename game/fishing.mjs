@@ -1,26 +1,26 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
 import { runIceTravel } from './ice-travel.mjs?v=visitor-portrait';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
-import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=shelter-fishing';
+import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=v101';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
-import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=mille-lacs';
+import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=v101';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
-import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=walking-encounters';
-import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=mille-lacs';
+import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=v101';
+import { areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=v101';
 import { equippedAuger } from './drilling.mjs';
 import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs';
-import { illustratedFish, lureTip } from './species-catalog.mjs?v=painted-fish';
-import { openYourLake } from './collection.mjs?v=walking-encounters';
+import { illustratedFish, lureTip } from './species-catalog.mjs?v=v101';
+import { openYourLake } from './collection.mjs?v=v101';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
 import { createSaveId } from './save-id.mjs';
-import { openDayRecap } from './day-recap.mjs?v=gear-packing';
+import { openDayRecap } from './day-recap.mjs?v=v101';
 import { pendingGearPacking } from './gear-packing.mjs';
-import { openGearPacking } from './gear-packing-view.mjs';
+import { openGearPacking } from './gear-packing-view.mjs?v=v101';
 import { attachChangelog } from './changelog.mjs';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
-import { createRigAppearance, tacklePath } from './rig-appearance.mjs';
-import { prepareGame } from './game-loading.mjs?v=walking-encounters';
+import { createRigAppearance, tacklePath } from './rig-appearance.mjs?v=v101';
+import { prepareGame } from './game-loading.mjs?v=v101';
 
 // Only a fresh page replays interrupted landings. Ordinary profile reads during
 // a live outing must not silently turn a failed save into a successful one.
@@ -85,7 +85,7 @@ for (const [depth, band] of water.entries()) {
 }
 const buildVersion = new URL(import.meta.url).pathname.match(/\/(v\d+)\/game\//)?.[1]
   ?? document.querySelector('meta[name="fishing-build"]')?.content;
-const buildLabel = buildVersion === 'v100' ? 'Preview · Based on v100' : `Build ${buildVersion}`;
+const buildLabel = `Build ${buildVersion}`;
 const versionMark = buildVersion ? `<small class="fishing-version">Game 1.0 · ${buildLabel}</small>` : '';
 const iceCeiling = lake.querySelector('.dive-ceiling');
 const campaignViewport = lake.closest('.fishing-route');
@@ -4451,7 +4451,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
       fishHole(cell);
     }
     try {
-      const { openScouting } = await import('./scouting.mjs?v=walking-encounters');
+      const { openScouting } = await import('./scouting.mjs?v=v101');
       openScouting({ cell, roster: eligibleRoster(cell), equipped: profile.equipped, onFish: fishAfterScan, onMap });
     } catch { return onMap(); }
   }

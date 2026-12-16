@@ -4,7 +4,7 @@ Choose **Changelog** beside **Start** on the title screen. Open the build picker
 
 ## What the numbers mean
 
-The numbers follow the site’s archived builds. Dates come from their publication commits. They do not establish when a player first reached the build on the live site. Game 1.0 appears at site build v53. The unnumbered Preview describes local work since v100 and uses a screenshot of the Campaign trip menu at 177eae5.
+The numbers follow the site’s archived builds. Dates come from their publication commits. They do not establish when a player first reached the build on the live site. Game 1.0 appears at site build v53. The v101 entry covers the Campaign changes through 0667255.
 
 The backfill includes 80 entries between [v7](../v7/) and [v100](../v100/). The early [v7 publication commit](https://github.com/garbledhamster/fwbp.net/commit/fbda7d6b) introduced the game. Folders v1 through v6 have no playable game. The links in the archive are historical source files. Use the current reader for local review.
 
@@ -15,7 +15,7 @@ The backfill includes 80 entries between [v7](../v7/) and [v100](../v100/). The 
 
 ## Add a build
 
-1. Check the version, date and commit against source control. Keep unreleased changes in a single `preview` entry. When promoting it, update the display label in [fishing.mjs](../game/fishing.mjs) and leave earlier published entries intact. Never assign the next number based on a branch name.
+1. Check the version, date and commit against source control. Keep unreleased changes in a single `preview` entry. When promoting it, rename the screenshot and update the reader test. The title uses the published build number. Leave earlier published entries intact. Never assign the next number based on a branch name.
 2. Capture the matching revision in a fresh local profile. Block external traffic, APIs, counters, analytics, service workers and sockets before navigation. Save the actual game view at 16:9 in [assets/fishing/changelog](../assets/fishing/changelog/) as `vN.webp` or `preview.webp`. Check the result at phone size. Avoid personal details.
 3. Add the entry at the top of [changelog.json](../game/changelog.json). Use the existing fields for the build, ISO date, title, one or two short player notes, a description of the visible screen and the source commit. Keep dates and builds in descending order. The reader requests only the selected image.
 4. Run `node --test game/changelog.test.mjs` and `node game/changelog.browser.mjs` from the repository root. The browser test uses the project’s Playwright setup and serves local files through intercepted requests. Set `PLAYWRIGHT_MODULE` and `CHROME_PATH` if the local installation needs them. Set `SHOTS` to an existing output folder to save screenshots.

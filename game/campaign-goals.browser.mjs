@@ -158,12 +158,17 @@ async function selectGoalHole(qa, map, cellIds, species) {
   assert.fail(`No usable goal hole for ${species}`);
 }
 
-async function assertCatchCredit(reward, saved, species, xp, discovery) {
+async function assertCatchCredit(reward, saved, species, basePoints, discovery, onGoal = true) {
   const key = await reward.getAttribute('data-key');
   const fish = saved.landedFish[key];
   assert.equal(fish.speciesId, species);
   const base = Math.round(fish.quality * 12);
   const pending = base + (discovery ? Math.ceil(base / 2) : 0);
+  // A new day can generate a gilded, trophy or record specimen.
+  const points = basePoints + (fish.gilded ? 30 : 0) + ({ Standard: 0, Trophy: 20, Record: 60 })[fish.grade];
+  assert.equal(fish.points, points);
+  assert.equal((saved.goalCatches ?? []).includes(key), onGoal);
+  const xp = onGoal ? points : Math.floor(points / 2);
   assert.equal(saved.awards[key], xp);
   assert.deepEqual(saved.fishRewards[species], { coins: pending, discovery });
   assert.equal(await reward.locator('.fishing-catch-credit').textContent(),
@@ -237,7 +242,7 @@ async function verifyOuting(browser) {
   assert.equal(await wrong.locator('h2').textContent(), 'Northern pike');
   assert.match(await tray.locator('[data-run-progress]').textContent(), /35 pts/);
   const afterPike = await profileCommand(page);
-  const pikeCoins = await assertCatchCredit(wrong, afterPike, 'pike', 17, true);
+  const pikeCoins = await assertCatchCredit(wrong, afterPike, 'pike', 35, true, false);
   assert.equal(afterPike.coins, 0, 'the catch defers the reward to My Lake');
   await verifyPikeReceipt(page, wrong);
   await verifyPikeVideo(page, wrong);

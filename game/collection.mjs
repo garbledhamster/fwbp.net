@@ -1,11 +1,11 @@
-import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=walking-encounters';
+import { applyProfile, dailyLakeQuest, loadProfile } from './profile.mjs?v=v101';
 import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
-import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=painted-fish';
+import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=v101';
 import { spriteHref } from './lake-sprites.mjs';
 
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
-stylesheet.href = new URL('./collection.css?v=angler-1', import.meta.url).href;
+stylesheet.href = new URL('./collection.css?v=v101', import.meta.url).href;
 document.head.append(stylesheet);
 
 export const collectionIntroduction = 'Open a fish to collect your Campaign reward or learn its lure tip.';

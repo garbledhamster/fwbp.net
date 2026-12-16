@@ -1,5 +1,5 @@
 import { campDecor, campShelters, campState, equippedCampShelter, placedCampDecor } from './ice-camp-model.mjs?v=shelter-fishing';
-import { currentCampaignSpot } from './profile.mjs?v=mille-lacs';
+import { currentCampaignSpot } from './profile.mjs?v=v101';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 
 const shelterArt = {
@@ -21,7 +21,7 @@ function ensureStyle() {
   if (document.querySelector('link[data-ice-camp]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = new URL('./ice-camp.css?v=painted-shelter', import.meta.url).href;
+  link.href = new URL('./ice-camp.css?v=v101', import.meta.url).href;
   link.dataset.iceCamp = '';
   document.head.append(link);
 }

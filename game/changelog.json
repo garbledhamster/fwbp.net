@@ -1,14 +1,14 @@
 [
   {
-    "build": "preview",
+    "build": "v101",
     "date": "2026-12-16",
     "title": "Choose your ride",
     "notes": [
-      "Pick a hole on the map and browse rides for the trip.",
-      "Set a tip-up with a hot dog and watch for the flag."
+      "Pick a spot on the map, then choose how to get there.",
+      "Look for a fellow angler on the walk out. Set a tip-up with a hot dog and watch for the flag."
     ],
     "alt": "The B1 trip menu offers a snow tractor, walking and a Snowdog.",
-    "commit": "177eae5"
+    "commit": "0667255"
   },
   {
     "build": "v100",

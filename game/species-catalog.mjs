@@ -1,5 +1,5 @@
 import { fishProfiles } from "../assets/fish-profiles.js";
-import { lakes, lures } from "./rules.mjs?v=web-1.0";
+import { lakes, lures } from "./rules.mjs?v=v101";
 
 export const speciesArt = {
   pike: ["lake-life", "pike", "0 0 230 72"],

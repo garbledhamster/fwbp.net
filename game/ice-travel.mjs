@@ -1,6 +1,6 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
 import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=visiting-angler';
-import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
+import { createDrillingDialog } from './drilling-dialog.mjs?v=v101';
 import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=visiting-angler';
 
 const stylesheet = new URL('./ice-travel.css?v=visitor-portrait', import.meta.url).href;

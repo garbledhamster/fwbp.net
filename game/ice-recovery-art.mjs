@@ -1,4 +1,4 @@
-import { RECOVERY_PULL_MS, RECOVERY_EXIT_MS, recoveryExitProgress } from './ice-travel-engine.mjs?v=continuous-crossing';
+import { RECOVERY_PULL_MS, RECOVERY_EXIT_MS, recoveryExitProgress } from './ice-travel-engine.mjs?v=visiting-angler';
 
 // Keep the opening, the climber and the front lip in the same ground plane.
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));

@@ -1,6 +1,6 @@
 import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=visiting-angler';
 import { paintIceSurface } from './ice-surface.mjs?v=continuous-crossing';
-import { paintRecovery } from './ice-recovery-art.mjs?v=continuous-crossing';
+import { paintRecovery } from './ice-recovery-art.mjs?v=v101';
 
 const views = ['straight', 'left', 'right'];
 const spriteRoot = '../assets/fishing/travel/';
