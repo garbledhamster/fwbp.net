@@ -312,130 +312,8 @@ dialog.fishing-title h2,
 }
 .fishing-campaign-skills footer, .fishing-catch-popup footer { background: #102826; }
 
-.fishing-day-recap[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  width: min(1040px, calc(100% - 18px));
-  max-height: calc(100dvh - 18px);
-  margin: auto;
-  padding: clamp(17px, 3vw, 40px);
-  gap: 12px;
-  overflow: hidden;
-}
 .fishing-map-actions { position: relative; z-index: 1; background: #0a2424; }
 .fishing-map-scroll { position: relative; z-index: 0; }
-.fishing-day-recap #fishing-recap-title:focus-visible { outline: none; }
-.fishing-day-recap::backdrop { background: #07191be0; }
-.recap-header {
-  display: grid;
-  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
-  align-items: end;
-  gap: 12px;
-  padding: 14px 16px 12px;
-  border: 1px solid #9e8155;
-  background: linear-gradient(90deg, #102624ec 8%, #1026242b 68%),
-    url('../assets/fishing/recap/shelter-at-dusk.webp') 70% 47% / cover;
-}
-.recap-header p { color: var(--fishing-gold); margin: 5px 0 2px; font: 600 1rem/1 var(--sign-caption); }
-.recap-header h2 { margin: 0; font: 400 clamp(1.95rem, 5vw, 3.65rem)/1.04 var(--sign-lettering); letter-spacing: -.04em; text-shadow: 0 2px 6px #051717; }
-.recap-totals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.recap-totals > div {
-  min-width: 0;
-  padding: 7px 4px;
-  border: 1px solid #af895a;
-  background: linear-gradient(#18342df0, #0b2424f5);
-  box-shadow: inset 0 0 0 2px #070d103c;
-}
-.recap-totals dt { font-size: .76rem; color: #f8e9ca; line-height: 1.16; }
-.recap-totals dd {
-  margin: 4px 0 0;
-  color: var(--fishing-gold);
-  font: 500 clamp(1rem, 2.55vw, 1.8rem)/1.08 Georgia, serif;
-}
-.recap-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px;
-  overscroll-behavior: contain;
-}
-.recap-rewards {
-  flex: none;
-  padding: 10px;
-  border: 1px solid #9e8155;
-  background: radial-gradient(ellipse at 45% 12%, #25473b, transparent 75%), #142d27;
-  box-shadow: inset 0 0 0 3px #081d1b;
-}
-.recap-rewards[hidden] { display: none; }
-.recap-rewards h3 { margin: 0 0 6px; color: #ffe1a7; font: 400 1rem/1.15 var(--sign-lettering); }
-.recap-catch-list {
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 7px;
-  padding: 3px;
-}
-.recap-catch-list button {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-  justify-items: center;
-  padding: 8px;
-  line-height: 1.14;
-}
-.recap-catch-list svg { display: block; width: 100%; max-width: 110px; height: 39px; }
-.recap-catch-list span { font-weight: 700; font-size: .82rem; text-align: center; }
-.recap-catch-list small { color: #f5d499; font-size: .71rem; white-space: normal; }
-.recap-inspection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  width: min(100%, 640px);
-  margin-inline: auto;
-  align-items: center;
-  gap: clamp(8px, 2.2vw, 24px);
-}
-.recap-inspection[hidden], .recap-catch-list[hidden] { display: none; }
-.recap-fish-art {
-  display: grid;
-  place-items: center;
-  min-height: 120px;
-  padding: 12px;
-  align-self: stretch;
-  border: 0;
-  border-image: var(--case-frame) 150 / 27px round;
-  background: radial-gradient(ellipse at 50% 36%, #7b6644, #3b3328 72%);
-}
-.recap-fish-art svg { display: block; width: 100%; max-height: 146px; filter: drop-shadow(0 7px 5px #19140ec4); }
-.recap-fish-details {
-  padding: 9px 12px 10px;
-  border: 1px solid #92764f;
-  background: linear-gradient(120deg, #ecdfba, #f4e7c8 50%, #d9c8a2);
-  color: #243829;
-}
-dialog.fishing-day-recap .recap-fish-details h3 {
-  margin: 0 0 7px;
-  color: #243829;
-  text-align: center;
-  font: 400 clamp(1.25rem, 3.2vw, 1.85rem)/1.1 var(--sign-lettering);
-}
-.recap-fish-details dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 9px;
-  margin: 9px 0 0;
-}
-.recap-fish-details dt { color: #46573a; font-size: .75rem; }
-.recap-fish-details dd { margin: 1px 0 0; font-size: .86rem; font-weight: 650; overflow-wrap: anywhere; }
-.recap-fish-details button { width: 100%; padding: 5px 11px; }
 .fishing-day-recap [data-recap-empty] {
   margin: 0;
   min-height: clamp(100px, 26dvh, 220px);
@@ -448,99 +326,239 @@ dialog.fishing-day-recap .recap-fish-details h3 {
   font: 400 clamp(1rem, 3vw, 1.35rem)/1.2 var(--sign-lettering);
 }
 .fishing-day-recap [data-recap-empty][hidden] { display: none; }
-.recap-status { color: #ffdb97; margin: 0; font-size: .79rem; }
-.recap-status:empty { display: none; }
-.recap-actions {
-  position: relative;
-  z-index: 1;
-  background: #0a2424;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.recap-actions button { padding: 5px 8px; line-height: 1.2; white-space: normal; }
-.fishing-day-recap .recap-actions [data-recap-shop] { --recap-action-art: url('../assets/fishing/pause-art/shop.png'); }
-.fishing-day-recap .recap-actions [data-recap-skills] { --recap-action-art: url('../assets/fishing/pause-art/skills.png'); }
-.fishing-day-recap .recap-actions [data-recap-next] { --recap-action-art: url('../assets/fishing/pause-art/end-day.png'); }
-.fishing-day-recap .recap-actions button[data-recap-shop],
-.fishing-day-recap .recap-actions button[data-recap-skills],
-.fishing-day-recap .recap-actions button[data-recap-next] {
-  min-height: 52px;
-  border-image-slice: 75 80;
-  background: linear-gradient(90deg, #091c17d9, #091c1755), var(--recap-action-art) 64% 53% / cover;
-  text-shadow: 0 1px 4px #051110;
-}
-
 @media (max-width: 600px) {
   dialog:is(.fishing-picker, .fishing-frame) { --case-rim: 26px; }
   .fishing-title-bryan { width: 72%; height: 45%; inset: 8% 2% auto auto; }
-  .recap-header { grid-template-columns: 1fr; gap: 7px; padding: 8px; }
-  .recap-header h2 { font-size: 2.4rem; }
-  .recap-catch-list {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(92px, 38%);
-    overflow-x: auto;
-  }
-  .recap-fish-art { align-self: center; min-height: 100px; }
-  .recap-fish-art svg { max-height: 106px; }
-  .recap-fish-details dl { gap: 5px 6px; }
-  .recap-fish-details dd { font-size: .76rem; }
-  .recap-fish-details button { font-size: .79rem; }
-  .recap-actions { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .recap-actions [data-recap-next] { grid-column: 1 / -1; }
-  .fishing-day-recap .recap-actions button { min-height: 44px; font-size: .86rem; }
 }
 
 @media (max-height: 460px) and (min-width: 601px) {
   dialog:is(.fishing-picker, .fishing-frame) { --case-rim: 27px; }
-  .fishing-picker.fishing-outing-picker[open], .fishing-day-recap[open] { padding: 14px 18px; }
-  .recap-header { padding: 6px 8px; }
-  .recap-header h2 { font-size: 2.3rem; }
-  .fishing-day-recap[open], .recap-body { gap: 7px; }
-  .recap-catch-list button { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); align-items: center; }
-  .recap-catch-list svg { height: 28px; grid-row: span 2; }
+  .fishing-picker.fishing-outing-picker[open] { padding: 14px 18px; }
 }
+/* Day Recap shares the mounted catch artwork with the landing dialog. */
+dialog.fishing-day-recap[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1040px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-content: center;
+  gap: clamp(3px, .85dvh, 10px);
+  overflow: hidden;
+  background: #0c2929 url('../assets/fishing/catch-showcase/water-texture.png') center / cover;
+}
+.fishing-day-recap #fishing-recap-title:focus-visible { outline: none; }
+.fishing-day-recap::backdrop { background: #07191be0; }
+.recap-header {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #9e8155;
+  background: linear-gradient(90deg, #071c1ed9 10%, #081b1c55 45%, #071c1ec9),
+    url('../assets/fishing/recap/shelter-at-dusk.webp') center 46% / cover;
+}
+.recap-header > div {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 2px 16px;
+}
+.recap-header button { grid-row: 1 / 3; }
+.recap-header p { grid-area: 2 / 2; margin: 0; color: #ffdfa5; font: 600 1rem/1.1 var(--sign-caption); }
+.recap-header h2 { grid-area: 1 / 2; margin: 0; font: bold clamp(22px, 3.2vw, 38px)/1.1 Georgia, serif; }
+.recap-totals, .recap-tackle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.recap-totals div + div, .recap-tackle div + div { border-left: 1px solid #cca96c88; }
+.recap-totals dt, .recap-tackle dt { color: #f4e5cb; font: 600 16px/1.1 var(--sign-caption); }
+.recap-totals dd, .recap-tackle dd { margin: 3px 0 0; color: #ffda91; font: bold clamp(16px, 2vw, 24px)/1.1 Georgia, serif; }
+.recap-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 4px;
+  overscroll-behavior: contain;
+  scrollbar-color: #d7ad65 #102c2b;
+}
+.recap-rewards:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #d9ac635c;
+}
+.recap-rewards h3 { margin: 0; color: #ffd995; font: bold 18px/1.1 Georgia, serif; }
+.recap-catch-list {
+  display: flex;
+  overflow: auto;
+  gap: 6px;
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #d7ad65 #102c2b;
+}
+dialog.fishing-day-recap .recap-catch-list button {
+  flex: none;
+  display: grid;
+  grid-template-columns: 64px auto;
+  align-items: center;
+  gap: 1px 8px;
+  padding: 7px 14px;
+  text-align: left;
+  font: bold 16px/1.15 Georgia, serif;
+}
+.recap-catch-list button[aria-pressed="true"] { outline: 2px solid #ffcf72; outline-offset: -3px; }
+.recap-catch-list svg { grid-row: span 2; width: 100%; height: 34px; }
+.recap-catch-list small { color: #ffdc98; font: 600 15px/1 var(--sign-caption); }
+.recap-inspection {
+  flex: none;
+  container-type: inline-size;
+  width: min(100%, 88dvh, 870px);
+  margin: auto;
+  padding-block: 4px;
+}
+.recap-display, .recap-receipt { display: flex; flex-direction: column; align-items: center; }
+.recap-display .pike-bryan { width: 47%; aspect-ratio: 416 / 106; }
+.recap-display .pike-bryan strong { font-size: clamp(16px, 3.3cqw, 30px); }
+dialog.fishing-day-recap [data-recap-fish-name] {
+  z-index: 1;
+  box-sizing: border-box;
+  width: 56%;
+  margin: -1cqw 0 0;
+  padding: 1.8cqw 3cqw;
+  background: url('../assets/fishing/catch-showcase/title.png') center / 100% 100% no-repeat;
+  color: #ffdfa5;
+  font: bold clamp(23px, 5cqw, 44px)/1.1 Georgia, serif;
+  text-align: center;
+}
+.recap-display .pike-mount { width: 100%; margin: 0; }
+.recap-receipt .pike-plaque {
+  width: 86%;
+  grid-template-columns: 24fr 18.5fr 22fr 25.5fr;
+  min-height: 0;
+  margin: 0;
+  aspect-ratio: auto;
+  padding: 2.3cqw 5%;
+}
+.recap-receipt .pike-plaque dt { font-size: clamp(13px, 2.5cqw, 20px); }
+.recap-receipt .pike-plaque dd { font-size: clamp(16px, 3.3cqw, 30px); }
+.recap-receipt .pike-plaque div:last-child dd { font-size: clamp(14px, 2.95cqw, 27px); }
+dialog.fishing-day-recap .recap-receipt button[data-recap-claim] {
+  width: min(100%, max(240px, 54%));
+  margin: 8px auto;
+  padding: 6px 14px;
+  font: italic bold clamp(18px, 3.2cqw, 26px)/1.15 Georgia, serif;
+}
+dialog.fishing-day-recap .recap-receipt button[data-collected]:disabled {
+  opacity: 1;
+  border-image: none;
+  color: #ffdfa5;
+  background: url('../assets/fishing/catch-showcase/saved.png') center / 100% 100% no-repeat;
+  cursor: default;
+}
+.recap-tackle {
+  width: 100%;
+  grid-template-columns: .65fr 1fr 1.3fr 1.3fr;
+  padding-block: 6px;
+  border-block: 1px solid #cfa46680;
+}
+.recap-tackle dd { font-size: clamp(14px, 2.6cqw, 19px); }
+.recap-status { color: #ffdb97; margin: 0; text-align: center; }
+.recap-status:empty { display: none; }
+.recap-actions {
+  grid-row: 4;
+  display: grid;
+  width: min(100%, 850px);
+  margin-inline: auto;
+  grid-template-columns: 1fr 1fr 1.16fr;
+  gap: 8px;
+}
+dialog.fishing-day-recap footer.recap-actions button[type] {
+  min-width: 0;
+  min-height: clamp(44px, 7dvh, 68px);
+  padding: 7px 10px;
+  border-image: none;
+  background: url('../assets/fishing/catch-showcase/action.png') center / 100% 100% no-repeat;
+  color: #ffe3ae;
+  font: italic bold clamp(17px, 2.3vw, 26px)/1.05 Georgia, serif;
+  white-space: normal;
+}
+dialog.fishing-day-recap footer.recap-actions button[data-recap-next] { color: #ffdc86; filter: brightness(1.2); }
+dialog.fishing-day-recap footer.recap-actions button:enabled:is(:hover,:focus-visible) { filter: brightness(1.45); }
 
-@media (max-width: 600px) {
-  .fishing-day-recap[open] { gap: 8px; }
-  .recap-header h2 { font-size: 2.15rem; }
-  .recap-catch-list svg { height: 31px; }
-  .recap-catch-list button { padding: 6px; }
-  .recap-fish-details h3 { line-height: 1.12; }
-  .recap-fish-details dl { gap: 4px 6px; }
-}
-@media (max-height: 460px) and (min-width: 601px) {
-  .recap-catch-list { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); }
-  .recap-fish-art { align-self: start; min-height: 94px; }
-  .recap-fish-details h3 { margin-bottom: 4px; font-size: 1.23rem; }
-  .recap-fish-details dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; }
-  .recap-fish-details dd { font-size: .75rem; }
-}
-
-/* Keep the selected catch and collection action visible in a short landscape. */
-@media (orientation: landscape) and (max-height: 460px) and (min-width: 601px) {
-  .recap-header { grid-template-columns: minmax(245px, .9fr) minmax(0, 1.4fr); }
-  .recap-header > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 8px; }
-  .recap-header > div > button { grid-row: 1 / 3; }
-  .recap-header p { grid-column: 2; grid-row: 2; margin: 0; font-size: .85rem; }
-  .recap-header h2 { grid-column: 2; grid-row: 1; font-size: 1.5rem; white-space: nowrap; }
-  .recap-totals > div { padding-block: 3px; }
-  .recap-totals dd { margin-top: 1px; }
-  .recap-body { display: grid; grid-template-columns: minmax(150px, 24%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: clip; }
-  .recap-body > [data-recap-empty] { grid-column: 1 / -1; }
-  .recap-rewards { min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
-  .recap-catch-list { display: grid; flex: 1 1 auto; grid-template-columns: 1fr; overflow-y: auto; min-height: 0; }
-  .recap-rewards h3 { font-size: .9rem; }
-  .recap-catch-list button { grid-template-columns: 1fr; padding: 5px; }
+@media (max-width: 760px) and (min-height: 461px), (max-width: 519px) {
+  .recap-header { grid-template-columns: 1fr; padding: 5px; }
+  .recap-header > div { gap: 0 12px; }
+  .recap-header h2 { font-size: 25px; }
+  .recap-rewards h3 { display: none; }
+  .recap-totals dt, .recap-tackle dt { font-size: 14px; }
+  .recap-catch-list { gap: 4px; }
+  dialog.fishing-day-recap .recap-catch-list button { grid-template-columns: 1fr; padding: 6px 10px; text-align: center; font-size: 14px; }
   .recap-catch-list svg { display: none; }
-  .recap-catch-list span { font-size: .9rem; }
-  .recap-catch-list small { font-size: .8rem; }
-  .recap-inspection { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; width: 100%; height: 100%; min-height: 0; overflow-y: auto; }
-  .recap-fish-art { min-height: 120px; }
-  .recap-fish-details button { min-height: 44px; }
+  .recap-display .pike-bryan { width: 78%; aspect-ratio: 336 / 110; }
+  .recap-display .pike-bryan strong { font-size: 4.7cqw; translate: -3% 15%; }
+  dialog.fishing-day-recap [data-recap-fish-name] { width: 94%; padding-block: 3cqw; font-size: 7.2cqw; }
+  .recap-receipt .pike-plaque { width: 100%; padding: 4cqw 5%; }
+  .recap-tackle { grid-template-columns: 1fr 1fr; row-gap: 6px; }
+  .recap-tackle div:nth-child(3) { border: none; }
+  .recap-actions { gap: 4px; }
+  dialog.fishing-day-recap footer.recap-actions button[type] { font-size: clamp(15px, 4.2vw, 20px); padding: 8px; }
+}
+@media (max-height: 460px) and (min-width: 520px) {
+  .recap-header { grid-template-columns: 40% 1fr; padding: 2px 6px; }
+  .recap-header > div { gap: 0 6px; }
+  .recap-header p { font-size: 13px; }
+  .recap-totals dt, .recap-tackle dt { font-size: 13px; }
+  .recap-totals dd, .recap-tackle dd { font-size: 14px; }
+  .recap-rewards h3, .recap-catch-list svg { display: none; }
+  .recap-rewards:not([hidden]) { padding: 0; }
+  dialog.fishing-day-recap .recap-catch-list button { grid-template-columns: auto auto; padding: 4px 12px; font-size: 14px; }
+  .recap-inspection:not([hidden]) { width: 100%; display: grid; grid-template-columns: 44% 1fr; gap: 8px; align-items: start; }
+  .recap-display .pike-bryan {
+    width: min(86%, 57dvh);
+    background-image: url('../assets/fishing/catch-showcase/bryan-desktop.png');
+  }
+  .recap-display .pike-bryan strong { font-size: clamp(11px, 3.65dvh, 15px); translate: -2% 12%; }
+  .recap-display .pike-mount { width: min(100%, 64dvh); aspect-ratio: 890 / 242; }
+  .recap-display .pike-mount:not(.catch-mount) { background-image: url('../assets/fishing/catch-showcase/mount-desktop.png'); }
+  .recap-tackle { padding-block: 2px; }
+  .recap-tackle dd { margin-top: 0; font: 600 15px/1.1 var(--sign-caption); }
+  dialog.fishing-day-recap [data-recap-fish-name] { width: 96%; font-size: 18px; padding: 5px; margin: -2px 0 0; }
+  .recap-receipt .pike-plaque { width: 100%; padding: 8px 5%; }
+  .recap-receipt .pike-plaque dt { font-size: 13px; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 14px; }
+  dialog.fishing-day-recap .recap-receipt button[data-recap-claim] { margin: 4px; font-size: 17px; }
 }
 
+@media (max-width: 519px) {
+  .recap-receipt .pike-plaque { grid-template-columns: 24fr 18.5fr 21.5fr 26fr; }
+  .recap-receipt .pike-plaque div:last-child dd { font-size: clamp(12px, 4cqw, 17px); }
+  .recap-totals dt { min-height: 2.2em; display: grid; align-items: center; }
+}
+@media (max-width: 519px) and (max-height: 700px) {
+  .recap-header { gap: 2px; padding: 2px; }
+  .recap-tackle { grid-template-columns: .6fr 1fr 1.3fr 1.2fr; padding-block: 3px; }
+  .recap-tackle dt, .recap-tackle dd { font: 600 13px/1.08 var(--sign-caption); }
+  .recap-tackle div:nth-child(3) { border-left: 1px solid #cca96c88; }
+  .recap-display .pike-bryan { width: min(68%, 32dvh); }
+  .recap-display .pike-bryan strong { font-size: min(4.1cqw, 1.95dvh); }
+  .recap-display .pike-mount {
+    width: min(100%, 49dvh);
+    aspect-ratio: 890 / 242;
+    background-image: url('../assets/fishing/catch-showcase/mount-desktop.png');
+  }
+  .recap-display .pike-mount.catch-mount { background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp'); }
+  .recap-receipt .pike-plaque { padding-block: 8px; }
+  dialog.fishing-day-recap .recap-receipt button[data-recap-claim] { margin: 3px; }
+  .recap-rewards:not([hidden]) { padding-bottom: 0; }
+  dialog.fishing-day-recap [data-recap-fish-name] { padding-block: 6px; font-size: 21px; }
+}
 .fishing-item-grid button[aria-pressed="true"] { padding: 10px; }
 .fishing-lesson-art { background: #1b3734; }
 .fishing-lesson-art img {

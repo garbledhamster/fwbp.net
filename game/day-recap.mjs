@@ -22,11 +22,15 @@ recap.innerHTML = `
       <div class="recap-catch-list" data-recap-list role="group" aria-label="Today’s catches"></div>
     </section>
     <section class="recap-inspection" data-recap-inspection hidden>
-      <div class="recap-fish-art" data-recap-art></div>
-      <div class="recap-fish-details">
+      <div class="recap-display">
+        <div class="pike-bryan"><strong data-recap-cheer></strong></div>
         <h3 data-recap-fish-name></h3>
+        <div class="pike-mount" data-recap-art role="img"></div>
+      </div>
+      <div class="recap-receipt">
+        <dl class="pike-plaque" data-recap-details></dl>
         <button type="button" data-recap-claim></button>
-      <dl data-recap-details></dl>
+        <dl class="recap-tackle" data-recap-gear></dl>
       </div>
     </section>
   </div>
@@ -53,23 +57,8 @@ let tallyFrame;
 
 const fishArt = (entry, kind) => illustratedFish(entry.speciesId, kind);
 
-function renderCatch() {
-  const entry = catches.find(({ key }) => key === selection);
-  get('[data-recap-inspection]').hidden = !entry;
-  if (!entry) return;
-  const { fish, cellId, xp } = entry;
-  for (const button of list.querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', String(catches[button.dataset.recapCatch].key === selection));
-  }
-  get('[data-recap-art]').innerHTML = fishArt(entry, 'full');
-  get('[data-recap-fish-name]').textContent = species.get(entry.speciesId).name;
-  const stats = [
-    ['Size', fish && `${fish.length} in`], ['Age', fish && `${fish.age} yr`],
-    ['Grade', fish?.grade], ['Quality', fish?.quality.toFixed(2)],
-    ['Hole', cellId], ['Campaign XP', xp],
-    ['Hook', fish?.hook?.name], ['Line', fish?.line?.name],
-  ];
-  get('[data-recap-details]').replaceChildren(...stats.filter(([, value]) => value !== undefined).map(([label, value]) => {
+function renderStats(selector, stats) {
+  get(selector).replaceChildren(...stats.filter(([, value]) => value !== undefined).map(([label, value]) => {
     const row = document.createElement('div');
     const term = document.createElement('dt');
     const detail = document.createElement('dd');
@@ -78,6 +67,34 @@ function renderCatch() {
     row.append(term, detail);
     return row;
   }));
+}
+
+function renderCatch() {
+  const entry = catches.find(({ key }) => key === selection);
+  get('[data-recap-inspection]').hidden = !entry;
+  if (!entry) return;
+  const { fish, cellId, xp } = entry;
+  for (const button of list.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(catches[button.dataset.recapCatch].key === selection));
+  }
+  const name = species.get(entry.speciesId).name;
+  get('[data-recap-fish-name]').textContent = name;
+  get('[data-recap-cheer]').textContent = fish?.grade === 'Record' ? 'Record catch!'
+    : fish?.grade === 'Trophy' ? 'Trophy catch!' : 'Nice catch!';
+  const mount = get('[data-recap-art]');
+  const pike = entry.speciesId === 'pike';
+  mount.classList.toggle('catch-mount', !pike);
+  mount.setAttribute('aria-label', `Illustrated ${name} on a carved wooden mount`);
+  mount.innerHTML = pike ? '' : fishArt(entry, 'full');
+  renderStats('[data-recap-details]', [
+    ['Size', fish && `${fish.length} in`], ['Age', fish && `${fish.age} yr`],
+    ['Quality', fish?.quality.toFixed(2)], ['Grade', fish?.grade],
+  ]);
+  renderStats('[data-recap-gear]', [
+    ['Hole', cellId], ['Campaign XP', xp],
+    ['Hook', fish?.hook?.name], ['Line', fish?.line?.name],
+  ]);
+  claim.toggleAttribute('data-collected', Boolean(entry.claimed));
   claim.disabled = saving || entry.claimed || !entry.coins;
   claim.textContent = collectingReward ? 'Collecting…' : entry.claimed ? `${coins(entry.coins)} collected` : entry.coins ? `Collect ${coins(entry.coins)}` : 'No reward';
 }
@@ -97,7 +114,7 @@ function render(saved, { keepTotal = false } = {}) {
   get('[data-recap-rewards]').hidden = !catches.length;
   const scroll = list.scrollLeft;
   list.innerHTML = catches.map((entry, index) =>
-    `<button type="button" data-recap-catch="${index}" aria-label="${species.get(entry.speciesId).name}, catch ${index + 1}">
+    `<button type="button" data-recap-catch="${index}" aria-label="${species.get(entry.speciesId).name}, catch ${index + 1}, ${entry.claimed ? 'collected' : coins(entry.coins) + ' to collect'}">
       ${fishArt(entry, 'sprite')}<span>${species.get(entry.speciesId).name}</span>
       <small>${entry.claimed ? 'Collected' : `${coins(entry.coins)} to collect`}</small>
     </button>`).join('');
@@ -129,6 +146,8 @@ export function openDayRecap(saved, handlers) {
   status.textContent = '';
   render(saved);
   recap.showModal();
+  get('.recap-body').scrollTop = 0;
+  list.scrollLeft = 0;
   get('h2').focus({ preventScroll: true });
   animateTotal(saved.dayRecap.earned);
 }
