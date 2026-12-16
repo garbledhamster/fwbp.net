@@ -1,0 +1,747 @@
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=visiting-angler';
+import { paintIceSurface } from './ice-surface.mjs?v=continuous-crossing';
+import { paintRecovery } from './ice-recovery-art.mjs?v=v101';
+
+const views = ['straight', 'left', 'right'];
+const spriteRoot = '../assets/fishing/travel/';
+const rideNames = { 'snow-tractor': 'tractor' };
+const wheelHubs = {
+  car: { straight: [[110, 208], [290, 208]], left: [[43, 169], [148, 187]], right: [[245, 187], [353, 168]] },
+  truck: { straight: [[110, 209], [280, 209]], left: [[43, 171], [143, 188]], right: [[245, 188], [357, 170]] },
+};
+const equipmentContacts = {
+  snowdog: { straight: [[275, 140], [190, 231]], left: [[77, 152], [265, 231]], right: [[323, 152], [135, 231]] },
+  snowmobile: { straight: [[200, 228], [110, 193], [290, 193]], left: [[235, 226], [90, 194]], right: [[160, 226], [310, 194]] },
+  car: { straight: [[110, 228], [290, 228]], left: [[43, 200], [148, 229], [325, 222]], right: [[61, 222], [237, 229], [353, 200]] },
+  truck: { straight: [[110, 228], [280, 228]], left: [[43, 201], [143, 230], [315, 222]], right: [[61, 222], [237, 230], [357, 201]] },
+  'snow-tractor': { straight: [[120, 230], [280, 230]], left: [[150, 230], [310, 220]], right: [[100, 220], [250, 230]] },
+};
+const driveAnchors = {
+  snowdog: { straight: [275, 140], left: [77, 152], right: [323, 152] },
+  snowmobile: { straight: [200, 228], left: [235, 226], right: [160, 226] },
+  car: { straight: [200, 228], left: [236, 226], right: [149, 226] },
+  truck: { straight: [195, 228], left: [229, 226], right: [149, 226] },
+  'snow-tractor': { straight: [200, 230], left: [230, 225], right: [175, 225] },
+};
+
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+const lerp = (from, to, amount) => from + (to - from) * amount;
+const drawable = image => image?.complete && image.naturalWidth;
+const modulo = (value, size) => (value % size + size) % size;
+
+export function walkPose(distance) {
+  const halfStride = 1.45;
+  const step = Math.floor(distance / halfStride);
+  const phase = (distance - step * halfStride) / halfStride;
+  const pose = Math.min(7, Math.floor(phase * 8));
+  // Keep the body anchored to the camera. The atlas already animates the
+  // legs within each cell; moving the entire sprite with the planted foot
+  // causes it to jump whenever the next foot takes over.
+  return { index: step % 2 * 8 + pose, contactY: 400, plantAhead: 0 };
+}
+
+function image(path) {
+  const source = new Image();
+  source.src = new URL(path, import.meta.url).href;
+  return source;
+}
+
+export function loadCrossingArt(route, modeId) {
+  const load = name => image(`${spriteRoot}crossing/${name}.webp`);
+  const art = {
+    panorama: image(route.panorama),
+    portrait: image(route.portrait),
+    background: image(route.backdrop),
+    ice: load('lake-ice'),
+    thin: load('thin-ice'),
+    broken: load('broken-ice'),
+    flag: load('flag'),
+    hole: load('rival-hole'),
+    marnie: load('marnie-0'),
+    rival: [0, 1, 2, 3].map(index => load(`rival-${index}`)),
+    headset: [0, 1, 2, 3].map(index => load(`headset-${index}`)),
+    walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
+    drill: load('action-drill'),
+    sled: image(spriteRoot + 'loaded-sled.svg'),
+    recover: load('action-recover'),
+    climb: image(`${spriteRoot}crossing/action-climb-rim.png`),
+    rider: image(`${spriteRoot}${modeId}.webp`),
+    shelters: { tent: image(`${spriteRoot}tent.webp`), 'ice-castle': image(`${spriteRoot}ice-castle.webp`) },
+    interiors: { tent: image('../assets/fishing/camp/tent-interior.webp'), 'ice-castle': image('../assets/fishing/camp/ice-castle-interior.webp') },
+  };
+  if (modeId === 'walk') {
+    art.cycle = image(`${spriteRoot}walk-cycle.webp`);
+  } else {
+    const name = rideNames[modeId] ?? modeId;
+    art.rides = Object.fromEntries(views.map(view => [view, load(`ride-${name}-${view}`)]));
+    art.drive = Object.fromEntries(views.map(view => [view, wheelHubs[name]
+      ? (view === 'straight' ? [] : [1, 2].map(index => load(`wheel-${name}-${view}-${index}`)))
+      : load(`track-${name}-${view}`)]));
+  }
+  return art;
+}
+
+// The trip must not advance while its player and terrain are still invisible.
+// A failed or stalled image releases the gate so the player can still travel.
+export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000, hasCamp = false) {
+  const required = [portrait ? art.portrait : art.panorama, art.ice,
+    modeId === 'walk' ? art.walk[0] : art.rides.straight];
+  if (modeId === 'walk') required.push(art.sled);
+  if (hasCamp) required.push(art.shelters.tent);
+  const settled = Promise.all(required.map(image => {
+    if (image.complete) return Promise.resolve(Boolean(image.naturalWidth));
+    return new Promise(resolve => {
+      image.addEventListener('load', () => resolve(true), { once: true });
+      image.addEventListener('error', () => resolve(false), { once: true });
+    });
+  }));
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); });
+  const results = await Promise.race([settled, timeout]);
+  clearTimeout(timer);
+  return Boolean(results?.every(Boolean));
+}
+
+function groundProjection(w, h, distance, lane, drillFocus, drilling) {
+  const horizon = h * .36;
+  const feet = drilling ? h * .74 : h * lerp(.80, w < h ? .57 : h < 460 ? .77 : .66, drillFocus);
+  const nearWidth = Math.min(w * (w < h ? .171 : .245), h * .46);
+  const focal = 8;
+  const span = (feet - horizon) * focal;
+  const center = lane * .23;
+  return {
+    horizon, feet, spread: nearWidth,
+    point: (at, across) => {
+      const ahead = at - distance;
+      const viewAhead = Math.max(-focal * .75, ahead);
+      const depth = focal / (focal + viewAhead);
+      return {
+        x: w / 2 + (across - 1 - center) * nearWidth * depth,
+        y: horizon + span / (focal + viewAhead),
+        depth,
+      };
+    },
+  };
+}
+
+function paintLake(ctx, art, route, project, w, h, distance, lane, reduced) {
+  const { horizon, feet, spread } = project;
+  const lake = ctx.createLinearGradient(0, 0, 0, h);
+  lake.addColorStop(0, '#9bb5cc');
+  lake.addColorStop(.36, '#9ab1c6');
+  lake.addColorStop(1, '#c1c8cf');
+  ctx.fillStyle = lake;
+  ctx.fillRect(0, 0, w, h);
+
+  const isPortrait = w / h < .92 && drawable(art.portrait);
+  const photo = isPortrait ? art.portrait : drawable(art.panorama) ? art.panorama : art.background;
+  if (drawable(photo)) {
+    const focal = clamp((route.focal ?? .5) + (reduced ? 0 : lane * .045), .08, .92);
+    const sourceRatio = photo.naturalWidth / photo.naturalHeight;
+    const width = isPortrait ? Math.max(w * 1.035, h * 1.035 * sourceRatio) : Math.max(w * 1.22, h * 1.60);
+    const plateHeight = isPortrait ? width / sourceRatio : h * 1.32;
+    const top = horizon - plateHeight * (isPortrait ? .36 : route.shoreLine ?? .75);
+    const x = lerp(0, w - width, focal);
+    // Move the complete shore painting as a unit behind the ice plane.
+    ctx.drawImage(photo, x, top, width, plateHeight);
+  }
+
+  if (!drawable(art.ice)) return;
+  if (paintIceSurface(ctx, art.ice, { w, h, horizon, feet, spread, distance, lane, reduced })) return;
+
+  // Without WebGL, project horizontal slices of the same texture from the
+  // horizon. The distance clock and perspective match the props above it.
+  ctx.save();
+  const stripHeight = Math.max(2, h / 180);
+  const textureWidth = art.ice.naturalWidth;
+  const textureHeight = art.ice.naturalHeight;
+  for (let y = horizon; y < h; y += stripHeight) {
+    const perspective = Math.max(.01, (y - horizon) / (feet - horizon));
+    const ahead = 8 / perspective - 8;
+    const sourceY = modulo(((reduced ? 0 : distance) + ahead) / 20, 1) * textureHeight;
+    const tileWidth = Math.max(24, spread * perspective * 4.2);
+    const offset = modulo(w / 2 - lane * .23 * spread * perspective, tileWidth);
+    for (let x = offset - tileWidth; x < w; x += tileWidth) {
+      ctx.drawImage(art.ice, 0, sourceY, textureWidth, 1, x, y, tileWidth + 1, stripHeight + 1);
+    }
+  }
+  ctx.restore();
+}
+
+function drawSprite(ctx, sprite, point, height, anchorX = .5, anchorY = 1) {
+  if (!drawable(sprite)) return;
+  const width = height * sprite.naturalWidth / sprite.naturalHeight;
+  ctx.drawImage(sprite, point.x - width * anchorX, point.y - height * anchorY, width, height);
+}
+
+function contactShadow(ctx, point, width, height) {
+  const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shade.addColorStop(0, '#243b58a0');
+  shade.addColorStop(.68, '#30496672');
+  shade.addColorStop(1, '#334b6c00');
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.scale(width, height);
+  ctx.fillStyle = shade;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+
+function paintMarks(ctx, state, project, h, w, size) {
+  const walking = state.modeId === 'walk';
+  const tracked = ['snowdog', 'snowmobile', 'snow-tractor'].includes(state.modeId);
+  for (const mark of state.marks) {
+    const sides = walking ? [mark.side] : ['snowdog', 'snowmobile'].includes(state.modeId) ? [0] : [-1, 1];
+    const rearWidth = { car: 175, truck: 184, 'snow-tractor': 158 }[state.modeId] ?? 0;
+    const vehicleScale = rideScale(size, project.spread, state.modeId);
+    const separation = walking ? .13 : rearWidth * vehicleScale / (2 * project.spread);
+    for (const side of sides) {
+      const position = project.point(mark.distance, mark.lane + side * separation);
+      if (position.y > h + 13 || position.x < -12 || position.x > w + 12) continue;
+      const scale = size * clamp(position.depth, .4, 1.6);
+      ctx.save();
+      ctx.translate(position.x, position.y);
+      ctx.rotate(-mark.turn * .64 + side * .06);
+      if (walking) {
+        const pad = scale * .045;
+        ctx.fillStyle = '#4c627a98';
+        ctx.beginPath();
+        ctx.roundRect(-pad * .5, -pad * .8, pad, pad, pad * .28);
+        ctx.roundRect(-pad * .37, pad * .28, pad * .74, pad * .58, pad * .24);
+        ctx.fill();
+        ctx.fillStyle = '#e0eaf087';
+        ctx.fillRect(-pad * .4, -pad * .32, pad * .80, Math.max(1, pad * .13));
+      } else {
+        const width = scale * (side === 0 ? .19 : tracked ? .086 : .061);
+        const length = scale * (tracked ? .091 : .077);
+        ctx.fillStyle = '#53698421';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, width * .55, length * .55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        for (let lug = -2; lug <= 2; lug++) {
+          const y = lug * length * .19;
+          ctx.strokeStyle = lug % 2 ? '#eef2ee59' : '#475f7a60';
+          ctx.lineWidth = Math.max(.8, scale * (tracked ? .007 : .004));
+          ctx.beginPath();
+          ctx.moveTo(-width * .42, y - length * .034);
+          ctx.lineTo(-width * .06, y + length * .015);
+          ctx.moveTo(width * .015, y + length * .010);
+          ctx.lineTo(width * .43, y - length * .024);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function paintIceOpening(ctx, sprite, point, size, hazard = false) {
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  const width = size * (hazard ? .9 : .55);
+  const height = size * (hazard ? .30 : .15);
+  if (drawable(sprite)) {
+    ctx.drawImage(sprite, -width * .5, -height * .58, width, height);
+  } else {
+    ctx.fillStyle = '#123746';
+    ctx.strokeStyle = '#e9f3f6';
+    ctx.lineWidth = Math.max(1.5, size * .048);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, width * .40, height * .35, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function paintLandmarks(ctx, art, state, project, route, distance, size, reduced) {
+  const progress = travelProgress(state);
+  const renderTime = reduced ? 0 : state.sceneTime ?? state.elapsed;
+  for (const object of [...state.objects].reverse()) {
+    const position = object.at * state.distance;
+    const ahead = position - distance;
+    const visitor = object.kind === 'camp' || object.kind === 'hole';
+    if (ahead < (visitor ? -3.5 : -1.1) || ahead > 32) continue;
+    // Fade as the camera approaches and passes the scenery; projection
+    // already carries it outward. Keep recovery clear. Opacity follows
+    // travel distance in both motion modes, without adding movement.
+    if (visitor && ahead < 0 && state.recovery) continue;
+    // Use the authored outer positions so visitor art stays beside the route.
+    const anchor = project.point(position, object.lane);
+    const exit = visitor ? clamp((1 - ahead) / 4.5) : 0;
+    const easedExit = exit * exit * (3 - 2 * exit);
+    const propSize = size * anchor.depth;
+    if (object.kind === 'thin-ice') {
+      if (!state.recovery && !object.resolved) paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha *= 1 - easedExit;
+    if (object.kind === 'camp') {
+      const stage = clamp(state.tentStage ?? 0, 0, 3);
+      // The crossing shares the player's insulated pop-up shelter. Keep
+      // Marnie in front, fastening the skirt at the edge of the ice.
+      const tentSize = propSize * (ctx.canvas.clientWidth < ctx.canvas.clientHeight ? 1.04 : 1.28);
+      contactShadow(ctx, anchor, tentSize * .54, propSize * .11);
+      drawSprite(ctx, art.shelters.tent, anchor, tentSize, .49, .89);
+      if (drawable(art.marnie)) {
+        ctx.save();
+        ctx.translate(anchor.x - tentSize * .50, anchor.y + tentSize * .05);
+        const scale = tentSize / 316;
+        ctx.scale(scale, scale);
+        // Crop the assembly frame from the 295 x 292 kneeling pose.
+        ctx.translate(0, -292);
+        ctx.beginPath();
+        const outline = [[0,194],[24,175],[53,149],[78,150],[82,126],[100,116],
+          [126,142],[119,171],[109,182],[132,191],[132,214],[92,212],
+          [127,272],[107,276],[86,244],[73,250],[80,284],[0,292]];
+        for (const [x, y] of outline) ctx.lineTo(x, y);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(art.marnie, 0, 0, 295, 292);
+        ctx.restore();
+      }
+      if (stage === 3) drawSprite(ctx, art.flag, { x: anchor.x + tentSize * .39, y: anchor.y }, tentSize * .54);
+    } else if (object.kind === 'hole') {
+      const poseIndex = [0, 0, 1, 2, 3, 0][Math.floor(renderTime / 340) % 6];
+      // Both anglers fish the same opening; each pose supplies its rod tip.
+      const holeAnchor = { x: anchor.x - propSize * .40, y: anchor.y + propSize * .015 };
+      paintIceOpening(ctx, art.hole, holeAnchor, propSize * .66);
+      contactShadow(ctx, anchor, propSize * .35, propSize * .11);
+      const headset = object.angler === 'headset';
+      drawSprite(ctx, (headset ? art.headset : art.rival)[poseIndex], anchor, propSize * .91, .62);
+      ctx.strokeStyle = '#e9f2f3bd';
+      ctx.lineWidth = Math.max(.75, propSize * .011);
+      ctx.beginPath();
+      if (headset) {
+        // Coordinates in the 214 × 292 frames, transformed exactly as drawSprite.
+        const [tipX, tipY] = [[3, 121], [4, 83], [5, 68], [5, 68]][poseIndex];
+        const spriteHeight = propSize * .91;
+        const spriteWidth = spriteHeight * 214 / 292;
+        ctx.moveTo(anchor.x + spriteWidth * (tipX / 214 - .62), anchor.y - spriteHeight * (1 - tipY / 292));
+      } else {
+        ctx.moveTo(holeAnchor.x, anchor.y - [0.55, .68, .76, .60][poseIndex] * propSize);
+      }
+      ctx.quadraticCurveTo(holeAnchor.x + .025 * propSize, holeAnchor.y - .14 * propSize, holeAnchor.x, holeAnchor.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const target = project.point(state.distance, 1);
+  if (state.pitchedShelter) {
+    // The shelter covers this same fishing spot; paint it before the flag,
+    // opening and auger so the in-scene drill remains visible.
+    const shelterBase = { x: target.x, y: target.y + size * .17 };
+    contactShadow(ctx, shelterBase, size * .60, size * .11);
+    drawSprite(ctx, art.shelters[state.pitchedShelter], shelterBase, size * (state.drill ? 1.16 : 1.04));
+  }
+  const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
+  // A pitched shelter covers the fishing spot. Only expose the opening or
+  // drill marker while drilling, rather than drawing another hole outside it.
+  if ((state.arrived || state.holeOpen) && (!state.pitchedShelter || state.drill)) {
+    const opened = state.holeOpen || state.drill?.phase === 'complete';
+    if (opened) paintIceOpening(ctx, art.hole, target, size * .34);
+    else {
+      ctx.fillStyle = '#f2f9ff';
+      ctx.strokeStyle = '#63798d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(target.x, target.y, size * .095, size * .033, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fill();
+    }
+  }
+  if (drawable(art.flag)) {
+    const flagBase = { x: target.x - markerSize * (state.drill ? .62 : .31), y: target.y + markerSize * .014 };
+    drawSprite(ctx, art.flag, flagBase, markerSize, .43);
+  }
+  if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced);
+  if (!state.arrived && progress < .03 && !reduced) {
+    const anchor = project.point(0, 1);
+    contactShadow(ctx, anchor, size * .36, size * .11);
+  }
+  if (globalThis.iceCrossingDiagnostics?.overlay.anchors) {
+    paintAnchor(ctx, target, 'destination', '#f7ca62');
+    for (const object of state.objects) {
+      const anchor = project.point(object.at * state.distance, object.lane);
+      if (anchor.depth < 3) paintAnchor(ctx, anchor, object.kind, '#f7ca62');
+    }
+  }
+}
+
+function paintAnchor(ctx, point, label, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(point.x - 7, point.y);
+  ctx.lineTo(point.x + 7, point.y);
+  ctx.moveTo(point.x, point.y - 7);
+  ctx.lineTo(point.x, point.y + 7);
+  ctx.stroke();
+  ctx.font = 'bold 11px system-ui';
+  ctx.fillText(label, point.x + 9, point.y - 4);
+  ctx.restore();
+}
+
+// The bit and the person share the 320px pose coordinate system. Rotate
+// the torso around the belt, leaving the boots planted and the bit vertical.
+function paintDrill(ctx, art, target, size, drill, reduced) {
+  const pose = art.drill;
+  if (!drawable(pose)) return;
+  const cut = clamp(drill.depth / 100);
+  const spinning = drill.pressed && !reduced;
+  const phase = spinning ? (drill.animationFrame % 4) / 4 : 0;
+  const angle = -cut * .42;
+  const sink = -115 * Math.sin(angle);
+  const scale = size / 320;
+  contactShadow(ctx, { x: target.x + size * .32, y: target.y }, size * .32, size * .067);
+  ctx.save();
+  ctx.translate(target.x, target.y);
+  ctx.scale(scale, scale);
+
+  // A slice through the ice shows the cutting edge reaching lake water.
+  const ice = ctx.createLinearGradient(0, 0, 0, 78);
+  ice.addColorStop(0, '#f0fbff');
+  ice.addColorStop(.15, '#b6ddf2');
+  ice.addColorStop(.51, '#619ab9');
+  ice.addColorStop(.52, '#15425d');
+  ice.addColorStop(1, '#072c44');
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-105, 1, 206, 77, [3, 3, 22, 22]);
+  ctx.fillStyle = ice;
+  ctx.fill();
+  ctx.clip();
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 27; i++) {
+    const x = -106 + (i * 73) % 214;
+    const y = 4 + (i * 13) % 33;
+    ctx.strokeStyle = '#edfcff60';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 5, y + 7);
+    ctx.stroke();
+  }
+  const open = drill.phase === 'complete';
+  ctx.fillStyle = open ? '#174b63' : '#44738e';
+  ctx.fillRect(-19, 0, 38, open ? 41 : Math.min(40, sink));
+  ctx.fillStyle = '#96f5ffcc';
+  for (let i = 0; i < 8; i++) {
+    const x = 18 + (i * 37) % 72;
+    ctx.fillRect(i % 2 ? -x : x, 46 + i * 4, 8, 1.5);
+  }
+  ctx.restore();
+
+  // Legs below the jacket, then a separate torso pivot and crank.
+  ctx.drawImage(pose, 99, 148, 221, 172, 26, -162, 221, 172);
+  ctx.save();
+  ctx.translate(115, -168);
+  ctx.rotate(angle);
+  ctx.drawImage(pose, 0, 0, 320, 156, -188, -142, 320, 156);
+  ctx.drawImage(pose, 123, 156, 142, 15, -65, 14, 142, 15);
+  ctx.restore();
+
+  ctx.fillStyle = open ? '#0b3a52' : '#45647a';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 20, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Move the cutter by achieved depth only. Advance the helical edges
+  // along the shaft while the handle is held, even between pressure steps.
+  ctx.save();
+  ctx.translate(0, sink);
+  ctx.fillStyle = '#383439';
+  ctx.fillRect(-5, -167, 10, 161);
+  ctx.fillStyle = '#b9b3aa';
+  ctx.fillRect(0, -167, 2, 161);
+  ctx.beginPath();
+  ctx.rect(-20, -130, 40, 131);
+  ctx.clip();
+  for (let i = -1; i < 6; i++) {
+    const y = -126 + (i + phase) * 27;
+    ctx.beginPath();
+    ctx.moveTo(-16, y + 16);
+    ctx.bezierCurveTo(-20, y + 4, 14, y + 7, 15, y - 5);
+    ctx.lineTo(17, y + 2);
+    ctx.bezierCurveTo(16, y + 13, -16, y + 12, -14, y + 21);
+    ctx.fillStyle = '#534d4b';
+    ctx.fill();
+    ctx.strokeStyle = '#e1d6c2';
+    ctx.lineWidth = 1.75;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (spinning || open) {
+    for (let i = 0; i < 16; i++) {
+      const flight = (phase + i / 16) % 1;
+      const drift = (i % 2 ? -1 : 1) * (16 + flight * (34 + i * 2));
+      const y = reduced ? 0 : -(i % 5 + 1) * (open ? 10 : 6) * Math.sin(Math.PI * flight);
+      ctx.fillStyle = open ? '#80effa' : '#f4fcff';
+      ctx.fillRect(drift, y, 3 + i % 5, 4);
+    }
+  }
+  ctx.restore();
+}
+
+function paintRollingTread(ctx, x, y, width, height, offset) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, width * .54, height * .51, 0, 0, Math.PI * 2);
+  ctx.clip();
+  for (let row = -1; row < height / 5; row++) {
+    const line = y - height / 2 + row * 5 + offset;
+    ctx.strokeStyle = row % 2 ? '#d1c7bc99' : '#26313bb8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - width / 2, line - 1);
+    ctx.lineTo(x, line + 1);
+    ctx.lineTo(x + width / 2, line - 1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+let beltCanvas;
+function paintBelt(ctx, mask, distance, view, modeId) {
+  if (!drawable(mask)) return;
+  beltCanvas ??= document.createElement('canvas');
+  const width = 400;
+  const height = 250;
+  if (beltCanvas.width !== width) beltCanvas.width = width;
+  if (beltCanvas.height !== height) beltCanvas.height = height;
+  const belt = beltCanvas.getContext('2d');
+  belt.clearRect(0, 0, width, height);
+  // Painted lugs run through the actual belt silhouette on the reviewed matching pose.
+  const spacing = modeId === 'snow-tractor' ? 9 : 7;
+  const slope = view === 'left' ? .21 : view === 'right' ? -.21 : 0;
+  const phase = modulo(distance * (modeId === 'snowdog' ? 20 : 24), spacing);
+  for (let row = 39; row < height + 50; row += spacing) {
+    const y = row + phase;
+    belt.strokeStyle = '#cbd8deba';
+    belt.lineWidth = 2.4;
+    belt.beginPath();
+    belt.moveTo(0, y - 200 * slope);
+    belt.lineTo(width, y + 200 * slope);
+    belt.stroke();
+    belt.strokeStyle = '#14202a95';
+    belt.lineWidth = 1.3;
+    belt.beginPath();
+    belt.moveTo(0, y - 200 * slope - 2.4);
+    belt.lineTo(width, y + 200 * slope - 2.4);
+    belt.stroke();
+  }
+  belt.globalCompositeOperation = 'destination-in';
+  belt.drawImage(mask, 0, 0);
+  belt.globalCompositeOperation = 'source-over';
+  ctx.drawImage(beltCanvas, 0, 0);
+}
+
+function paintWheels(ctx, wheels, modeId, view, distance) {
+  const angle = distance * (modeId === 'truck' ? 2.45 : 3.5) * (view === 'right' ? 1 : -1);
+  const hubs = wheelHubs[modeId][view];
+  hubs.forEach(([x, y], i) => {
+    const patch = wheels[i];
+    if (!drawable(patch)) {
+      paintRollingTread(ctx, x, y, modeId === 'truck' ? 30 : 26, 36, modulo(distance * 24, 5));
+      return;
+    }
+    const rx = patch.naturalWidth * .42;
+    const ry = patch.naturalHeight * .44;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(rx, ry);
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.rotate(angle);
+    ctx.drawImage(patch, -1.14, -1.14, 2.28, 2.28);
+    ctx.restore();
+  });
+}
+
+const castMasks = new WeakMap();
+function castRideShadow(ctx, body, anchor, size, driveX, driveY, scale) {
+  let mask = castMasks.get(body);
+  if (!mask) {
+    mask = document.createElement('canvas');
+    mask.width = body.naturalWidth;
+    mask.height = body.naturalHeight;
+    const shade = mask.getContext('2d');
+    shade.drawImage(body, 0, 0);
+    shade.globalCompositeOperation = 'source-in';
+    shade.fillStyle = '#1a2d43';
+    shade.fillRect(0, 0, mask.width, mask.height);
+    castMasks.set(body, mask);
+  }
+  ctx.save();
+  ctx.globalAlpha = .27;
+  ctx.filter = `blur(${Math.max(1.1, size * .016)}px)`;
+  ctx.translate(anchor.x - size * .015, anchor.y + size * .022);
+  ctx.transform(scale, 0, scale * .52, scale * .24, 0, 0);
+  ctx.drawImage(mask, -driveX, -driveY);
+  ctx.restore();
+}
+
+function rideScale(size, spread, modeId) {
+  const multiplier = modeId === 'snow-tractor' || modeId === 'truck' ? .73 : .67;
+  return Math.min(size * multiplier, spread * 1.75) / 137;
+}
+
+function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
+  const distance = state.pathLength;
+  const turn = reduced ? 0 : state.visualHeading;
+  const settle = reduced || state.arrived ? 0 : Math.sin(distance * (modeId === 'truck' ? 4.3 : 6.1)) * size * .005;
+  const side = turn < 0 ? 'left' : 'right';
+  const view = Math.abs(turn) >= .36 && drawable(art.rides[side]) ? side : 'straight';
+  const scale = rideScale(size, spread, modeId);
+  const bank = turn * (modeId === 'snowmobile' ? .084 : .040);
+  const [driveX, driveY] = driveAnchors[modeId][view];
+  const contactPatches = equipmentContacts[modeId][view].map(([rawX, rawY]) => {
+    const x = (rawX - driveX) * scale;
+    const y = (rawY - driveY) * scale;
+    return { x: anchor.x + x * Math.cos(bank) - y * Math.sin(bank),
+      y: anchor.y + y * Math.cos(bank) + x * Math.sin(bank) + size * .006 };
+  });
+  castRideShadow(ctx, art.rides[view], anchor, size, driveX, driveY, scale);
+  contactShadow(ctx, { x: anchor.x - size * .055, y: anchor.y + size * .007 }, size * .63, size * .104);
+  for (const patch of contactPatches) {
+    contactShadow(ctx, patch, size * .17, size * .033);
+    contactShadow(ctx, patch, size * .098, size * .017);
+    ctx.fillStyle = '#2d455faa';
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y, size * .092, size * .012, bank * .5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(anchor.x, anchor.y + settle);
+  ctx.rotate(bank);
+  ctx.scale(scale, scale);
+  ctx.translate(-driveX, -driveY);
+  ctx.drawImage(art.rides[view], 0, 0);
+  if (!reduced) {
+    if (wheelHubs[modeId]) paintWheels(ctx, art.drive[view], modeId, view, distance);
+    else paintBelt(ctx, art.drive[view], distance, view, modeId);
+  }
+  ctx.restore();
+
+  // The front lip of displaced snow meets the runner at the actual contact.
+  for (const [index, patch] of contactPatches.entries()) {
+    const width = size * (index === 0 && ['snowmobile', 'snowdog'].includes(modeId) ? .105 : .071);
+    const rim = size * .010;
+    ctx.fillStyle = '#5f768c95';
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y + rim * .45, width, rim * 1.15, bank * .5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#dbe7ebac';
+    ctx.lineWidth = Math.max(.8, rim * .42);
+    ctx.beginPath();
+    ctx.moveTo(patch.x - width * .93, patch.y + rim * .65);
+    ctx.quadraticCurveTo(patch.x, patch.y + rim * 1.45, patch.x + width, patch.y + rim * .46);
+    ctx.stroke();
+  }
+}
+
+function paintWalker(ctx, art, state, project, distance, size, reduced, approach) {
+  if (state.drill) return;
+  const recovery = state.recovery;
+  const lane = recovery?.lane ?? state.visualLane;
+  const position = project.point(distance, lane);
+  const target = project.point(distance, 1);
+  const anchor = { x: lerp(position.x, target.x + size * .33, approach), y: position.y };
+  if (recovery) {
+    const exitAnchor = project.point(distance, recovery.safeLane);
+    paintRecovery(ctx, art, anchor, exitAnchor, size, recovery, reduced, walkPose(distance));
+    return;
+  }
+  if (art.sled && !art.rides && drawable(art.sled)) {
+    // Trail behind the turn. At the stop, park clear of the drill mark.
+    const side = state.arrived ? 1 : -1;
+    const x = anchor.x + size * (side * .40 - state.visualHeading * .16);
+    const y = anchor.y + size * (state.arrived ? .04 : .24);
+    contactShadow(ctx, { x, y }, size * .32, size * .058);
+    ctx.beginPath();
+    ctx.moveTo(anchor.x + side * size * .16, anchor.y - size * .39);
+    ctx.quadraticCurveTo(x, anchor.y - size * .18, x, y - size * .12);
+    ctx.strokeStyle = '#593b22';
+    ctx.lineWidth = Math.max(1, size * .014);
+    ctx.stroke();
+    drawSprite(ctx, art.sled, { x, y }, size * .33);
+  }
+  if (state.arrived || state.paused || state.encounter || reduced) {
+    contactShadow(ctx, anchor, size * .29, size * .085);
+    drawSprite(ctx, drawable(art.walk[0]) ? art.walk[0] : art.rider, anchor, size, .5, 400 / 448);
+    return;
+  }
+  const turn = state.visualHeading;
+  if (Math.abs(turn) > .39 && drawable(art.walk[turn < 0 ? 4 : 5])) {
+    contactShadow(ctx, anchor, size * .29, size * .085);
+    drawSprite(ctx, art.walk[turn < 0 ? 4 : 5], anchor, size, .5, .94);
+  } else if (drawable(art.cycle)) {
+    const pose = walkPose(distance);
+    const scale = size / 448;
+    const planted = { x: anchor.x, y: anchor.y };
+    contactShadow(ctx, planted, size * .26, size * .085);
+    ctx.drawImage(art.cycle, pose.index % 4 * 224, Math.floor(pose.index / 4) * 448, 224, 448,
+      planted.x - 112 * scale, planted.y - pose.contactY * scale, 224 * scale, size);
+  } else {
+    contactShadow(ctx, anchor, size * .29, size * .085);
+    const frame = [1, 2, 3, 2][Math.floor(distance / .45) % 4];
+    drawSprite(ctx, drawable(art.walk[frame]) ? art.walk[frame] : art.rider, anchor, size, .5, .94);
+  }
+}
+
+export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced, sceneHeight = canvas.clientHeight) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const distance = travelDistance(state);
+  const lane = state.visualLane - 1;
+  const size = state.drill ? Math.min(sceneHeight * .62, w * .53, 302) : Math.min(h * .30, w * .46, 218);
+  // Ease the framing into the drill view over the final part of the route,
+  // using distance, not the arrival event, as the transition's clock.
+  const t = clamp((travelProgress(state) - .80) / .20);
+  const approach = t * t * (3 - 2 * t);
+  const cameraLane = lerp(lane, 0, approach);
+  const project = groundProjection(w, sceneHeight, distance, cameraLane, approach, Boolean(state.drill));
+  const interior = state.drill && state.pitchedShelter && art.interiors?.[state.pitchedShelter];
+  if (interior) {
+    // Keep the interior floor on the same plane as the drill and extend its
+    // foreground below the scene where the controls overlay the canvas.
+    ctx.fillStyle = '#293d4b';
+    ctx.fillRect(0, 0, w, h);
+    if (drawable(interior)) {
+      const scale = Math.max(w / interior.naturalWidth, sceneHeight / interior.naturalHeight);
+      const width = interior.naturalWidth * scale;
+      const height = interior.naturalHeight * scale;
+      const x = (w - width) / 2;
+      ctx.drawImage(interior, x, 0, width, height);
+      if (height < h) ctx.drawImage(interior, 0, interior.naturalHeight - 1, interior.naturalWidth, 1, x, height, width, h - height);
+    }
+    paintDrill(ctx, art, project.point(state.distance, 1), size, state.drill, reduced);
+    return;
+  }
+  paintLake(ctx, art, route, project, w, h, distance, cameraLane, reduced);
+  paintMarks(ctx, state, project, h, w, size);
+  paintLandmarks(ctx, art, state, project, route, distance, size, reduced);
+  const contact = project.point(distance, state.visualLane);
+  if (!state.drill) {
+    if (modeId === 'walk' || state.arrived) paintWalker(ctx, art, state, project, distance, size, reduced, approach);
+    else if (art.rides && drawable(art.rides.straight)) paintRide(ctx, art, contact, size, project.spread, state, modeId, reduced);
+    else drawSprite(ctx, art.rider, contact, size);
+  }
+  const diagnostics = globalThis.iceCrossingDiagnostics?.overlay;
+  if (diagnostics?.contacts) paintAnchor(ctx, contact, 'ground contact', '#95f6d0');
+  if (diagnostics?.events) {
+    const status = state.drill ? `drill: ${state.drill.phase}` : state.recovery ? 'recovery'
+      : state.encounter?.kind ?? (state.arrived ? 'arrival' : 'travel');
+    paintAnchor(ctx, { x: 18, y: h * .39 }, status, '#fff7bf');
+  }
+}
