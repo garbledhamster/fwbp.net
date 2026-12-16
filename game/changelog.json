@@ -49,7 +49,7 @@
       "Bryan teaches Hold and Slip during the Tutorial."
     ],
     "commit": "e736cc2e",
-    "alt": "Bryan leads the fishing tutorial in v97."
+    "alt": "Bryan explains a held pull during the v97 fishing tutorial."
   },
   {
     "build": "v96",
@@ -130,7 +130,7 @@
       "Turn your phone sideways and compare ways to catch your first fish."
     ],
     "commit": "a023a997",
-    "alt": "The outing menu in v89."
+    "alt": "Three first-fish choices fit side by side on a landscape phone in v89."
   },
   {
     "build": "v88",
@@ -140,7 +140,7 @@
       "Learn with Bryan, start Campaign or drop a line in a ready hole."
     ],
     "commit": "b6018717",
-    "alt": "The v88 Campaign lake map."
+    "alt": "The v88 first-fish comparison lists three routes in a column."
   },
   {
     "build": "v87",
@@ -513,7 +513,7 @@
     "notes": [
       "Open the ice fishing game from the link at the bottom of Bryan’s site."
     ],
-    "alt": "The outing menu in v48."
+    "alt": "The Ice fishing game link in the v48 footer beneath the Dardevle guide."
   },
   {
     "build": "v47",
@@ -533,7 +533,7 @@
       "A revised outing menu helps you find Tutorial, Practice and the Tackle Shop."
     ],
     "commit": "d154fe29",
-    "alt": "The v46 Campaign lake map."
+    "alt": "The v46 outing menu offers Campaign, Tutorial, Tackle Shop and Angler Skills."
   },
   {
     "build": "v45",
@@ -553,7 +553,7 @@
       "The game can open directly to its title, including in a standalone display."
     ],
     "commit": "3851a8c2",
-    "alt": "The outing menu in v44."
+    "alt": "Start Game and Exit Game on the v44 title screen."
   },
   {
     "build": "v42",
@@ -573,7 +573,7 @@
       "Fish can spook, and a hooked fish can escape if it takes all the available line."
     ],
     "commit": "a5d42a02",
-    "alt": "Underwater practice session in v41."
+    "alt": "A fish gets away during a v41 Campaign outing."
   },
   {
     "build": "v40",
@@ -603,7 +603,7 @@
       "Drag to the fish’s depth, tap to jig and hook, then keep tapping to reel."
     ],
     "commit": "acedeaa6",
-    "alt": "Underwater practice session in v37."
+    "alt": "The minnow and reel controls on a landscape phone in v37."
   },
   {
     "build": "v35",
@@ -663,7 +663,7 @@
       "Campaign touch and scroll controls respond to the current fishing action."
     ],
     "commit": "febda9b7",
-    "alt": "Underwater practice session in v27."
+    "alt": "A spoon is selected on the v27 phone controls."
   },
   {
     "build": "v26",
@@ -693,7 +693,7 @@
       "Move the jig through the water and follow fish at different depths."
     ],
     "commit": "f6a013af",
-    "alt": "Underwater practice session in v24."
+    "alt": "A minnow hangs below the ice in the v24 practice session."
   },
   {
     "build": "v23",
@@ -713,7 +713,7 @@
       "Keyboard focus stays visible as you choose a map cell."
     ],
     "commit": "85f6be57",
-    "alt": "The v22 Campaign lake map."
+    "alt": "The keyboard selection is on B1 at the reef edge on the v22 Campaign map."
   },
   {
     "build": "v21",
