@@ -5,6 +5,14 @@ body dialog.fishing-map[open]:not([data-first-choice]) {
     url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
 }
 .fishing-map .fishing-map-scroll { overscroll-behavior: contain; }
+.fishing-map .map-next-step { width: min(100%, 650px); text-align: center; }
+.fishing-map .map-next-step p { margin: 0; font-size: 1rem; line-height: 1.35; color: #fff0ce; }
+.fishing-map .map-next-step-actions { margin-top: 6px; }
+.fishing-map .map-next-step-actions:has(button[hidden]) { display: none; }
+.fishing-map[data-first-choice] .map-next-step { display: none; }
+.fishing-map .map-next-step button { min-height: 44px; }
+.fishing-map .fishing-map-cells button[data-map-recommended] { outline: 3px solid #ffd36f; outline-offset: -4px; }
+.fishing-map .fishing-map-cells button[data-map-recommended]::after { content: '★'; position: absolute; top: -8px; right: -6px; color: #ffdf82; text-shadow: 0 1px 3px #10252a; }
 .fishing-map:not([data-first-choice]) .fishing-map-scroll {
   display: flex;
   flex-direction: column;
@@ -14,7 +22,7 @@ body dialog.fishing-map[open]:not([data-first-choice]) {
 .fishing-map .fishing-map-scroll .fishing-map-layout {
   display: block;
   flex: none;
-  width: min(100%, max(275px, calc(100dvh - 194px)), 850px);
+  width: min(100%, max(275px, calc(100dvh - 245px)), 850px);
 }
 .fishing-map .fishing-map-layout .fishing-map-water {
   width: 100%;
@@ -266,6 +274,9 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
     align-items: center;
     gap: 7px;
   }
+  .fishing-map:not([data-first-choice]) .map-next-step { grid-column: 2; grid-row: 1; }
+  .fishing-map:not([data-first-choice]) .fishing-map-layout { grid-column: 1; grid-row: 1 / 3; }
+  .fishing-map:not([data-first-choice]) .map-extras { grid-column: 2; grid-row: 2; }
   .fishing-map .fishing-map-scroll .fishing-map-layout { width: min(100%, calc(100dvh - 42px)); justify-self: center; }
   .fishing-map .map-extras:has(> div[id]:not([hidden])) { grid-column: 1 / -1; }
   .fishing-map .fishing-map-scroll:has(.map-extras > div[id]:not([hidden])) .fishing-map-layout { grid-column: 1 / -1; }

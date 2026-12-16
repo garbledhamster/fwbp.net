@@ -121,7 +121,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   let encounterBusy = false;
   $('[data-destination]').textContent = `To ${cell.id}`;
   $('[data-context]').textContent = [cell.depthFt ? `${cell.depthFt} ft` : '', cell.habitat, vehicle.label].filter(Boolean).join(' · ');
-  cue.textContent = modeId === 'walk' ? 'Steer toward visitors to stop, or around them and pale cracks.' : 'Cross the ice toward your fishing spot.';
+  cue.textContent = modeId === 'walk' ? 'Use Left and Right to steer around pale cracks. Steer toward a visitor to stop.' : 'Use Left and Right to steer around pale cracks on your way to the spot.';
   let phase = 'travel';
   let last = null, frame = 0, closeTimer = 0;
   let lastPercent = 0, lastBump = 0, lastRecovery = null;

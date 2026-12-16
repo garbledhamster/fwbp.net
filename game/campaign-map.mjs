@@ -27,6 +27,10 @@ map.innerHTML = `<header class="fishing-map-heading">
     </div>
   </header>
   <div class="fishing-map-scroll">
+  <div class="map-next-step" data-map-next-step>
+    <p data-map-guidance></p>
+    <div class="map-next-step-actions"><button type="button" data-map-free-permit>Claim free permit</button></div>
+  </div>
   <div class="fishing-map-layout"><div class="fishing-map-water" role="group" aria-label="Mille Lacs water cells">
     <span class="fishing-map-guest-label" data-map-guest-label hidden><span aria-hidden="true">●</span> Visiting angler</span>
     <img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs shoreline and depth contours, north at the top" width="500" height="500">
@@ -244,7 +248,7 @@ firstChoice.addEventListener('click', event => {
   map.removeAttribute('data-first-choice');
   drawMap();
   focusSelectedCell();
-  if (button.dataset.starterSpot) showSpot();
+  if (button.dataset.starterSpot) mapAlert.textContent = `Select ${selected} on the map to choose your ride and fish there.`;
 });
 let context,
   drillCell,
@@ -365,6 +369,14 @@ function drawMap() {
   const recognized = new Set(context.recognizedSpecies);
   const pastCatches = new Set(context.pastCatchSpots);
   const temperature = map.querySelector('[data-map-temperature]').checked;
+  const guide = map.querySelector('[data-map-guidance]');
+  const permitAction = map.querySelector('[data-map-free-permit]');
+  permitAction.hidden = context.permitOwned || Boolean(context.day.readyStarter);
+  guide.textContent = permitAction.hidden
+    ? context.newAngler && !residentAt(firstShoreHole)
+      ? `Try ${firstShoreHole} near the ramp for a short walk, or choose any spot.`
+      : 'Choose a spot on the map to plan your trip and open a hole.'
+    : 'Claim the free Mille Lacs permit, then choose any spot on the map.';
   const from = context.currentSpot;
   const alreadyHere = from?.id === cell.id;
   const returning = !alreadyHere && context.reachedSpot?.(cell.id);
@@ -398,6 +410,9 @@ function drawMap() {
     button.toggleAttribute('data-guest', guest);
     button.toggleAttribute('data-past-catch', pastCatch);
     button.toggleAttribute('data-map-lead', marked);
+    const recommended = context.newAngler && context.permitOwned && c.id === firstShoreHole && !guest;
+    button.toggleAttribute('data-map-recommended', recommended);
+    if (recommended) button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, suggested short walk`);
   }
   const guestLabel = map.querySelector('[data-map-guest-label]');
   guestLabel.hidden = !anglerCount;
@@ -594,6 +609,34 @@ practiceButton.onclick = () => {
   if (saving) return;
   context.onPractice({ close: () => closeMap(), focus: () => practiceButton.focus({ preventScroll: true }),
     firstChoice: !firstChoice.hidden });
+};
+map.querySelector('[data-map-free-permit]').onclick = async () => {
+  if (saving) return;
+  saving = true;
+  const button = map.querySelector('[data-map-free-permit]');
+  button.disabled = true;
+  mapAlert.textContent = 'Claiming your permit…';
+  try {
+    const claimed = await context.onClaimPermit();
+    if (!map.open) return;
+    drawMap();
+    if (claimed) {
+      mapAlert.textContent = 'Permit claimed.';
+      focusSelectedCell();
+    } else {
+      mapAlert.textContent = 'Couldn’t claim the permit. Try again.';
+      button.disabled = false;
+      button.focus({ preventScroll: true });
+    }
+  } catch {
+    if (!map.open) return;
+    mapAlert.textContent = 'Couldn’t save your permit. Try again.';
+    button.disabled = false;
+    button.focus({ preventScroll: true });
+  } finally {
+    button.disabled = false;
+    saving = false;
+  }
 };
 const shopButton = map.querySelector('[data-map-shop]');
 shopButton.onclick = () => {

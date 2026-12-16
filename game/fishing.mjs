@@ -4161,6 +4161,8 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
   let unresolvedTravel = pendingTravel;
   openCampaignMap({ selected: selectedHole, pendingTravel, travelNotice,
     crossingStop: true,
+    get permitOwned() { return hasAreaAccess(profile); },
+    get newAngler() { return !profile.caughtSpecies.length && !day.opened.length && !currentCampaignSpot(profile); },
     hasAccess: (_area, cell) => Boolean(cell && day.readyStarter === cell.id) || hasAreaAccess(profile),
     firstChoice: firstChoice && !day.opened.length && !Object.keys(profile.catchLocations ?? {}).length,
     focusShortcut,
@@ -4406,6 +4408,11 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     day, auger: equippedAuger(profile), drillAudio: tutorialAudio, oneHold: firstFishTrial?.oneHold, goalClue: bryanGoalClue(campaignGoal(profile)), budget: active ? state.count - state.index : Math.max(0, 6 - (day.attempts?.length ?? 0)),
     phase: campaignPhase(active ? outingElapsed() : profile.elapsedMs),
     onSelect: id => { selectedHole = id; },
+    onClaimPermit: async () => {
+      const result = await applyProfile({ type: 'buy', id: areaPermit().id, revision: profile.revision });
+      profile = result.profile;
+      return hasAreaAccess(profile);
+    },
     onPermit: () => { permitReturn = () => showLakeMap(active, day.id); void showPermit(); },
     onBack: () => { releaseMap(); if (!active) showOutingPicker(preferredArea); else mapButton.focus(); },
     save: async command => {
