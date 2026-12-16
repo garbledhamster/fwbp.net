@@ -238,16 +238,16 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
   for (const object of [...state.objects].reverse()) {
     const position = object.at * state.distance;
     const ahead = position - distance;
-    if (ahead < -1.1 || ahead > 32) continue;
     const visitor = object.kind === 'camp' || object.kind === 'hole';
-    // Ease passed scenery out to the side instead of popping it offscreen.
-    // During recovery the opening stays clear; reduced motion skips the exit.
+    if (ahead < (visitor ? -3.5 : -1.1) || ahead > 32) continue;
+    // Fade as the camera approaches and passes the scenery; projection
+    // already carries it outward. Keep recovery clear and skip animation
+    // when reduced motion is requested.
     if (visitor && ahead < 0 && (state.recovery || reduced)) continue;
     // Use the authored outer positions so visitor art stays beside the route.
     const anchor = project.point(position, object.lane);
-    const exit = visitor ? clamp(-ahead / 1.1) : 0;
+    const exit = visitor && !reduced ? clamp((1 - ahead) / 4.5) : 0;
     const easedExit = exit * exit * (3 - 2 * exit);
-    if (exit) anchor.x += (object.kind === 'camp' ? -1 : 1) * size * .55 * easedExit;
     const propSize = size * anchor.depth;
     if (object.kind === 'thin-ice') {
       if (!state.recovery && !object.resolved) paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true);
