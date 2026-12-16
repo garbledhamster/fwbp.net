@@ -289,11 +289,11 @@ async function verifyOuting(browser) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await openMap(qa);
   const reefMap = await nextDay(qa);
-  await assertGoalClue(reefMap.locator('[data-map-goal]'), /walleye.*reef edges.*25 ft.*minnow/i);
+  await assertGoalClue(reefMap.locator('[data-map-goal]'), /walleye.*reef edges.*25 ft.*hot dog/i);
   await selectGoalHole(qa, reefMap, ['B1', 'D4', 'D1', 'A2', 'C5'], 'walleye');
   await drillSelected(qa, reefMap);
   assert.match(await tray.locator('[data-fishing-goal]').textContent(), /Goal.*walleye/i);
-  const walleye = await catchFish(qa, 'walleye', 'minnow');
+  const walleye = await catchFish(qa, 'walleye', 'hotdog');
   assert.equal(await walleye.locator('h2').textContent(), 'Walleye');
   await assertCatchCredit(walleye, await profileCommand(page), 'walleye', 25, true);
   assert.match(await walleye.locator('[data-reward-goal]').textContent(), /Bryan.*goals complete/i);
