@@ -4,7 +4,7 @@ import { runIceTravel } from './ice-travel.mjs?v=visitor-portrait';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=v101';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
-import { openCampaignMap, openWalkingLeadMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=v101';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=v101';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=v101';
@@ -4169,7 +4169,6 @@ function showCampaignRecap(saved) {
 }
 
 function releaseMap() { mapRelease?.(); mapRelease = undefined; }
-let walkingLead;
 async function showLakeMap(active, dayId = active ? campaignDayId : undefined, preferredArea, { firstChoice = false, focusShortcut, notice } = {}) {
   if (mapOpening) return;
   mapOpening = true;
@@ -4248,12 +4247,6 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
     get currentSpot() { return currentCampaignSpot(profile); },
     get anglers() { return campaignDayAnglers(profile.day); },
     get questLead() { return questLead(profile); },
-    get walkingLead() {
-      if (!walkingLead || walkingLead.dayId !== profile.day?.id
-        || walkingLead.saveEpoch !== (profile.saveEpoch ?? null)) return;
-      const lead = walkingLead.kind === 'rare' ? dailyRareLead(profile) : questLead(profile);
-      if (lead?.cellId === walkingLead.cellId) return lead;
-    },
     reachedSpot: cellId => reachedCampaignSpot(profile, cellId),
     allTravelModes: travelVehicles, get travelCoins() { return profile.coins; },
     onTravelChange: async (type, vehicleId) => {
@@ -4430,7 +4423,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
         },
         getQuestLead: async () => {
           const latest = await loadProfile();
-          return staleStatus(latest) ? staleLead : { ...questLead(latest), kind: 'quest' };
+          return staleStatus(latest) ? staleLead : questLead(latest);
         },
         getRareLead: async () => {
           const result = await tentAct({ action: 'hint' });
@@ -4438,11 +4431,7 @@ async function showLakeMap(active, dayId = active ? campaignDayId : undefined, p
           if (profile.day?.tentChoice?.branch === 'help') {
             return { message: 'You chose to help with the tent today. You can return to your puzzle.' };
           }
-          return { ...dailyRareLead(profile), kind: 'rare' };
-        },
-        onShowLead: lead => {
-          walkingLead = { ...lead, dayId: capturedDay, saveEpoch };
-          return openWalkingLeadMap(lead, cell.id);
+          return dailyRareLead(profile);
         },
         openTentPuzzle: () => openTentPuzzle({ act: tentAct }),
       });

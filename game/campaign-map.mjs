@@ -140,7 +140,6 @@ map.innerHTML = `<header class="fishing-map-heading">
           <p data-map-allowance></p>
           <p data-travel-wallet></p>
         </div>
-        <p data-map-walking-lead hidden></p>
         <p data-map-fish hidden></p>
         <p data-map-history hidden>Past catch here. See My Lake for your catch history.</p>
       </div>
@@ -298,31 +297,6 @@ const dailySpot = dailyLead.querySelector('[data-daily-spot]');
 const dailyClaim = dailyLead.querySelector('[data-daily-claim]');
 const dailyNotice = dailyLead.querySelector('[data-daily-notice]');
 
-export function openWalkingLeadMap(lead, destination) {
-  const cell = mapCells.find(item => item.id === lead.cellId);
-  if (!cell) return;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'fishing-picker fishing-frame fishing-walking-lead';
-  dialog.setAttribute('aria-labelledby', 'walking-lead-title');
-  dialog.innerHTML = `<h2 id="walking-lead-title"></h2><p data-lead-message></p>
-    <div class="fishing-walking-lead-map"><img src="./assets/maps/mille-lacs.svg" alt="Mille Lacs map" width="500" height="500"><span aria-hidden="true"></span></div>
-    <p data-lead-destination></p><button type="button" autofocus>Back to crossing</button>`;
-  dialog.querySelector('h2').textContent = `${lead.label ?? 'Fishing lead'} · ${cell.id}`;
-  dialog.querySelector('[data-lead-message]').textContent = lead.message;
-  dialog.querySelector('[data-lead-destination]').textContent = `Still walking to ${destination}.`;
-  const marker = dialog.querySelector('span');
-  marker.style.left = `${cell.x / 5}%`;
-  marker.style.top = `${cell.y / 5}%`;
-  marker.textContent = cell.id;
-  dialog.querySelector('button').onclick = () => dialog.close();
-  document.body.append(dialog);
-  dialog.showModal();
-  return new Promise(resolve => dialog.addEventListener('close', () => {
-    dialog.remove();
-    resolve();
-  }, { once: true }));
-}
-
 function residentAt(cellId) {
   const anglers = context.anglers ?? (context.day.guest ? [context.day.guest] : []);
   return anglers.find(angler => angler.cellId === cellId && !context.day.opened.includes(cellId));
@@ -413,10 +387,6 @@ function drawMap() {
   const from = context.currentSpot;
   const alreadyHere = from?.id === cell.id;
   const returning = !alreadyHere && context.reachedSpot?.(cell.id);
-  const lead = context.walkingLead;
-  const leadText = map.querySelector('[data-map-walking-lead]');
-  leadText.hidden = !lead;
-  leadText.textContent = lead ? `${lead.label ?? 'Fishing lead'} · ${lead.cellId}` : '';
   let anglerCount = 0;
 
   for (const button of map.querySelectorAll('[data-map-cell]')) {
@@ -426,11 +396,10 @@ function drawMap() {
     const open = opened.includes(c.id);
     const pastCatch = pastCatches.has(c.id);
     const guest = Boolean(residentAt(c.id));
-    const marked = lead?.cellId === c.id;
     if (guest) anglerCount++;
     button.setAttribute(
       'aria-label',
-      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : spotAccess ? 'starter access' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}${marked ? `, ${lead.label ?? 'fishing lead'}` : ''}`,
+      `${c.id}, ${c.habitat}, ${c.depthFt} ft${temperature ? `, ${c.temperatureF} °F modeled near the bottom` : ''}, ${owned ? 'permit owned' : spotAccess ? 'starter access' : 'permit required'}${open ? ', hole open' : ''}${guest ? ', visiting angler' : ''}${pastCatch ? ', past catch' : ''}${c.id === from?.id ? ', your location' : ''}`,
     );
     button.setAttribute('aria-pressed', String(c.id === selected));
     if (c.id === from?.id) button.setAttribute('aria-current', 'location');
@@ -442,7 +411,6 @@ function drawMap() {
     button.toggleAttribute('data-hole-open', open);
     button.toggleAttribute('data-guest', guest);
     button.toggleAttribute('data-past-catch', pastCatch);
-    button.toggleAttribute('data-map-lead', marked);
     const recommended = context.newAngler && context.permitOwned && c.id === firstShoreHole && !guest;
     button.toggleAttribute('data-map-recommended', recommended);
     if (recommended) button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, suggested short walk`);

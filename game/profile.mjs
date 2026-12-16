@@ -367,8 +367,10 @@ export function dailyQuestLead(profile, now = new Date(), eligibleRoster = (_cel
     const available = eligibleRoster(cell, roster);
     return cellUsable(profile, cell, available) && available.some(fish => fish.speciesId === quest.speciesId);
   });
-  return spot ? { message: `Still after yellow perch? Try ${spot.id}.`, cellId: spot.id, label: 'Daily perch lead' }
-    : { message: 'No available yellow perch spot is known right now.' };
+  const remaining = quest.target - quest.count;
+  const goal = `Catch ${remaining}${quest.count ? ' more' : ''} yellow perch today for ${quest.coins} coins.`;
+  return spot ? { message: `${goal} Try ${spot.id}.`, cellId: spot.id, label: 'Daily perch lead' }
+    : { message: `${goal} I don’t know a spot you can reach right now.` };
 }
 
 export function dailyRareLead(profile) {

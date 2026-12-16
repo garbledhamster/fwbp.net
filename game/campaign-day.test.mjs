@@ -42,6 +42,12 @@ test('quest lead respects actual roster, availability, attempts and Chicago ques
   p.day.opened = ['A3']; p.day.rosters.A3 = [{ key: 'f', speciesId: 'perch', lane: 0, sizeRoll: .2 }];
   const now = new Date('2026-12-06T18:00:00Z');
   assert.equal(dailyQuestLead(p, now).cellId, 'A3');
+  assert.match(dailyQuestLead(p, now).message, /2 yellow perch.*15 coins.*A3/);
+  const one = { ...p, dailyQuest: { day: '2026-12-06', count: 1, claimed: false } };
+  assert.match(dailyQuestLead(one, now).message, /1 more yellow perch.*15 coins.*A3/);
+  const noSpot = dailyQuestLead({ ...one, day: { ...p.day, attempts: Array(6).fill('x') } }, now);
+  assert.match(noSpot.message, /1 more yellow perch.*15 coins/);
+  assert.doesNotMatch(noSpot.message, /A3/);
   assert.equal(dailyQuestLead({ ...p, dailyQuest: { day: '2026-12-06', count: 2, claimed: false } }, now).cellId, undefined);
   assert.equal(dailyQuestLead({ ...p, day: { ...p.day, attempts: Array(6).fill('x') } }, now).cellId, undefined);
 });

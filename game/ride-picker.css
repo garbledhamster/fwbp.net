@@ -148,7 +148,7 @@ body dialog.fishing-map :is(#map-layers, #map-quest, #map-help) {
 .spot-stats > p { flex: 1; text-align: center; }
 .spot-stats > p + p { border-left: 1px solid #91d9cb4d; }
 .spot-stats [data-travel-wallet] { color: #ffda93; }
-.fishing-map .spot-body :is([data-map-fish], [data-map-history], [data-travel-estimate], [data-map-walking-lead], [data-map-message]) { margin-top: 8px; }
+.fishing-map .spot-body :is([data-map-fish], [data-map-history], [data-travel-estimate], [data-map-message]) { margin-top: 8px; }
 .ride-picker-heading h3 { font: 400 clamp(19px, 3.5vmin, 32px)/1.2 var(--sign-lettering); color: #ffda93; }
 .ride-route { display: flex; justify-content: space-between; color: #c4e9e0; }
 .ride-route [data-ride-wallet] { color: #ffda93; }

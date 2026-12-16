@@ -175,6 +175,7 @@ dialog.ice-travel {
   .ice-travel-feedback { bottom: max(18px, env(safe-area-inset-bottom)); max-width: 50%; }
 }
 
+.ice-travel-encounter [data-encounter-message] { text-wrap: balance; }
 .ice-travel-encounter [data-encounter-portrait] {
   display: block;
   width: min(112px, 25vw, 22dvh);
