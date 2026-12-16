@@ -903,7 +903,7 @@ body.fishing:has(.fishing-tray[data-mode="campaign"]) .fishing-target[data-candi
   }
   [data-line-physics] .fishing-dialogue { grid-template-columns: 36px minmax(0, 1fr); gap: 7px; }
   [data-line-physics] .fishing-speech { padding: 3px 7px; min-width: 0; }
-  [data-line-physics] .fishing-status { font-size: .82rem; }
+  [data-line-physics] .fishing-status { font-size: .93rem; }
   [data-line-physics] .fishing-speech:has(.fishing-action) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

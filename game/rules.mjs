@@ -648,8 +648,9 @@ export function stepCampaignFish(run, now, { width, bands, lure, eye, reducedMot
     const centerX = width * candidate.x / 100;
     const centerY = band.top + band.height * candidate.y / 100;
     const verticalReach = Math.max(64, Math.min(98, band.height * .18));
-    // Give the tutorial cue room for the lure to bounce upward on the next jig.
-    const nearReach = verticalReach - (run.campaign.tutorial ? 25 : 0);
+    // The ready cue needs room for the lure to bounce on the next jig.
+    // This changes guidance only; the actual bite reach remains verticalReach.
+    const nearReach = verticalReach - 25;
     const lane = candidate.lane;
     const fish = candidate.motion ??= { x: centerX, y: centerY, right: lane !== 2, turn: lane === 2 ? 0 : 1 };
     if (fish.fled) return [];

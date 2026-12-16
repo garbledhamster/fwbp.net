@@ -4563,7 +4563,7 @@ function renderCampaignSearch(eye) {
         : state.reaction === 'slipped-hook' ? `${hookWindowMissed ? 'The hook window passed.' : 'It slipped the hook.'} ${jig}`
           : run.waterJig && outingTime.now() - jigAt >= 1600 ? nearby
             ? 'No response yet. Let the lure settle, then jig again.'
-            : 'No response in view. Try another depth.'
+            : `Move ${direction} toward a fish, then jig again.`
           : nearby ? ready : search));
     return;
   }

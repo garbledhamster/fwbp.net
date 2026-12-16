@@ -25,6 +25,17 @@ const swim = (r, now, lure = 'jig', eye = { x: 520, y: 420 }, reducedMotion = tr
   stepCampaignFish(r, now, { width: 1000, bands, lure, eye, reducedMotion });
 const jig = (r, now, lure = 'jig') => apply(r, { action: 'jig', lure }, now);
 const reel = (r, now) => apply(r, { action: 'reel' }, now);
+test('ready cue leaves room for the lure to move when jigged', () => {
+  const r = setup();
+  const fish = r.holes[shore.id].candidates[0];
+  r.holes[shore.id].candidates = [fish];
+  const mouth = { x: 1000 * fish.x / 100, y: bands[fish.depth].top + 4 * fish.y };
+  const nearEdge = { x: mouth.x, y: mouth.y - 65 };
+  assert.equal(swim(r, 1000, 'jig', nearEdge).fish[0].near, false,
+    'do not promise a jig at the outside edge of its reach');
+  const comfortablyNear = { ...nearEdge, y: mouth.y - 35 };
+  assert.equal(swim(r, 1016, 'jig', comfortablyNear).fish[0].near, true);
+});
 function nextBite(r, startAt, fish) {
   const eye = { x: 1000 * fish.x / 100 + 32, y: bands[fish.depth].top + 4 * fish.y };
   swim(r, startAt, fish.lure, eye);
