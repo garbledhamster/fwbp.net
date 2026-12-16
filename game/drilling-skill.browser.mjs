@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { packDayGear, endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 const profileCommand = (page, command) => page.evaluate(async input => {
   const { applyProfile, loadProfile } = await import('./game/profile.mjs?v=auger');
@@ -139,14 +139,16 @@ await withBrowser(async browser => {
   assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), ['B1', 'A3', 'E4']);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
   assert.equal(await open.isDisabled(), true);
-  assert.match(await map.locator('[data-map-message]').textContent(), /No new holes remain today/);
+  assert.match(await map.locator('[data-map-message]').textContent(), /opened all your new holes for today/);
   await fish('A3', false);
   await returnToMap();
   await fish('E4', false);
   await returnToMap();
   await fish('B1', false);
   const upgraded = (await profileCommand(page)).day;
-  assert.deepEqual(upgraded, { ...thirdHole.profile.day, currentSpot: 'B1' },
+  assert.ok(upgraded.arrivalTrip && upgraded.arrivalTrip !== thirdHole.profile.day.arrivalTrip,
+    'returning to B1 records a fresh arrival');
+  assert.deepEqual(upgraded, { ...thirdHole.profile.day, currentSpot: 'B1', arrivalTrip: upgraded.arrivalTrip },
     'the stale fourth arrival preserves the trained day while revisits update the current spot');
 
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
@@ -161,6 +163,7 @@ await withBrowser(async browser => {
   assert.equal(await marks.count(), 3);
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
   await endMapDay(map, press);
+  await packDayGear(page, press);
   await press(page.locator('[data-recap-next]'), 'Enter');
   await map.waitFor();
   assert.equal(await marks.count(), 0);

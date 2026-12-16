@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { gearFits } from './gear-packing.mjs';
 
 const defaultUrl = 'http://127.0.0.1:9867/';
 const clockStart = Date.UTC(2026, 0, 1);
@@ -16,6 +17,25 @@ export async function endMapDay(map, press) {
   await press(map.locator('[data-map-start]'), 'Enter');
   await press(map.locator('[data-map-end]'), 'Enter');
   await press(map.locator('[data-end-day-confirm]'), 'Enter');
+}
+
+export async function packDayGear(page, press) {
+  const packing = page.getByRole('dialog', { name: 'Pack your gear' });
+  await packing.waitFor();
+  const state = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).gearPacking);
+  for (const item of state.items) {
+    let spot;
+    for (let y = 0; y < state.rows && !spot; y++) for (let x = 0; x < state.columns && !spot; x++) {
+      if (gearFits(state, item, { x, y, rotated: false })) spot = { x, y, rotated: false };
+    }
+    assert.ok(spot, `there is room to pack ${item.id}`);
+    await press(packing.locator(`[data-packing-item="${item.id}"]`), 'Enter');
+    await press(packing.locator(`[data-packing-cell="${spot.x},${spot.y}"]`), 'Enter');
+    await packing.locator(`.packing-placed[data-packing-item="${item.id}"]`).waitFor();
+    state.placements[item.id] = spot;
+  }
+  await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+  await packing.waitFor({ state: 'hidden' });
 }
 
 export async function packStarterGear(page, press) {

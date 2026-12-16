@@ -46,7 +46,7 @@ function image(path) {
   return source;
 }
 
-export function loadCrossingArt(route, modeId) {
+export function loadCrossingArt(route, modeId, auger = 'hand-auger') {
   const load = name => image(`${spriteRoot}crossing/${name}.webp`);
   const art = {
     panorama: image(route.panorama),
@@ -61,7 +61,8 @@ export function loadCrossingArt(route, modeId) {
     rival: [0, 1, 2, 3].map(index => load(`rival-${index}`)),
     headset: [0, 1, 2, 3].map(index => load(`headset-${index}`)),
     walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
-    drill: load('action-drill'),
+    drill: load(`drill-${auger}`),
+    bit: image(`../assets/fishing/augers/${auger}.webp`),
     recover: load('action-recover'),
     climb: image(`${spriteRoot}crossing/action-climb-rim.png`),
     rider: image(`${spriteRoot}${modeId}.webp`),
@@ -105,7 +106,7 @@ export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000, h
 function groundProjection(w, h, distance, lane, drillFocus, drilling, stopLimit = h) {
   const horizon = h * .36;
   const stopY = Math.min(stopLimit, h * (w < h ? .57 : h < 460 ? .77 : .66));
-  const feet = drilling ? h * .74 : lerp(h * .80, Math.max(horizon + 1, stopY), drillFocus);
+  const feet = drilling ? h * .85 : lerp(h * .80, Math.max(horizon + 1, stopY), drillFocus);
   const nearWidth = Math.min(w * .162, h * .46);
   const focal = 8;
   const span = (feet - horizon) * focal;
@@ -368,21 +369,18 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
   }
   const target = project.point(state.distance, 1);
   if (state.pitchedShelter) {
-    // The shelter covers this same fishing spot; paint it before the flag,
-    // opening and auger so the in-scene drill remains visible.
+    // The exterior covers the spot until we go inside to drill.
     const shelterBase = { x: target.x, y: target.y + size * .17 };
-    const shelterHeight = size * (state.drill ? 1.16 : 1.04);
+    const shelterHeight = size * 1.04;
     const base = { x: shelterBase.x, y: shelterBase.y - shelterHeight * (state.pitchedShelter === 'tent' ? .12 : .04) };
     castShadow(ctx, art.shelters[state.pitchedShelter], base, project, shelterHeight, .5, .88);
     contactShadow(ctx, base, size * .54, size * .08);
-    drawSprite(ctx, art.shelters[state.pitchedShelter], shelterBase, size * (state.drill ? 1.16 : 1.04));
+    drawSprite(ctx, art.shelters[state.pitchedShelter], shelterBase, shelterHeight);
   }
-  const markerSize = Math.min(size * .82, Math.max(size * .16, size * target.depth));
-  // A pitched shelter covers the fishing spot. Only expose the opening or
-  // drill marker while drilling, rather than drawing another hole outside it.
-  if ((state.arrived || state.holeOpen) && (!state.pitchedShelter || state.drill)) {
-    const opened = state.holeOpen || state.drill?.phase === 'complete';
-    if (opened) paintIceOpening(ctx, art.hole, target, size * .34);
+  const markerSize = state.drill ? Math.min(size * .41, project.width * .29) : Math.min(size * .82, Math.max(size * .16, size * target.depth));
+  // The drilling scene paints its own opening. Never draw a second marker.
+  if ((state.arrived || state.holeOpen) && !state.pitchedShelter && !state.drill) {
+    if (state.holeOpen) paintIceOpening(ctx, art.hole, target, size * .34);
     else {
       ctx.fillStyle = '#f2f9ff';
       ctx.strokeStyle = '#63798d';
@@ -394,11 +392,11 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     }
   }
   if (drawable(art.flag)) {
-    const flagBase = { x: target.x - markerSize * (state.drill ? .62 : .31), y: target.y + markerSize * .014 };
+    const flagBase = { x: target.x - (state.drill ? Math.min(size * .56, project.width * .39) : markerSize * .31), y: target.y + markerSize * .014 };
     castShadow(ctx, art.flag, flagBase, project, markerSize, .43);
     drawSprite(ctx, art.flag, flagBase, markerSize, .43);
   }
-  if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced);
+  if (state.drill) paintDrill(ctx, art, target, size, state.drill, reduced, project, state.sceneTime);
   if (globalThis.iceCrossingDiagnostics?.overlay.anchors) {
     paintAnchor(ctx, target, 'destination', '#f7ca62');
     for (const object of state.objects) {
@@ -427,101 +425,106 @@ function paintAnchor(ctx, point, label, color) {
   ctx.restore();
 }
 
-// The bit and the person share the 320px pose coordinate system. Rotate
-// the torso around the belt, leaving the boots planted and the bit vertical.
-function paintDrill(ctx, art, target, size, drill, reduced) {
-  const pose = art.drill;
-  if (!drawable(pose)) return;
+// Each 384 × 640 pose has a shared shaft center (192), sole line
+// (620) and its own painted coupling. Only the bit travels below the ice.
+const coupling = { 'hand-auger': 368, 'cordless-auger': 363, 'brushless-auger': 370 };
+
+function paintDrill(ctx, art, target, size, drill, reduced, project, now) {
   const cut = clamp(drill.depth / 100);
-  const spinning = drill.pressed && !reduced;
-  const phase = spinning ? (drill.animationFrame % 4) / 4 : 0;
-  const angle = -cut * .42;
-  const sink = -115 * Math.sin(angle);
-  const scale = size / 320;
-  contactShadow(ctx, { x: target.x + size * .32, y: target.y }, size * .32, size * .067);
-  ctx.save();
-  ctx.translate(target.x, target.y);
-  ctx.scale(scale, scale);
-
-  // A slice through the ice shows the cutting edge reaching lake water.
-  const ice = ctx.createLinearGradient(0, 0, 0, 78);
-  ice.addColorStop(0, '#f0fbff');
-  ice.addColorStop(.15, '#b6ddf2');
-  ice.addColorStop(.51, '#619ab9');
-  ice.addColorStop(.52, '#15425d');
-  ice.addColorStop(1, '#072c44');
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(-105, 1, 206, 77, [3, 3, 22, 22]);
-  ctx.fillStyle = ice;
-  ctx.fill();
-  ctx.clip();
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 27; i++) {
-    const x = -106 + (i * 73) % 214;
-    const y = 4 + (i * 13) % 33;
-    ctx.strokeStyle = '#edfcff60';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 5, y + 7);
-    ctx.stroke();
-  }
   const open = drill.phase === 'complete';
-  ctx.fillStyle = open ? '#174b63' : '#44738e';
-  ctx.fillRect(-19, 0, 38, open ? 41 : Math.min(40, sink));
-  ctx.fillStyle = '#96f5ffcc';
-  for (let i = 0; i < 8; i++) {
-    const x = 18 + (i * 37) % 72;
-    ctx.fillRect(i % 2 ? -x : x, 46 + i * 4, 8, 1.5);
+  const moving = !reduced && drill.pressed;
+  const frame = reduced ? 0 : drill.animationFrame % 4;
+  const sink = 70 * cut;
+  const scale = size / 640;
+  const floor = 654;
+  const neck = coupling[drill.auger] ?? coupling['hand-auger'];
+  const pose = art.drill;
+  if (project) {
+    castShadow(ctx, pose, { x: target.x, y: target.y - (floor - 620) * scale }, project, size, .5, 620 / 640);
   }
-  ctx.restore();
-
-  // Legs below the jacket, then a separate torso pivot and crank.
-  ctx.drawImage(pose, 99, 148, 221, 172, 26, -162, 221, 172);
   ctx.save();
-  ctx.translate(115, -168);
-  ctx.rotate(angle);
-  ctx.drawImage(pose, 0, 0, 320, 156, -188, -142, 320, 156);
-  ctx.drawImage(pose, 123, 156, 142, 15, -65, 14, 142, 15);
-  ctx.restore();
+  ctx.translate(target.x, target.y - floor * scale);
+  ctx.scale(scale, scale);
+  contactShadow(ctx, { x: 0, y: 605 }, 240, 63);
+  for (const x of [-120, 120]) contactShadow(ctx, { x, y: 614 }, 65, 22);
 
-  ctx.fillStyle = open ? '#0b3a52' : '#45647a';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 20, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Move the cutter by achieved depth only. Advance the helical edges
-  // along the shaft while the handle is held, even between pressure steps.
-  ctx.save();
-  ctx.translate(0, sink);
-  ctx.fillStyle = '#383439';
-  ctx.fillRect(-5, -167, 10, 161);
-  ctx.fillStyle = '#b9b3aa';
-  ctx.fillRect(0, -167, 2, 161);
-  ctx.beginPath();
-  ctx.rect(-20, -130, 40, 131);
-  ctx.clip();
-  for (let i = -1; i < 6; i++) {
-    const y = -126 + (i + phase) * 27;
+  // A shallow scuff grows into a bank of shavings. Keep the water covered
+  // until breakthrough. The same painted rim is used at the fishing stop.
+  contactShadow(ctx, { x: 0, y: floor + 4 }, 65 + 73 * cut, 15 + 29 * cut);
+  const width = 132 + Math.sqrt(cut) * 104;
+  const height = width * .37;
+  if (drawable(art.hole)) {
+    ctx.save();
+    if (!open) {
+      ctx.beginPath();
+      ctx.rect(-width / 2, floor - height / 2, width, height);
+      ctx.ellipse(0, floor, width * .265, height * .27, 0, 0, Math.PI * 2);
+      ctx.clip('evenodd');
+      ctx.globalAlpha = .56 + .44 * Math.sqrt(cut);
+    }
+    ctx.drawImage(art.hole, -width / 2, floor - height / 2, width, height);
+    ctx.restore();
+  }
+  if (!open) {
+    contactShadow(ctx, { x: 0, y: floor }, 12 + 52 * Math.sqrt(cut), 6 + 18 * cut);
+  }
+
+  // Keep the bit behind the near edge of the opening. The tackle sheets
+  // contain four rotations in 240 × 350 cells, with the crank above y=150.
+  if (drawable(art.bit)) {
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(-16, y + 16);
-    ctx.bezierCurveTo(-20, y + 4, 14, y + 7, 15, y - 5);
-    ctx.lineTo(17, y + 2);
-    ctx.bezierCurveTo(16, y + 13, -16, y + 12, -14, y + 21);
-    ctx.fillStyle = '#534d4b';
-    ctx.fill();
-    ctx.strokeStyle = '#e1d6c2';
-    ctx.lineWidth = 1.75;
-    ctx.stroke();
+    ctx.moveTo(-80, 0);
+    ctx.lineTo(80, 0);
+    ctx.lineTo(80, floor - 5);
+    ctx.quadraticCurveTo(0, floor + 30, -80, floor - 5);
+    ctx.clip();
+    ctx.drawImage(art.bit, frame * 240 + 66, 150, 108, 200,
+      -62, neck - 6 + sink, 124, floor - neck + 17);
+    ctx.restore();
   }
-  ctx.restore();
+  if (drawable(pose)) {
+    // The grip and jacket pivot about the metal coupling. As the angler
+    // squats, project each thigh and shin between hip, knee and boot cuff.
+    const rock = moving ? Math.sin(now / 78) * (drill.auger === 'hand-auger' ? .04 : .009) : 0;
+    ctx.save();
+    ctx.translate(0, neck + sink);
+    ctx.rotate(rock);
+    ctx.drawImage(pose, 0, 0, 384, neck + 4, -192, -neck, 384, neck + 4);
+    ctx.restore();
+    const knee = 441 + sink * .48;
+    const cuff = 505;
+    for (const side of [-1, 1]) {
+      const sx = side < 0 ? 0 : 192;
+      const dx = sx - 192;
+      const hip = neck + sink + side * 100 * Math.sin(rock);
+      const flex = side * cut * 8;
+      ctx.save();
+      ctx.translate(0, hip);
+      ctx.transform(1, 0, flex / (knee - hip), 1, 0, 0);
+      ctx.drawImage(pose, sx, neck, 192, 442 - neck, dx, 0, 192, knee - hip + 1);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(flex, knee);
+      ctx.transform(1, 0, -flex / (cuff - knee), 1, 0, 0);
+      ctx.drawImage(pose, sx, 441, 192, cuff - 440, dx, 0, 192, cuff - knee + 1);
+      ctx.restore();
+    }
+    ctx.drawImage(pose, 0, cuff, 384, 640 - cuff, -192, cuff, 384, 640 - cuff);
+  }
 
-  if (spinning || open) {
-    for (let i = 0; i < 16; i++) {
-      const flight = (phase + i / 16) % 1;
-      const drift = (i % 2 ? -1 : 1) * (16 + flight * (34 + i * 2));
-      const y = reduced ? 0 : -(i % 5 + 1) * (open ? 10 : 6) * Math.sin(Math.PI * flight);
-      ctx.fillStyle = open ? '#80effa' : '#f4fcff';
-      ctx.fillRect(drift, y, 3 + i % 5, 4);
+  // Cast chips outward from the cutting edge, then let them settle.
+  if (!reduced && (moving || open || drill.chipFlight < 1)) {
+    const burst = open ? clamp((now - drill.at) / 380) : drill.chipFlight;
+    for (let i = 0; i < 22; i++) {
+      const t = moving ? (now / 355 + i * .27) % 1 : burst;
+      const x = (i % 2 ? -1 : 1) * (32 + t * (38 + i * 5));
+      const y = floor + Math.sin(i * 19) * 20 - 4 * t * (1 - t) * (16 + i % 6 * (open ? 18 : 10));
+      ctx.globalAlpha = 1 - t * t;
+      ctx.fillStyle = open && i % 3 ? '#96d4ea' : '#f6fbff';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3 + i % 5, 2 + i % 2, i + t * 5, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -840,7 +843,7 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced, 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const distance = travelDistance(state);
   const lane = state.visualLane - 1;
-  const size = state.drill ? Math.min(sceneHeight * .62, w * .53, 302) : Math.min(h * .30, w * (modeId === 'walk' ? .37 : .25), 218);
+  const size = state.drill ? Math.min(sceneHeight * .76, w * .96, 510) : Math.min(h * .30, w * (modeId === 'walk' ? .37 : .25), 218);
   // Ease the framing into the drill view over the final part of the route,
   // using distance, not the arrival event, as the transition's clock.
   const t = clamp((travelProgress(state) - .80) / .20);
@@ -852,19 +855,20 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced, 
   const project = groundProjection(w, sceneHeight, distance, cameraLane, approach, Boolean(state.drill), stopLimit);
   const interior = state.drill && state.pitchedShelter && art.interiors?.[state.pitchedShelter];
   if (interior) {
-    // Keep the interior floor on the same plane as the drill and extend its
-    // foreground below the scene where the controls overlay the canvas.
+    // Both interiors meet the floor 75% down the artwork. Keep that seam
+    // behind the boots even when a landscape viewport crops the ceiling.
     ctx.fillStyle = '#293d4b';
     ctx.fillRect(0, 0, w, h);
     if (drawable(interior)) {
-      const scale = Math.max(w / interior.naturalWidth, sceneHeight / interior.naturalHeight);
-      const width = interior.naturalWidth * scale;
-      const height = interior.naturalHeight * scale;
+      const iw = interior.naturalWidth, ih = interior.naturalHeight;
+      const seam = sceneHeight * .61;
+      const wallHeight = Math.max(seam, w * ih * .75 / iw);
+      const width = wallHeight * iw / (ih * .75);
       const x = (w - width) / 2;
-      ctx.drawImage(interior, x, 0, width, height);
-      if (height < h) ctx.drawImage(interior, 0, interior.naturalHeight - 1, interior.naturalWidth, 1, x, height, width, h - height);
+      ctx.drawImage(interior, 0, 0, iw, ih * .75, x, seam - wallHeight, width, wallHeight);
+      ctx.drawImage(interior, 0, ih * .75, iw, ih * .25, x, seam - .5, width, h - seam + .5);
     }
-    paintDrill(ctx, art, project.point(state.distance, 1), size, state.drill, reduced);
+    paintDrill(ctx, art, project.point(state.distance, 1), size, state.drill, reduced, null, state.sceneTime);
     return;
   }
   paintLake(ctx, art, route, project, w, h, distance, cameraLane, reduced);

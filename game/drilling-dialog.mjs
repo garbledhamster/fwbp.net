@@ -95,7 +95,7 @@ export function createDrillingDialog({ onFinish, onBack, inline = false, onVisua
       : round.taps + round.pass;
     stage.style.setProperty('--auger-frame', `${(animationFrame % 4) * 100 / 3}%`);
     stage.style.setProperty('--auger-torque', `${pressed ? (animationFrame % 2 ? 1 : -1) * pressure * 1.3 : 0}deg`);
-    onVisual?.({ phase: done ? 'complete' : phase, depth, pressed, animationFrame, auger: auger.id });
+    onVisual?.({ phase: done ? 'complete' : phase, depth, pressed, animationFrame, chipFlight: flight, auger: auger.id });
   }
 
   function stop() {

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { activeDrillLimit, drillPasses, starterAuger } from './drilling.mjs';
-import { gearFits } from './gear-packing.mjs';
-import { endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { packDayGear, endMapDay, finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 
 async function seedWallet(page) {
   await page.evaluate(async () => {
@@ -154,19 +153,7 @@ await withBrowser(async (browser) => {
       await packing.or(recap).waitFor();
     }
     if (await packing.isVisible()) {
-      const state = await page.evaluate(async () => (await (await import('./game/profile.mjs')).loadProfile()).gearPacking);
-      for (const item of state.items) {
-        let spot;
-        for (let y = 0; y < state.rows && !spot; y++) for (let x = 0; x < state.columns && !spot; x++) {
-          if (gearFits(state, item, { x, y, rotated: false })) spot = { x, y, rotated: false };
-        }
-        assert.ok(spot, `there is room to pack ${item.id}`);
-        await press(packing.locator(`[data-packing-item="${item.id}"]`), 'Enter');
-        await press(packing.locator(`[data-packing-cell="${spot.x},${spot.y}"]`), 'Enter');
-        await packing.locator(`.packing-placed[data-packing-item="${item.id}"]`).waitFor();
-        state.placements[item.id] = spot;
-      }
-      await press(packing.getByRole('button', { name: 'Finish packing' }), 'Enter');
+      await packDayGear(page, press);
     }
     await press(recap.locator('[data-recap-exit]'), 'Enter');
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');

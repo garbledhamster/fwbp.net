@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { drillPasses, augers } from './drilling.mjs';
-import { endMapDay, practicePage, withBrowser } from './browser-qa.mjs';
+import { packDayGear, endMapDay, practicePage, withBrowser } from './browser-qa.mjs';
 
 const evidence = process.env.FISHING_EVIDENCE_DIR;
 if (evidence) await mkdir(evidence, { recursive: true });
@@ -15,6 +15,22 @@ await withBrowser(async browser => {
     hasTouch: true, isMobile: true, reducedMotion: 'no-preference', viewport: { width: 320, height: 568 },
   });
   const qa = await practicePage(context, { mobile: true, configure: page => page.addInitScript(() => {
+    // Check the visible renderer, independently of the hidden CSS stage.
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+    window.drillPaint = { chips: 0 };
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (this.canvas.closest('.ice-travel') && image.src?.includes('/augers/')) {
+        window.drillPaint = { bit: image.src, chips: 0 };
+      }
+      return draw.call(this, image, ...args);
+    };
+    CanvasRenderingContext2D.prototype.ellipse = function (...args) {
+      if (this.canvas.closest('.ice-travel') && ['#f6fbff', '#96d4ea'].includes(this.fillStyle)) {
+        window.drillPaint.chips++;
+      }
+      return ellipse.apply(this, args);
+    };
     const Audio = window.AudioContext;
     window.drillAudioProbe = { started: [], stopped: 0 };
     window.AudioContext = class extends Audio {
@@ -38,7 +54,7 @@ await withBrowser(async browser => {
   const cdp = await page.context().newCDPSession(page);
   const picker = page.getByRole('dialog', { name: 'Choose an outing' });
   const map = page.locator('.fishing-map');
-  const drill = page.locator('.fishing-drill');
+  const drill = page.locator('.ice-travel-drill .fishing-drill');
   const turn = drill.locator('[data-drill-turn]');
   const stage = drill.locator('.drill-stage');
   const help = drill.locator('[data-drill-progress]');
@@ -66,6 +82,7 @@ await withBrowser(async browser => {
   };
   const nextDay = async () => {
     await endMapDay(map, press);
+    await packDayGear(page, press);
     await press(page.locator('[data-recap-next]'));
     await map.waitFor();
   };
@@ -73,7 +90,7 @@ await withBrowser(async browser => {
     if (!evidence) return;
     await page.evaluate(async () => {
       await document.fonts.ready;
-      const art = document.querySelector('.drill-stage');
+      const art = document.querySelector('.ice-travel-drill .drill-stage');
       if (!art) return;
       const url = art.style.getPropertyValue('--auger-sheet').match(/"([^"]+)"/)?.[1];
       if (url) { const sprite = new Image(); sprite.src = url; await sprite.decode(); }
@@ -96,10 +113,10 @@ await withBrowser(async browser => {
       return { scrolls: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
         controlsVisible: [...el.querySelectorAll('button, .drill-gauges')].every(contains),
         actions: el.querySelectorAll('button').length,
-        fullWidth: Math.abs(el.querySelector('[data-drill-turn]').getBoundingClientRect().width -
+        aligned: Math.abs(el.querySelector('.drill-actions').getBoundingClientRect().width -
           el.querySelector('.drill-gauges').getBoundingClientRect().width) < 2 };
     });
-    assert.deepEqual(layout, { scrolls: false, controlsVisible: true, actions: 2, fullWidth: true });
+    assert.deepEqual(layout, { scrolls: false, controlsVisible: true, actions: 2, aligned: true });
   }
   async function manual(auger, depth, shot, reduced = false) {
     const start = await page.evaluate(() => performance.now());
@@ -119,7 +136,12 @@ await withBrowser(async browser => {
         await lift();
         assert.equal(await stage.evaluate(el => el.style.getPropertyValue('--chip-flight')), '0');
         await page.clock.runFor(65);
-        assert.equal(await burst.locator('i').first().isVisible(), !reduced);
+        // Inline drills paint chips on the canvas. The standalone dialog's
+        // CSS particles must stay hidden.
+        assert.equal(await burst.locator('i').first().isVisible(), false);
+        const paint = await page.evaluate(() => window.drillPaint);
+        assert.ok(paint.bit.endsWith('/' + auger.id + '.webp'));
+        assert.equal(paint.chips > 0, !reduced);
         if (!reduced) {
           const progress = Number(await stage.evaluate(el => el.style.getPropertyValue('--chip-flight')));
           assert.ok(progress > 0 && progress < 1, 'each accepted tap launches a fresh finite burst');
@@ -145,14 +167,14 @@ await withBrowser(async browser => {
       await lift();
       assert.notEqual(await stage.evaluate(el => el.style.getPropertyValue('--chip-flight')), '0', 'finishing a hold does not launch a clearing burst');
     }
-    await drill.getByText('Breakthrough', { exact: true }).waitFor();
+    await drill.getByText('Breakthrough', { exact: true }).waitFor({ state: 'attached' });
     assert.equal(await stage.getAttribute('data-cut'), 'manual');
     assert.equal(await water.evaluate(el => getComputedStyle(el).opacity), '1');
-    assert.equal(await splash.locator('i').first().isVisible(), !reduced);
+    assert.equal(await splash.locator('i').first().isVisible(), false);
     await page.clock.runFor(230);
+    assert.equal(await page.evaluate(() => window.drillPaint.chips > 0), !reduced);
     assert.equal(await drill.isVisible(), true, 'the result stays visible beyond the old 220 ms handoff');
     if (shot) {
-      await splash.evaluate(el => { for (const animated of el.getAnimations({ subtree: true })) animated.currentTime = 145; });
       await takeShot(`${shot.replace(/-hold$/, '')}-breakthrough`);
     }
     await page.clock.runFor(220);
@@ -203,7 +225,7 @@ await withBrowser(async browser => {
   await shop.locator('[data-shop-grid]').waitFor();
   for (const auger of [cordless, brushless]) {
     const item = await qa.selectTackle(auger.id);
-    assert.match(await item.locator('img.tackle-art').getAttribute('src'), new RegExp(auger.id));
+    assert.match(await item.locator('.fishing-item-hero > img.tackle-art').getAttribute('src'), new RegExp(auger.id));
     await press(item.getByRole('button', { name: `Buy ${auger.name}`, exact: true }));
     await press(item.getByRole('button', { name: `Equip ${auger.name}`, exact: true }));
     await item.getByText('Equipped for your next hole', { exact: true }).waitFor();

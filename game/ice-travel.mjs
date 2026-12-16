@@ -90,7 +90,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const $ = selector => dialog.querySelector(selector);
   const canvas = $('canvas');
   const ctx = canvas.getContext('2d');
-  const art = loadCrossingArt(route, modeId);
+  const art = loadCrossingArt(route, modeId, drillOptions.auger?.id);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const elements = Object.fromEntries(
     ['controls', 'overlay', 'title', 'message', 'resume', 'retry', 'back', 'continue', 'left', 'right',
@@ -395,9 +395,11 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       stopPanel.hidden = true;
       drillMount.hidden = false;
       drillController = createDrillingDialog({ inline: true, onFinish: completeHole, onBack: leaveDrill,
-        onVisual: visual => { state.drill = visual; } });
+        onVisual: visual => { state.drill = { ...visual, at: state.sceneTime }; } });
       drillMount.append(drillController.dialog);
       drillController.open(cell, drillOptions.auger, drillOptions.audio, { oneHold: drillOptions.oneHold });
+      // Swap the arrival scene and the console together, before the next paint.
+      paintScene();
       trace('phase', { phase: 'drill' });
     });
     shelter.addEventListener('click', async () => {
@@ -550,6 +552,13 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       if (!state.recovery && now > feedbackUntil && feedback.textContent) feedback.textContent = '';
     }
 
+    function paintScene() {
+      if (!ctx) return;
+      const reduced = motion.matches || document.body.hasAttribute('data-reduced');
+      paintIceTravel(ctx, canvas, art, state, modeId, route, reduced,
+        state.drill ? drillMount.offsetTop : canvas.clientHeight);
+    }
+
     function draw(now) {
       if (phase === 'settled') return;
       const dt = last === null ? 0 : Math.max(0, Math.min(100, now - last));
@@ -569,8 +578,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
         if (state.encounter) showEncounter();
       }
       if (typeof getTentStage === 'function') state.tentStage = Math.max(0, Math.min(3, Number(getTentStage()) || 0));
-      if (ctx) paintIceTravel(ctx, canvas, art, state, modeId, route, motion.matches,
-        state.drill ? drillMount.offsetTop : canvas.clientHeight);
+      paintScene();
       if (state.arrived && phase === 'travel') void arrive();
       frame = requestAnimationFrame(draw);
     }
