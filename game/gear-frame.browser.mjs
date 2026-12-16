@@ -44,9 +44,16 @@ await withBrowser(async browser=>{
     for(const slot of slots) assert.ok(slot.art>=38 && slot.name>=17.4 && slot.nameBesideArt && slot.fits, JSON.stringify(slot));
     const inventorySizes=await gear.locator('[data-gear-select] strong').evaluateAll(labels => labels.map(el => parseFloat(getComputedStyle(el).fontSize)));
     assert.ok(inventorySizes.every(size => size >= 17.7));
+    const compare = gear.locator('[data-compare-gear]');
+    await press(compare);
+    const popup = gear.locator('[data-gear-loadouts]');
+    assert.ok(await popup.evaluate(el => el.matches(':modal') && el.scrollWidth <= el.clientWidth));
+    if (evidence) await page.screenshot({ path: evidence + '/gear-' + viewport.width + '.png' });
     assert.match(await gear.locator('[data-gear-active-bait]').textContent(),/Waxworm bait/);
     assert.doesNotMatch(await gear.locator('[data-gear-active-bait]').textContent(),/Hot dog/);
     assert.match(await gear.locator('[data-gear-next-bait]').textContent(),/Waxworm bait.*Hot dog/);
+    await page.keyboard.press('Escape');
+    assert.ok(await compare.evaluate(el => el === document.activeElement));
     const tile=id=>gear.locator(`[data-gear-select="${id}"]`);
     assert.match(await tile('octopus-hook').textContent(), /Octopus hook/);
     assert.doesNotMatch(await tile('octopus-hook').textContent(), /minnow/i);

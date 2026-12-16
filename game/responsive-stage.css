@@ -346,7 +346,6 @@ body dialog.fishing-map[data-first-choice][open] { grid-template-rows: auto minm
 .fishing-tray .fishing-outcome-actions:not(:has(> :not([hidden]))) { display: none; }
 .fishing-tray .fishing-outcome-actions button { min-height: var(--game-control); flex-direction: row; }
 .fishing-tray .fishing-outcome-actions .tackle-icon { width: 1.25em; height: 1.25em; }
-.fishing-tray details { max-height: min(100px, 25dvh); overflow: auto; }
 .fishing-tray .fishing-dialogue {
   position: absolute;
   inset: auto auto calc(100% + var(--game-edge)) max(var(--game-edge), env(safe-area-inset-left));
@@ -492,7 +491,6 @@ body[data-reduced] .fishing-speech-more .tackle-icon { animation: none; }
 .fishing-tray[data-line-physics] .fishing-tray-inner { box-sizing: border-box; }
 .fishing-map-hole-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .fishing-map-hole-heading > strong { color: #ffd18a; white-space: nowrap; }
-.fishing-map-key summary { color: #e6c689; cursor: pointer; min-height: 32px; align-content: center; }
 .fishing-tray .fishing-wallet { display: inline-flex; gap: 4px; align-items: center; }
 .fishing-tray .fishing-wallet .tackle-icon { width: 1em; height: 1em; }
 .fishing-tray[data-line-physics] .fishing-tray-inner { width: min(100%, clamp(900px, 58vw, 1470px)); }
@@ -603,7 +601,6 @@ dialog:is(.fishing-shop, .fishing-pause) button:is([data-shop-select], [data-gea
   margin-block: clamp(7px, 1vmin, 14px);
   border-block-color: #a78d5b;
 }
-.fishing-gear-loadouts summary { font-size: clamp(.95rem, calc(.85rem + .42vmin), 1.3rem); }
 .fishing-gear-loadouts .fishing-loadout, .fishing-gear-loadouts > p { font-size: clamp(.92rem, calc(.82rem + .4vmin), 1.22rem); }
 .fishing-gear-grid .fishing-item-grid, .fishing-shop-grid .fishing-item-grid {
   grid-template-columns: minmax(0, 1fr);

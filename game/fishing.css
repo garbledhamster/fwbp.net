@@ -116,7 +116,6 @@ body[data-reduced] .fishing-background-fish svg { animation: none; }
 .fishing-tray button:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: default; }
 .fishing-action { flex: 1; }
 .fishing-status { color: var(--foam); font-size: .88rem; min-height: 1.55em; }
-.fishing-tray details { font-size: .84rem; }
 .fishing-timing { position: relative; height: 6px; background: #31524d; border-radius: 3px; }
 .fishing-timing::before { content: ""; position: absolute; inset: 0 0 0 26.2%; background: var(--lamp); border-radius: 3px; }
 .fishing-timing i { position: absolute; inset: -3px auto -3px var(--position, 0%); width: 3px; background: white; }
@@ -350,7 +349,7 @@ body[data-fishing-paused] .fishing-landing-beat[data-showcase-landing] .fishing-
 @keyframes pike-line-release { to { opacity: 0; } }
 @keyframes pike-landing-dissolve { to { opacity: 0; } }
 .fishing-skills button { flex: 1; font-size: .8rem; }
-.fishing-tray [data-board], .fishing-tray details ul { max-height: 7rem; overflow: auto; margin-block: 0; }
+.fishing-tray [data-board] { max-height: 7rem; overflow: auto; margin-block: 0; }
 .fishing-tray [data-score] { font-size: .85rem; }
 .fishing-tray input { max-width: 9rem; padding: .5rem; }
 
@@ -1233,8 +1232,6 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
   border-radius: 50%;
   background: #305869;
 }
-.fishing-map-help { max-height: calc(100dvh - 24px); overflow: auto; }
-.fishing-map-help h2, .fishing-map-help p { margin-block: 0 12px; }
 .fishing-map-tools {
   display: flex;
   flex-wrap: wrap;
@@ -1645,7 +1642,6 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 /* Gear uses the same inventory and inspector rhythm as Marnie's shop. */
 .fishing-pause [data-gear-content] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; flex: 1; gap: 8px; }
 .fishing-gear-loadouts { max-height: 190px; overflow: auto; overscroll-behavior: contain; border-bottom: 1px solid #8bb4c1; padding-bottom: 6px; }
-.fishing-gear-loadouts summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; color: #f1ce8a; }
 .fishing-gear-loadouts .fishing-loadout { margin: 6px 0; gap: 6px 12px; font-size: .8rem; grid-template-columns: minmax(86px,.5fr) minmax(0,1.5fr); }
 .fishing-gear-loadouts .fishing-loadout dd { line-height: 1.45; }
 .fishing-gear-loadouts p { margin: 5px 0 0; font-size: .75rem; }
@@ -1677,7 +1673,6 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 }
 @media (max-height: 420px) and (min-width: 600px) {
   .fishing-gear-loadouts { max-height: 66px; }
-  .fishing-gear-loadouts summary { min-height: 44px; font-size: .8rem; }
   .fishing-pause [data-gear-content] { gap: 4px; }
   .fishing-gear-inspector .fishing-inspector-content > .tackle-icon { float: left; width: 36px; height: 36px; margin: 0 8px 0 0; }
   .fishing-gear-inspector h3 { font-size: 1rem; margin-bottom: 5px; }

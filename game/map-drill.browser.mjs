@@ -107,6 +107,7 @@ await withBrowser(async (browser) => {
     assert.ok(deepSpot, 'an unoccupied deep-water spot is available');
     await press(map.locator('[data-layer-toggle]'), 'Enter');
     await map.getByRole('radio', { name: 'Temperature' }).check();
+    await press(map.locator('#map-layers [data-info-close]'), 'Enter');
     await press(cell(deepSpot), 'Enter');
     assert.match(await map.locator('[data-map-permit]').textContent(), /Mille Lacs permit.*Owned/);
     assert.equal(await cell(deepSpot).locator('.fishing-map-lock-mark').isVisible(), false);

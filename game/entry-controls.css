@@ -134,3 +134,54 @@ dialog.bait-offer::backdrop { background: #001719bd; }
   dialog.bait-offer { padding: 14px; }
   .bait-offer img { height: 44px; }
 }
+
+/* Keep secondary information out of the layout, including on short touch screens. */
+body :is(dialog, .fishing-tray) dialog.info-card {
+  box-sizing: border-box;
+  position: fixed;
+  width: min(365px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 0 19px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-image: var(--case-frame) 150 / 17px stretch;
+  background: #0b2a29;
+  color: #fff1d3;
+  box-shadow: 0 5px 26px #001113a6;
+  font: 600 18px/1.25 var(--sign-caption);
+  text-align: left;
+}
+body :is(dialog, .fishing-tray) dialog.info-card:not([open]) { display: none; }
+dialog.info-card::backdrop { background: #00101847; }
+dialog.info-card .info-card-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 14px 6px;
+  margin-bottom: 8px;
+  background: #0b2a29;
+  border-bottom: 1px solid #ba996b7a;
+}
+body :is(dialog, .fishing-tray) dialog.info-card h3 { margin: 0; font: 24px/1 var(--sign-lettering); color: #ffdda1; }
+body :is(dialog, .fishing-tray) dialog.info-card button[data-info-close] {
+  flex: none;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 700 25px/1 sans-serif;
+}
+body :is(dialog, .fishing-tray) dialog.info-card p { margin: 8px 0 0; font-size: 1em; line-height: 1.25; }
+body dialog [data-compare-gear], body dialog [data-spot-notes] { min-height: 44px; padding: 6px 14px; }
+body dialog [data-spot-notes] { margin-top: 8px; }
+body dialog .info-card .fishing-loadout { display: block; font-size: 1em; }
+body dialog .info-card .fishing-loadout dt { color: #ffdda1; }
+body dialog .info-card .fishing-loadout dd { margin: 0 0 10px; }
+#catch-log ul { margin: 0; padding-inline-start: 1.2em; }

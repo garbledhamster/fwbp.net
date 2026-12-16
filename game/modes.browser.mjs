@@ -63,6 +63,13 @@ await withBrowser(async browser => {
   await tray.getByText(/Rock bass.*\+15 points/).waitFor();
   assert.match(await tray.locator('[data-score]').textContent(), /Ranked.*15 pts/);
   assert.equal(run.score, 15);
+  const logButton = tray.locator('[data-log-open]');
+  await press(logButton);
+  const log = page.getByRole('dialog', { name: 'Catch log' });
+  await log.locator('li').filter({ hasText: /Rock bass.*Jig/i }).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/log.png' });
+  await page.keyboard.press('Escape');
+  assert.ok(await logButton.evaluate(el => el === document.activeElement));
   assert.doesNotMatch(await tray.innerText(), /\bcoins?\b|\b12 lb\b|Stronger line/i);
   assert.deepEqual(requests, [
     { method: 'POST', authorization: undefined, body: { action: 'start' } },

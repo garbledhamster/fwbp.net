@@ -50,27 +50,37 @@ await withBrowser(async browser => {
     assert.match(await map.locator('[data-map-allowance]').textContent(), /1 of 2 new holes/);
     assert.equal(await fishInfo.isHidden(), true);
     assert.equal(await fishInfo.textContent(), '');
-    assert.match(await map.locator('[data-map-budget]').textContent(), /6.*fishing attempts.*first jig/i);
+    assert.match(await map.locator('[data-map-budget]').textContent(), /6 of 6 attempts/i);
+    await press(map.locator('[data-spot-notes]'));
+    await map.locator('.spot-notes').getByText(/first jig starts an attempt/i).waitFor();
+    await press(map.locator('.spot-notes [data-info-close]'));
     assert.match(await map.locator('[data-map-water-choice]').textContent(), /new hole.*fresh.*current.*dusk/i);
+    await press(map.locator('[data-spot-close]'), 'Enter');
     await press(map.locator('[data-map-cell="B1"]'), 'Enter');
     assert.match(await map.locator('[data-map-water-choice]').textContent(), /25 ft.*basin.*same fish odds.*goal.*habitat/i);
+    await press(map.locator('[data-spot-close]'), 'Enter');
     await press(map.locator('[data-map-cell="C1"]'), 'Enter');
     assert.match(await map.locator('[data-map-water-choice]').textContent(), /30 ft.*reef.*same fish odds.*goal.*habitat/i);
+    await press(map.locator('[data-spot-close]'), 'Enter');
     await press(spot, 'Enter');
     assert.doesNotMatch(await spot.getAttribute('aria-label'), /perch|pike|recognized/i);
     assert.equal(await spot.getAttribute('data-past-catch'), null, 'Practice does not leave a map marker');
+    await press(map.locator('[data-spot-close]'), 'Enter');
+    await press(map.locator('[data-layer-toggle]'), 'Enter');
     await map.locator('[data-depth-legend]').waitFor();
     await map.getByRole('radio', { name: 'Temperature' }).check();
     await map.locator('[data-temperature-legend]').waitFor();
     assert.equal(await map.locator('[data-depth-legend]').isHidden(), true);
     assert.match(await map.locator('[data-map-info]').textContent(), /36 °F/);
+    await press(map.locator('#map-layers [data-info-close]'), 'Enter');
     const askBryan = map.locator('[data-map-help]');
     await press(askBryan, 'Enter');
     const help = page.locator('#map-help');
     await help.locator('[data-map-layer-tip]').filter({ hasText: /near the bottom/i }).waitFor();
-    await closeDialog(help, help.locator('[data-map-help-close]'));
+    await closeDialog(help, help.locator('[data-info-close]'));
     assert.equal(await askBryan.evaluate(button => button === document.activeElement), true);
 
+    if (!await drillButton.isVisible()) await press(spot, 'Enter');
     await press(drillButton, 'Enter');
     await page.evaluate(() => { Math.random = () => .05; });
     await finishDrilling(page);
@@ -85,6 +95,7 @@ await withBrowser(async browser => {
     assert.match(await map.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);
     assert.match(await fishInfo.textContent(), /Recognized at this hole.*Yellow perch/);
     assert.doesNotMatch(await fishInfo.textContent(), /pike/i);
+    if (!await drillButton.isVisible()) await press(spot, 'Enter');
     await press(drillButton, 'Enter');
     await findFish({ species: 'perch' });
     await page.keyboard.press('j');
@@ -114,7 +125,7 @@ await withBrowser(async browser => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await openMap();
     assert.deepEqual((await save()).day, caught.day, 'reload keeps the exact remaining fish and drilling allowance');
-    assert.match(await map.locator('[data-map-budget]').textContent(), /5 of 6 fishing attempts remain/i);
+    assert.match(await map.locator('[data-map-budget]').textContent(), /5 of 6 attempts/i);
     assert.equal(await spot.getAttribute('data-hole-open'), '');
     assert.equal(await spot.getAttribute('data-past-catch'), '');
 
@@ -123,10 +134,12 @@ await withBrowser(async browser => {
       const result = await save({ ...landing(`other-outing:${index}`, fish.speciesId), dayId: opened.id, cellId: spotId, fishKey: fish.key });
       assert.equal(result.status, 'awarded');
     }
+    if (!await drillButton.isVisible()) await press(spot, 'Enter');
     await press(drillButton, 'Enter');
     await fishInfo.filter({ hasText: /this hole is quiet/i }).waitFor();
     assert.equal(await drillButton.isDisabled(), true);
     assert.deepEqual((await save()).day.rosters[spotId], []);
+    if (await drillButton.isVisible()) await press(map.locator('[data-spot-close]'));
     await press(map.locator('[data-map-end]'), 'Enter');
     await packStarterGear(page, press);
     await press(page.locator('[data-recap-next]'), 'Enter');

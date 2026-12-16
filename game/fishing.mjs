@@ -1,3 +1,4 @@
+import { bindInfoCard } from './info-card.mjs';
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
 import { runIceTravel } from './ice-travel.mjs?v=visitor-portrait';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
@@ -409,7 +410,8 @@ tray.innerHTML = `
       ${Object.entries(skills).map(([id, name]) => `<button type="button" data-skill="${id}">${icon(id)}<span>${name}</span></button>`).join('')}
     </div>
     <div class="fishing-catch-actions" hidden><button type="button" data-catch-lake>${icon('your-lake')}<span>My Lake</span></button><div data-catch-video></div></div>
-    <details hidden><summary>Catch log</summary><ul></ul></details>
+    <button type="button" data-log-open hidden>Catch log</button>
+    <dialog id="catch-log" class="fishing-frame" aria-label="Catch log"><ul></ul></dialog>
     <form hidden><label>Nickname <input name="nickname" maxlength="20" required></label> <button>Post score</button></form>
     <ol data-board hidden></ol>
   </div>`;
@@ -557,7 +559,9 @@ const actionRack = tray.querySelector('.fishing-actions');
 const tackleRack = tray.querySelector('.fishing-rack');
 const exit = tray.querySelector('[data-exit]');
 const form = tray.querySelector('form');
-const log = tray.querySelector('details');
+const log = tray.querySelector('#catch-log');
+const logButton = tray.querySelector('[data-log-open]');
+bindInfoCard(logButton, log);
 const board = tray.querySelector('[data-board]');
 const skillRow = tray.querySelector('.fishing-skills');
 const wallet = tray.querySelector('[data-wallet]');
@@ -1008,7 +1012,6 @@ function renderGear() {
   const content = pause.querySelector('[data-gear-content]');
   if (mode === 'practice' && practiceLoadout) return renderPracticeGear(content);
   if (!profile) { content.textContent = 'Couldn’t read your gear. Return to Pause and try Gear again.'; return; }
-  const expanded = content.querySelector('[data-gear-loadouts]')?.open ?? false;
   const active = outingEquipment ?? { line: 'starter-line', hook: 'starter-hook' };
   const activeBaits = mode === 'campaign' ? run?.campaign?.baits ?? [] : [];
   const attachedBait = activeBaits.find(item => item.lure === lure || (lure === 'hotdog' && item.lure === 'minnow'));
@@ -1029,10 +1032,11 @@ function renderGear() {
   content.innerHTML = `<section class="fishing-active-tackle" aria-labelledby="fishing-active-tackle-title">
     <h3 id="fishing-active-tackle-title">On your line</h3>
     <dl>${rigEntries.map(([label, art, name]) => `<div class="fishing-rig-slot">${art ? tackleArt(art) : icon('hook')}<dt>${label}</dt><dd>${name}</dd></div>`).join('')}</dl>
-  </section><details class="fishing-gear-loadouts" data-gear-loadouts ${expanded ? 'open' : ''}><summary>This outing / next Campaign outing</summary>
+  </section><div class="fishing-gear-loadouts"><button type="button" data-compare-gear>Compare gear</button>
+    <dialog id="gear-loadouts" aria-label="Gear by outing" data-gear-loadouts>
     <dl class="fishing-loadout"><dt>This outing</dt><dd>${itemArt(shopItems.find(item => item.id === active.line) ?? shopItems[0])} ${equipmentName(active.line)} · ${equipmentName(active.hook)}<br><span data-gear-active-bait><b>Bait:</b> ${baitNames(activeBaits)}</span></dd>
       <dt>Next Campaign outing</dt><dd>${itemArt(shopItems.find(item => item.id === profile.equipped.line) ?? shopItems[0])} ${equipmentName(profile.equipped.line)} · ${equipmentName(profile.equipped.hook)}<br><span data-gear-next-bait><b>Bait:</b> ${baitNames(nextBaits)}</span></dd></dl>
-    <p>Hot dog replaces Minnow when equipped. Other gear changes apply next outing.</p></details>
+    <p>Hot dog replaces Minnow when equipped. Other gear changes apply next outing.</p></dialog></div>
     <div class="fishing-gear-layout"><div class="fishing-gear-grid" data-gear-grid aria-label="Gear inventory">
     ${Object.entries(shopLabels).filter(([category]) => category !== 'ride' && category !== 'decor').map(([category,label]) => `<section><h3>${label}</h3><div class="fishing-item-grid">${shopItems.filter(item => item.category === category).map(item => `<button type="button" data-gear-select="${item.id}" data-face="${itemFace(item)}" data-menu-help="${item.id}" aria-pressed="${item.id === gearSelection}">${itemArt(item)}<span class="fishing-item-copy"><strong>${item.name}</strong><small>${gearItemStatus(item)}</small></span></button>`).join('')}</div></section>`).join('')}
     ${['ride', 'decor'].map(category => {
@@ -1048,6 +1052,7 @@ function renderGear() {
       <div class="fishing-gear-actions"><button type="button" data-item-details="${selected.id}">Details<span class="fishing-announcement"> for ${selected.name}</span></button>
       ${!profile.owned.includes(selected.id) ? `<button type="button" data-view-shop="${selected.id}">View in shop</button>` : selected.id === 'live-minnow' && hotDogEquipped(profile) ? '<button type="button" data-shop-action="unequip">Use Minnow</button>' : shopItemState(selected).canEquip && !shopItemState(selected).equipped ? `<button type="button" data-shop-action="equip" aria-label="Equip ${selected.name}">Equip</button>` : ''}</div>
     </section></div><p data-gear-message role="status"></p>`;
+  bindInfoCard(content.querySelector('[data-compare-gear]'), content.querySelector('[data-gear-loadouts]'));
   const milestone = campaignMilestone(profile);
   content.querySelector('[data-gear-milestone]').textContent = `${milestone.name}: ${milestone.earned ? 'earned' : `${milestone.catches} / ${milestone.goal} Campaign catches saved`}. ${milestone.description}`;
 }
@@ -2610,7 +2615,8 @@ function render() {
   if (state) timing.style.setProperty('--window-start', `${state.window.from / state.window.until * 100}%`);
   timing.hidden = state?.stage !== 'bite' || failed || (audioTutorial() && tutorialAudioMode === 'untimed');
   form.hidden = !token || state?.stage !== 'done' || state.score <= 0 || state.submitted || failed;
-  log.hidden = !token || !state?.discoveries.length;
+  logButton.hidden = !token || !state?.discoveries.length;
+  if (logButton.hidden && log.open) log.close();
   log.querySelector('ul').replaceChildren(...(state?.discoveries ?? []).map(entry => {
     const li = document.createElement('li');
     li.textContent = `${entry.fish} · ${lures[entry.lure]}`;
@@ -3259,7 +3265,6 @@ const lineResize = new ResizeObserver(() => {
 });
 lineResize.observe(lake);
 lineResize.observe(tray);
-log.addEventListener('toggle', updateSearch);
 slots.forEach(slot => slot.addEventListener('click', () => {
   if (gameBlocked() || slot.hidden || slot.disabled || state?.stage !== 'seek') return;
   lure = slot.dataset.lure;

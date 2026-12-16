@@ -86,6 +86,7 @@ async function checkScan(browser, mobile) {
   try {
     await savedHole(direct.page);
     await openCampaign(direct);
+    await direct.press(map(direct.page).locator('[data-map-cell="A3"]'), 'Enter');
     await direct.press(map(direct.page).locator('[data-map-drill]'), 'Enter');
     reference = await paintedWater(direct, `A3-direct-${label}`);
     await assertVisibleWater(direct.page);
@@ -102,6 +103,7 @@ async function checkScan(browser, mobile) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const lakeMap = map(page);
       await lakeMap.locator('[data-map-cell="A3"][aria-current="location"]').waitFor();
+      await press(lakeMap.locator('[data-map-cell="A3"]'), 'Enter');
       await press(lakeMap.locator('[data-map-scout]'), 'Enter');
       const scout = page.locator('.scouting-dialog[open]');
       await scout.getByRole('heading', { name: 'Fish finder' }).waitFor();
@@ -111,6 +113,8 @@ async function checkScan(browser, mobile) {
       const price = await page.evaluate(async () => (await import('./game/profile.mjs')).shopItems.find(item => item.category === 'camera'));
       const requirements = await scout.locator('#scouting-camera-requirements').textContent();
       assert.match(requirements, /Tackle Shop/);
+      await capture(page, 'camera-help-' + label);
+      await press(scout.locator('[data-info-close]'), 'Enter');
       assert.ok(requirements.includes(`${price.cost} coins`) && requirements.includes(`level ${price.level}`));
       await press(scout.locator('[data-scout-fish]'), 'Enter');
       assert.deepEqual(await paintedWater(q, `A3-scan-${label}-${attempt}`), reference);

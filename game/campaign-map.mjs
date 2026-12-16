@@ -1,3 +1,4 @@
+import { bindInfoCard } from './info-card.mjs';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=v101';
 import lakeMap from './lake-map-data.mjs';
 import { collectibleSpecies } from './species-catalog.mjs?v=v101';
@@ -21,7 +22,7 @@ map.innerHTML = `<header class="fishing-map-heading">
       <button type="button" data-map-shop aria-haspopup="dialog">Tackle shop</button>
       <button type="button" data-map-practice aria-haspopup="dialog">Practice</button>
       <button type="button" data-map-camp aria-haspopup="dialog">Fishing camp</button>
-      <button type="button" data-map-help aria-haspopup="dialog" aria-controls="map-help">
+      <button type="button" data-map-help>
         <img src="./assets/branding/bryan-headshot.webp" alt="" width="38" height="40"> Ask Bryan
       </button>
     </div>
@@ -39,14 +40,13 @@ map.innerHTML = `<header class="fishing-map-heading">
   <div class="map-extras">
     <p role="status" data-map-alert></p>
     <div class="map-extras-actions">
-      <button type="button" data-layer-toggle aria-controls="map-layers" aria-expanded="false">Map key</button>
-      <button type="button" data-quest-toggle aria-controls="map-quest" aria-expanded="false">Daily perch</button>
+      <button type="button" data-layer-toggle>Map key</button>
+      <button type="button" data-quest-toggle>Daily perch</button>
       <button type="button" data-map-end>End day</button>
     </div>
-    <div id="map-quest" hidden>
-      <section class="fishing-daily-lead" aria-labelledby="map-daily-title" hidden>
+    <dialog id="map-quest" aria-label="Daily perch">
+      <section class="fishing-daily-lead" aria-label="Daily perch" hidden>
         <div>
-          <h3 id="map-daily-title">Daily perch</h3>
           <p data-daily-progress role="status" tabindex="-1"></p>
           <p data-daily-tip>Try a jig along the shallow weed edge.</p>
         </div>
@@ -54,8 +54,8 @@ map.innerHTML = `<header class="fishing-map-heading">
         <button type="button" data-daily-claim hidden></button>
         <p data-daily-notice role="status" hidden></p>
       </section>
-    </div>
-    <div id="map-layers" hidden>
+    </dialog>
+    <dialog id="map-layers" aria-label="Map key">
     <div class="fishing-map-tools">
         <fieldset class="fishing-map-overlays"><legend>Map layer</legend>
           <label><input type="radio" name="map-layer" data-map-depth checked> Depth</label>
@@ -76,7 +76,7 @@ map.innerHTML = `<header class="fishing-map-heading">
         </div>
         <ul class="fishing-map-markers fishing-map-access-key" aria-label="Spot access legend">
           <li><span class="fishing-map-unlocked-mark" aria-hidden="true"></span>Unlocked</li>
-          <li>${lockMark}Locked · permit needed</li>
+          <li>${lockMark}Permit needed</li>
         </ul>
           <ul class="fishing-map-markers" aria-label="Map markers">
             <li>${currentSpotMark}Your location</li>
@@ -86,12 +86,14 @@ map.innerHTML = `<header class="fishing-map-heading">
           </ul>
 
       </div>
-      <p class="fishing-map-note">Depths are rounded from Minnesota DNR contours. Near-bottom temperatures are game estimates.</p>
-      <small>Bathymetry © Minnesota Department of Natural Resources. Simplified for gameplay only.
-        <a href="https://www.dnr.state.mn.us/sitetools/data_software_license.html" target="_blank" rel="noopener">Data terms</a></small>
-    </div>
+      <p class="fishing-map-note">Rounded depths · Estimated bottom temperatures</p>
+      <small>Bathymetry © Minnesota DNR · <a href="https://www.dnr.state.mn.us/sitetools/data_software_license.html" target="_blank" rel="noopener">Data terms</a></small>
+    </dialog>
   </div>
   </div>
+  <dialog id="map-help" aria-label="Bryan’s map tips">
+    <p data-map-layer-tip></p><p data-map-habitat-tip></p>
+  </dialog>
   <dialog class="fishing-map-inspector" data-spot-menu aria-labelledby="map-hole-title">
     <div class="spot-body">
       <div class="spot-facts">
@@ -130,14 +132,14 @@ map.innerHTML = `<header class="fishing-map-heading">
         </div>
       </section>
       <p data-travel-estimate></p>
-      <details class="spot-notes">
-        <summary>Fishing notes</summary>
+      <button type="button" data-spot-notes>Fishing notes</button>
+      <dialog class="spot-notes" id="spot-notes" aria-label="Fishing notes">
         <p data-map-goal></p>
         <p data-map-info></p>
         <p data-map-water-choice></p>
         <p data-travel-default></p>
         <p>Your first jig starts an attempt and a search countdown. The outing clock pauses on the map. Returning to an open hole costs no drilling allowance.</p>
-      </details>
+      </dialog>
       <p data-map-message role="status"></p>
     </div>
     <footer class="spot-footer">
@@ -149,13 +151,6 @@ map.innerHTML = `<header class="fishing-map-heading">
       </div>
     </footer>
   </dialog>`;
-const help = document.createElement('dialog');
-help.id = 'map-help';
-help.className = 'fishing-picker fishing-frame fishing-map-help';
-help.setAttribute('aria-labelledby', 'map-help-title');
-help.innerHTML = `<nav class="fishing-page-nav" aria-label="Game navigation"><button type="button" class="fishing-back" data-map-help-close>Back to the map</button></nav>
-  <h2 id="map-help-title">Bryan’s map tips</h2>
-  <p data-map-layer-tip></p><p data-map-habitat-tip></p>`;
 const drilling = createDrillingDialog({
   onFinish: manual => void openHole(drill, drillCell, manual),
   onBack: backToMap,
@@ -177,27 +172,18 @@ guestCard.innerHTML = `<header class="fishing-guest-heading">
   <p data-guest-message></p><p data-guest-alternative></p>
   <div class="fishing-guest-actions"><button type="button" data-guest-back>Back to map</button>
   <button type="button" data-guest-try>Try another spot</button></div>`;
-document.body.append(map, help, drill, confirm, guestCard);
+document.body.append(map, drill, confirm, guestCard);
 const spotMenu = map.querySelector('[data-spot-menu]');
 const mapAlert = map.querySelector('[data-map-alert]');
 const questToggle = map.querySelector('[data-quest-toggle]');
-const layerToggle = map.querySelector('[data-layer-toggle]');
-function toggleMapPanel(button, open) {
-  button.setAttribute('aria-expanded', String(open));
-  map.querySelector('#' + button.getAttribute('aria-controls')).hidden = !open;
-}
-for (const button of [questToggle, layerToggle]) {
-  button.onclick = () => {
-    const expand = button.getAttribute('aria-expanded') !== 'true';
-    toggleMapPanel(button === questToggle ? layerToggle : questToggle, false);
-    toggleMapPanel(button, expand);
-    if (expand) map.querySelector('#' + button.getAttribute('aria-controls')).scrollIntoView({ block: 'nearest' });
-  };
-}
+const chart = map.querySelector('.fishing-map-water');
+const questCard = map.querySelector('#map-quest');
+bindInfoCard(questToggle, questCard, chart);
+bindInfoCard(map.querySelector('[data-layer-toggle]'), map.querySelector('#map-layers'), chart);
+bindInfoCard(spotMenu.querySelector('[data-spot-notes]'), spotMenu.querySelector('.spot-notes'));
 
 function showSpot() {
   if (residentAt(selected)) return showGuest();
-  spotMenu.querySelector('.spot-notes').open = false;
   spotMenu.querySelector('[data-travel-notice]').textContent = '';
   mapAlert.textContent = '';
   spotMenu.showModal();
@@ -327,7 +313,7 @@ dailySpot.onclick = () => {
   if (saving) return;
   const cell = dailyPerchSpot();
   if (!cell) return;
-  toggleMapPanel(questToggle, false);
+  questCard.close();
   selected = cell.id;
   context.onSelect?.(selected);
   drawMap();
@@ -347,7 +333,7 @@ dailyClaim.onclick = async () => {
     dailyNotice.textContent = status === 'claimed' || context.dailyQuest.claimed
       ? '' : status === 'nothing-to-claim' ? 'Today’s quest has no reward to collect.' : 'Couldn’t collect yet. Try again.';
     dailyNotice.hidden = !dailyNotice.textContent;
-    if (dailyClaim.hidden) dailyProgress.focus({ preventScroll: true });
+    if (questCard.open && dailyClaim.hidden) dailyProgress.focus({ preventScroll: true });
   } catch {
     dailyNotice.textContent = 'Couldn’t collect yet. Try again.';
   } finally {
@@ -580,6 +566,7 @@ map.querySelector('[data-ride-grid]').addEventListener('click', event => {
   if (card) selectRide(card.dataset.ride, true, Number(card.dataset.place));
 });
 spotMenu.addEventListener('keydown', event => {
+  if (event.target.closest('.info-card')) return;
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || map.querySelector('.ride-picker').hidden) return;
   event.preventDefault();
   stepRide(event.key === 'ArrowRight' ? 1 : -1, true);
@@ -648,20 +635,16 @@ shopButton.onclick = () => {
   context.onShop(!firstChoice.hidden);
 };
 const helpButton = map.querySelector('[data-map-help]');
-const helpClose = help.querySelector('[data-map-help-close]');
+const help = map.querySelector('#map-help');
 helpButton.onclick = () => {
-  if (saving) return;
   const cell = mapCells.find((c) => c.id === selected);
   const temperature = map.querySelector('[data-map-temperature]').checked;
   help.querySelector('[data-map-layer-tip]').textContent = temperature
     ? 'In winter, the water just under the ice can be colder than the water near the bottom. These shades show an estimate near the bottom. Compare them with the habitat and the time of day when you decide where to fish.'
     : 'Look for spots that change shade over a short distance. That’s where the bottom drops away. Try a spot near the change so you can fish along the slope.';
   help.querySelector('[data-map-habitat-tip]').textContent = habitatTips[cell.habitat];
-  help.showModal();
-  helpClose.focus();
 };
-helpClose.onclick = () => help.close();
-help.addEventListener('close', () => helpButton.focus());
+bindInfoCard(helpButton, help, chart);
 function showGuest() {
   const guest = residentAt(selected);
   if (!guest) return;
@@ -725,8 +708,6 @@ export function openCampaignMap(options) {
   }
 }
 function showMap(focusShortcut) {
-  toggleMapPanel(layerToggle, false);
-  toggleMapPanel(questToggle, false);
   mapAlert.textContent = '';
   drawMap();
   map.showModal();

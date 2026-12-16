@@ -1,3 +1,4 @@
+import { bindInfoCard } from './info-card.mjs';
 import Phaser from '../assets/vendor/phaser-4.2.1.esm.js';
 import { campaignDepthBand, campaignRosterCandidates } from './rules.mjs?v=v101';
 import { shopItems } from './profile.mjs?v=v101';
@@ -25,8 +26,8 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
     </div>` : `<h3 tabindex="-1">${equipped.sonar ? 'Fish finder' : 'Underwater camera'}</h3>`}
     <div class="scouting-pan" hidden aria-label="Camera direction"><button type="button" data-pan="-1">Look left</button><button type="button" data-pan="1">Look right</button></div><div class="scouting-screen" aria-label="Scouting display"></div><p data-scout-summary role="status"></p>
     ${equipped.sonar && !equipped.camera && cameraItem ? `<div class="scouting-camera-help">
-      <button type="button" data-camera-help aria-expanded="false" aria-controls="scouting-camera-requirements"><span aria-hidden="true">🔒</span> Underwater camera</button>
-      <p id="scouting-camera-requirements" role="status" hidden></p>
+      <button type="button" data-camera-help><span aria-hidden="true">🔒</span> Underwater camera</button>
+      <dialog id="scouting-camera-requirements" aria-label="Underwater camera"><p>Equip the camera from Tackle Shop. It costs ${cameraItem.cost} coins${cameraItem.level ? ` and unlocks at level ${cameraItem.level}` : ''}.</p></dialog>
     </div>` : ''}
     <footer><button type="button" data-scout-map>Move to map</button><button type="button" data-scout-fish ${returns.length ? '' : 'disabled'}>Fish this hole</button></footer>`;
   document.body.append(dialog);
@@ -87,12 +88,7 @@ export function openScouting({ cell, roster, equipped, onFish, onMap }) {
   function close(next) { dialog.close(); game?.destroy(true); dialog.remove(); next(); }
   dialog.querySelectorAll('[data-tool]').forEach(button => button.onclick = () => show(button.dataset.tool));
   const cameraHelp = dialog.querySelector('[data-camera-help]');
-  if (cameraHelp) cameraHelp.onclick = () => {
-    const requirements = dialog.querySelector('#scouting-camera-requirements');
-    requirements.hidden = !requirements.hidden;
-    cameraHelp.setAttribute('aria-expanded', String(!requirements.hidden));
-    requirements.textContent = requirements.hidden ? '' : `Equip the camera from Tackle Shop. It costs ${cameraItem.cost} coins${cameraItem.level ? ` and unlocks at level ${cameraItem.level}` : ''}.`;
-  };
+  if (cameraHelp) bindInfoCard(cameraHelp, dialog.querySelector('#scouting-camera-requirements'));
   dialog.querySelectorAll('[data-pan]').forEach(button => button.onclick = () => {
     pan = Math.max(0, Math.min(240, pan + Number(button.dataset.pan) * 100));
     screen.dataset.pan = String(pan);

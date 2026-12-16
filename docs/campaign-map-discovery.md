@@ -13,6 +13,14 @@ Once the last fish is caught, the hole stays quiet for that day. The catch scree
 
 The starting allowance is two new holes per day. Angler Skills tracks completed manual drills. At three, eight and sixteen completed holes, the daily allowance grows by one starting the next day. The equipped auger governs tap and hold effort. Revisiting an open hole uses no drilling slot.
 
+## Information cards
+
+Optional information must open over the current view. Keep the selected hole and main controls clear wherever space allows. The player should never have to scroll below the map for the key. Keep trip cost, drilling limits, progress and urgent warnings visible in the main view.
+
+Use `bindInfoCard` from `game/info-card.mjs` for the map key, Daily perch, Ask Bryan, fishing notes, gear comparison, camera requirements and the Ranked catch log. Give the dialog an accessible name. Close with ×, Escape or a tap outside. Return focus to the opener without moving the view. A deliberate action such as showing a perch spot can change selection.
+
+Check the lake position before opening and after dismissal, switch layers, rotate a phone-sized view and confirm the selection survives. Run `node game/info-card.browser.mjs` with the browser QA setup.
+
 ## How Bryan teaches the map
 
 Use one layer at a time so a shade has one meaning. Give each layer visible shade swatches and numeric labels, and show the selected spot's value in text.

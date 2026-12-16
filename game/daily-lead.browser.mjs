@@ -18,8 +18,10 @@ await withBrowser(async browser => {
     }
     await press(page.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
     await map.waitFor();
+    await press(map.locator('[data-quest-toggle]'));
   };
   const backToOutings = async () => {
+    if (await daily.isVisible()) await press(map.locator('#map-quest [data-info-close]'));
     await press(map.getByRole('button', { name: 'Back', exact: true }), 'Enter');
     await page.getByRole('dialog', { name: 'Choose an outing' }).waitFor();
   };
@@ -30,7 +32,13 @@ await withBrowser(async browser => {
   await openMap();
   await status.filter({ hasText: '0 of 2 yellow perch' }).waitFor();
   await press(daily.getByRole('button', { name: 'Show a perch spot' }));
-  assert.match(await map.locator('#map-hole-title').textContent(), /A3|E4/);
+  assert.ok(await daily.isHidden());
+  const lead = await page.evaluate(async () => {
+    const { loadProfile, dailyQuestLead } = await import('./game/profile.mjs');
+    return dailyQuestLead(await loadProfile()).cellId;
+  });
+  assert.ok(lead);
+  assert.equal(await map.locator('[data-map-cell][aria-pressed="true"]').getAttribute('data-map-cell'), lead);
   assert.equal((await command()).day.opened.length, 0, 'choosing the lead does not drill a hole');
 
   for (const key of ['daily-lead:0', 'daily-lead:1']) {
