@@ -149,11 +149,12 @@ dialog.ice-travel {
 
 .ice-travel-encounter [data-encounter-portrait] {
   display: block;
-  width: min(112px, 25vw);
-  max-height: 22dvh;
+  width: min(112px, 25vw, 22dvh);
+  height: min(112px, 25vw, 22dvh);
   object-fit: contain;
   margin: 0 auto 8px;
 }
+.ice-travel-encounter [data-encounter-portrait][data-loading] { visibility: hidden; }
 
 .ice-travel-recovery {
   position: absolute;

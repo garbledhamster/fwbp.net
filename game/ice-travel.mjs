@@ -3,7 +3,7 @@ import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pul
 import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
 import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=visiting-angler';
 
-const stylesheet = new URL('./ice-travel.css?v=continuous-crossing', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=visitor-portrait', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -74,7 +74,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     </div>
     <div class="ice-travel-overlay" data-encounter hidden>
       <section class="ice-travel-card ice-travel-encounter" aria-labelledby="ice-encounter-title">
-        <img data-encounter-portrait alt="" />
+        <img data-encounter-portrait data-loading alt="" />
         <h2 id="ice-encounter-title" data-encounter-title></h2>
         <p data-encounter-message role="status"></p>
         <div class="ice-travel-card-actions">
@@ -102,6 +102,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const encounterTitle = $('[data-encounter-title]');
   const encounterMessage = $('[data-encounter-message]');
   const encounterPortrait = $('[data-encounter-portrait]');
+  let portraitRequest = 0;
   const talk = $('[data-encounter-talk]');
   const help = $('[data-encounter-help]');
   const showMap = $('[data-encounter-map]');
@@ -251,9 +252,21 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       encounterMessage.textContent = tent
         ? 'Marnie is setting up her tent. Want to help or ask about a rare fish?'
         : 'An angler is fishing nearby. “Taking a look at the lake today?”';
-      encounterPortrait.src = new URL(tent ? '../assets/fishing/marnie.webp'
+      const portraitUrl = new URL(tent ? '../assets/fishing/marnie.webp'
         : visitor.angler === 'headset' ? '../assets/fishing/visiting-headset.webp'
           : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
+      // Keep the previous visitor hidden while this portrait loads, without
+      // collapsing its space or allowing an older request to win the race.
+      const request = ++portraitRequest;
+      encounterPortrait.setAttribute('data-loading', '');
+      encounterPortrait.removeAttribute('src');
+      const portrait = new Image();
+      portrait.onload = () => {
+        if (request !== portraitRequest) return;
+        encounterPortrait.src = portraitUrl;
+        encounterPortrait.removeAttribute('data-loading');
+      };
+      portrait.src = portraitUrl;
       talk.hidden = false;
       talk.textContent = tent ? 'Ask about rare fish' : 'Ask about quest';
       talk.hidden = typeof (tent ? getRareLead : getQuestLead) !== 'function';
@@ -267,6 +280,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
 
     function leaveEncounter() {
       if (phase !== 'encounter' || encounterBusy) return;
+      portraitRequest++;
       state.encounter = null;
       trace('encounter', { status: 'closed' });
       phase = 'travel';
