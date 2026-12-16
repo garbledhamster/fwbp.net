@@ -82,9 +82,11 @@ export function loadCrossingArt(route, modeId) {
 
 // The trip must not advance while its player and terrain are still invisible.
 // A failed or stalled image releases the gate so the player can still travel.
-export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000) {
+export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000, hasCamp = false) {
   const required = [portrait ? art.portrait : art.panorama, art.ice,
     modeId === 'walk' ? art.walk[0] : art.rides.straight];
+  if (modeId === 'walk') required.push(art.sled);
+  if (hasCamp) required.push(art.shelters.tent);
   const settled = Promise.all(required.map(image => {
     if (image.complete) return Promise.resolve(Boolean(image.naturalWidth));
     return new Promise(resolve => {

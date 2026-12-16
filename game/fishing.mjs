@@ -4815,7 +4815,7 @@ function renderSavedCatch() {
     </div>`;
   catchPopup.querySelector('[data-reward-goal]').textContent = finale
     ? 'Bryan’s goals complete. You landed perch, northern pike and walleye on Mille Lacs. All three are saved in My Lake.'
-    : `${completed ? 'Goal complete. ' : ''}${bryanGoalClue(goal)}`;
+    : completed && goal ? `Goal complete. Bryan’s next goal. ${goal.clue}` : bryanGoalClue(goal);
   if (finale) {
     catchPopup.querySelector('.fishing-starburst').textContent = 'All three!';
     const next = catchPopup.querySelector('[data-reward-next]');

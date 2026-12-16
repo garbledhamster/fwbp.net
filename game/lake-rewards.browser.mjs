@@ -47,6 +47,7 @@ await withBrowser(async browser => {
     const lake = first.getByRole('dialog', { name: 'My Lake', exact: true });
     await lake.locator('[data-species="perch"]').click();
     assert.equal(await lake.locator('[data-content]').evaluate(el => el.scrollTop), 0, 'fish detail opens at its heading');
+    assert.equal(await lake.locator('[data-fish-reward]').evaluate(el => Boolean(el.compareDocumentPosition(el.parentElement.querySelector('.collection-fish-art')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'reward precedes the fish illustration');
     assert.match(await lake.locator('[data-fish-reward]').textContent(), /42 coins.*first catch bonus/i);
     await lake.getByRole('button', { name: 'Collect Reward', exact: true }).click();
     const claimedFish = lake.locator('[data-fish-reward] [data-reward-summary]').filter({ hasText: '42 coins collected' });

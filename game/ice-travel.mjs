@@ -449,7 +449,8 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
     if (!artReady) {
       left.disabled = right.disabled = true;
       cue.textContent = 'Preparing the ice crossing…';
-      void waitCrossingArt(art, modeId, canvas.clientWidth / canvas.clientHeight < .92).then(loaded => {
+      void waitCrossingArt(art, modeId, canvas.clientWidth / canvas.clientHeight < .92, 5000,
+        state.objects.some(object => object.kind === 'camp')).then(loaded => {
         if (phase === 'settled') return;
         artReady = true;
         last = null;

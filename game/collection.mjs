@@ -167,7 +167,8 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
       reward.className = 'collection-reward';
       reward.dataset.fishReward = id;
       reward.innerHTML = '<div><h3>Catch reward</h3><p data-reward-summary role="status" tabindex="-1"></p></div><button type="button" data-collect-fish>Collect Reward</button><p data-reward-notice role="status"></p>';
-      content.querySelector('.collection-fish-art').after(reward);
+      reward.querySelector('div').append(wallet);
+      content.querySelector('.collection-guide').after(reward);
       reward.querySelector('button').addEventListener('click', () => collectReward(reward, { type: 'collect-fish', speciesId: id }));
       refreshRewards();
     }
@@ -175,6 +176,7 @@ export function openYourLake({ onClose, initialSpecies } = {}) {
     back.focus({ preventScroll: true });
   };
   const list = () => {
+    dialog.querySelector('.collection-top').append(wallet);
     back.hidden = true;
     content.innerHTML = `<div class="collection-guide">${portrait}<div><h2>My Lake</h2><p data-count></p></div></div><p data-intro></p>
       <section class="collection-reward" data-quest-reward><div><h3>Daily quest</h3><p data-reward-summary role="status" tabindex="-1"></p></div>
