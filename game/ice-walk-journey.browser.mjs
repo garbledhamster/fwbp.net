@@ -48,6 +48,8 @@ await withBrowser(async browser => {
       const start = map.locator('[data-map-drill]');
       const before = await readProfile();
       await open(start);
+      const depart = map.locator('[data-ride-menu][open] [data-ride-go]');
+      if (await depart.isVisible()) await open(depart);
       const crossing = page.getByRole('dialog', { name: 'Crossing the ice' });
       await crossing.waitFor();
       const progress = crossing.getByRole('progressbar', { name: 'Trip progress' });

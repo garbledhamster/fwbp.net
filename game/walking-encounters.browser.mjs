@@ -34,6 +34,7 @@ await withBrowser(async browser => {
       await press(map.locator('[data-map-cell="A3"]'), 'Enter');
       const start = map.locator('[data-map-drill]');
       if (mobile) await start.tap(); else await start.press('Enter');
+      await press(map.locator('[data-ride-go]'), 'Enter');
       const trip = page.getByRole('dialog', { name: 'Crossing the ice' });
       await trip.waitFor();
       const until = async locator => {

@@ -19,11 +19,17 @@ Start or Escape opens a menu over the lake. Resume closes it. Gear, Shop, Camp a
 
 Keep Map key, Ask Bryan and the daily catch target attached to the chart. Show progress on the challenge button. Tapping it opens the perch spot hint and the reward. Run `node game/map-start.browser.mjs` to check the menu and the active-day round trip.
 
+## Choosing a ride
+
+Selecting a spot opens Fishing notes in the spot card. Players can collapse the notes for that visit. The travel button shows Walk to hole, Ride to hole (Snowdog or snowmobile) or Drive to hole (small car, snow tractor or truck).
+
+At the ramp, that button opens Choose your ride. The last confirmed ride starts in the center. Browsing, buying or going back leaves the saved choice alone. Confirming a different ride saves it before the crossing starts. Travel between holes stays on foot and preserves the ramp choice. Run `node game/ride-picker.browser.mjs` to check purchases, selection, cancellation and reload.
+
 ## Information cards
 
 Optional information must open over the current view. Keep the selected hole and main controls clear wherever space allows. The player should never have to scroll below the map for the key. Keep trip cost, drilling limits, progress and urgent warnings visible in the main view.
 
-Use `bindInfoCard` from `game/info-card.mjs` for the map key, daily challenge, Ask Bryan, fishing notes, gear comparison, camera requirements and the Ranked catch log. Give the dialog an accessible name. Close with ×, Escape or a tap outside. Return focus to the opener without moving the view. A deliberate action such as showing a perch spot can change selection.
+Use `bindInfoCard` from `game/info-card.mjs` for the map key, daily challenge, Ask Bryan, gear comparison, camera requirements and the Ranked catch log. Give the dialog an accessible name. Close with ×, Escape or a tap outside. Return focus to the opener without moving the view. A deliberate action such as showing a perch spot can change selection.
 
 Check the lake position before opening and after dismissal, switch layers, rotate a phone-sized view and confirm the selection survives. Run `node game/info-card.browser.mjs` with the browser QA setup.
 

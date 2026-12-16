@@ -96,7 +96,7 @@ await withBrowser(async browser => {
     await press(cell(nextReef), 'Enter');
     assert.equal(await cell(nextReef).getAttribute('aria-pressed'), 'true');
     assert.equal(await cell(nextReef).getAttribute('data-spot-access'), 'unlocked');
-    assert.equal(await dialog.locator('[data-map-drill]').textContent(), 'Drill hole');
+    assert.equal(await dialog.locator('[data-map-drill]').textContent(), 'Walk to hole');
     if (process.env.FISHING_EVIDENCE_DIR) {
       await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/map-${viewport.width}.png` });
     }

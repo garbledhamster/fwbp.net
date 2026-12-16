@@ -59,7 +59,7 @@ async function checkArrival(browser, scenario) {
     const map = page.locator('.fishing-map[open]');
     await press(map.locator(`[data-map-cell="${spot}"]`));
     assert.equal(await map.locator('.ride-picker').isVisible(), false, 'travel from an open hole is on foot');
-    assert.match(await map.locator('[data-travel-active]').textContent(), /walk/i);
+    assert.match(await map.locator('[data-travel-estimate]').textContent(), /walk/i);
     const before = await load();
     assert.equal(before.elapsedMs, 14_000);
     assert.deepEqual(before.day.attempts, ['earlier-attempt:0']);

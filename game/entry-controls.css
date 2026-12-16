@@ -179,8 +179,7 @@ body :is(dialog, .fishing-tray) dialog.info-card button[data-info-close] {
   font: 700 25px/1 sans-serif;
 }
 body :is(dialog, .fishing-tray) dialog.info-card p { margin: 8px 0 0; font-size: 1em; line-height: 1.25; }
-body dialog [data-compare-gear], body dialog [data-spot-notes] { min-height: 44px; padding: 6px 14px; }
-body dialog [data-spot-notes] { margin-top: 8px; }
+body dialog [data-compare-gear] { min-height: 44px; padding: 6px 14px; }
 body dialog .info-card .fishing-loadout { display: block; font-size: 1em; }
 body dialog .info-card .fishing-loadout dt { color: #ffdda1; }
 body dialog .info-card .fishing-loadout dd { margin: 0 0 10px; }

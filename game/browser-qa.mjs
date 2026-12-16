@@ -93,7 +93,7 @@ export async function withBrowser(check) {
   }
 }
 
-export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false, autoFinishTravel = true } = {}) {
+export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false, chooseRide = false, autoFinishTravel = true } = {}) {
   const page = await browser.newPage({
     viewport: viewport ?? { width: mobile ? 320 : 1200, height: 720 },
     hasTouch: mobile,
@@ -147,6 +147,9 @@ export async function practicePage(browser, { mobile = false, viewport, configur
       await page.keyboard.press(key);
     }
     if (selectedSpot) {
+      // Full journeys take the remembered ride. Picker tests drive this step themselves.
+      const departure = page.locator('[data-ride-menu][open] [data-ride-go]');
+      if (!chooseRide && await departure.isVisible()) await press(departure, 'Enter');
       const trip = page.locator('.ice-travel[open]');
       if (await trip.count()) assert.equal(await trip.locator('.ice-travel-destination').textContent(), `To ${selectedSpot}`);
       if (autoFinishTravel) await finishIceTravel(page);

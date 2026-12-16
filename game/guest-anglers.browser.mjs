@@ -111,7 +111,7 @@ await withBrowser(async browser => {
   await shop.locator('[data-item="starter-license"]').getByText('Owned', { exact: true }).waitFor();
   await qa.closeDialog(shop, shop.locator('[data-shop-back]'));
   await press(map.locator(`[data-map-cell="${target}"]`), 'Enter');
-  assert.equal(await map.locator('[data-map-drill]').textContent(), 'Drill hole');
+  assert.equal(await map.locator('[data-map-drill]').textContent(), 'Walk to hole');
   if (process.env.GUEST_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.GUEST_EVIDENCE_DIR}/owned-spot.png` });
   assert.deepEqual(errors, []);
 });

@@ -548,9 +548,11 @@ async function checkShop(browser, mobile) {
     assert.equal(saved.travel.equipped, 'snowdog');
     assert.deepEqual(saved.camp.ownedDecor, ['perch-print']);
     const lakeMap = map(page);
+    await press(lakeMap.locator('[data-map-cell="A3"]'), 'Enter');
     await lakeMap.locator('[data-travel-default]').filter({ hasText: 'Snowdog' }).waitFor();
-    await lakeMap.locator('[data-ride="walk"]').click();
-    assert.equal((await load(page)).travel.equipped, 'snowdog', 'one-trip selection preserves the default');
+    assert.equal(await lakeMap.locator('[data-ride-menu]').isVisible(), false);
+    await press(lakeMap.locator('[data-spot-close]'), 'Enter');
+    assert.equal((await load(page)).travel.equipped, 'snowdog', 'checking a spot preserves the ramp default');
     await press(lakeMap.locator('[data-map-camp]'), 'Enter');
     const camp = page.getByRole('dialog', { name: 'Fishing camp' });
     const perchPrint = camp.locator('[data-camp-decor] li').filter({ hasText: 'Perch print' });

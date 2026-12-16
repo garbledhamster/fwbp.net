@@ -127,7 +127,7 @@ map.innerHTML = `<header class="fishing-map-heading">
   <dialog id="map-help" aria-label="Bryan’s map tips">
     <p data-map-layer-tip></p><p data-map-habitat-tip></p>
   </dialog>
-  <dialog class="fishing-map-inspector" data-spot-menu aria-labelledby="map-hole-title">
+  <dialog class="fishing-map-inspector trip-panel" data-spot-menu aria-labelledby="map-hole-title">
     <div class="spot-body">
       <div class="spot-facts">
         <header class="spot-header">
@@ -144,35 +144,15 @@ map.innerHTML = `<header class="fishing-map-heading">
         <p data-map-fish hidden></p>
         <p data-map-history hidden>Past catch here. See My Lake for your catch history.</p>
       </div>
-      <section class="ride-picker" aria-labelledby="ride-picker-title">
-        <div class="ride-picker-heading">
-          <h4 id="ride-picker-title">Choose your ride</h4>
-          <span data-ride-count></span>
-        </div>
-        <div class="ride-row" role="group" aria-label="Ride from the ramp">
-          <button type="button" data-ride-prev aria-label="Previous vehicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-          <div class="ride-track" data-ride-grid></div>
-          <button type="button" data-ride-next aria-label="Next vehicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-        </div>
-        <div class="ride-picker-details" aria-live="polite" aria-atomic="true">
-          <p data-travel-active></p>
-          <p data-travel-buy-estimate></p>
-          <p data-travel-notice role="status"></p>
-        </div>
-        <div class="ride-picker-actions">
-          <button type="button" data-travel-equip>Set as default</button>
-          <button type="button" data-travel-purchase>Buy vehicle</button>
-        </div>
-      </section>
       <p data-travel-estimate></p>
-      <button type="button" data-spot-notes>Fishing notes</button>
-      <dialog class="spot-notes" id="spot-notes" aria-label="Fishing notes">
+      <details class="spot-notes" open>
+        <summary data-spot-notes>Fishing notes</summary>
         <p data-map-goal></p>
         <p data-map-info></p>
         <p data-map-water-choice></p>
         <p data-travel-default></p>
-        <p>Your first jig starts an attempt and a search countdown. The outing clock pauses on the map. Returning to an open hole costs no drilling allowance.</p>
-      </dialog>
+        <p>Your first jig starts an attempt and the search timer. The map pauses the clock. Returning to an open hole is free.</p>
+      </details>
       <p data-map-message role="status"></p>
     </div>
     <footer class="spot-footer">
@@ -180,7 +160,33 @@ map.innerHTML = `<header class="fishing-map-heading">
       <div class="fishing-map-commands">
         <button type="button" data-spot-close>Back to map</button>
         <button type="button" data-map-scout hidden>Scan hole</button>
-        <button type="button" data-map-drill aria-describedby="map-trip-summary">Drill hole</button>
+        <button type="button" data-map-drill aria-describedby="map-trip-summary">Walk to hole</button>
+      </div>
+    </footer>
+  </dialog>
+  <dialog class="trip-panel" data-ride-menu aria-labelledby="ride-picker-title" aria-describedby="ride-summary">
+    <div class="spot-body ride-picker">
+      <div class="ride-picker-heading">
+        <h3 id="ride-picker-title">Choose your ride</h3>
+        <span data-ride-count></span>
+      </div>
+      <div class="ride-route"><strong data-ride-route></strong><span data-ride-wallet></span></div>
+      <div class="ride-row" role="group" aria-label="Ride from the ramp">
+        <button type="button" data-ride-prev aria-label="Previous vehicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <div class="ride-track" data-ride-grid></div>
+        <button type="button" data-ride-next aria-label="Next vehicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="ride-picker-details" aria-live="polite" aria-atomic="true">
+        <p data-travel-active></p>
+        <p data-travel-notice role="status"></p>
+      </div>
+    </div>
+    <footer class="spot-footer">
+      <p id="ride-summary">Your choice becomes your default ride.</p>
+      <div class="fishing-map-commands">
+        <button type="button" data-ride-back>Back to spot</button>
+        <button type="button" data-travel-purchase>Buy vehicle</button>
+        <button type="button" data-ride-go>Walk to hole</button>
       </div>
     </footer>
   </dialog>`;
@@ -213,11 +219,12 @@ const chart = map.querySelector('.fishing-map-water');
 const questCard = map.querySelector('#map-quest');
 bindInfoCard(questToggle, questCard, chart);
 bindInfoCard(map.querySelector('[data-layer-toggle]'), map.querySelector('#map-layers'), chart);
-bindInfoCard(spotMenu.querySelector('[data-spot-notes]'), spotMenu.querySelector('.spot-notes'));
+const rideMenu = map.querySelector('[data-ride-menu]');
+const rideGo = rideMenu.querySelector('[data-ride-go]');
 
 function showSpot() {
   if (residentAt(selected)) return showGuest();
-  spotMenu.querySelector('[data-travel-notice]').textContent = '';
+  spotMenu.querySelector('.spot-notes').open = true;
   mapAlert.textContent = '';
   spotMenu.showModal();
   spotMenu.querySelector('.spot-body').scrollTop = 0;
@@ -243,6 +250,7 @@ spotMenu.addEventListener('click', event => {
 function closeMap() {
   mapSession++;
   if (startMenu.open) startMenu.close();
+  if (rideMenu.open) rideMenu.close();
   if (spotMenu.open) spotMenu.close();
   map.close();
 }
@@ -474,20 +482,18 @@ function drawMap() {
   map.querySelector('[data-map-budget]').textContent =
     `${context.budget ?? 6} of 6 attempts`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
-  const mode = from ? 'walk' : activeRide;
-  const ride = (context.travelModes ?? []).find(item => item.id === mode);
-  const rideName = ride?.label ?? ride?.name ?? 'Walk';
-  map.querySelector('.ride-picker').hidden = Boolean(from || returning);
+  map.querySelector('[data-travel-wallet]').textContent = (context.travelCoins ?? 0) + ' coins';
+  const mode = from ? 'walk' : defaultRide();
+  const rideName = rideLabel(mode);
+  map.querySelector('[data-travel-default]').textContent = from ? 'Ramp default: ' + rideLabel(defaultRide()) + '.' : '';
   map.querySelector('[data-travel-estimate]').hidden = !from && !returning;
   const route = alreadyHere || returning ? null : context.travelRoute?.(cell, mode, from);
-  if (from) map.querySelector('[data-travel-active]').textContent = `From ${from.id}: walk · your ramp ride is unchanged.`;
-  updateBuyEstimate();
   const estimate = route ? context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec` : '';
   map.querySelector('[data-travel-estimate]').textContent = alreadyHere ? 'You’re here.'
     : returning ? 'You reached this spot earlier today. Return directly.'
     : from ? `Walk from ${from.id} · about ${estimate}. Vehicles leave from the ramp.` : estimate ? `From the ramp · about ${estimate}` : '';
   map.querySelector('[data-map-trip-summary]').textContent =
-    [cell.id, alreadyHere ? 'You’re here' : returning ? 'Return directly' : `Trip ride · ${rideName}`, estimate].filter(Boolean).join(' · ');
+    [cell.id, alreadyHere ? 'You’re here' : returning ? 'Return directly' : rideName, estimate].filter(Boolean).join(' · ');
 
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes`;
   const scout = map.querySelector('[data-map-scout]');
@@ -495,7 +501,8 @@ function drawMap() {
   const open = map.querySelector('[data-map-drill]');
   const outOfHoles = accessible && !alreadyOpen && !remaining;
   open.disabled = accessible && (quiet || outOfHoles);
-  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole' : residentAt(cell.id) ? 'Meet angler' : 'Drill hole';
+  open.textContent = !accessible ? 'Check permit' : alreadyOpen ? 'Fish this hole'
+    : residentAt(cell.id) ? 'Meet angler' : alreadyHere ? 'Drill here' : returning ? 'Return to hole' : travelAction(mode);
   map.querySelector('[data-map-message]').textContent = outOfHoles
     ? 'You’ve opened all your new holes for today. Return to an open hole or end the day.'
     : '';
@@ -506,7 +513,17 @@ campButton.onclick = () => {
   context.onCamp({ close: () => closeMap(), focus: () => campButton.focus({ preventScroll: true }), firstChoice: !firstChoice.hidden });
 };
 let selectedRide = 'walk';
-let activeRide = 'walk';
+function defaultRide() {
+  return context.travelModes?.some(item => item.id === context.equippedTravel) ? context.equippedTravel : 'walk';
+}
+function rideLabel(id) {
+  const ride = context.travelModes?.find(item => item.id === id);
+  return ride?.label ?? ride?.name ?? 'Walk';
+}
+function travelAction(id) {
+  if (id === 'walk') return 'Walk to hole';
+  return id === 'snowdog' || id === 'snowmobile' ? 'Ride to hole' : 'Drive to hole';
+}
 const rideArtwork = {
   walk: 'walk-idle.webp', snowdog: 'ride-snowdog-straight.webp',
   snowmobile: 'ride-snowmobile-straight.webp', car: 'ride-car-straight.webp',
@@ -518,8 +535,6 @@ function fillTravelOptions(selectedMode) {
   const owned = new Set(modes.map(item => item.id));
   if (selectedMode) selectedRide = selectedMode;
   if (!all.some(item => item.id === selectedRide)) selectedRide = context.equippedTravel ?? 'walk';
-  if (owned.has(selectedRide)) activeRide = selectedRide;
-  else if (!owned.has(activeRide)) activeRide = context.equippedTravel ?? 'walk';
   const grid = map.querySelector('[data-ride-grid]');
   const index = all.findIndex(item => item.id === selectedRide);
   const previous = (index + all.length - 1) % all.length;
@@ -553,34 +568,29 @@ function fillTravelOptions(selectedMode) {
   const buy = map.querySelector('[data-travel-purchase]');
   buy.hidden = isOwned;
   buy.disabled = !item;
-  buy.textContent = item ? `Buy ${item.label ?? item.name} · ${item.cost} coins` : 'Buy vehicle';
-  const equip = map.querySelector('[data-travel-equip]');
-  equip.hidden = !isOwned || selectedRide === context.equippedTravel;
-  map.querySelector('[data-travel-wallet]').textContent = `${context.travelCoins ?? 0} coins`;
-  const active = modes.find(mode => mode.id === activeRide);
+  buy.textContent = item ? `Buy · ${item.cost} coins` : 'Buy vehicle';
+  buy.setAttribute('aria-label', item ? `${buy.textContent} · ${item.label ?? item.name}` : buy.textContent);
+  rideGo.hidden = !isOwned;
+  rideGo.textContent = travelAction(selectedRide);
+  const wallet = (context.travelCoins ?? 0) + ' coins';
+  map.querySelector('[data-travel-wallet]').textContent = wallet;
+  rideMenu.querySelector('[data-ride-wallet]').textContent = wallet;
   const needsSnowdog = !isOwned && selectedRide !== 'snowdog' && !owned.has('snowdog');
-  map.querySelector('[data-travel-active]').textContent = isOwned
-    ? selectedRide === 'walk' ? 'Walk with your gear sled. Steer left or right around pale cracks.' : `${active?.label ?? active?.name} selected for this trip`
+  rideMenu.querySelector('[data-travel-active]').textContent = isOwned
+    ? selectedRide === 'walk' ? 'Steer your sled around pale cracks.' : ''
     : needsSnowdog ? 'Requires Snowdog' : item.cost > context.travelCoins
       ? `Need ${item.cost - context.travelCoins} more coins` : 'Buy to use on this trip';
-  const current = modes.find(mode => mode.id === context.equippedTravel) ?? modes[0];
-  map.querySelector('[data-travel-default]').textContent = `Ramp default: ${current?.label ?? current?.name ?? 'Walk'}.`;
-  updateBuyEstimate();
-}
-function updateBuyEstimate() {
-  const isOwned = (context.travelModes ?? []).some(item => item.id === selectedRide);
   const cell = mapCells.find(item => item.id === selected);
-  const route = !isOwned && context.travelRoute?.(cell, selectedRide);
-  map.querySelector('[data-travel-buy-estimate]').textContent = route
-    ? `About ${context.formatTravelTime?.(route.durationMs) ?? `${Math.ceil(route.durationMs / 1000)} sec`} from the ramp` : '';
+  const route = context.travelRoute?.(cell, selectedRide);
+  const time = route ? context.formatTravelTime?.(route.durationMs) ?? Math.ceil(route.durationMs / 1000) + ' sec' : '';
+  rideMenu.querySelector('[data-ride-route]').textContent = ['Ramp → ' + cell.id, time].filter(Boolean).join(' · ');
 }
 function selectRide(id, focusCard = false, direction = 0) {
   if (saving || !id) return;
   map.querySelector('[data-travel-notice]').textContent = '';
   fillTravelOptions(id);
-  drawMap();
   if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.body.hasAttribute('data-reduced')) {
-    for (const card of spotMenu.querySelectorAll('[data-ride]:not([hidden])')) {
+    for (const card of rideMenu.querySelectorAll('[data-ride]:not([hidden])')) {
       const fromCenter = Number(card.dataset.place) === -direction;
       const toCenter = card.dataset.ride === id;
       card.animate([
@@ -602,9 +612,8 @@ map.querySelector('[data-ride-grid]').addEventListener('click', event => {
   const card = event.target.closest('[data-ride]');
   if (card) selectRide(card.dataset.ride, true, Number(card.dataset.place));
 });
-spotMenu.addEventListener('keydown', event => {
-  if (event.target.closest('.info-card')) return;
-  if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || map.querySelector('.ride-picker').hidden) return;
+rideMenu.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   stepRide(event.key === 'ArrowRight' ? 1 : -1, true);
 });
@@ -615,20 +624,47 @@ async function changeTravel(type, vehicleId) {
   notice.textContent = 'Saving…';
   try {
     const { status } = await context.onTravelChange(type, vehicleId);
-    fillTravelOptions(status === 'vehicle-bought' || status === 'vehicle-equipped' ? vehicleId : selectedRide);
-    drawMap();
+    if (status === 'vehicle-equipped' || status === 'already-equipped') return true;
+    fillTravelOptions(vehicleId);
     const messages = { 'vehicle-bought': 'Vehicle purchased.', 'already-owned': 'You already own that vehicle.',
-      'vehicle-equipped': 'Default updated.', 'already-equipped': 'This is already your default.',
       'unaffordable': 'Not enough coins for this vehicle.', 'vehicle-locked': 'Unlock the Snowdog first.',
       'stale-save': 'Your save changed. Reopen the game to continue.', 'not-owned': 'Own this vehicle before equipping it.' };
     notice.textContent = messages[status] ?? 'Couldn’t update your vehicle. Try again.';
   } catch { notice.textContent = 'Couldn’t update your vehicle. Try again.'; }
   finally {
     saving = false;
-    if (spotMenu.open) map.querySelector(`[data-ride="${selectedRide}"]`)?.focus({ preventScroll: true });
+    if (rideMenu.open) map.querySelector(`[data-ride="${selectedRide}"]`)?.focus({ preventScroll: true });
   }
 }
-map.querySelector('[data-travel-equip]').onclick = () => void changeTravel('equip-vehicle', selectedRide);
+let ridePurpose;
+function requestTrip(cell, scout) {
+  // A vehicle can only leave the ramp. Walking between spots never changes it.
+  if (context.currentSpot || context.reachedSpot?.(cell.id)) return void beginTrip(cell, scout);
+  ridePurpose = { cell, scout };
+  rideMenu.querySelector('[data-travel-notice]').textContent = '';
+  fillTravelOptions(defaultRide());
+  spotMenu.close();
+  rideMenu.showModal();
+  rideMenu.querySelector('.spot-body').scrollTop = 0;
+  rideMenu.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+}
+function backToSpot() {
+  if (saving) return;
+  rideMenu.close();
+  spotMenu.showModal();
+  spotMenu.querySelector(ridePurpose.scout ? '[data-map-scout]' : '[data-map-drill]').focus({ preventScroll: true });
+}
+rideMenu.querySelector('[data-ride-back]').onclick = backToSpot;
+rideMenu.addEventListener('cancel', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  backToSpot();
+});
+rideGo.onclick = async () => {
+  if (saving || !rideMenu.open || rideGo.hidden) return;
+  if (selectedRide !== defaultRide() && !(await changeTravel('equip-vehicle', selectedRide))) return;
+  void beginTrip(ridePurpose.cell, ridePurpose.scout);
+};
 map.querySelector('[data-travel-purchase]').onclick = () => void changeTravel('buy-vehicle', selectedRide);
 const practiceButton = map.querySelector('[data-map-practice]');
 practiceButton.onclick = () => {
@@ -728,9 +764,6 @@ function focusSelectedCell() {
 export function openCampaignMap(options) {
   mapSession++;
   context = options;
-  selectedRide = options.equippedTravel ?? 'walk';
-  activeRide = selectedRide;
-  fillTravelOptions();
   campButton.hidden = !options.onCamp;
   dailyNotice.hidden = true;
   dailyNotice.textContent = '';
@@ -869,7 +902,7 @@ endCheck.querySelector('[data-end-day-confirm]').onclick = () => {
 map.querySelector('[data-map-scout]').onclick = () => {
   if (saving || !spotMenu.open || !context.canScout || !context.day.opened.includes(selected)) return;
   const cell = mapCells.find(cell => cell.id === selected);
-  void beginTrip(cell, true);
+  requestTrip(cell, true);
 };
 map.querySelector('[data-map-drill]').onclick = () => {
   if (saving || !spotMenu.open || map.querySelector('[data-map-drill]').disabled) return;
@@ -879,7 +912,7 @@ map.querySelector('[data-map-drill]').onclick = () => {
     closeMap();
     return context.onPermit(cell);
   }
-  void beginTrip(cell, false);
+  requestTrip(cell, false);
 };
 
 async function beginTrip(cell, scout, pending) {
@@ -894,7 +927,7 @@ async function beginTrip(cell, scout, pending) {
   }
   const atSpot = !pending && from?.id === cell.id;
   const shortcut = pending ? pending.shortcut === true : !atSpot && Boolean(context.reachedSpot?.(cell.id));
-  const mode = pending?.modeId ?? (from || shortcut ? 'walk' : activeRide);
+  const mode = pending?.modeId ?? (from || shortcut ? 'walk' : defaultRide());
   saving = true;
   closeMap();
   let result;

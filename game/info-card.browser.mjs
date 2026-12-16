@@ -57,14 +57,14 @@ await withBrowser(async browser => {
     await press(map.locator('[data-map-cell="A3"]'), 'Enter');
     const spot = map.locator('[data-spot-menu]');
     const notes = spot.locator('[data-spot-notes]');
-    await press(notes);
+    const waterChoice = spot.locator('[data-map-water-choice]');
+    assert.ok(await waterChoice.isVisible(), 'Fishing notes start open inside the spot menu');
     await shot('notes');
-    assert.ok(await spot.locator('.spot-notes').evaluate(el => el.matches(':modal')));
-    const ride = await spot.locator('[data-ride-count]').textContent();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Escape');
-    assert.equal(await spot.locator('[data-ride-count]').textContent(), ride);
-    assert.ok(await notes.evaluate(el => el === document.activeElement));
+    await press(notes, 'Enter');
+    assert.equal(await waterChoice.isVisible(), false);
+    await press(spot.locator('[data-spot-close]'));
+    await press(map.locator('[data-map-cell="A3"]'), 'Enter');
+    assert.ok(await waterChoice.isVisible(), 'opening the spot again restores notes');
     await press(spot.locator('[data-spot-close]'));
     if (width === 360) {
       await press(key);

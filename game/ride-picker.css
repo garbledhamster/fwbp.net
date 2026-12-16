@@ -85,8 +85,8 @@ body dialog.fishing-map :is(#map-layers, #map-quest, #map-help) {
   #map-layers [data-map-legend] ul:not([hidden]), #map-layers .fishing-map-markers { margin-block: 6px 0; row-gap: 4px; }
 }
 
-.fishing-map dialog[data-spot-menu]:not([open]), .fishing-map [data-spot-menu] [hidden] { display: none; }
-.fishing-map dialog[data-spot-menu][open] {
+.fishing-map dialog.trip-panel:not([open]), .fishing-map .trip-panel [hidden] { display: none; }
+.fishing-map dialog.trip-panel[open] {
   --rim: clamp(15px, 3vmin, 27px);
   position: fixed;
   inset: 0;
@@ -107,9 +107,9 @@ body dialog.fishing-map :is(#map-layers, #map-quest, #map-help) {
   font: 600 clamp(17px, 2.4vmin, 21px)/1.17 var(--sign-caption);
   color: #fff1d3;
 }
-.fishing-map [data-spot-menu]::backdrop { background: #02151adc; backdrop-filter: blur(3px); }
-.fishing-map [data-spot-menu] :is(p, h3, h4) { margin: 0; }
-.fishing-map [data-spot-menu] p:empty { display: none; }
+.fishing-map .trip-panel::backdrop { background: #02151adc; backdrop-filter: blur(3px); }
+.fishing-map .trip-panel :is(p, h3, h4) { margin: 0; }
+.fishing-map .trip-panel p:empty { display: none; }
 .spot-body {
   padding: 3px clamp(6px, 1.5vmin, 14px) 8px;
   min-width: 0;
@@ -125,12 +125,11 @@ body dialog.fishing-map :is(#map-layers, #map-quest, #map-help) {
   font: 400 clamp(22px, 3.6vmin, 34px)/1.18 var(--sign-lettering);
   text-shadow: 0 2px 0 #301f14;
 }
-.fishing-map dialog[data-spot-menu] .spot-header h3:focus { outline: none; }
-.fishing-map dialog[data-spot-menu] .spot-body p { font-size: inherit; line-height: 1.2; }
+.fishing-map dialog.trip-panel .spot-header h3:focus { outline: none; }
+.fishing-map dialog.trip-panel .spot-body p { font-size: inherit; line-height: 1.2; }
 .fishing-map .spot-facts p[data-map-budget], .fishing-map .spot-facts p[data-travel-wallet] { color: inherit; }
 .fishing-map .spot-facts p[data-travel-wallet] { color: #ffda93; }
-.fishing-map .spot-body .ride-picker-details { font-size: .95em; }
-.fishing-map .spot-body [data-travel-buy-estimate] { color: #bbe4df; }
+.fishing-map .ride-picker-details { font-size: .95em; }
 .ride-picker-details [data-travel-notice]:not(:empty) { flex-basis: 100%; }
 .spot-header > strong { white-space: nowrap; }
 .fishing-map .spot-body [data-map-permit] { margin: 7px 0 12px; }
@@ -150,8 +149,19 @@ body dialog.fishing-map :is(#map-layers, #map-quest, #map-help) {
 .spot-stats > p + p { border-left: 1px solid #91d9cb4d; }
 .spot-stats [data-travel-wallet] { color: #ffda93; }
 .fishing-map .spot-body :is([data-map-fish], [data-map-history], [data-travel-estimate], [data-map-walking-lead], [data-map-message]) { margin-top: 8px; }
-.ride-picker { margin-top: 16px; }
-.ride-picker-heading h4 { font: 400 1em var(--sign-lettering); }
+.ride-picker-heading h3 { font: 400 clamp(19px, 3.5vmin, 32px)/1.2 var(--sign-lettering); color: #ffda93; }
+.ride-route { display: flex; justify-content: space-between; color: #c4e9e0; }
+.ride-route [data-ride-wallet] { color: #ffda93; }
+.fishing-map .trip-panel #ride-summary { font: inherit; color: #c4e9e0; }
+.fishing-map .spot-notes { border-top: 1px solid #91d9cb4d; }
+.fishing-map .spot-notes summary {
+  cursor: pointer;
+  color: #ffda93;
+  font: 400 1em/1.2 var(--sign-lettering);
+  padding: 10px 0;
+}
+.fishing-map .spot-notes [data-map-goal] { color: #b9eedc; }
+.fishing-map .spot-notes p:last-child { color: #c6dcd7; }
 .ride-picker-heading span { color: #c8e1d6; font-variant-numeric: tabular-nums; }
 .ride-row {
   display: grid;
@@ -212,20 +222,19 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
 .fishing-map .ride-picker-card strong { font-weight: 600; white-space: nowrap; }
 .fishing-map .ride-picker-card span { font-size: .87em; color: #c4e9e0; }
 .fishing-map .ride-picker-card[aria-pressed="true"] span { color: #ffedc2; }
-.ride-picker-details { display: flex; justify-content: center; gap: 4px 10px; flex-wrap: wrap; text-align: center; }
+.ride-picker-details { min-height: 1.2em; display: flex; justify-content: center; gap: 4px 10px; flex-wrap: wrap; text-align: center; }
 .ride-picker-details [data-travel-notice] { color: #ffcd74; }
-.ride-picker-actions { display: flex; justify-content: center; }
-.ride-picker .ride-picker-actions button { margin-top: 8px; }
 .fishing-map .spot-notes p { margin-bottom: 8px; }
+.fishing-map .spot-notes p:last-child { margin-bottom: 0; }
 .fishing-map .spot-notes [data-map-info] { padding: 0; border: 0; font: inherit; }
 .spot-footer { display: grid; gap: 7px; padding: 8px 5px 0; border-top: 1px solid #91d9cb4d; text-align: center; }
 .fishing-map .spot-footer [data-map-trip-summary] { color: #ffdb99; font-size: 1.05em; font-weight: 600; }
 .spot-footer .fishing-map-commands { display: flex; justify-content: center; gap: 8px; }
 .fishing-map .spot-footer .fishing-map-commands button { flex: 1; max-width: 265px; min-width: 0; padding: 9px; }
-.fishing-map .spot-footer .fishing-map-commands [data-map-drill] { --plate: var(--plate-hover); color: #ffdf95; }
+.fishing-map .spot-footer .fishing-map-commands :is([data-map-drill], [data-ride-go], [data-travel-purchase]) { --plate: var(--plate-hover); color: #ffdf95; }
 
 @media (max-width: 780px) {
-  .fishing-map dialog[data-spot-menu][open] { width: min(560px, calc(100vw - 14px)); max-height: calc(100dvh - 14px); }
+  .fishing-map dialog.trip-panel[open] { width: min(560px, calc(100vw - 14px)); max-height: calc(100dvh - 14px); }
   .ride-row { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
 }
 @media (max-width: 520px) {
@@ -234,7 +243,6 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .spot-body { padding-inline: 2px; }
   .spot-header > strong, .fishing-map .spot-header h3 { font-size: clamp(18px, 5.4vw, 24px); }
   .spot-stats { font-size: clamp(14px, 4vw, 17px); padding: 7px 0; gap: 2px; }
-  .ride-picker { margin-top: 10px; }
   .ride-row { gap: 5px; grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .ride-track { gap: 4px; }
   dialog.fishing-map .ride-row .ride-track button.ride-picker-card {
@@ -253,21 +261,26 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
 }
 @media (max-height: 480px) {
   .fishing-map .spot-body { padding-block: 0; }
-  .fishing-map dialog[data-spot-menu][open] { --rim: 12px; }
+  .fishing-map dialog.trip-panel[open] { --rim: 12px; }
   .fishing-map .spot-footer { padding-top: 3px; gap: 2px; }
   .fishing-map .spot-footer .fishing-map-commands button { padding: 5px; }
 }
 
-/* On a short screen the facts sit beside the selector. Only the body scrolls. */
+/* On a short screen the facts sit beside the notes. Only the body scrolls. */
 @media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
-  .fishing-map dialog[data-spot-menu][open] { width: min(940px, calc(100vw - 16px)); }
-  .fishing-map .spot-body:has(.ride-picker:not([hidden])) {
+  .fishing-map dialog.trip-panel[open] { width: min(940px, calc(100vw - 16px)); }
+  .fishing-map [data-spot-menu] .spot-body {
     display: grid;
     grid-template-columns: minmax(205px, 36%) minmax(0, 1fr);
     align-items: start;
     column-gap: 14px;
   }
-  .fishing-map .spot-body .ride-picker { margin-top: 0; grid-area: 1 / 2 / 3 / 3; }
+  .fishing-map .spot-body .spot-notes { margin: 0; grid-area: 1 / 2 / 3 / 3; border-top: none; font-size: 15px; }
+  .fishing-map .spot-notes summary { padding: 2px 0 6px; }
+  .fishing-map .spot-notes p { margin-bottom: 5px; }
+  .fishing-map .ride-route { margin-top: 2px; }
+  .fishing-map .ride-picker-details { margin: 0; }
+  .fishing-map .trip-panel #ride-summary { font-size: 15px; }
   .fishing-map .spot-header > strong, .fishing-map .spot-header h3 { font-size: clamp(16px, 2.7vw, 22px); }
   .fishing-map .spot-facts { font-size: 15px; }
   .fishing-map .spot-stats { flex-wrap: wrap; padding-block: 5px; }
@@ -275,7 +288,6 @@ dialog.fishing-map .ride-row .ride-track button.ride-picker-card[aria-pressed="t
   .fishing-map .spot-body [data-map-message] { grid-column: 1 / -1; }
   .fishing-map .ride-row { margin-block: 5px; gap: 6px; }
   dialog.fishing-map .ride-row .ride-track button.ride-picker-card { grid-template-rows: 46px 1.3em 1.15em; font-size: 15px; padding-block: 2px 4px; }
-  .ride-picker .ride-picker-actions button { margin-top: 4px; }
   .fishing-map .ride-picker-heading { font-size: 15px; }
   .fishing-map .ride-picker-details { font-size: 15px; }
   .fishing-map .spot-footer [data-map-trip-summary] { font-size: 16px; }

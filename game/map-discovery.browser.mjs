@@ -51,9 +51,7 @@ await withBrowser(async browser => {
     assert.equal(await fishInfo.isHidden(), true);
     assert.equal(await fishInfo.textContent(), '');
     assert.match(await map.locator('[data-map-budget]').textContent(), /6 of 6 attempts/i);
-    await press(map.locator('[data-spot-notes]'));
     await map.locator('.spot-notes').getByText(/first jig starts an attempt/i).waitFor();
-    await press(map.locator('.spot-notes [data-info-close]'));
     assert.match(await map.locator('[data-map-water-choice]').textContent(), /new hole.*fresh.*current.*dusk/i);
     await press(map.locator('[data-spot-close]'), 'Enter');
     await press(map.locator('[data-map-cell="B1"]'), 'Enter');

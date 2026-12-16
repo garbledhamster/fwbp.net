@@ -19,7 +19,7 @@ try {
     }, new URL('/api/probe', base).href);
     assert.equal(blocked, true);
     await page.goto(new URL('/play/', base).href);
-    await page.getByText('Start', { exact: true }).click({ timeout: 45000 });
+    await page.getByRole('button', { name: 'Start Game', exact: true }).click({ timeout: 45000 });
     await page.getByRole('button', { name: 'Campaign', exact: true }).click();
     const map = page.locator('.fishing-map[open]');
     await map.waitFor();
@@ -57,8 +57,12 @@ try {
     await hole.click();
     const menu = map.locator('[data-spot-menu][open]');
     await menu.waitFor();
-    assert.equal(await menu.locator('.ride-picker-card:not([hidden])').count(), 3);
-    assert.equal(await menu.locator('.ride-picker-card[aria-pressed="true"]').count(), 1);
+    assert.ok(await menu.locator('[data-map-goal]').isVisible());
+    await menu.locator('[data-map-drill]').click();
+    const picker = map.locator('[data-ride-menu][open]');
+    await picker.waitFor();
+    assert.equal(await picker.locator('.ride-picker-card:not([hidden])').count(), 3);
+    assert.equal(await picker.locator('.ride-picker-card[aria-pressed="true"]').count(), 1);
     await page.reload();
     const persisted = await page.evaluate(async () => {
       const { hasAreaAccess, loadProfile } = await import('/game/profile.mjs');
