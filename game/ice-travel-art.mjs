@@ -241,12 +241,12 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
     const visitor = object.kind === 'camp' || object.kind === 'hole';
     if (ahead < (visitor ? -3.5 : -1.1) || ahead > 32) continue;
     // Fade as the camera approaches and passes the scenery; projection
-    // already carries it outward. Keep recovery clear and skip animation
-    // when reduced motion is requested.
-    if (visitor && ahead < 0 && (state.recovery || reduced)) continue;
+    // already carries it outward. Keep recovery clear. Opacity follows
+    // travel distance in both motion modes, without adding movement.
+    if (visitor && ahead < 0 && state.recovery) continue;
     // Use the authored outer positions so visitor art stays beside the route.
     const anchor = project.point(position, object.lane);
-    const exit = visitor && !reduced ? clamp((1 - ahead) / 4.5) : 0;
+    const exit = visitor ? clamp((1 - ahead) / 4.5) : 0;
     const easedExit = exit * exit * (3 - 2 * exit);
     const propSize = size * anchor.depth;
     if (object.kind === 'thin-ice') {

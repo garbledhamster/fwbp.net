@@ -325,3 +325,35 @@ test('walking body does not jump when the planted foot changes', () => {
     assert.ok(Math.abs(spriteTop(boundary - 1e-6) - spriteTop(boundary + 1e-6)) < 2);
   }
 });
+
+test('visitors fade while passing in reduced motion and stay clear during ice recovery', async () => {
+  const { paintIceTravel } = await import('./ice-travel-art.mjs');
+  const image = name => ({ name, complete: true, naturalWidth: 300, naturalHeight: 300 });
+  const tent = image('tent'), marnie = image('marnie'), rival = image('rival');
+  const art = { shelters: { tent }, marnie, rival: [rival, rival, rival, rival], walk: [] };
+  const alphaAt = (kind, ahead, reduced, recovery = null) => {
+    const drawn = [];
+    const stack = [];
+    const gradient = { addColorStop() {} };
+    const ctx = new Proxy({ globalAlpha: 1,
+      drawImage: sprite => drawn.push([sprite.name, ctx.globalAlpha]),
+      createLinearGradient: () => gradient, createRadialGradient: () => gradient,
+      save: () => stack.push(ctx.globalAlpha), restore: () => { ctx.globalAlpha = stack.pop(); },
+    }, { get: (target, key) => target[key] ?? (() => {}), set: (target, key, value) => (target[key] = value, true) });
+    const state = createTravelState({ durationMs: 10000, distance: 30, modeId: 'walk' });
+    state.objects = [{ kind, lane: kind === 'camp' ? -.78 : 2.64, at: .5 }];
+    state.elapsed = (15 - ahead) / 30 * state.durationMs;
+    state.recovery = recovery;
+    globalThis.window = { devicePixelRatio: 1 };
+    try { paintIceTravel(ctx, { clientWidth: 390, clientHeight: 844 }, art, state, 'walk', {}, reduced); }
+    finally { delete globalThis.window; }
+    return drawn.find(([name]) => name === (kind === 'camp' ? 'tent' : 'rival'))?.[1] ?? 0;
+  };
+  for (const kind of ['camp', 'hole']) for (const reduced of [false, true]) {
+    const before = alphaAt(kind, .2, reduced);
+    const justAfter = alphaAt(kind, -.2, reduced);
+    const later = alphaAt(kind, -2, reduced);
+    assert.ok(before > justAfter && justAfter > later && later > 0, `${kind} should fade through passing in ${reduced ? 'reduced' : 'normal'} motion: ${before}, ${justAfter}, ${later}`);
+    assert.equal(alphaAt(kind, -1, reduced, { lane: 1, safeLane: 0, pulls: 0, shownPulls: 0, fallMs: 0, pullMs: 0 }), 0);
+  }
+});
