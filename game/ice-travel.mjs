@@ -1,7 +1,7 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=continuous-crossing';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=visiting-angler';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=mille-lacs';
-import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=continuous-crossing';
+import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=visiting-angler';
 
 const stylesheet = new URL('./ice-travel.css?v=continuous-crossing', import.meta.url).href;
 function ensureStyles() {
@@ -251,7 +251,9 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       encounterMessage.textContent = tent
         ? 'Marnie is setting up her tent. Want to help or ask about a rare fish?'
         : 'An angler is fishing nearby. “Taking a look at the lake today?”';
-      encounterPortrait.src = new URL(tent ? '../assets/fishing/marnie.webp' : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
+      encounterPortrait.src = new URL(tent ? '../assets/fishing/marnie.webp'
+        : visitor.angler === 'headset' ? '../assets/fishing/visiting-headset.webp'
+          : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
       talk.hidden = false;
       talk.textContent = tent ? 'Ask about rare fish' : 'Ask about quest';
       talk.hidden = typeof (tent ? getRareLead : getQuestLead) !== 'function';

@@ -65,6 +65,35 @@ test('every mode has optional fixed-side visitors and no field coin pickups', ()
   }
 });
 
+test('a walk chooses one visitor per crossing and keeps it through either encounter path', () => {
+  for (const [roll, angler] of [[0, 'rival'], [.5, 'headset']]) {
+    for (const contact of [false, true]) {
+      let calls = 0;
+      const state = createTravelState({ durationMs: 10000, cellId: 'A3', modeId: 'walk',
+        randomVisitor: () => { calls++; return roll; } });
+      const visitor = state.objects.find(object => object.kind === 'hole');
+      assert.equal(visitor.angler, angler);
+      assert.equal(calls, 1);
+      state.objects = [visitor];
+      if (contact) {
+        state.lane = state.visualLane = 2;
+        advanceTravel(state, 6000);
+      } else {
+        advanceTravel(state, 3600);
+        openTravelEncounter(state);
+      }
+      assert.equal(state.encounter, visitor);
+      assert.equal(state.encounter.angler, angler);
+      state.encounter = null;
+      advanceTravel(state, 1000);
+      assert.equal(visitor.angler, angler);
+      assert.equal(calls, 1);
+    }
+  }
+  const ride = createTravelState({ durationMs: 10000, modeId: 'car', randomVisitor: () => { throw Error('unexpected roll'); } });
+  assert.equal(ride.objects.find(object => object.kind === 'hole').angler, 'rival');
+});
+
 test('an existing bump timer slows the clock briefly and then recovers', () => {
   const state = createTravelState({ durationMs: 10000 });
   state.objects = [];
@@ -186,9 +215,10 @@ test('visitor contact is walk-only and respects earlier weak ice', () => {
 });
 
 test('each spot has a repeatable course with a clear opening', () => {
-  const a = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
-  const again = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk' });
-  assert.deepEqual(a.objects, again.objects);
+  const a = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk', randomVisitor: () => 0 });
+  const again = createTravelState({ durationMs: 30000, cellId: 'A3', modeId: 'walk', randomVisitor: () => 1 });
+  const layout = objects => objects.map(({ angler, ...object }) => object);
+  assert.deepEqual(layout(a.objects), layout(again.objects));
   assert.ok(a.objects.every(object => object.at >= .18));
   assert.equal(a.objects.filter(object => object.kind === 'thin-ice').length, 2);
 });

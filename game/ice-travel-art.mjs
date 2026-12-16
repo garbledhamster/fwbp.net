@@ -1,4 +1,4 @@
-import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=continuous-crossing';
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=visiting-angler';
 import { paintIceSurface } from './ice-surface.mjs?v=continuous-crossing';
 import { paintRecovery } from './ice-recovery-art.mjs?v=continuous-crossing';
 
@@ -59,6 +59,7 @@ export function loadCrossingArt(route, modeId) {
     hole: load('rival-hole'),
     marnie: load('marnie-0'),
     rival: [0, 1, 2, 3].map(index => load(`rival-${index}`)),
+    headset: [0, 1, 2, 3].map(index => load(`headset-${index}`)),
     walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
     drill: load('action-drill'),
     sled: image(spriteRoot + 'loaded-sled.svg'),
@@ -303,16 +304,24 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       if (stage === 3) drawSprite(ctx, art.flag, { x: anchor.x + tentSize * .39, y: anchor.y }, tentSize * .54);
     } else if (object.kind === 'hole') {
       const poseIndex = [0, 0, 1, 2, 3, 0][Math.floor(renderTime / 340) % 6];
-      // The rod tip is on the left edge of this sprite. Tie the line and
-      // opening to her pose rather than to another travel lane.
+      // Both anglers fish the same opening; each pose supplies its rod tip.
       const holeAnchor = { x: anchor.x - propSize * .40, y: anchor.y + propSize * .015 };
       paintIceOpening(ctx, art.hole, holeAnchor, propSize * .66);
       contactShadow(ctx, anchor, propSize * .35, propSize * .11);
-      drawSprite(ctx, art.rival[poseIndex], anchor, propSize * .91, .62);
+      const headset = object.angler === 'headset';
+      drawSprite(ctx, (headset ? art.headset : art.rival)[poseIndex], anchor, propSize * .91, .62);
       ctx.strokeStyle = '#e9f2f3bd';
       ctx.lineWidth = Math.max(.75, propSize * .011);
       ctx.beginPath();
-      ctx.moveTo(holeAnchor.x, anchor.y - [0.55, .68, .76, .60][poseIndex] * propSize);
+      if (headset) {
+        // Coordinates in the 214 × 292 frames, transformed exactly as drawSprite.
+        const [tipX, tipY] = [[3, 123], [5, 84], [5, 70], [5, 84]][poseIndex];
+        const spriteHeight = propSize * .91;
+        const spriteWidth = spriteHeight * 214 / 292;
+        ctx.moveTo(anchor.x + spriteWidth * (tipX / 214 - .62), anchor.y - spriteHeight * (1 - tipY / 292));
+      } else {
+        ctx.moveTo(holeAnchor.x, anchor.y - [0.55, .68, .76, .60][poseIndex] * propSize);
+      }
       ctx.quadraticCurveTo(holeAnchor.x + .025 * propSize, holeAnchor.y - .14 * propSize, holeAnchor.x, holeAnchor.y);
       ctx.stroke();
     }

@@ -1,5 +1,5 @@
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { runIceTravel } from './ice-travel.mjs?v=continuous-crossing';
+import { runIceTravel } from './ice-travel.mjs?v=visiting-angler';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=shelter-fishing';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
