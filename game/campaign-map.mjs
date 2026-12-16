@@ -525,7 +525,7 @@ function travelAction(id) {
   return id === 'snowdog' || id === 'snowmobile' ? 'Ride to hole' : 'Drive to hole';
 }
 const rideArtwork = {
-  walk: 'walk-idle.webp', snowdog: 'ride-snowdog-straight.webp',
+  walk: 'walk-sled.webp', snowdog: 'ride-snowdog-straight.webp',
   snowmobile: 'ride-snowmobile-straight.webp', car: 'ride-car-straight.webp',
   truck: 'ride-truck-straight.webp', 'snow-tractor': 'ride-tractor-straight.webp',
 };

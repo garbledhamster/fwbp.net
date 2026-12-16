@@ -78,6 +78,7 @@ try {
         assert.equal(visible[1].id, id);
         await press(ride(id), 'Enter');
       };
+      assert.match(await ride('walk').locator('img').getAttribute('src'), /walk-sled\.webp$/);
       await step('prev');
       assert.equal(await ride('walk').getAttribute('aria-pressed'), 'false');
       await step('next');

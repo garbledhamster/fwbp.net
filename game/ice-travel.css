@@ -91,6 +91,34 @@ dialog.ice-travel {
 .ice-travel-cue,
 .ice-travel-feedback { bottom: max(88px, calc(env(safe-area-inset-bottom) + 72px)); }
 .ice-travel-feedback:empty { display: none; }
+
+/* Keep prompts and visitor actions clear of the tow handle and loaded sled. */
+.ice-travel[data-mode="walk"] .ice-travel-controls:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: max(12px, env(safe-area-inset-top)) 12px 0;
+}
+.ice-travel[data-mode="walk"] :is(.ice-travel-top, .ice-travel-cue, .ice-travel-feedback, .ice-travel-interact) {
+  position: static;
+  transform: none;
+  box-sizing: border-box;
+}
+.ice-travel[data-mode="walk"] .ice-travel-top { width: 100%; }
+.ice-travel[data-mode="walk"] :is(.ice-travel-cue, .ice-travel-feedback) { max-width: 100%; }
+@media (orientation: landscape) and (max-height: 420px) {
+  .ice-travel[data-mode="walk"] .ice-travel-controls:not([hidden]) {
+    display: grid;
+    align-content: start;
+    align-items: start;
+    justify-items: center;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ice-travel[data-mode="walk"] .ice-travel-top { grid-row: 1 / 3; }
+  .ice-travel[data-mode="walk"] .ice-travel-interact { grid-column: 2; }
+}
 .ice-travel-feedback[data-recovery=true] { border-color: #ffdc91; }
 
 .ice-travel-steering {

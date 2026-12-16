@@ -387,3 +387,22 @@ test('visitors fade while passing in reduced motion and stay clear during ice re
     assert.equal(alphaAt(kind, -1, reduced, { lane: 1, safeLane: 0, pulls: 0, shownPulls: 0, fallMs: 0, pullMs: 0 }), 0);
   }
 });
+
+test('the walking tow grip stays in the left glove and the sled clears the boots', async () => {
+  const { sledRig } = await import('./ice-travel-art.mjs');
+  const anchor = { x: 0, y: 0 };
+  for (let i = 0; i < 16; i++) {
+    const rig = sledRig(anchor, 448, 0, 0, 'cycle', i);
+    assert.ok(rig.grip.x + 112 >= 25 && rig.grip.x + 112 <= 39);
+    assert.ok(rig.grip.y + 400 >= 233 && rig.grip.y + 400 <= 252);
+    assert.ok(rig.x + rig.width < -70, 'tow load must stay outside the walker');
+  }
+  for (const [frame, turn, x, y] of [[0, 0, 102, 174], [4, -1, 105, 172], [5, 1, 101, 173]]) {
+    const rig = sledRig(anchor, 320, turn, 0, frame);
+    assert.ok(Math.abs(rig.grip.x + 160 - x) < 3);
+    assert.ok(Math.abs(rig.grip.y + 320 * (frame ? .94 : 400 / 448) - y) < 3);
+    assert.ok(rig.x + rig.width < -66);
+  }
+  const parked = sledRig(anchor, 200, 0, 1, 0);
+  assert.ok(parked.y > 8, 'parked sled must leave the hole clear');
+});

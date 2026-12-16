@@ -62,7 +62,6 @@ export function loadCrossingArt(route, modeId) {
     headset: [0, 1, 2, 3].map(index => load(`headset-${index}`)),
     walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
     drill: load('action-drill'),
-    sled: image(spriteRoot + 'loaded-sled.svg'),
     recover: load('action-recover'),
     climb: image(`${spriteRoot}crossing/action-climb-rim.png`),
     rider: image(`${spriteRoot}${modeId}.webp`),
@@ -70,6 +69,7 @@ export function loadCrossingArt(route, modeId) {
     interiors: { tent: image('../assets/fishing/camp/tent-interior.webp'), 'ice-castle': image('../assets/fishing/camp/ice-castle-interior.webp') },
   };
   if (modeId === 'walk') {
+    art.sled = image(spriteRoot + 'loaded-sled.webp');
     art.cycle = image(`${spriteRoot}walk-cycle.webp`);
   } else {
     const name = rideNames[modeId] ?? modeId;
@@ -102,9 +102,10 @@ export async function waitCrossingArt(art, modeId, portrait, timeoutMs = 5000, h
   return Boolean(results?.every(Boolean));
 }
 
-function groundProjection(w, h, distance, lane, drillFocus, drilling) {
+function groundProjection(w, h, distance, lane, drillFocus, drilling, stopLimit = h) {
   const horizon = h * .36;
-  const feet = drilling ? h * .74 : h * lerp(.80, w < h ? .57 : h < 460 ? .77 : .66, drillFocus);
+  const stopY = Math.min(stopLimit, h * (w < h ? .57 : h < 460 ? .77 : .66));
+  const feet = drilling ? h * .74 : lerp(h * .80, Math.max(horizon + 1, stopY), drillFocus);
   const nearWidth = Math.min(w * (w < h ? .171 : .245), h * .46);
   const focal = 8;
   const span = (feet - horizon) * focal;
@@ -643,52 +644,102 @@ function paintRide(ctx, art, anchor, size, spread, state, modeId, reduced) {
   }
 }
 
+// Left mitten centers in the source art. The atlas cells are 224 × 448,
+// while the idle, turn and alternate gait sprites are 320 × 320.
+const mitten = [[102, 174], [103, 172], [101, 174], [99, 153], [105, 172], [101, 173]];
+const strideGrip = [
+  [30, 245], [31, 244], [32, 243], [33, 242], [34, 241], [33, 242], [32, 243], [31, 244],
+  [30, 245], [29, 246], [28, 247], [27, 248], [26, 249], [27, 248], [28, 247], [29, 246],
+];
+
+export function sledRig(anchor, size, heading, approach, frame, index = 0) {
+  const atlas = frame === 'cycle';
+  const [handX, handY] = atlas ? strideGrip[index] : mitten[frame];
+  const grip = {
+    x: anchor.x + size * (atlas ? (handX - 112) / 448 : (handX - 160) / 320),
+    y: anchor.y + size * (atlas ? (handY - 400) / 448 : handY / 320 - (frame ? .94 : 400 / 448)),
+  };
+  // Let the tub trail the turn and settle in front of the flag at the stop.
+  const width = size * .54;
+  const height = width * 320 / 384;
+  const x = anchor.x - size * (.82 + heading * .055 * (1 - approach));
+  const y = anchor.y + size * (.29 + approach * .27) - height;
+  return { grip, x, y, width, height };
+}
+
+function towSled(ctx, art, anchor, size, heading, approach, frame, index) {
+  const rig = sledRig(anchor, size, heading, approach, frame, index);
+  const { grip, y, width, height } = rig;
+  const x = Math.max(5, rig.x);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const stroke = (weight, color) => {
+    ctx.lineWidth = Math.max(.7, size * weight);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  const rope = (start, end) => {
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.quadraticCurveTo((start.x + end.x) / 2, (start.y + end.y) / 2 + size * (.014 + approach * .035), end.x, end.y);
+    stroke(.017, '#211914');
+    stroke(.007, '#a07143');
+  };
+  const left = { x: grip.x - size * .058, y: grip.y - size * .013 };
+  const right = { x: grip.x + size * .051, y: grip.y + size * .012 };
+  contactShadow(ctx, { x: x + width * .43, y: y + height * .91 }, width * .59, height * .21);
+  // The far line passes behind the load. The near line threads through
+  // the visible bow eye. The glove is painted last, over the handle.
+  rope(left, { x: x + width * .60, y: y + height * .17 });
+  ctx.drawImage(art.sled, x, y, width, height);
+  rope(right, { x: x + width * .95, y: y + height * .19 });
+  ctx.beginPath();
+  ctx.moveTo(left.x, left.y);
+  ctx.lineTo(right.x, right.y);
+  stroke(.033, '#271a12');
+  stroke(.019, '#da913c');
+  if (frame === 5 && drawable(art.walk[4])) {
+    // Carry the left-turn sleeve behind the pack on the right turn so the
+    // same hand stays on the grip even where the source pose hides that arm.
+    const scale = size / 320;
+    ctx.drawImage(art.walk[4], 88, 94, 55, 94,
+      grip.x - 17 * scale, grip.y - 78 * scale, 55 * scale, 94 * scale);
+  }
+  ctx.restore();
+}
+
 function paintWalker(ctx, art, state, project, distance, size, reduced, approach) {
   if (state.drill) return;
   const recovery = state.recovery;
   const lane = recovery?.lane ?? state.visualLane;
   const position = project.point(distance, lane);
   const target = project.point(distance, 1);
-  const anchor = { x: lerp(position.x, target.x + size * .33, approach), y: position.y };
+  // Finish on the right of the marker, leaving room for both tow lines.
+  const margin = art.rides ? .33 : .67;
+  const anchor = { x: lerp(position.x, target.x + size * margin, approach), y: position.y };
   if (recovery) {
     const exitAnchor = project.point(distance, recovery.safeLane);
     paintRecovery(ctx, art, anchor, exitAnchor, size, recovery, reduced, walkPose(distance));
     return;
   }
-  if (art.sled && !art.rides && drawable(art.sled)) {
-    // Trail behind the turn. At the stop, park clear of the drill mark.
-    const side = state.arrived ? 1 : -1;
-    const x = anchor.x + size * (side * .40 - state.visualHeading * .16);
-    const y = anchor.y + size * (state.arrived ? .04 : .24);
-    contactShadow(ctx, { x, y }, size * .32, size * .058);
-    ctx.beginPath();
-    ctx.moveTo(anchor.x + side * size * .16, anchor.y - size * .39);
-    ctx.quadraticCurveTo(x, anchor.y - size * .18, x, y - size * .12);
-    ctx.strokeStyle = '#593b22';
-    ctx.lineWidth = Math.max(1, size * .014);
-    ctx.stroke();
-    drawSprite(ctx, art.sled, { x, y }, size * .33);
+  const still = state.arrived || state.paused || state.encounter || reduced;
+  const turn = still ? 0 : state.visualHeading;
+  const side = turn < 0 ? 4 : 5;
+  const pose = walkPose(distance);
+  const frame = still ? 0
+    : Math.abs(turn) > .39 && drawable(art.walk[side]) ? side
+    : drawable(art.cycle) ? 'cycle' : [1, 2, 3, 2][Math.floor(distance / .45) % 4];
+  contactShadow(ctx, anchor, size * .29, size * .085);
+  if (!art.rides && drawable(art.sled)) {
+    towSled(ctx, art, anchor, size, turn, approach, frame, pose.index);
   }
-  if (state.arrived || state.paused || state.encounter || reduced) {
-    contactShadow(ctx, anchor, size * .29, size * .085);
-    drawSprite(ctx, drawable(art.walk[0]) ? art.walk[0] : art.rider, anchor, size, .5, 400 / 448);
-    return;
-  }
-  const turn = state.visualHeading;
-  if (Math.abs(turn) > .39 && drawable(art.walk[turn < 0 ? 4 : 5])) {
-    contactShadow(ctx, anchor, size * .29, size * .085);
-    drawSprite(ctx, art.walk[turn < 0 ? 4 : 5], anchor, size, .5, .94);
-  } else if (drawable(art.cycle)) {
-    const pose = walkPose(distance);
+  if (frame === 'cycle') {
     const scale = size / 448;
-    const planted = { x: anchor.x, y: anchor.y };
-    contactShadow(ctx, planted, size * .26, size * .085);
     ctx.drawImage(art.cycle, pose.index % 4 * 224, Math.floor(pose.index / 4) * 448, 224, 448,
-      planted.x - 112 * scale, planted.y - pose.contactY * scale, 224 * scale, size);
+      anchor.x - 112 * scale, anchor.y - pose.contactY * scale, 224 * scale, size);
   } else {
-    contactShadow(ctx, anchor, size * .29, size * .085);
-    const frame = [1, 2, 3, 2][Math.floor(distance / .45) % 4];
-    drawSprite(ctx, drawable(art.walk[frame]) ? art.walk[frame] : art.rider, anchor, size, .5, .94);
+    drawSprite(ctx, drawable(art.walk[frame]) ? art.walk[frame] : art.rider, anchor, size, .5, frame ? .94 : 400 / 448);
   }
 }
 
@@ -710,7 +761,9 @@ export function paintIceTravel(ctx, canvas, art, state, modeId, route, reduced, 
   const t = clamp((travelProgress(state) - .80) / .20);
   const approach = t * t * (3 - 2 * t);
   const cameraLane = lerp(lane, 0, approach);
-  const project = groundProjection(w, sceneHeight, distance, cameraLane, approach, Boolean(state.drill));
+  // Leave space for the arrival controls in short landscape views.
+  const stopLimit = modeId === 'walk' ? h - 116 - size * .56 : h;
+  const project = groundProjection(w, sceneHeight, distance, cameraLane, approach, Boolean(state.drill), stopLimit);
   const interior = state.drill && state.pitchedShelter && art.interiors?.[state.pitchedShelter];
   if (interior) {
     // Keep the interior floor on the same plane as the drill and extend its

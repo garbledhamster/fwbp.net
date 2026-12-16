@@ -24,6 +24,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const state = createTravelState({ ...route, distance: route.courseDistance, cellId: cell.id, modeId });
   const dialog = document.createElement('dialog');
   dialog.className = 'ice-travel';
+  dialog.dataset.mode = modeId;
   dialog.setAttribute('aria-label', 'Crossing the ice');
   dialog.innerHTML = `<div class="ice-travel-scene">
     <canvas aria-hidden="true"></canvas>
