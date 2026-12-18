@@ -53,9 +53,11 @@ await withBrowser(async browser => {
       assert.ok(await image.getAttribute('alt'));
       assert.equal(await reader.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     };
-    await check('v102');
-    await shot('v102');
+    await check('v103');
+    await shot('v103');
     assert.equal(art.length, 1);
+    await press(button('Older'));
+    await check('v102');
     await press(button('Older'));
     await check('v101');
     await press(button('Older'));

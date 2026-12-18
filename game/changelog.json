@@ -1,5 +1,16 @@
 [
   {
+    "build": "v103",
+    "date": "2026-12-18",
+    "title": "Meet Grant and Yendor",
+    "notes": [
+      "Look for Grant and Yendor when you walk across the ice in Campaign.",
+      "Stop to talk when you pass their fishing hole and hear today’s quest."
+    ],
+    "alt": "Yendor's portrait and a yellow perch quest during a walk across the ice.",
+    "commit": "1e631a14"
+  },
+  {
     "build": "v102",
     "date": "2026-12-16",
     "title": "Hot dog at the tackle shop",
