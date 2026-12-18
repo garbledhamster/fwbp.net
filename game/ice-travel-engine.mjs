@@ -1,3 +1,5 @@
+import { chooseVisitingAngler } from './ice-travel-anglers.mjs?v=visiting-cast';
+
 // The course uses normalized positions so the same layout works at every speed.
 export function createTravelState({ durationMs, distance = 0, cellId = "", modeId, randomVisitor = Math.random }) {
   let seed = 2166136261;
@@ -8,7 +10,7 @@ export function createTravelState({ durationMs, distance = 0, cellId = "", modeI
     objects.push({ kind: 'camp', lane: -.78, at: .27, resolved: false });
     // Pick once per walk, independently of the seeded ice layout. The same
     // object is carried into the encounter, so its portrait cannot reroll.
-    const angler = modeId === 'walk' && randomVisitor() >= .5 ? 'headset' : 'rival';
+    const angler = modeId === 'walk' ? chooseVisitingAngler(randomVisitor()) : 'rival';
     objects.push({ kind: 'hole', lane: 2.64, at: .56, resolved: false, angler });
   }
   if (modeId === 'walk' && (cellId === 'A3' || cellId === 'E4' || random() < .75)) {

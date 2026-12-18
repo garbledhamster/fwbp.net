@@ -1,4 +1,5 @@
-import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=visiting-angler';
+import { travelDistance, travelProgress } from './ice-travel-engine.mjs?v=visiting-cast';
+import { visitingAngler, visitingAnglers } from './ice-travel-anglers.mjs?v=visiting-cast';
 import { paintIceSurface } from './ice-surface.mjs?v=continuous-crossing';
 import { paintRecovery } from './ice-recovery-art.mjs?v=v102';
 
@@ -46,8 +47,9 @@ function image(path) {
   return source;
 }
 
-export function loadCrossingArt(route, modeId, auger = 'hand-auger') {
+export function loadCrossingArt(route, modeId, auger = 'hand-auger', visitorId) {
   const load = name => image(`${spriteRoot}crossing/${name}.webp`);
+  const visitorIds = visitorId ? [visitingAngler(visitorId).id] : visitingAnglers;
   const art = {
     panorama: image(route.panorama),
     portrait: image(route.portrait),
@@ -58,8 +60,7 @@ export function loadCrossingArt(route, modeId, auger = 'hand-auger') {
     flag: load('flag'),
     hole: load('rival-hole'),
     marnie: load('marnie-0'),
-    rival: [0, 1, 2, 3].map(index => load(`rival-${index}`)),
-    headset: [0, 1, 2, 3].map(index => load(`headset-${index}`)),
+    visitors: Object.fromEntries(visitorIds.map(id => [id, [0, 1, 2, 3].map(index => load(`${id}-${index}`))])),
     walk: ['idle', 'lift-right', 'passing', 'lift-left', 'left', 'right'].map(name => load(`walk-${name}`)),
     drill: load(`drill-${auger}`),
     bit: image(`../assets/fishing/augers/${auger}.webp`),
@@ -342,28 +343,29 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       if (stage === 3) drawSprite(ctx, art.flag, { x: anchor.x + tentSize * .39, y: anchor.y }, tentSize * .54);
     } else if (object.kind === 'hole') {
       const poseIndex = [0, 0, 1, 2, 3, 0][Math.floor(renderTime / 340) % 6];
-      // Both anglers fish the same opening; each pose supplies its rod tip.
+      // Each visitor fishes the same opening with a line tied to its current pose.
       const holeAnchor = { x: anchor.x - propSize * .40, y: anchor.y + propSize * .015 };
       paintIceOpening(ctx, art.hole, holeAnchor, propSize * .66);
-      const headset = object.angler === 'headset';
-      const guest = (headset ? art.headset : art.rival)[poseIndex];
+      const visitor = visitingAngler(object.angler);
+      const guest = art.visitors?.[visitor.id]?.[poseIndex];
       castShadow(ctx, guest, anchor, project, propSize * .91, .62);
       contactShadow(ctx, { x: anchor.x - propSize * .018, y: anchor.y - propSize * .015 }, propSize * .33, propSize * .054);
       drawSprite(ctx, guest, anchor, propSize * .91, .62);
-      ctx.strokeStyle = '#e9f2f3bd';
-      ctx.lineWidth = Math.max(.75, propSize * .011);
-      ctx.beginPath();
-      if (headset) {
-        // Coordinates in the 214 × 292 frames, transformed exactly as drawSprite.
-        const [tipX, tipY] = [[3, 121], [4, 83], [5, 68], [5, 68]][poseIndex];
-        const spriteHeight = propSize * .91;
-        const spriteWidth = spriteHeight * 214 / 292;
-        ctx.moveTo(anchor.x + spriteWidth * (tipX / 214 - .62), anchor.y - spriteHeight * (1 - tipY / 292));
-      } else {
-        ctx.moveTo(holeAnchor.x, anchor.y - [0.55, .68, .76, .60][poseIndex] * propSize);
+      if (drawable(guest)) {
+        ctx.strokeStyle = '#e9f2f3bd';
+        ctx.lineWidth = Math.max(.75, propSize * .011);
+        ctx.beginPath();
+        if (visitor.rodTips) {
+          const [tipX, tipY] = visitor.rodTips[poseIndex];
+          const scale = propSize * .91 / guest.naturalHeight;
+          ctx.moveTo(anchor.x + scale * (tipX - guest.naturalWidth * .62),
+            anchor.y + scale * (tipY - guest.naturalHeight));
+        } else {
+          ctx.moveTo(holeAnchor.x, anchor.y - [0.55, .68, .76, .60][poseIndex] * propSize);
+        }
+        ctx.quadraticCurveTo(holeAnchor.x + .025 * propSize, holeAnchor.y - .14 * propSize, holeAnchor.x, holeAnchor.y);
+        ctx.stroke();
       }
-      ctx.quadraticCurveTo(holeAnchor.x + .025 * propSize, holeAnchor.y - .14 * propSize, holeAnchor.x, holeAnchor.y);
-      ctx.stroke();
     }
     ctx.restore();
   }

@@ -1,7 +1,8 @@
 import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=visiting-angler';
+import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=visiting-cast';
+import { visitingAngler } from './ice-travel-anglers.mjs?v=visiting-cast';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=v102';
-import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=v102';
+import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=visiting-cast';
 
 const stylesheet = new URL('./ice-travel.css?v=v102', import.meta.url).href;
 function ensureStyles() {
@@ -90,7 +91,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const $ = selector => dialog.querySelector(selector);
   const canvas = $('canvas');
   const ctx = canvas.getContext('2d');
-  const art = loadCrossingArt(route, modeId, drillOptions.auger?.id);
+  const art = loadCrossingArt(route, modeId, drillOptions.auger?.id, state.objects.find(item => item.kind === 'hole')?.angler);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const elements = Object.fromEntries(
     ['controls', 'overlay', 'title', 'message', 'resume', 'retry', 'back', 'continue', 'left', 'right',
@@ -247,13 +248,12 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       controls.inert = true;
       encounterPanel.hidden = false;
       const tent = visitor.kind === 'camp';
-      encounterTitle.textContent = tent ? 'Tackle shop tent' : 'An angler on the ice';
+      const angler = visitingAngler(visitor.angler);
+      encounterTitle.textContent = tent ? 'Tackle shop tent' : angler.name ?? 'An angler on the ice';
       encounterMessage.textContent = tent
         ? 'Marnie is setting up her tent. Want to help or ask about a rare fish?'
         : 'Checking today’s quest…';
-      const portraitUrl = new URL(tent ? '../assets/fishing/marnie.webp'
-        : visitor.angler === 'headset' ? '../assets/fishing/visiting-headset.webp'
-          : '../assets/fishing/visiting-angler.webp', import.meta.url).href;
+      const portraitUrl = new URL(`../assets/fishing/${tent ? 'marnie' : angler.portrait}.webp`, import.meta.url).href;
       // Keep the previous visitor hidden while this portrait loads, without
       // collapsing its space or allowing an older request to win the race.
       const request = ++portraitRequest;

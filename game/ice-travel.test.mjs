@@ -66,7 +66,9 @@ test('every mode has optional fixed-side visitors and no field coin pickups', ()
 });
 
 test('a walk chooses one visitor per crossing and keeps it through either encounter path', () => {
-  for (const [roll, angler] of [[0, 'rival'], [.5, 'headset']]) {
+  const rotation = [[0, 'rival'], [.249, 'rival'], [.25, 'headset'], [.499, 'headset'],
+    [.5, 'grant'], [.749, 'grant'], [.75, 'yendor'], [.999, 'yendor']];
+  for (const [roll, angler] of rotation) {
     for (const contact of [false, true]) {
       let calls = 0;
       const state = createTravelState({ durationMs: 10000, cellId: 'A3', modeId: 'walk',
@@ -329,7 +331,7 @@ test('the rival has one separate hole near one undistorted sprite', async () => 
   globalThis.window = { devicePixelRatio: 1 };
   try {
     paintIceTravel(ctx, { clientWidth: 1200, clientHeight: 720 },
-      { rival: [rival, rival, rival, rival], hole, walk: [] }, state, 'walk', {}, true);
+      { visitors: { rival: [rival, rival, rival, rival] }, hole, walk: [] }, state, 'walk', {}, true);
   } finally { delete globalThis.window; }
   const rivals = calls.filter(call => call.args[0] === rival);
   const holes = calls.filter(call => call.args[0] === hole);
@@ -360,7 +362,7 @@ test('visitors fade while passing in reduced motion and stay clear during ice re
   const { paintIceTravel } = await import('./ice-travel-art.mjs');
   const image = name => ({ name, complete: true, naturalWidth: 300, naturalHeight: 300 });
   const tent = image('tent'), marnie = image('marnie'), rival = image('rival');
-  const art = { shelters: { tent }, marnie, rival: [rival, rival, rival, rival], walk: [] };
+  const art = { shelters: { tent }, marnie, visitors: { rival: [rival, rival, rival, rival] }, walk: [] };
   const alphaAt = (kind, ahead, reduced, recovery = null) => {
     const drawn = [];
     const stack = [];
