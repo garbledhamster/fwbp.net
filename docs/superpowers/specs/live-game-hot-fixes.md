@@ -301,17 +301,7 @@ Joe said, “i like the press and hold for cut depth and pressure, but it doesn'
 
 The v67 hot fix covers the requested control removal and the resulting layout. At v67, P1, P2 and P3 were design proposals. The approved build and its evidence follow.
 
-### Restore the lake after drilling · December 22
-
-<!-- kal:section
-A hot fix describes the failure a player can see and the checks needed before release. Here, the controls remain visible but black water can hide the fish after drilling. The fix keeps the line canvas transparent and offers Restore lake in Pause so the player can continue if the rendering layer fails.
--->
-
-Joe reported black water and hidden fish after drilling while the interface remains visible. [Source chat](codex://threads/01a29e5f-a441-74b1-af9c-ee2b5716784f) · [Issue #130](https://github.com/garbledhamster/fwbp.net/issues/130). Starting from public v103, retain existing saves and the v103 release. Use a fresh transparent canvas for the Campaign line and provide Restore lake in Pause, falling back to the existing line without ending the outing.
-
-**Checks.** Enter Campaign through Play, drill and fish with scenery, fish, line and controls visible. Check the finder-to-fishing transition at C5 at night on desktop and phone; exercise Restore lake and verify the line and controls remain usable. Check the current and new numbered release and confirm v103 remains available.
-
-## Further Notes
+### Further Notes
 
 **Setup.** Brainstorm on the v66 drilling feel, alongside an independently authorized control fix. Joe selected independent agents by asking for agents and named Schell. The facilitator filled the other two seats with input and feedback plus Builder Debt & Fact-Checking. Three native GPT-6.1 Terra High voting seats. The main assistant used Ask de Bono as the non-voting facilitator. No separate chats were opened.
 
@@ -444,6 +434,16 @@ Use the Builder guest-anglers proposal and the eleven-item Rival and Scouting pr
 | Remaining catch flow | Compare the three private fights, follow a first Campaign setback, verify the matching Tutorial and complete saves and rollout. | Shared lesson uses the selected rules. Changed legacy discovery, durable departures and older-closed-day reward attribution have separate owner decisions. |
 
 The v77 root passed the Campaign journey. The v77 numbered snapshot omitted three Campaign files from the release allowlist. Add the visiting-angler module, scouting module and scouting style to the existing packaging route. Rebuild as a new numbered snapshot, then check the files and play through the numbered entry. [Packaging #93](https://github.com/garbledhamster/fwbp.net/issues/93).
+
+## Restore the lake after drilling · December 22
+
+<!-- kal:section
+A hot fix describes the failure a player can see and the checks needed before release. Here, the controls remain visible but black water can hide the fish after drilling. The fix keeps the line canvas transparent and offers Restore lake in Pause so the player can continue if the rendering layer fails.
+-->
+
+Joe reported black water and hidden fish after drilling while the interface remains visible. [Source chat](codex://threads/01a29e5f-a441-74b1-af9c-ee2b5716784f) · [Issue #130](https://github.com/garbledhamster/fwbp.net/issues/130). Starting from public v103, retain existing saves and the v103 release. Use a fresh transparent canvas for the Campaign line and provide Restore lake in Pause, falling back to the existing line without ending the outing.
+
+**Checks.** Enter Campaign through Play, drill and fish with scenery, fish, line and controls visible. Check the finder-to-fishing transition at C5 at night on desktop and phone; exercise Restore lake and verify the line and controls remain usable. Check the current and new numbered release and confirm v103 remains available.
 
 ## Further Notes
 

@@ -1,5 +1,16 @@
 [
   {
+    "build": "v104",
+    "date": "2026-12-22",
+    "title": "Keep the lake in view",
+    "notes": [
+      "See the water and fish after using the fish finder.",
+      "If the lake goes dark, open Pause and choose Restore lake to keep fishing."
+    ],
+    "alt": "The lake and fishing line remain visible after using the fish finder.",
+    "commit": "f2d3e97"
+  },
+  {
     "build": "v103",
     "date": "2026-12-18",
     "title": "Meet Grant and Yendor",
