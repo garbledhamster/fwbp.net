@@ -742,6 +742,10 @@ dialog:is(.fishing-pause, .fishing-shop) { filter: none; }
   margin-block-end: clamp(5px, .85vmin, 13px);
   border-block-end: 1px solid #b59a61;
 }
+.fishing-pause-header .fishing-page-nav:has([data-action="restore-lake"]:not([hidden])) {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
 .fishing-pause-header h2 {
   margin: 0;
   font: 400 clamp(1.35rem, 4vmin, 3rem)/1.05 "Carter One", Georgia, serif;

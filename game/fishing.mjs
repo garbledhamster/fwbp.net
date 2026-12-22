@@ -309,6 +309,7 @@ pause.innerHTML = `
     <nav class="fishing-page-nav" aria-label="Game navigation">
       <button type="button" class="fishing-back" data-action="back" hidden>Back to Pause</button>
       <button type="button" class="fishing-back" data-action="resume">Resume fishing</button>
+      <button type="button" data-action="restore-lake" hidden>Restore lake</button>
     </nav>
     <h2 id="fishing-pause-title" tabindex="-1">Paused</h2>
   </header>
@@ -1121,6 +1122,7 @@ function showPausePanel(panel) {
   }
   pause.querySelector('[data-action="back"]').hidden = panel === 'menu' || pauseFromGear;
   pause.querySelector('[data-action="resume"]').hidden = panel !== 'menu' && !pauseFromGear;
+  pause.querySelector('[data-action="restore-lake"]').hidden = panel !== 'menu' || !campaignScene;
   const angler = anglerOuting();
   pause.querySelector('[data-campaign-gestures]').hidden = !angler;
   for (const instruction of pause.querySelectorAll('[data-legacy-gestures]')) instruction.hidden = angler;
@@ -1201,6 +1203,13 @@ pause.addEventListener('click', async event => {
     return;
   }
   if (destination === 'settings') void showSettings(control);
+  if (destination === 'restore-lake') {
+    // The SVG rig is already tracking this same outing beneath the canvas.
+    campaignScene?.destroy();
+    campaignScene = undefined;
+    pause.close();
+    return;
+  }
   if (destination === 'resume') pause.close();
   if (destination === 'back') returnToPauseMenu();
   if (destination === 'change-fish' && mode === 'practice') {
@@ -2692,7 +2701,7 @@ async function begin(selectedMode = mode, hole, savedProfile) {
   render();
   if (anglerOuting()) {
     try {
-      const { mountCampaignScene } = await import('./campaign-scene.mjs?v=equipped-rig');
+      const { mountCampaignScene } = await import('./campaign-scene.mjs?v=v104');
       if (current !== generation) return;
       campaignScene = mountCampaignScene(campaignViewport);
     } catch {

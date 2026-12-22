@@ -14,6 +14,9 @@ export function mountCampaignScene(viewport) {
 
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
+    // Phaser pools 2D canvases. A finder canvas created with alpha:false stays
+    // opaque even after clearRect, hiding the lake beneath the line.
+    canvas: document.createElement('canvas'),
     parent,
     transparent: true,
     banner: false,

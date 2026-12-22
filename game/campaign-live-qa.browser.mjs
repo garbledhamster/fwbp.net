@@ -10,8 +10,8 @@ const campaign = page => page.getByRole('button', { name: 'Campaign', exact: tru
 const map = page => page.locator('.fishing-map[open]');
 const capture = (page, name) => evidence && page.screenshot({ path: join(evidence, `${name}.png`) });
 
-async function savedHole(page, { sonar = false, funds = 0, drilledHoles = 0 } = {}) {
-  await page.evaluate(async ({ sonar, funds, drilledHoles }) => {
+async function savedHole(page, { sonar = false, funds = 0, drilledHoles = 0, cellId = 'A3', elapsedMs = 0 } = {}) {
+  await page.evaluate(async ({ sonar, funds, drilledHoles, cellId, elapsedMs }) => {
     const { applyProfile, loadProfile } = await import('./game/profile.mjs');
     const fresh = await loadProfile();
     const request = indexedDB.open('fwbp-campaign', 1);
@@ -21,7 +21,7 @@ async function savedHole(page, { sonar = false, funds = 0, drilledHoles = 0 } = 
     });
     const transaction = db.transaction('profile', 'readwrite');
     transaction.objectStore('profile').put({
-      ...fresh, owned: [...fresh.owned, 'starter-license', ...(sonar ? ['fish-finder'] : [])],
+      ...fresh, elapsedMs, owned: [...fresh.owned, 'starter-license', ...(sonar ? ['fish-finder'] : [])],
       coins: funds, awards: funds ? { 'prior-outing:0': funds } : {}, drilledHoles,
       equipped: { ...fresh.equipped, ...(sonar ? { sonar: 'fish-finder' } : {}) },
     }, 'campaign');
@@ -31,8 +31,8 @@ async function savedHole(page, { sonar = false, funds = 0, drilledHoles = 0 } = 
     });
     db.close();
     const { profile } = await applyProfile({ type: 'begin-day' });
-    await applyProfile({ type: 'open-hole', dayId: profile.day.id, cellId: 'A3', drilled: true });
-  }, { sonar, funds, drilledHoles });
+    await applyProfile({ type: 'open-hole', dayId: profile.day.id, cellId, drilled: true });
+  }, { sonar, funds, drilledHoles, cellId, elapsedMs });
 }
 
 async function openCampaign(q) {
@@ -41,9 +41,9 @@ async function openCampaign(q) {
   await map(q.page).waitFor();
 }
 
-async function paintedWater(q, label) {
+async function paintedWater(q, label, spot = 'A3') {
   const { page, tray } = q;
-  await tray.locator('[data-water]').filter({ hasText: 'A3' }).waitFor();
+  await tray.locator('[data-water]').filter({ hasText: spot }).waitFor();
   const scene = page.locator('.fishing-scenery:visible');
   const appearance = await scene.evaluate(async el => {
     const style = getComputedStyle(el);
@@ -76,6 +76,53 @@ async function assertVisibleWater(page) {
     }));
   }, shot.toString('base64'));
   assert.ok(colors.filter(color => color > 55).length >= 7, `underwater pixels are visible: ${colors}`);
+}
+
+async function checkReusedCanvas(browser, mobile) {
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1691, height: 1015 };
+  const q = await practicePage(browser, { mobile, viewport });
+  const { page, press, tray, tick } = q;
+  try {
+    await savedHole(page, { sonar: true, funds: 32, cellId: 'C5', elapsedMs: 65000 });
+    await openCampaign(q);
+    const lake = map(page);
+    await press(lake.locator('[data-map-cell="C5"]'), 'Enter');
+    await press(lake.locator('[data-map-scout]'), 'Enter');
+    await tick(250);
+    const scout = page.locator('.scouting-dialog[open]');
+    const previous = await scout.locator('canvas').elementHandle();
+    // Advance the finder teardown before the next scene mounts.
+    await press(scout.locator('[data-scout-fish]'), 'Enter');
+    await tick(500);
+    await tray.locator('[data-water]').filter({ hasText: 'C5' }).waitFor();
+    await tick(500);
+    await paintedWater(q, 'finder-return-' + viewport.width, 'C5');
+    assert.equal(await page.locator('.fishing-scenery:visible').getAttribute('data-light'), 'night');
+    const canvas = page.locator('.campaign-scene canvas');
+    assert.deepEqual(await canvas.evaluate((el, prev) => ({
+      reused: el === prev, alpha: el.getContext('2d').getContextAttributes().alpha,
+    }), previous), { reused: false, alpha: true });
+    await assertVisibleWater(page);
+    await press(tray.locator('[data-lure="spoon"]'), 'Enter');
+    const before = await load(page);
+    // Simulate an opaque overlay even after startup. Restore only the view.
+    await canvas.evaluate(el => { el.style.background = 'black'; });
+    await press(tray.locator('[data-exit]'), 'Enter');
+    await capture(page, 'restore-menu-' + viewport.width);
+    await press(page.getByRole('button', { name: 'Restore lake' }), 'Enter');
+    await tick(250);
+    await assertVisibleWater(page);
+    assert.equal(await canvas.count(), 0);
+    assert.equal(await tray.locator('[data-lure="spoon"]').getAttribute('aria-pressed'), 'true');
+    const after = await load(page);
+    for (const key of ['currentSpot', 'rosters', 'attempts', 'id']) assert.deepEqual(after.day[key], before.day[key]);
+    assert.equal(after.coins, 32);
+    await press(q.action.filter({ hasText: /Lower/ }), 'Enter');
+    await tick(850);
+    await q.action.filter({ hasText: /Jig/ }).waitFor();
+    console.log('PASS finder teardown, transparent rig, restore, save and lure', viewport.width);
+    assert.deepEqual(q.errors, []);
+  } finally { await page.close(); }
 }
 
 async function checkScan(browser, mobile) {
@@ -154,6 +201,7 @@ async function checkSceneryFallback(browser) {
   try {
     await savedHole(page, { sonar: true });
     await openCampaign(q);
+    await press(map(page).locator('[data-map-cell="A3"]'), 'Enter');
     await press(map(page).locator('[data-map-scout]'), 'Enter');
     await press(page.locator('.scouting-dialog[open] [data-scout-fish]'), 'Enter');
     await tray.locator('[data-water]').filter({ hasText: 'A3' }).waitFor();
@@ -566,6 +614,7 @@ async function checkShop(browser, mobile) {
 
 await withBrowser(async browser => {
   const checks = {
+    'finder-return': async () => { await checkReusedCanvas(browser, false); await checkReusedCanvas(browser, true); },
     'scan-keyboard': () => checkScan(browser, false),
     'scan-touch': () => checkScan(browser, true),
     'scan-canvas-fallback': () => checkSceneryFallback(browser),
