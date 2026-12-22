@@ -1,0 +1,858 @@
+[
+  {
+    "build": "v104",
+    "date": "2026-12-22",
+    "title": "Keep the lake in view",
+    "notes": [
+      "See the water and fish after using the fish finder.",
+      "If the lake goes dark, open Pause and choose Restore lake to keep fishing."
+    ],
+    "alt": "The lake and fishing line remain visible after using the fish finder.",
+    "commit": "f2d3e97"
+  },
+  {
+    "build": "v103",
+    "date": "2026-12-18",
+    "title": "Meet Grant and Yendor",
+    "notes": [
+      "Look for Grant and Yendor when you walk across the ice in Campaign.",
+      "Stop to talk when you pass their fishing hole and hear today’s quest."
+    ],
+    "alt": "Yendor's portrait and a yellow perch quest during a walk across the ice.",
+    "commit": "1e631a14"
+  },
+  {
+    "build": "v102",
+    "date": "2026-12-16",
+    "title": "Hot dog at the tackle shop",
+    "notes": [
+      "Start with Minnow. Buy Hot dog once for 100 coins.",
+      "Equip it now or later in Gear. Switch back to Minnow for free.",
+      "Open the map key, daily challenge and Bryan’s tips without moving the lake.",
+      "Open Start to resume, change gear or return to the main menu without ending your day.",
+      "Read Fishing notes when you pick a spot. Choose your ride before heading out. Your last ride is ready next time.",
+      "On foot, pull a loaded red sled by its tow handle.",
+      "Meet an angler to hear today’s quest right away. Continue your walk or ride with one tap.",
+      "Pass Marnie’s tent and the fishing hole with room for your sled. Shadows follow the low sun across the ice.",
+      "Watch your equipped auger cut through the ice until water shows through the shavings."
+    ],
+    "alt": "The shop asks whether to equip Hot dog now or keep it for later.",
+    "commit": "338a9b61"
+  },
+  {
+    "build": "v101",
+    "date": "2026-12-16",
+    "title": "Choose your ride",
+    "notes": [
+      "Pick a spot on the map, then choose how to get there.",
+      "Look for a fellow angler on the walk out. Set a tip-up with a hot dog and watch for the flag."
+    ],
+    "alt": "The B1 trip menu offers a snow tractor, walking and a Snowdog.",
+    "commit": "0667255"
+  },
+  {
+    "build": "v100",
+    "date": "2026-12-11",
+    "title": "Read your catch results",
+    "notes": [
+      "The buttons are easier to read when you land a fish."
+    ],
+    "commit": "41c6a6d8",
+    "alt": "The v100 catch showcase displays a fish, measurements and action buttons."
+  },
+  {
+    "build": "v99",
+    "date": "2026-12-11",
+    "title": "Back to the lake",
+    "notes": [
+      "Return to the map if another tab already saved your catch.",
+      "Touching the water keeps you in the Tutorial."
+    ],
+    "commit": "d610d416",
+    "alt": "The v99 return-to-Campaign prompt after a simulated competing catch."
+  },
+  {
+    "build": "v98",
+    "date": "2026-12-11",
+    "title": "Keep fishing",
+    "notes": [
+      "You can continue Campaign if the game stops trying to recover a catch."
+    ],
+    "commit": "354c4b38",
+    "alt": "The v98 catch recovery prompt after a simulated local save interruption."
+  },
+  {
+    "build": "v97",
+    "date": "2026-12-11",
+    "title": "Learn to hold and slip",
+    "notes": [
+      "Bryan teaches Hold and Slip during the Tutorial."
+    ],
+    "commit": "e736cc2e",
+    "alt": "Bryan explains a held pull during the v97 fishing tutorial."
+  },
+  {
+    "build": "v96",
+    "date": "2026-12-11",
+    "title": "Campaign controls",
+    "notes": [
+      "The Campaign toolbar fits better and outing confirmations are clearer."
+    ],
+    "commit": "e420e92e",
+    "alt": "The v96 Campaign lake map."
+  },
+  {
+    "build": "v95",
+    "date": "2026-12-07",
+    "title": "Catch receipts and thin ice",
+    "notes": [
+      "Check your catch receipt.",
+      "On thin ice, the warning gives way to recovery steps."
+    ],
+    "commit": "7106ea36",
+    "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons."
+  },
+  {
+    "build": "v94",
+    "date": "2026-12-07",
+    "title": "Cross Mille Lacs",
+    "notes": [
+      "Travel across the ice with a new crossing scene and visible tracks."
+    ],
+    "commit": "2ba81974",
+    "alt": "Crossing the ice in Campaign in v94."
+  },
+  {
+    "build": "v93",
+    "date": "2026-12-07",
+    "title": "Pack your gear",
+    "notes": [
+      "Fit your gear into the case before the next outing."
+    ],
+    "commit": "ee4a7f4f",
+    "alt": "The v93 gear-packing puzzle."
+  },
+  {
+    "build": "v92",
+    "date": "2026-12-06",
+    "title": "Tent supplies",
+    "notes": [
+      "The tent matching game shows supplies in place of colored shapes."
+    ],
+    "commit": "b1752ea5",
+    "alt": "The v92 tent matching game shows tent supplies."
+  },
+  {
+    "build": "v91",
+    "date": "2026-12-06",
+    "title": "Help with the tent",
+    "notes": [
+      "Meet an angler on the ice and help set up a tent by matching shapes."
+    ],
+    "commit": "e3c34a2f",
+    "alt": "The v91 tent matching game uses colored shapes."
+  },
+  {
+    "build": "v90",
+    "date": "2026-12-06",
+    "title": "Return to your spot",
+    "notes": [
+      "Return directly to a spot you reached earlier in the day."
+    ],
+    "commit": "37972ade",
+    "alt": "The v90 Campaign lake map."
+  },
+  {
+    "build": "v89",
+    "date": "2026-12-05",
+    "title": "First fish on a phone",
+    "notes": [
+      "Turn your phone sideways and compare ways to catch your first fish."
+    ],
+    "commit": "a023a997",
+    "alt": "Three first-fish choices fit side by side on a landscape phone in v89."
+  },
+  {
+    "build": "v88",
+    "date": "2026-12-05",
+    "title": "Three ways to start",
+    "notes": [
+      "Learn with Bryan, start Campaign or drop a line in a ready hole."
+    ],
+    "commit": "b6018717",
+    "alt": "The v88 first-fish comparison lists three routes in a column."
+  },
+  {
+    "build": "v87",
+    "date": "2026-12-04",
+    "title": "Advice after a catch",
+    "notes": [
+      "Bryan offers advice after a catch, and the crossing view adds perspective."
+    ],
+    "commit": "7cf4f944",
+    "alt": "Bryan gives a tip after a yellow perch catch in v87."
+  },
+  {
+    "build": "v86",
+    "date": "2026-12-04",
+    "title": "Walk between spots",
+    "notes": [
+      "The map shows your location and estimates the walk from your current spot."
+    ],
+    "commit": "7cad1df7",
+    "alt": "The v86 Campaign lake map."
+  },
+  {
+    "build": "v85",
+    "date": "2026-12-04",
+    "title": "Trip and catch details",
+    "notes": [
+      "The map shows a trip summary, and the catch receipt separates saved fish from rewards."
+    ],
+    "commit": "87b30b31",
+    "alt": "The v85 Campaign lake map."
+  },
+  {
+    "build": "v84",
+    "date": "2026-12-04",
+    "title": "Travel and camp",
+    "notes": [
+      "Walk or ride across Mille Lacs and bring shelter to your fishing spot."
+    ],
+    "commit": "a7026361",
+    "alt": "The v84 Campaign lake map."
+  },
+  {
+    "build": "v83",
+    "date": "2026-12-04",
+    "title": "Hold to fish",
+    "notes": [
+      "Holding a finger on the water is less likely to open your browser menu."
+    ],
+    "commit": "5527fe31",
+    "alt": "The v83 Campaign lake map."
+  },
+  {
+    "build": "v82",
+    "date": "2026-12-03",
+    "title": "Shop from the map",
+    "notes": [
+      "Open the Tackle Shop directly from the Campaign map."
+    ],
+    "commit": "9ed3e505",
+    "alt": "The v82 tackle shop."
+  },
+  {
+    "build": "v81",
+    "date": "2026-12-03",
+    "title": "Practice from the shop",
+    "notes": [
+      "Try Practice from the Tackle Shop and return to browsing."
+    ],
+    "commit": "116434dc",
+    "alt": "The v81 tackle shop."
+  },
+  {
+    "build": "v80",
+    "date": "2026-12-03",
+    "title": "Practice from the map",
+    "notes": [
+      "Open Practice from the Campaign map and return to your outing."
+    ],
+    "commit": "1d06b82b",
+    "alt": "The v80 Campaign lake map."
+  },
+  {
+    "build": "v79",
+    "date": "2026-12-03",
+    "title": "Choose a practice fish",
+    "notes": [
+      "Pick a fish and try your own tackle in Practice."
+    ],
+    "commit": "9349141a",
+    "alt": "The v79 solo practice screen lets players choose among six fish."
+  },
+  {
+    "build": "v78",
+    "date": "2026-12-03",
+    "title": "Scout the hole",
+    "notes": [
+      "Use a fish finder or underwater camera to look before you fish.",
+      "Meet a visiting angler on the lake."
+    ],
+    "commit": "22f25782",
+    "alt": "The v78 fish finder displays fish returns at different depths."
+  },
+  {
+    "build": "v77",
+    "date": "2026-12-03",
+    "title": "A missing piece",
+    "notes": [
+      "The saved copy of this build can’t open because three files are missing. Build v78 restored them."
+    ],
+    "commit": "f72c311b",
+    "alt": "The unmodified v77 archive displays “The game couldn’t load” because required game files are missing."
+  },
+  {
+    "build": "v76",
+    "date": "2026-12-03",
+    "title": "Practice the fight",
+    "notes": [
+      "Practice uses the Campaign hook and fight controls."
+    ],
+    "commit": "7056d075",
+    "alt": "Bryan leads the fishing tutorial in v76."
+  },
+  {
+    "build": "v75",
+    "date": "2026-12-03",
+    "title": "Fish at the hole",
+    "notes": [
+      "The landing scene scales the ice opening with the size of the fish."
+    ],
+    "commit": "38f78aea",
+    "alt": "A yellow perch is landed at the ice hole in v75."
+  },
+  {
+    "build": "v74",
+    "date": "2026-12-03",
+    "title": "A painted ice hole",
+    "notes": [
+      "The landing scene uses painted ice around the fish."
+    ],
+    "commit": "305d73fe",
+    "alt": "Underwater practice session in v74."
+  },
+  {
+    "build": "v73",
+    "date": "2026-12-03",
+    "title": "Leave and return",
+    "notes": [
+      "End Game saves your Campaign day. Leave Outing takes you back to the title screen."
+    ],
+    "commit": "3208b01f",
+    "alt": "The outing menu in v73."
+  },
+  {
+    "build": "v72",
+    "date": "2026-12-03",
+    "title": "Loading polish",
+    "notes": [
+      "The loading screen has a clearer tip callout and a smoother progress bar."
+    ],
+    "commit": "5d12bee6",
+    "alt": "The v72 loading screen shows a fishing tip and progress."
+  },
+  {
+    "build": "v71",
+    "date": "2026-12-03",
+    "title": "Tips from Bryan",
+    "notes": [
+      "Read Bryan’s tips while the game loads."
+    ],
+    "commit": "814a0b4e",
+    "alt": "The v71 game loading screen shows the game ready to fish."
+  },
+  {
+    "build": "v70",
+    "date": "2026-12-03",
+    "title": "A catch at day’s end",
+    "notes": [
+      "A saved catch leads to Day Recap when the outing time runs out."
+    ],
+    "commit": "d786d1ef",
+    "alt": "The outing menu in v70."
+  },
+  {
+    "build": "v69",
+    "date": "2026-12-02",
+    "title": "Plan your day",
+    "notes": [
+      "Check your remaining attempts on the map and see the coins you earned in Day Recap."
+    ],
+    "commit": "7aeed99e",
+    "alt": "The v69 Campaign lake map."
+  },
+  {
+    "build": "v68",
+    "date": "2026-12-01",
+    "title": "Feel the auger bite",
+    "notes": [
+      "See chips fly as the auger cuts and a splash when it breaks through."
+    ],
+    "commit": "82868683",
+    "alt": "Manual drilling breaks through the ice in v68, with a splash."
+  },
+  {
+    "build": "v67",
+    "date": "2026-12-01",
+    "title": "One drilling action",
+    "notes": [
+      "Use taps and pressure holds to drill, with a clear route back to the map."
+    ],
+    "commit": "251c2eb0",
+    "alt": "The v67 ice-hole drilling controls."
+  },
+  {
+    "build": "v66",
+    "date": "2026-12-01",
+    "title": "Drill your own holes",
+    "notes": [
+      "Tap and hold to drill.",
+      "Upgrade your auger and practice to earn more holes each day."
+    ],
+    "commit": "75e598a6",
+    "alt": "The v66 ice-hole drilling controls."
+  },
+  {
+    "build": "v65",
+    "date": "2026-12-01",
+    "title": "A closer look at gear",
+    "notes": [
+      "Larger equipment art and names make Gear and the Tackle Shop easier to read."
+    ],
+    "commit": "aa3ad966",
+    "alt": "The v65 tackle shop."
+  },
+  {
+    "build": "v64",
+    "date": "2026-12-01",
+    "title": "A clearer view of the lake",
+    "notes": [
+      "Find Gear and Settings more easily and follow Bryan’s tips in a speech bubble."
+    ],
+    "commit": "cb0a8c6d",
+    "alt": "The v64 Campaign lake map."
+  },
+  {
+    "build": "v63",
+    "date": "2026-12-01",
+    "title": "Life beneath the ice",
+    "notes": [
+      "Watch fish move through the water and see your equipped line, hook and bait."
+    ],
+    "commit": "35bb73e6",
+    "alt": "Underwater practice session in v63."
+  },
+  {
+    "build": "v62",
+    "date": "2026-12-01",
+    "title": "Tutorial on a phone",
+    "notes": [
+      "The Tutorial controls fit better with your phone upright or sideways."
+    ],
+    "commit": "4ade5ce4",
+    "alt": "Bryan leads the fishing tutorial in v62."
+  },
+  {
+    "build": "v61",
+    "date": "2026-12-01",
+    "title": "Tackle at a glance",
+    "notes": [
+      "Painted lures scale with their buttons and fishing readouts have clearer backgrounds."
+    ],
+    "commit": "ea324d1e",
+    "alt": "The v61 tackle shop."
+  },
+  {
+    "build": "v60",
+    "date": "2026-12-01",
+    "title": "A new view of Mille Lacs",
+    "notes": [
+      "Explore a painted Campaign chart and an outing board that fills the screen."
+    ],
+    "commit": "98778982",
+    "alt": "The v60 Campaign lake map."
+  },
+  {
+    "build": "v59",
+    "date": "2026-12-01",
+    "title": "Painted outings",
+    "notes": [
+      "New artwork brings Campaign, Tutorial, Skills and the Tackle Shop to the outing board."
+    ],
+    "commit": "c09c2edb",
+    "alt": "The outing menu in v59."
+  },
+  {
+    "build": "v58",
+    "date": "2026-12-01",
+    "title": "The deep basin",
+    "notes": [
+      "Mille Lacs’ deep basin gets its own underwater scene."
+    ],
+    "commit": "c9bb9436",
+    "alt": "Fishing at the deep basin in v58."
+  },
+  {
+    "build": "v57",
+    "date": "2026-12-01",
+    "title": "Painted fish",
+    "notes": [
+      "Six painted fish appear in play and saved catches."
+    ],
+    "commit": "7aaedb96",
+    "alt": "Underwater practice session in v57."
+  },
+  {
+    "build": "v56",
+    "date": "2026-12-01",
+    "title": "Underwater scenes",
+    "notes": [
+      "Painted shore, weed edge and reef scenery return to fishing."
+    ],
+    "commit": "493ee1f1",
+    "alt": "Underwater practice session in v56."
+  },
+  {
+    "build": "v55",
+    "date": "2026-12-01",
+    "title": "Collect your rewards",
+    "notes": [
+      "See which rewards you can claim and which ones you’ve already collected."
+    ],
+    "commit": "072849cb",
+    "alt": "The outing menu in v55."
+  },
+  {
+    "build": "v54",
+    "date": "2026-12-01",
+    "title": "A bigger outing board",
+    "notes": [
+      "Choose your outing on a full screen with hand-painted lettering."
+    ],
+    "commit": "82de3d3f",
+    "alt": "The v54 Campaign lake map."
+  },
+  {
+    "build": "v53",
+    "date": "2026-12-01",
+    "title": "Game 1.0",
+    "notes": [
+      "Fish with Bryan in Tutorial, Campaign and Practice.",
+      "Land fish, collect rewards and get ready for your next outing."
+    ],
+    "commit": "ae1e6e53",
+    "alt": "The outing menu in v53."
+  },
+  {
+    "build": "v52",
+    "date": "2026-11-13",
+    "title": "Game icon",
+    "notes": [
+      "The game entry uses Bryan’s BP icon."
+    ],
+    "commit": "43982ab5",
+    "alt": "The outing menu in v52."
+  },
+  {
+    "build": "v48",
+    "date": "2026-11-12",
+    "commit": "23255f6a",
+    "title": "Another way to play",
+    "notes": [
+      "Open the ice fishing game from the link at the bottom of Bryan’s site."
+    ],
+    "alt": "The Ice fishing game link in the v48 footer beneath the Dardevle guide."
+  },
+  {
+    "build": "v47",
+    "date": "2026-11-12",
+    "title": "Your first perch",
+    "notes": [
+      "The Tutorial introduction lays out how to find, jig, hook and land a fish."
+    ],
+    "commit": "fab3e31b",
+    "alt": "Bryan leads the fishing tutorial in v47."
+  },
+  {
+    "build": "v46",
+    "date": "2026-11-12",
+    "title": "Choose your outing",
+    "notes": [
+      "A revised outing menu helps you find Tutorial, Practice and the Tackle Shop."
+    ],
+    "commit": "d154fe29",
+    "alt": "The v46 outing menu offers Campaign, Tutorial, Tackle Shop and Angler Skills."
+  },
+  {
+    "build": "v45",
+    "date": "2026-11-12",
+    "title": "Reopen a save",
+    "notes": [
+      "The game can reconnect to your saved progress if the local connection closes."
+    ],
+    "commit": "247c948d",
+    "alt": "The outing menu in v45."
+  },
+  {
+    "build": "v44",
+    "date": "2026-11-12",
+    "title": "Open the game directly",
+    "notes": [
+      "The game can open directly to its title, including in a standalone display."
+    ],
+    "commit": "3851a8c2",
+    "alt": "Start Game and Exit Game on the v44 title screen."
+  },
+  {
+    "build": "v42",
+    "date": "2026-11-12",
+    "title": "Touch controls",
+    "notes": [
+      "Game gestures stay within the playfield on touch devices."
+    ],
+    "commit": "4456247c",
+    "alt": "Underwater practice session in v42."
+  },
+  {
+    "build": "v41",
+    "date": "2026-11-12",
+    "title": "Fish can get away",
+    "notes": [
+      "Fish can spook, and a hooked fish can escape if it takes all the available line."
+    ],
+    "commit": "a5d42a02",
+    "alt": "A fish gets away during a v41 Campaign outing."
+  },
+  {
+    "build": "v40",
+    "date": "2026-11-12",
+    "title": "Bryan on screen",
+    "notes": [
+      "Bryan’s portraits and fishing cues were resized."
+    ],
+    "commit": "5affd708",
+    "alt": "Bryan leads the fishing tutorial in v40."
+  },
+  {
+    "build": "v39",
+    "date": "2026-11-12",
+    "title": "A map for phones",
+    "notes": [
+      "The Campaign map adjusts for portrait and short landscape screens."
+    ],
+    "commit": "dc73d701",
+    "alt": "The v39 Campaign map in a landscape phone-sized browser."
+  },
+  {
+    "build": "v37",
+    "date": "2026-11-12",
+    "title": "Tap to reel",
+    "notes": [
+      "Drag to the fish’s depth, tap to jig and hook, then keep tapping to reel."
+    ],
+    "commit": "acedeaa6",
+    "alt": "The minnow and reel controls on a landscape phone in v37."
+  },
+  {
+    "build": "v35",
+    "date": "2026-11-12",
+    "title": "A clearer fishing view",
+    "notes": [
+      "The site’s angler banner stays out of the fishing view."
+    ],
+    "commit": "61c6f999",
+    "alt": "The ice fishing title screen in v35."
+  },
+  {
+    "build": "v33",
+    "date": "2026-11-12",
+    "title": "A title screen",
+    "notes": [
+      "Start or exit the game from its own title screen."
+    ],
+    "commit": "10a0c6fe",
+    "alt": "The ice fishing title screen in v33."
+  },
+  {
+    "build": "v32",
+    "date": "2026-11-12",
+    "title": "Keep watching",
+    "notes": [
+      "Related videos can play one after another in the same player."
+    ],
+    "commit": "dc18cf36",
+    "alt": "The outing menu in v32."
+  },
+  {
+    "build": "v31",
+    "date": "2026-11-12",
+    "title": "One Mille Lacs permit",
+    "notes": [
+      "Claim one free game permit to fish across the Campaign map."
+    ],
+    "commit": "43993575",
+    "alt": "The v31 Campaign lake map."
+  },
+  {
+    "build": "v28",
+    "date": "2026-11-09",
+    "title": "Tutorial with Bryan",
+    "notes": [
+      "Learn to jig, hook and land a perch with Bryan."
+    ],
+    "commit": "038fc830",
+    "alt": "Bryan leads the fishing tutorial in v28."
+  },
+  {
+    "build": "v27",
+    "date": "2026-11-09",
+    "title": "Touch and scroll",
+    "notes": [
+      "Campaign touch and scroll controls respond to the current fishing action."
+    ],
+    "commit": "febda9b7",
+    "alt": "A spoon is selected on the v27 phone controls."
+  },
+  {
+    "build": "v26",
+    "date": "2026-11-09",
+    "title": "Fish a favorite hole",
+    "notes": [
+      "Opened holes keep their fish for the day, and the line balance meter helps during a fight."
+    ],
+    "commit": "85c119ae",
+    "alt": "Underwater practice session in v26."
+  },
+  {
+    "build": "v25",
+    "date": "2026-11-09",
+    "title": "Follow the action",
+    "notes": [
+      "The Campaign camera follows the fishing action through the water."
+    ],
+    "commit": "c7a76d37",
+    "alt": "Underwater practice session in v25."
+  },
+  {
+    "build": "v24",
+    "date": "2026-11-09",
+    "title": "Move through the water",
+    "notes": [
+      "Move the jig through the water and follow fish at different depths."
+    ],
+    "commit": "f6a013af",
+    "alt": "A minnow hangs below the ice in the v24 practice session."
+  },
+  {
+    "build": "v23",
+    "date": "2026-11-09",
+    "title": "Tap the lure",
+    "notes": [
+      "Tap or click the lure to jig and set the hook in Campaign."
+    ],
+    "commit": "c6ce6389",
+    "alt": "Underwater practice session in v23."
+  },
+  {
+    "build": "v22",
+    "date": "2026-11-09",
+    "title": "A more usable map",
+    "notes": [
+      "Keyboard focus stays visible as you choose a map cell."
+    ],
+    "commit": "85f6be57",
+    "alt": "The keyboard selection is on B1 at the reef edge on the v22 Campaign map."
+  },
+  {
+    "build": "v21",
+    "date": "2026-11-09",
+    "title": "A day on the lake",
+    "notes": [
+      "Campaign tracks your fishing day and guides you toward Bryan’s fish goals."
+    ],
+    "commit": "dc1ed076",
+    "alt": "The v21 Campaign lake map."
+  },
+  {
+    "build": "v20",
+    "date": "2026-11-09",
+    "title": "Explore Mille Lacs",
+    "notes": [
+      "Choose a spot on the Campaign map and manage your gear for the next outing."
+    ],
+    "commit": "819cbf36",
+    "alt": "The v20 Campaign lake map."
+  },
+  {
+    "build": "v19",
+    "date": "2026-11-09",
+    "title": "Permits and My Lake",
+    "notes": [
+      "Meet Officer Rowan for game permits and pause to visit the Tackle Shop or My Lake."
+    ],
+    "commit": "167536e8",
+    "alt": "The v19 Campaign lake map."
+  },
+  {
+    "build": "v18",
+    "date": "2026-11-08",
+    "title": "Campaign and Tackle Shop",
+    "notes": [
+      "Fish Campaign with your own gear, earn coins and shop between outings."
+    ],
+    "commit": "1f5c3037",
+    "alt": "The v18 tackle shop."
+  },
+  {
+    "build": "v12",
+    "date": "2026-11-08",
+    "title": "Fish on the move",
+    "notes": [
+      "Watch the countdown. When time runs out, the fish swims away."
+    ],
+    "commit": "afc1317c",
+    "alt": "Underwater fishing controls in v12."
+  },
+  {
+    "build": "v11",
+    "date": "2026-11-08",
+    "title": "Practice and improve",
+    "notes": [
+      "Practice has its own skills and clearer bite and fight cues."
+    ],
+    "commit": "af5a302c",
+    "alt": "Underwater fishing controls in v11."
+  },
+  {
+    "build": "v10",
+    "date": "2026-11-08",
+    "title": "Find the game",
+    "notes": [
+      "A game entry button makes the fishing game easier to reach."
+    ],
+    "commit": "dab190ff",
+    "alt": "Underwater fishing controls in v10."
+  },
+  {
+    "build": "v9",
+    "date": "2026-11-08",
+    "title": "Watch the line",
+    "notes": [
+      "A line tension meter helps you follow a fish during the fight."
+    ],
+    "commit": "edec80de",
+    "alt": "Underwater fishing controls in v9."
+  },
+  {
+    "build": "v8",
+    "date": "2026-11-08",
+    "title": "Celebrate a catch",
+    "notes": [
+      "A celebration marks your catch and skill progress."
+    ],
+    "commit": "ae165259",
+    "alt": "The v8 game celebrates a catch and awards a skill point."
+  },
+  {
+    "build": "v7",
+    "date": "2026-11-08",
+    "title": "The first cast",
+    "notes": [
+      "Choose a lure and try to catch one of six species on Mille Lacs."
+    ],
+    "commit": "fbda7d6b",
+    "alt": "Underwater fishing controls in v7."
+  }
+]

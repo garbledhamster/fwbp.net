@@ -1,0 +1,186 @@
+/* Keep the category strip discoverable without hiding its buttons. */
+.fishing-shop-categories { scrollbar-width: thin; scrollbar-color: #f1cb7a #17383d; }
+.fishing-shop-categories::-webkit-scrollbar { height: 7px; }
+.fishing-shop-categories::-webkit-scrollbar-thumb { background: #f1cb7a; border-radius: 6px; }
+.fishing-category-controls { min-width: 0; }
+.fishing-category-hint { display: block; margin-bottom: 4px; color: #fff2d8; font-size: .75rem; font-weight: 700; }
+/* A selected item and its action stay together; the catalog is its own view. */
+dialog.fishing-shop[open] { grid-template-columns: minmax(0, 1fr); }
+dialog.fishing-shop[data-pane="details"][open] { height: fit-content; }
+dialog.fishing-shop[data-pane] .fishing-shop-inspector { grid-template-rows: auto; }
+dialog.fishing-shop[data-pane="details"] .fishing-shop-inspector { grid-template-rows: auto; }
+dialog.fishing-shop[data-pane="grid"] :is(.fishing-inspector-content, .fishing-inspector-action) { display: none; }
+dialog.fishing-shop[data-pane="details"] .fishing-shop-grid { display: none; }
+dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { display: block; justify-self: start; }
+.fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
+
+.fishing-first-fish {
+  max-inline-size: 650px;
+  margin-inline: auto;
+  gap: clamp(10px, 2dvh, 20px);
+}
+.fishing-first-fish .fishing-menu-masthead p { margin-block: .35rem 0; }
+.fishing-trial-auger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 2px 12px 8px;
+  border: 1px solid #77918a;
+  border-radius: 8px;
+}
+.fishing-trial-auger legend { padding-inline: 6px; font-weight: 700; color: #f6d590; }
+.fishing-trial-auger label { display: flex; align-items: center; gap: 7px; min-block-size: 44px; }
+.fishing-trial-auger input { accent-color: #f6d590; inline-size: 1em; block-size: 1em; }
+.fishing-trial-auger p { flex-basis: 100%; margin: 0; }
+.fishing-first-fish-routes { display: grid; gap: 8px; }
+dialog.fishing-outing-picker .fishing-first-fish-routes button {
+  display: grid;
+  grid-template-columns: clamp(62px, 15vw, 92px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 66px;
+  padding: 4px 12px 4px 4px;
+  text-align: start;
+  color: #fff2d8;
+  background: #17383d;
+  border: 1px solid #a18b5d;
+  border-image: var(--plate-rest) 75 80 fill / 10px stretch;
+  overflow: hidden;
+}
+.fishing-first-fish-routes button:is(:hover, :focus-visible) {
+  border-image-source: var(--plate-hover);
+}
+.fishing-first-fish-routes img { display: block; inline-size: 100%; block-size: auto; }
+.fishing-first-fish-routes :is(strong, small) { display: block; }
+.fishing-first-fish-routes strong { color: #ffe4aa; margin-block-end: 2px; }
+.fishing-first-fish-routes small { font: inherit; font-size: .95rem; line-height: 1.18; }
+
+@media (max-height: 440px) and (min-width: 575px) {
+  .fishing-first-fish { gap: 7px; }
+  .fishing-trial-auger p { flex: 1 1 14rem; align-self: center; }
+  .fishing-first-fish-routes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  dialog.fishing-outing-picker .fishing-first-fish-routes button {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 44px 1fr;
+    align-items: start;
+    gap: 4px;
+    padding: 5px;
+  }
+  .fishing-first-fish-routes img { block-size: 44px; object-fit: cover; }
+}
+
+.fishing-depth-hint {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
+  z-index: 5;
+  padding: 4px 10px;
+  margin: 0;
+  color: #fff2d8;
+  background: #17383d;
+  border: 1px solid #9abcaa;
+  border-radius: 6px;
+  font: 700 clamp(.84rem, 2.8vw, 1.05rem)/1.15 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+/* Anchor Bryan's boots on the ice in the same cutaway scene at each viewport. */
+body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
+  inset: auto 9% clamp(46%, calc(25% + 14.7vw), 60%) auto;
+  width: min(35vw, 340px);
+  height: min(40dvh, 350px);
+  object-position: bottom right;
+  filter: drop-shadow(0 4px 3px #00181e99);
+}
+@media (max-width: 600px) and (min-height: 421px) {
+  body dialog.fishing-picker.fishing-title[open] .fishing-title-bryan {
+    right: 10%; bottom: 46%; width: 58%; height: 38%;
+  }
+}
+/* The comparison is an optional test, separate from the Campaign card. */
+.fishing-outing-picker .fishing-outing-footer [data-open-first-fish] small {
+  font: inherit; font-size: .8em;
+}
+.fishing-loader-jig span { animation-name: fishing-loader-smooth-jig; }
+@keyframes fishing-loader-smooth-jig {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+/* A purchase saves before this optional equipment choice. */
+dialog.bait-offer {
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: auto;
+  padding: 22px;
+  text-align: center;
+  background: #102e29;
+  color: #fff1ce;
+  border: 3px double #e0b957;
+  border-radius: 12px;
+  box-shadow: 0 15px 50px #00131399;
+}
+dialog.bait-offer::backdrop { background: #001719bd; }
+.bait-offer img { display: block; width: 104px; height: 74px; object-fit: contain; margin: auto; }
+.bait-offer h2 { margin: 6px 0; color: #ffdc8d; font-size: 1.5rem; }
+.bait-offer p { margin: 8px 0 16px; line-height: 1.35; }
+.bait-offer form { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
+.bait-offer button { min-height: 46px; border: 1px solid #e7c974; border-radius: 6px; background: #225044; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.bait-offer button:first-child { background: #f8d285; color: #102e29; }
+.bait-offer button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-height: 400px) {
+  dialog.bait-offer { padding: 14px; }
+  .bait-offer img { height: 44px; }
+}
+
+/* Keep secondary information out of the layout, including on short touch screens. */
+body :is(dialog, .fishing-tray) dialog.info-card {
+  box-sizing: border-box;
+  position: fixed;
+  width: min(365px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 0 19px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-image: var(--case-frame) 150 / 17px stretch;
+  background: #0b2a29;
+  color: #fff1d3;
+  box-shadow: 0 5px 26px #001113a6;
+  font: 600 18px/1.25 var(--sign-caption);
+  text-align: left;
+}
+body :is(dialog, .fishing-tray) dialog.info-card:not([open]) { display: none; }
+dialog.info-card::backdrop { background: #00101847; }
+dialog.info-card .info-card-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 14px 6px;
+  margin-bottom: 8px;
+  background: #0b2a29;
+  border-bottom: 1px solid #ba996b7a;
+}
+body :is(dialog, .fishing-tray) dialog.info-card h3 { margin: 0; font: 24px/1 var(--sign-lettering); color: #ffdda1; }
+body :is(dialog, .fishing-tray) dialog.info-card button[data-info-close] {
+  flex: none;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 700 25px/1 sans-serif;
+}
+body :is(dialog, .fishing-tray) dialog.info-card p { margin: 8px 0 0; font-size: 1em; line-height: 1.25; }
+body dialog [data-compare-gear] { min-height: 44px; padding: 6px 14px; }
+body dialog .info-card .fishing-loadout { display: block; font-size: 1em; }
+body dialog .info-card .fishing-loadout dt { color: #ffdda1; }
+body dialog .info-card .fishing-loadout dd { margin: 0 0 10px; }
+#catch-log ul { margin: 0; padding-inline-start: 1.2em; }
