@@ -350,6 +350,17 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
         ctx.stroke();
         ctx.restore();
         paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true, .9 * project.spread * anchor.depth);
+        // Bridge the transparent edge of the texture to the vector fissure.
+        const join = project.point(position + .4, object.lane - .03);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(join.x, join.y);
+        ctx.lineTo(anchor.x, anchor.y + propSize * .035);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(.7, size * .007);
+        ctx.strokeStyle = 'rgba(40, 78, 93, .65)';
+        ctx.stroke();
+        ctx.restore();
       }
       continue;
     }
