@@ -308,6 +308,47 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
       // A crack warns about one lane. Keep its tips out of adjacent lanes
       // even when the phone camera is close to the walker.
       if (!state.recovery && !object.resolved) {
+        // A single branching fissure runs ahead from the contact point on the
+        // same ice plane, remaining visible when the walker covers the near edge.
+        ctx.save();
+        const edges = [
+          project.point(position - .35, object.lane - .36),
+          project.point(position + 2.0, object.lane - .45),
+          project.point(position + 4.5, object.lane - .23),
+          project.point(position + 4.7, object.lane + .20),
+          project.point(position + 2.5, object.lane + .42),
+          project.point(position - .35, object.lane + .34),
+        ];
+        ctx.beginPath();
+        ctx.moveTo(edges[0].x, edges[0].y);
+        for (const edge of edges.slice(1)) ctx.lineTo(edge.x, edge.y);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(224, 240, 244, .15)';
+        ctx.fill();
+        const fracture = [[4.5, -.18], [4.15, -.14], [3.9, -.05], [3.65, -.10],
+          [3.4, -.16], [3.1, -.03], [2.9, .04], [2.6, -.01], [2.2, -.07],
+          [1.85, .03], [1.5, .09], [1.15, .02], [.8, -.06], [.4, -.03], [0, 0]];
+        const trace = points => {
+          ctx.beginPath();
+          points.forEach(([ahead, across], index) => {
+            const point = project.point(position + ahead, object.lane + across);
+            if (index) ctx.lineTo(point.x, point.y); else ctx.moveTo(point.x, point.y);
+          });
+        };
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        trace(fracture);
+        ctx.strokeStyle = 'rgba(229, 243, 246, .40)';
+        ctx.lineWidth = Math.max(1.2, size * .014);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(40, 78, 93, .65)';
+        ctx.lineWidth = Math.max(.7, size * .007);
+        ctx.stroke();
+        trace([[3.4, -.16], [3.15, -.30], [2.8, -.33]]);
+        ctx.stroke();
+        trace([[1.5, .09], [1.8, .24], [2.05, .30]]);
+        ctx.stroke();
+        ctx.restore();
         paintIceOpening(ctx, art.thin, anchor, propSize * 1.35, true, .9 * project.spread * anchor.depth);
       }
       continue;

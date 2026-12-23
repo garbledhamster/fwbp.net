@@ -6,7 +6,10 @@ const evidence = process.env.FISHING_EVIDENCE_DIR;
 const baseline = process.env.ICE_WALK_BASELINE === '1';
 
 await withBrowser(async browser => {
-  for (const [spot, mobile, reducedMotion] of [['A3', false, false], ['E4', true, false], ['A3', true, true]]) {
+  for (const [spot, mobile, reducedMotion] of [
+    ['A3', false, false], ['A3', false, true], ['A3', true, false], ['A3', true, true],
+    ['E4', false, false], ['E4', false, true], ['E4', true, false], ['E4', true, true],
+  ]) {
     const viewport = mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 };
     const qa = await practicePage(browser, { mobile, viewport });
     const { page } = qa;
@@ -65,7 +68,7 @@ await withBrowser(async browser => {
 
       await page.clock.runFor(1300);
       await shot('walking');
-      for (let tick = 0; tick < 200 && Number(await progress.getAttribute('value')) < 29; tick++) {
+      for (let tick = 0; tick < 650 && Number(await progress.getAttribute('value')) < 29; tick++) {
         await page.clock.runFor(100);
       }
       await shot('approaching');
@@ -90,7 +93,7 @@ await withBrowser(async browser => {
         await shot('dodged');
         await steer(reducedMotion ? 'right' : 'left');
       } else {
-        await page.clock.runFor(800);
+        for (let tick = 0; tick < 30 && !await pull.isVisible(); tick++) await page.clock.runFor(100);
         await pull.waitFor();
         const duringFall = await progress.getAttribute('value');
         assert.equal(duringFall, '32');
