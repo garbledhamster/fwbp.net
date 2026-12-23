@@ -4620,7 +4620,7 @@ function renderCampaignSearch(eye) {
     const nearby = visible.some(swimmer => swimmer.near);
     const backedOff = visible.some(swimmer => swimmer.mood === 'away');
     const spooked = visible.some(swimmer => swimmer.mood === 'flee');
-    const closest = fish.reduce((best, swimmer) => !best || Math.abs(swimmer.y - eye.y) < Math.abs(best.y - eye.y) ? swimmer : best, undefined);
+    const closest = visible.reduce((best, swimmer) => !best || Math.abs(swimmer.y - eye.y) < Math.abs(best.y - eye.y) ? swimmer : best, undefined);
     const direction = rigSubmerged() && closest?.y < eye.y ? 'up' : 'down';
     const hint = approaching ? 'Fish approaching' : rigSubmerged() && nearby ? 'Jig here'
       : direction === 'up' ? '↑ Raise toward fish' : '↓ Lower toward fish';
@@ -4647,6 +4647,8 @@ function renderCampaignSearch(eye) {
         : spooked ? 'That fish spooked and swam off. Reel up to change lures.'
           : backedOff ? (keyboard ? 'It backed off. Press R to reel up and choose another lure.' : 'It backed off. Reel up to change lures.')
         : state.reaction === 'slipped-hook' ? `${hookWindowMissed ? 'The hook window passed.' : 'It slipped the hook.'} ${jig}`
+          : !closest ? (run.waterJig && outingTime.now() - jigAt >= 1600
+            ? 'No response in view. Try another depth.' : 'Explore another depth to find fish.')
           : run.waterJig && outingTime.now() - jigAt >= 1600 ? nearby
             ? 'No response yet. Let the lure settle, then jig again.'
             : `Move ${direction} toward a fish, then jig again.`
