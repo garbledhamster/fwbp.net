@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
-  for (const [width, height] of [[160,370], [360,160]]) {
+  for (const [width, height] of [[160,370], [360,160], [1200,800]]) {
     const { page, press, errors, tick } = await practicePage(browser, { viewport: { width, height }, mobile: false });
     await page.evaluate(async () => {
       const { loadProfile } = await import('./game/profile.mjs');
@@ -62,11 +62,32 @@ await withBrowser(async browser => {
           return { left: text.left, right: text.right, safeLeft: plate.left + plate.width * .1, safeRight: plate.right - plate.width * .1 };
         });
         assert.ok(titleBounds.left >= titleBounds.safeLeft && titleBounds.right <= titleBounds.safeRight, JSON.stringify(titleBounds));
-        assert.ok(await dialog.locator('[data-recap-details]').evaluate(el =>
-          [...el.querySelectorAll('div')].every(cell => [...cell.children].every(text => {
-            const range = document.createRange(); range.selectNodeContents(text); const box = range.getBoundingClientRect(), parent = cell.getBoundingClientRect();
-            return box.left >= parent.left - 1 && box.right <= parent.right + 1;
-          }))), 'stat values fit their cells');
+      }
+      const statBounds = await dialog.locator('[data-recap-details]').evaluate(el => {
+        const cells = [...el.querySelectorAll('div')];
+        return cells.map(cell => {
+          const bounds = cell.getBoundingClientRect();
+          const text = [...cell.children].map(child => {
+            const range = document.createRange();
+            range.selectNodeContents(child);
+            const box = range.getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+          });
+          return { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom, text };
+        });
+      });
+      for (const cell of statBounds) {
+        for (const text of cell.text) {
+          assert.ok(text.left >= cell.left - 1 && text.right <= cell.right + 1 &&
+            text.top >= cell.top - 3 && text.bottom <= cell.bottom + 3,
+          `${width} ${state}: stat text fits its cell: ${JSON.stringify(statBounds)}`);
+        }
+        assert.ok(cell.text[0].bottom <= cell.text[1].top + 1, `${width} ${state}: stat label and value do not overlap: ${JSON.stringify(statBounds)}`);
+      }
+      for (let i = 0; i < statBounds.length; i++) for (let j = i + 1; j < statBounds.length; j++) {
+        const a = statBounds[i], b = statBounds[j];
+        assert.ok(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1,
+          `${width} ${state}: stat cells do not overlap`);
       }
       // Inspect each item after the same contained scroll a keyboard user triggers.
       for (const item of await dialog.locator('[data-recap-art], [data-recap-details], [data-recap-claim], footer button').all()) {
