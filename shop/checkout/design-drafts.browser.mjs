@@ -152,14 +152,48 @@ await page.locator('.design-drafts summary').click();
 const reviewButton = page.getByRole('button',{name:'Submit Shape fixture for review'});
 await reviewButton.scrollIntoViewIfNeeded();
 assert.equal(await reviewButton.evaluate(el => { const r=el.getBoundingClientRect(); return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true,'submit reachable at original viewport');
-for (const [width,height] of [[390,844],[844,390],[1440,900]]) {
+for (const [width,height] of [[320,568],[390,844],[844,390],[1440,900]]) {
   await page.setViewportSize({width,height});
   const submit = page.getByRole('button',{name:'Submit Shape fixture for review'});
   await submit.scrollIntoViewIfNeeded();
   assert.equal(await submit.evaluate(el => { const r=el.getBoundingClientRect(); return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true,`submit reachable at ${width}x${height}`);
   await submit.focus();
   assert.equal(await submit.evaluate(el => document.activeElement===el),true,`submit focus at ${width}x${height}`);
-  assert.equal(await page.locator('.design-drafts summary').evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,`close control reachable at ${width}x${height}`);
+  const close = page.getByRole('button',{name:'Close saved designs'});
+  await close.focus();
+  assert.equal(await close.evaluate(el=>{const r=el.getBoundingClientRect();return document.activeElement===el && r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,`close control reachable at ${width}x${height}`);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.design-drafts summary').evaluate(el=>document.activeElement===el),true);
+  for (const selector of ['.design-drafts summary','.designer-print-proof button','#canvas-add-art','#canvas-view-grid','#canvas-view-layers','#canvas-edit-art','#canvas-product','#canvas-undo','.cart-toggle','[data-side="Front"]','[data-side="Back"]']) {
+    assert.equal(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,`${selector} reachable at ${width}x${height}`);
+  }
+  if (process.env.DESIGN_EVIDENCE_DIR) await page.screenshot({path:join(process.env.DESIGN_EVIDENCE_DIR,`closed-${width}x${height}.png`)});
+  await page.locator('.design-drafts summary').click();
+  await submit.scrollIntoViewIfNeeded();
+  await close.focus();
+  let visited = 0;
+  for (let i=0; i<30; i++) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(()=>{const el=document.activeElement, scroller=document.querySelector('.design-drafts-scroll'); if (!scroller.contains(el)) return null; const r=el.getBoundingClientRect(), s=scroller.getBoundingClientRect(); return r.top>=s.top-1 && r.bottom<=s.bottom+1;});
+    if (focused === null) break;
+    assert.equal(focused,true,`tab focus is fully visible at ${width}x${height}`);
+    visited++;
+  }
+  assert.ok(visited>=10,'the saved-design controls participate in tab order');
+  await page.locator('.design-drafts-scroll button').last().focus();
+  let reverseVisited = 0;
+  for (let i=0; i<30; i++) {
+    await page.keyboard.press('Shift+Tab');
+    const focused = await page.evaluate(()=>{const el=document.activeElement, scroller=document.querySelector('.design-drafts-scroll'); if (!scroller.contains(el)) return null; const r=el.getBoundingClientRect(), s=scroller.getBoundingClientRect(); return r.top>=s.top-1 && r.bottom<=s.bottom+1;});
+    if (focused === null) break;
+    assert.equal(focused,true,`reverse tab focus is fully visible at ${width}x${height}`);
+    reverseVisited++;
+  }
+  assert.ok(reverseVisited>=9,'saved-design controls participate in reverse tab order');
+  await submit.focus();
   if (process.env.DESIGN_EVIDENCE_DIR) await page.screenshot({path:join(process.env.DESIGN_EVIDENCE_DIR,`drafts-${width}x${height}.png`)});
 }
 await page.getByRole('button',{name:'Submit Shape fixture for review'}).click();

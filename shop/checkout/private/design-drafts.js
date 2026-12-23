@@ -96,8 +96,14 @@
   const line = () => ({product:state.product, model:state.model, color:state.color, size:state.size, variantId:variant(state), prints:structuredClone(formattedPrints())});
   const panel = document.createElement('details');
   panel.className = 'design-drafts';
-  panel.innerHTML = '<summary>Saved designs</summary><div class="design-drafts-body"><p>Keep a named copy of your design in this browser. Submit it separately for review.</p><form><label>Design name <input name="name" maxlength="80" required></label><button type="submit">Save current design</button></form><p class="design-drafts-note">Uploaded artwork is saved in this browser. Submitting requires the original private upload to remain available.</p><ul></ul><p role="status" aria-live="polite"></p></div>';
-  document.querySelector('.canvas-product-actions').after(panel);
+  panel.innerHTML = '<summary>Saved designs</summary><div class="design-drafts-body"><button type="button" class="design-drafts-close">Close saved designs</button><div class="design-drafts-scroll"><p>Keep a named copy of your design in this browser. Submit it separately for review.</p><form><label>Design name <input name="name" maxlength="80" required></label><button type="submit">Save current design</button></form><p class="design-drafts-note">Uploaded artwork is saved in this browser. Submitting requires the original private upload to remain available.</p><ul></ul><p role="status" aria-live="polite"></p></div></div>';
+  const privateActions = document.createElement('div');
+  privateActions.className = 'designer-private-actions';
+  privateActions.append(panel);
+  document.querySelector('.canvas-footer').before(privateActions);
+  const closePanel = () => { panel.open = false; panel.querySelector('summary').focus(); };
+  panel.querySelector('.design-drafts-close').addEventListener('click',closePanel);
+  panel.addEventListener('keydown',event => { if (event.key === 'Escape' && panel.open) { event.preventDefault(); closePanel(); } });
   const form = panel.querySelector('form'), list = panel.querySelector('ul'), status = panel.querySelector('[role=status]');
   const backupStatus = document.createElement('p');
   backupStatus.setAttribute('role','status');

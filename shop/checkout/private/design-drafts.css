@@ -1,12 +1,19 @@
-.design-drafts { position: fixed; z-index: 10; right: 12px; bottom: 130px; width: min(26rem, calc(100vw - 24px)); max-height: calc(100dvh - 150px); overflow: auto; margin: 0; }
-.design-drafts summary { position: sticky; top: 0; z-index: 1; cursor: pointer; font-weight: 700; width: fit-content; margin-left: auto; padding: .65rem; border: 1px solid #aaa; border-radius: .5rem; background: #fff; color: #202020; }
-.design-drafts-body { padding: .75rem; background: #fff; color: #202020; border: 1px solid #aaa; border-radius: .5rem; }
+.designer-private-actions { flex: none; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 3px 6px; }
+.design-drafts { margin: 0; }
+.design-drafts summary { cursor: pointer; font-weight: 700; padding: .65rem; border: 1px solid #aaa; border-radius: .5rem; background: #fff; color: #202020; }
+.design-drafts-body { position: fixed; z-index: 20; inset: 10px; width: min(26rem, calc(100vw - 20px)); height: fit-content; max-height: calc(100dvh - 20px); display: flex; flex-direction: column; overflow: hidden; margin: auto; padding: .75rem; background: #fff; color: #202020; border: 1px solid #aaa; border-radius: .5rem; box-shadow: 0 8px 30px #0005; }
+.design-drafts-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding: 8px; }
+.designer-private-actions button { min-height: 44px; padding: .45rem .65rem; border: 1px solid #aaa; border-radius: 6px; background: #fffdfa; color: #102b29; font: inherit; font-weight: 700; }
+.design-drafts-close { align-self: end; flex: none; }
 .design-drafts form, .design-drafts li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .design-drafts label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .design-drafts input { min-width: 0; max-width: 100%; }
 .design-drafts ul { display: grid; gap: .5rem; padding: 0; list-style: none; }
 .design-drafts li strong { flex: 1 1 10rem; overflow-wrap: anywhere; }
 .design-drafts-note { font-size: .9em; }
-.designer-print-proof { display: grid; justify-items: start; gap: .4rem; margin: .5rem 1rem; }
+.designer-print-proof { display: grid; justify-items: start; gap: .4rem; margin: 0; }
 .designer-print-proof button { min-height: 2.75rem; }
 .designer-print-proof p { margin: 0; }
+@media (min-width: 600px) and (max-width: 950px) and (max-height: 450px) {
+  .designer-private-actions { width: 60%; }
+}

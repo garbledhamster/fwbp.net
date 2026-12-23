@@ -30,6 +30,7 @@ async function saveDraft(page,name) {
   await saved.getByRole('textbox',{name:'Design name'}).fill(name);
   await saved.getByRole('button',{name:'Save current design'}).click();
   await saved.getByText(name+' saved in this browser.').waitFor();
+  await saved.getByRole('button',{name:'Close saved designs'}).click();
 }
 
 async function addArtwork(page,key) {
@@ -128,6 +129,7 @@ try {
     await page.getByRole('button',{name:'Open Council design'}).click();
     await page.getByText('Council design opened. Save it again after making changes.').waitFor();
     assert.equal(await snapshot(),design);
+    await page.getByRole('button',{name:'Close saved designs'}).click();
     const [download]=await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button',{name:'Download print proof'}).click()
