@@ -20,15 +20,14 @@ const fullCase = [
 ];
 
 async function normalPlay(page, activate) {
-  const play = new URL('play/', root);
-  await page.goto(play.href, { waitUntil: 'domcontentloaded' });
-  await page.waitForURL(url => url.searchParams.has('play'));
+  await page.goto(root.href, { waitUntil: 'domcontentloaded' });
+  await activate(page.getByRole('button', { name: 'Go ice fishing with Bryan', exact: true }));
   await activate(page.getByRole('button', { name: 'Start Game', exact: true }));
   await activate(page.getByRole('button', { name: 'Campaign', exact: true }));
 }
 
 async function check({ viewport, touch, full, race }) {
-  const browser = await (touch ? webkit : chromium).launch();
+  const browser = await (touch ? webkit : chromium).launch(touch ? {} : { executablePath: process.env.CHROME_PATH });
   try {
     const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
     await context.route('https://www.youtube.com/iframe_api', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
