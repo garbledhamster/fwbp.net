@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { withBrowser } from './browser-qa.mjs';
+import { packDayGear, withBrowser } from './browser-qa.mjs';
 
 await withBrowser(async browser => {
   const context = await browser.newContext();
   try {
     const [a, b] = await Promise.all([context.newPage(), context.newPage()]);
-    await Promise.all([a.goto('http://127.0.0.1:9867/'), b.goto('http://127.0.0.1:9867/')]);
+    const url = process.env.FISHING_QA_URL ?? 'http://127.0.0.1:9867/';
+    await Promise.all([a.goto(url, { waitUntil: 'domcontentloaded' }), b.goto(url, { waitUntil: 'domcontentloaded' })]);
     const command = (page, input) => page.evaluate(async input => (await import('./game/profile.mjs')).applyProfile(input), input);
     const started = await command(a, { type: 'begin-day' });
     const dayId = started.profile.day.id;
@@ -25,7 +26,18 @@ await withBrowser(async browser => {
     const ended = await command(a, { type: 'end-day', dayId });
     assert.equal(ended.status, 'day-ended');
     assert.equal((await command(a, receipt)).status, 'stale-day');
-    assert.equal((await command(a, { type: 'begin-day' })).profile.day.attempts, undefined);
+    assert.equal((await command(a, { type: 'begin-day' })).status, 'packing-pending');
+    await a.getByRole('button', { name: 'Go ice fishing with Bryan', exact: true }).click();
+    await a.getByRole('button', { name: 'Start Game', exact: true }).click({ timeout: 15000 });
+    await a.getByRole('dialog', { name: 'Choose an outing' }).getByRole('button', { name: 'Campaign', exact: true }).click();
+    await packDayGear(a, locator => locator.click());
+    await a.getByRole('dialog', { name: 'Day Recap' }).waitFor();
+    assert.equal((await command(a, { type: 'begin-day' })).status, 'recap-pending');
+    const next = await command(a, { type: 'next-day', dayId });
+    assert.equal(next.status, 'day-started');
+    assert.notEqual(next.profile.day.id, dayId);
+    assert.equal(next.profile.day.attempts, undefined, 'the new day carries no old attempt receipts');
+    assert.equal((await command(b, receipt)).status, 'stale-day', 'the old day stays stale after the new day begins');
     console.log('PASS: six outing receipts serialize, deduplicate and survive reload');
   } finally { await context.close(); }
 });
