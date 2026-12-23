@@ -2,7 +2,7 @@ import { fishProfiles } from "./assets/fish-profiles.js";
 
 import { speciesArt as species } from "./game/species-catalog.mjs";
 import { loadProfile } from "./game/profile.mjs?v=web-1.0";
-import { fillSpeciesCard } from "./game/collection.mjs?v=labels-180";
+import { fillSpeciesCard } from "./game/collection.mjs?v=practice-94";
 import { spriteHref } from "./game/lake-sprites.mjs";
 
 const debris = {
@@ -165,7 +165,7 @@ async function setFishGuide(active) {
   try {
     collection = await loadProfile();
     if (current !== guideGeneration) return;
-    guideHint.querySelector('span').textContent = `${collection.caughtSpecies.length} / 6 species. Land fish in Campaign or Practice, then tap a caught fish to learn its lure tip.`;
+    guideHint.querySelector('span').textContent = `${collection.caughtSpecies.length} / 6 species. Land fish in Campaign, then tap a caught fish to learn its lure tip.`;
     const first = [...targets].find(target => collection.caughtSpecies.includes(target.dataset.fish));
     if (first) {
       const link = document.createElement('a');

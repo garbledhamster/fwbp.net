@@ -56,7 +56,7 @@ export function fillSpeciesCard(container, id, { profile, onChange, showCatchSpo
     study.disabled = !caught || studied;
     study.textContent = studied ? 'Tip learned' : 'Learn this tip';
     status.textContent = !tip ? 'Reference species. This fish is outside the six-species game collection.'
-      : !caught ? 'Catch this species in Campaign or Practice to learn its lure tip.'
+      : !caught ? 'Catch this species in Campaign to learn its lure tip.'
       : studied ? tip.text : 'Learn this tip to recognize its lure in a later encounter.';
     if (studied && tip.lure === 'hotdog') {
       const art = document.createElement('img');

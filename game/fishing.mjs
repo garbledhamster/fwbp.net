@@ -12,7 +12,7 @@ import { hotDogEquipped, areaPermit, hasAreaAccess, campaignGoal, campaignProgre
 import { equippedAuger } from './drilling.mjs';
 import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs?v=v102';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=v102';
-import { openYourLake } from './collection.mjs?v=labels-180';
+import { openYourLake } from './collection.mjs?v=practice-94';
 import { renderSpeciesVideo } from './species-video.mjs?v=labels-180';
 import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=recap-177';
@@ -220,7 +220,7 @@ picker.innerHTML = `
         <div class="fishing-practice-art" aria-hidden="true">${illustratedFish('perch', 'sprite')}</div>
         <div class="fishing-practice-copy">
           <h3 id="fishing-practice-title">Fish on your own</h3>
-          <p id="practice-description">Pick a fish and try your own tackle. Practice catches add to My Lake, but earn no coins or Campaign progress.</p>
+          <p id="practice-description">Pick a fish and try your own tackle. Practice stays in this session and earns no progress.</p>
         </div>
         <button type="button" data-open-practice aria-describedby="practice-description">Practice <span aria-hidden="true">→</span></button>
       </section>
@@ -231,7 +231,7 @@ picker.innerHTML = `
     <header class="fishing-menu-masthead">
       <p class="fishing-menu-kicker">Solo Practice</p>
       <h2 id="fishing-practice-picker-title" tabindex="-1">Choose a fish</h2>
-      <p>Try your tackle. Practice catches add to My Lake, but earn no coins or Campaign progress.</p>
+      <p>Try your tackle. Practice stays in this session and earns no progress.</p>
     </header>
     <p data-practice-message role="status" hidden></p>
     <div class="fishing-practice-fish">
@@ -350,7 +350,7 @@ pause.innerHTML = `
       <dt><kbd>Esc</kbd></dt><dd>Menu / Back / Resume</dd>
       <dt>Arrows / Page keys</dt><dd>Scroll the lake. In Gear, use arrow keys to browse focused item tiles.</dd>
     </dl>
-    <p>Practice uses the same fishing controls as Campaign. Change lures underwater between bites or use Gear to try tackle you own. Practice gear changes stay in the session; catches add to My Lake without earning coins. Ranked uses labeled buttons, server timing and an Exit button. Details shows each item’s effect. Campaign tackle changes apply to the next outing.</p>
+    <p>Practice uses the same fishing controls as Campaign. Change lures underwater between bites or use Gear to try tackle you own. Practice stays in the session and earns no progress. Ranked uses labeled buttons, server timing and an Exit button. Details shows each item’s effect. Campaign tackle changes apply to the next outing.</p>
   </section><div class="fishing-frame-footer">${versionMark}</div>`;
 const itemDetails = document.createElement('dialog');
 itemDetails.className = 'fishing-picker fishing-frame fishing-item-details';
