@@ -234,3 +234,6 @@ dialog::backdrop { background: #051719d9; }
 }
 
 .storefront .art-unavailable { padding: .75rem; text-align: center; font-size: .8rem; line-height: 1.3; color: #38544b; }
+
+.collection > p a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 4px; }
+.collection > p { margin-bottom: 12px; }

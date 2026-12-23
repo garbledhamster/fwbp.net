@@ -695,3 +695,20 @@ body.canvas-first {
   .canvas-first .canvas-footer { position: absolute; z-index: 5; inset: auto 0 0 auto; width: 38%; }
   .canvas-first .canvas-editor-bar { justify-self: start; align-self: end; margin-bottom: 9px; width: 60%; }
 }
+
+/* At very large magnification the editor becomes a scrollable, single-column workspace. */
+body.canvas-first { container: editor / inline-size; }
+@container editor (max-width: 240px) {
+  .canvas-first .canvas-workspace { flex: none; grid-template-rows: auto auto 190px auto auto; }
+  .canvas-product-actions { grid-area: 1 / 1; }
+  #canvas-sides { grid-area: 2 / 1; }
+  .canvas-first #placement-guide { grid-area: 3 / 1; height: 100%; align-self: stretch; }
+  #canvas-edit-panel { grid-area: 4 / 1; position: relative; place-self: stretch; width: 100%; max-height: none; }
+  .canvas-editor-bar { grid-area: 5 / 1; grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .canvas-first .canvas-editor-bar button { min-width: 44px; overflow-wrap: normal; }
+}
+@container editor (max-width: 240px) {
+  .canvas-first .canvas-footer { flex-wrap: wrap; }
+  .canvas-first .canvas-footer #add { flex: 1 0 100%; overflow-wrap: normal; }
+  .canvas-first #print-quality-details { flex: 1 0 100%; }
+}

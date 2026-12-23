@@ -57,3 +57,15 @@ test('product and ideas remain distinct at 200 percent phone zoom', async t => {
     await page.close();
   }
 });
+
+test('short phone zoom reflows the whole editor and keeps controls reachable', async t => {
+  const page=await browser.newPage({viewport:{width:320,height:568}});t.after(()=>page.close());
+  await page.goto(target); await page.evaluate(()=>document.body.style.zoom='200%');
+  const selectors=['#canvas-product','#canvas-ideas','#canvas-sides','#placement-guide','.canvas-editor-bar','.canvas-footer'];
+  const boxes=await Promise.all(selectors.map(s=>page.locator(s).boundingBox()));
+  for(let i=1;i<boxes.length;i++) assert.ok(boxes[i-1].y+boxes[i-1].height<=boxes[i].y+1,`${selectors[i-1]} overlaps ${selectors[i]}`);
+  const dock=page.locator('.canvas-editor-bar button');
+  for(const button of await dock.all()) { const box=await button.boundingBox(); assert.ok(box.width>=88, 'zoomed dock buttons retain a 44 CSS pixel target'); await button.scrollIntoViewIfNeeded(); assert.equal(await button.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true); }
+  const add=page.locator('#add'); const addBox=await add.boundingBox(); assert.ok(addBox.width>=200 && addBox.height<200, 'cart label has room to wrap normally');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+});

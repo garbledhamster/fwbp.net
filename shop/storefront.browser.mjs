@@ -9,7 +9,7 @@ try {
   await page.goto(pathToFileURL(`${root}/index.html`).href);
   const bg = await page.locator('.collection').evaluate(el => getComputedStyle(el).backgroundColor);
   assert.equal(bg, 'rgb(242, 234, 215)', 'the artwork shelf has the approved light surface');
-  assert.equal(await page.locator('.merch-grid .design-card').count(),16);
+  assert.equal(await page.locator('.merch-grid .design-card').count(),18);
   assert.equal(await page.locator('.merch-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),6,'six artwork cards fit across desktop');
   assert.ok(await page.getByText('Ordering is closed.',{exact:true}).isVisible());
   assert.equal(await page.getByRole('link', { name: 'Tackle', exact: true }).count(), 0);
@@ -30,6 +30,9 @@ try {
     await page.goto(pathToFileURL(`${root}/index.html`).href);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px has no horizontal overflow`);
     assert.equal(await page.locator('.design-art img').evaluateAll(imgs => imgs.every(img => { const a=img.parentElement.getBoundingClientRect(), b=img.getBoundingClientRect(); return b.top >= a.top - 1 && b.bottom <= a.bottom + 1 && b.left >= a.left - 1 && b.right <= a.right + 1; })), true, `${width}px artwork remains inside its frame`);
+    const sticker = page.getByRole('link', {name:/Explore the sticker collection/});
+    const stickerBox = await sticker.boundingBox(), cardBox = await page.locator('.design-card').first().boundingBox();
+    assert.ok(stickerBox.height >= 44 && cardBox.y - (stickerBox.y + stickerBox.height) >= 6, `sticker touch target and focus spacing at ${width}`);
     const link = page.locator('.design-card').first();
     await link.focus();
     assert.notEqual(await link.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'keyboard focus is visible');
@@ -44,5 +47,5 @@ try {
   assert.ok(await failed.isVisible(), 'the unavailable image retains its named action');
   assert.ok((await failed.getAttribute('href')).includes('underwater-camera'));
   assert.ok(await failed.getByText('Artwork preview unavailable').isVisible(), 'missing artwork has a visible fallback');
-  console.log('Storefront checks passed: 16 design destinations, 1440/768/390/320 layouts, focus and missing image');
+  console.log('Storefront checks passed: 18 design destinations, 1440/768/390/320 layouts, focus and missing image');
 } finally { await browser.close(); }
