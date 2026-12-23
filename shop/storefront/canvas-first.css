@@ -660,7 +660,9 @@ body.canvas-first {
 .canvas-background-note {
   display: block; font-size: .72rem; font-weight: normal; line-height: 1.2;
 }
-.canvas-workspace[data-panel]:not([data-panel=""]) .canvas-background-note { display: none; }
+@media (max-width: 800px) {
+  .canvas-workspace[data-panel]:not([data-panel=""]) .canvas-background-note { display: none; }
+}
 #session-shelf { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: clamp(16px,3vw,36px); border: 0; background: #f7f3ea; color: #173c35; overflow: auto; }
 #session-shelf h2 { margin: 24px 0 8px; }
 #session-shelf p { margin: 0 0 20px; }
