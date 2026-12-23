@@ -45,3 +45,15 @@ test('five editing tools and a useful print area fit each screen', async t => {
     await page.close();
   }
 });
+
+test('product and ideas remain distinct at 200 percent phone zoom', async t => {
+  for (const width of [320,390]) {
+    const page=await browser.newPage({viewport:{width,height:844}});t.after(()=>page.close());await page.goto(target);
+    await page.evaluate(()=>document.body.style.zoom='200%');
+    const product=await page.locator('#canvas-product').boundingBox(), ideas=await page.locator('#canvas-ideas').boundingBox();
+    assert.ok(product.x+product.width<=ideas.x+1 || product.y+product.height<=ideas.y+1,`product and ideas do not overlap at ${width}`);
+    assert.equal(await page.locator('#canvas-product strong').evaluate(el=>el.scrollWidth<=el.clientWidth),true,'product label is readable');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.close();
+  }
+});
