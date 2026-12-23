@@ -10,7 +10,13 @@ await withBrowser(async browser => {
     assert.equal(await picker.getByRole('button', { name: 'Deep Reef', exact: true }).count(), 0);
     await press(picker.getByRole('button', { name: 'Campaign', exact: true }));
     const map = page.getByRole('dialog', { name: 'Campaign · Mille Lacs' });
-    const reef = map.locator('[data-map-cell="B1"]');
+    await map.waitFor();
+    // Preserve the 25 ft Reef edge check while avoiding visiting anglers.
+    const occupied = await map.locator('[data-map-cell][data-guest]').evaluateAll(cells => cells.map(cell => cell.dataset.mapCell));
+    const reefId = ['B1', 'D1', 'A2', 'D4', 'C5'].find(id => !occupied.includes(id));
+    assert.ok(reefId, 'an unoccupied 25 ft Reef edge is available');
+    console.log(`Permit destination: occupied=${occupied.join(',') || 'none'}; selected=${reefId}`);
+    const reef = map.locator(`[data-map-cell="${reefId}"]`);
     const guide = page.getByRole('dialog', { name: 'Mille Lacs permit' });
     const permitShop = guide.getByRole('button', { name: 'Get this permit' });
     const mapAction = map.locator('[data-map-drill]');
@@ -42,9 +48,9 @@ await withBrowser(async browser => {
     await press(mapAction);
     await finishDrilling(page);
     await tray.locator('[data-exit]:enabled').waitFor();
-    assert.match(await tray.locator('[data-water]').textContent(), /B1.*25 ft.*Reef edge/);
+    assert.match(await tray.locator('[data-water]').textContent(), new RegExp(`${reefId}.*25 ft.*Reef edge`));
     const saved = await page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
-    assert.deepEqual(saved.day.opened, ['B1']);
+    assert.deepEqual(saved.day.opened, [reefId]);
     assert.ok(saved.owned.includes('starter-license'));
     assert.equal(saved.coins, 0);
     assert.deepEqual(qa.errors, []);

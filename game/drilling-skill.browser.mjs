@@ -102,23 +102,41 @@ await withBrowser(async browser => {
   assert.match(await allowance.textContent(), /3 of 3 new holes/);
   assert.equal((await profileCommand(page)).day.drillReduction, 1);
 
-  await fish('A3', true);
+  // Visitors may move during a trip, so choose each destination from the current map.
+  const preferred = ['A3', 'E4', 'B1', 'C1', 'D4', 'D1', 'A2', 'B2', 'C2', 'D2', 'B3', 'C3', 'D3', 'B4', 'C4', 'C5'];
+  const mapOrder = await map.locator('[data-map-cell]').evaluateAll(cells => cells.map(cell => cell.dataset.mapCell));
+  async function availableSpots(excluded = []) {
+    const occupied = await map.locator('[data-map-cell][data-guest]').evaluateAll(cells => cells.map(cell => cell.dataset.mapCell));
+    const available = preferred.filter(id => !occupied.includes(id) && !excluded.includes(id));
+    console.log(`Drilling destinations: occupied=${occupied.join(',') || 'none'}; available=${available.join(',')}`);
+    return available;
+  }
+  const [firstHole] = await availableSpots();
+  assert.ok(firstHole, 'an unoccupied first destination is available');
+  await fish(firstHole, true);
   await returnToMap();
   assert.match(await allowance.textContent(), /2 of 3 new holes/);
-  await fish('E4', true);
+  const [secondHole] = await availableSpots([firstHole]);
+  assert.ok(secondHole, 'an unoccupied second destination is available');
+  await fish(secondHole, true);
   await returnToMap();
-  assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), ['A3', 'E4']);
+  assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), [firstHole, secondHole].sort((a, b) => mapOrder.indexOf(a) - mapOrder.indexOf(b)));
   assert.match(await allowance.textContent(), /1 of 3 new holes/);
+  const [thirdId, staleId] = await availableSpots([firstHole, secondHole]);
+  assert.ok(thirdId && staleId, 'two unoccupied destinations remain for the concurrent trip');
 
   const trained = (await profileCommand(page)).day;
+  assert.deepEqual(trained.attempts ?? [], [], 'drilling and travel consume no fishing attempts');
   const other = await context.newPage();
   await other.goto(page.url(), { waitUntil: 'domcontentloaded' });
-  const thirdHole = await profileCommand(other, { type: 'open-hole', dayId: trained.id, cellId: 'B1' });
+  const thirdHole = await profileCommand(other, { type: 'open-hole', dayId: trained.id, cellId: thirdId });
   assert.equal(thirdHole.status, 'hole-opened');
-  assert.equal(thirdHole.profile.day.rosters.B1.length, 3);
+  assert.equal(thirdHole.profile.day.rosters[thirdId].length, 3);
   await other.close();
 
-  await press(cell('C1'), 'Enter');
+  assert.equal(await cell(staleId).getAttribute('data-guest'), null, 'the stale target has no visitor');
+  await press(cell(staleId), 'Enter');
+  assert.equal(await open.isEnabled(), true, 'the stale map still offers a lawful trip');
   assert.match(await map.locator('[data-map-permit]').textContent(), /Owned/);
   // The stale map still permits the trip, but arrival rechecks the shared day.
   // Do not use the auto-arrival helper: this rejected trip needs Back to map.
@@ -133,22 +151,23 @@ await withBrowser(async browser => {
     if (await pull.count()) await pull.click();
   }
   await blocked.waitFor();
-  assert.match(await blocked.locator('[data-title]').textContent(), /C1 is unavailable/);
+  assert.match(await blocked.locator('[data-title]').textContent(), new RegExp(`${staleId} is unavailable`));
+  assert.match(await blocked.textContent(), /No new holes remain today/i, 'the changed allowance blocks the stale trip');
   await press(blocked.getByRole('button', { name: 'Back to map' }), 'Enter');
   await map.waitFor();
-  assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), ['B1', 'A3', 'E4']);
+  assert.deepEqual(await marks.evaluateAll(cells => cells.map(cell => cell.dataset.mapCell)), [firstHole, secondHole, thirdId].sort((a, b) => mapOrder.indexOf(a) - mapOrder.indexOf(b)));
   assert.match(await allowance.textContent(), /0 of 3 new holes/);
   assert.equal(await open.isDisabled(), true);
   assert.match(await map.locator('[data-map-message]').textContent(), /opened all your new holes for today/);
-  await fish('A3', false);
+  await fish(firstHole, false);
   await returnToMap();
-  await fish('E4', false);
+  await fish(secondHole, false);
   await returnToMap();
-  await fish('B1', false);
+  await fish(thirdId, false);
   const upgraded = (await profileCommand(page)).day;
   assert.ok(upgraded.arrivalTrip && upgraded.arrivalTrip !== thirdHole.profile.day.arrivalTrip,
-    'returning to B1 records a fresh arrival');
-  assert.deepEqual(upgraded, { ...thirdHole.profile.day, currentSpot: 'B1', arrivalTrip: upgraded.arrivalTrip },
+    'returning to the third hole records a fresh arrival');
+  assert.deepEqual(upgraded, { ...thirdHole.profile.day, currentSpot: thirdId, arrivalTrip: upgraded.arrivalTrip },
     'the stale fourth arrival preserves the trained day while revisits update the current spot');
 
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
