@@ -17,11 +17,19 @@ async function open(t) {
 
 test('preview cart reviews a photo, edits an exact design, and manages lines and quantities', async t => {
   const page=await open(t);
+  await page.route(/^https?:/, route => route.request().resourceType()==='image'
+    ? route.fulfill({path:fileURLToPath(new URL('./storefront/assets/classic-tee.jpg',import.meta.url)),contentType:'image/jpeg'}) : route.abort());
   await selectAdjustment(page,'Size');
   await page.getByRole('slider',{name:'Artwork opacity'}).fill('66');
   await page.getByRole('button',{name:'Grid',exact:true}).click();
   await page.getByRole('button',{name:'2 × 2',exact:true}).click();
   await page.getByLabel('Cell background').fill('#2d5247');
+  // Changing presets clears the side; add the artwork that this receipt edits.
+  await page.getByRole('button',{name:'Add Artwork',exact:true}).click();
+  await page.getByRole('region',{name:'Artwork',exact:true}).getByRole('button',{name:'BP',exact:true}).click();
+  await page.getByRole('button',{name:'Add artwork',exact:true}).click();
+  await selectAdjustment(page,'Size');
+  await page.getByRole('slider',{name:'Artwork opacity'}).fill('66');
   await page.locator('#add').click();
   const original=await page.evaluate(()=>state.cart[0].prints);
   await page.locator('#canvas-product').click();
@@ -30,6 +38,7 @@ test('preview cart reviews a photo, edits an exact design, and manages lines and
   await page.locator('#add').click();
   await page.locator('.cart-toggle').click();
   let first=page.locator('.cart-receipt').first();
+  await first.locator('.cart-item-photo img').waitFor({state:'visible'});
   assert.ok(await first.locator('.cart-item-photo img').isVisible());
   assert.deepEqual(await first.locator('.cart-item-actions button').allTextContents(),['−','+','Edit','Remove']);
   await first.getByRole('button',{name:/Increase quantity/}).click();
@@ -51,6 +60,16 @@ test('preview cart reviews a photo, edits an exact design, and manages lines and
   assert.equal(await page.locator('#cart-count').textContent(),'1');
   await page.reload();
   assert.equal(await page.locator('#cart-count').textContent(),'0');
+});
+
+test('a missing catalog photo shows its unavailable state', async t => {
+  const page=await open(t);
+  await page.route(/^https?:/, route=>route.abort());
+  await page.locator('#add').click();
+  await page.locator('.cart-toggle').click();
+  const photo=page.locator('.cart-receipt').first().locator('.cart-item-photo');
+  await photo.getByText('Catalog photo unavailable').waitFor();
+  assert.equal(await photo.locator('img').isVisible(),false);
 });
 
 test('editor buttons and Ctrl+Z, Ctrl+Y share reversible artwork history', async t => {
@@ -122,13 +141,15 @@ test('Layers expands and closes without moving the canvas', async t => {
   const canvas=page.locator('#figures');
   const before=await canvas.boundingBox();
   await layers.click();
+  const withPanel=await canvas.boundingBox();
   const scroll=page.locator('#canvas-editor-scroll');
   const collapsed=await scroll.boundingBox();
   await page.getByRole('button',{name:'Expand Layers panel'}).press('Enter');
   assert.ok((await scroll.boundingBox()).height > collapsed.height);
-  assert.deepEqual(await canvas.boundingBox(),before);
+  assert.deepEqual(await canvas.boundingBox(),withPanel,'expanding the panel keeps the canvas in place');
   await page.getByRole('button',{name:'Reduce Layers panel'}).click();
   assert.ok(Math.abs((await scroll.boundingBox()).height - collapsed.height) <= 1);
   await page.locator('#customizer').click({position:{x:2,y:260}});
   assert.equal(await layers.getAttribute('aria-expanded'),'false');
+  assert.deepEqual(await canvas.boundingBox(),before,'closing restores the full canvas');
 });

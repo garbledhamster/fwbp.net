@@ -24,7 +24,7 @@ try {
     for (const ink of ['White', 'Cream', 'Black']) {
       await backInk.selectOption(ink);
       assert.equal(await mark.getAttribute('aria-label'), ink + ' BP');
-      assert.equal(await background(), 'rgba(0, 0, 0, 0)', shirt + ' shirt / ' + ink + ' ink');
+      assert.equal(await background(), 'rgb(0, 0, 0)', shirt + ' shirt / ' + ink + ' ink');
     }
   }
   await page.locator('#canvas-product-dialog [data-close-dialog]').click();
