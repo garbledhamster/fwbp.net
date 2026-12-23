@@ -92,10 +92,14 @@ async function checkDialogue(browser, mobile) {
   await tick(400);
   await press(action);
   await tick(200);
-  assert.match(await status.textContent(), /fish swam away/i);
+  assert.match(await status.textContent(), /that fish spooked and swam off/i);
   assert.match(await action.textContent(), /fish again/i);
   await tick(5000);
   assert.equal(await fish.count(), 0, 'the spooked Solo Practice fish leaves the scene');
+  assert.match(await status.textContent(), /fish swam away.*fish again/i, 'settled guidance offers another fish');
+  await action.filter({ hasText: /^Fish again$/ }).waitFor();
+  await press(action);
+  await action.filter({ hasText: /lower|jig/i }).waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 }
