@@ -23,7 +23,7 @@ await withBrowser(async browser => {
     for (const surface of ['gear','controls']) {
       await press(pause.locator(`[data-action="${surface}"]`));
       if(evidence) await page.screenshot({path:`${evidence}/${surface}-${viewport.width}x${viewport.height}.png`});
-      await press(pause.locator(`[data-pause-panel="${surface}"] [data-action="back"]`));
+      await press(pause.locator('[data-action="back"]'));
     }
     await press(pause.locator('[data-action="your-lake"]'));
     const collection=page.locator('#your-lake');
@@ -39,10 +39,11 @@ await withBrowser(async browser => {
     const grid=shop.locator('[data-shop-grid]');
     await press(shop.locator('[data-shop-category="license"]'));
     const bottomTile=shop.locator('[data-shop-select="starter-license"]');
+    await bottomTile.evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
     await bottomTile.focus({ preventScroll: true });
     const scrollBefore=await grid.evaluate(el=>el.scrollTop);
     await press(bottomTile);
-    if(viewport.width<600){
+    {
       await press(shop.locator('[data-shop-grid-back]'));
       assert.equal(await grid.evaluate(el=>el.scrollTop),scrollBefore,'detail Back restores grid scroll');
       assert.equal(await bottomTile.evaluate(el=>el===document.activeElement),true);
@@ -55,10 +56,36 @@ await withBrowser(async browser => {
     const bounds=await shop.boundingBox();
     assert.ok(bounds.y>=0 && bounds.y+bounds.height<=viewport.height+1,'frame fits viewport');
     assert.equal(await shop.evaluate(el=>el.scrollHeight<=el.clientHeight+1),true,'outer frame never scrolls');
+    const navBox=await shop.locator('.fishing-page-nav').boundingBox();
+    const categoryBox=await shop.locator('.fishing-category-controls').boundingBox();
+    const browseBox=await shop.locator('[data-shop-grid-back]').boundingBox();
+    assert.ok(navBox.y>=bounds.y && navBox.y+navBox.height<=categoryBox.y+1, 'navigation and categories stay separate');
+    assert.ok(browseBox.y>=categoryBox.y+categoryBox.height-1 && browseBox.y+browseBox.height<=bounds.y+bounds.height+1,
+      'Browse items stays visible beneath the categories');
+    if (viewport.height <= 320) {
+      const content = shop.locator('.fishing-inspector-content');
+      const contentBox = await content.boundingBox();
+      assert.ok(contentBox.width >= 250 && contentBox.height >= 50, 'item details retain a readable viewport');
+      const titleBox = await content.locator('[data-selected-title]').boundingBox();
+      assert.ok(titleBox.x >= contentBox.x && titleBox.x + titleBox.width <= contentBox.x + contentBox.width &&
+        titleBox.y >= contentBox.y && titleBox.y + titleBox.height <= contentBox.y + contentBox.height,
+        'the selected item name is fully readable');
+      await content.evaluate(el => {
+        const extra = document.createElement('p');
+        extra.dataset.testLongDetails = '';
+        extra.textContent = 'Additional item details. '.repeat(50);
+        el.append(extra);
+        el.scrollTop = el.scrollHeight;
+      });
+      assert.ok(await content.evaluate(el => el.scrollTop > 0), 'long item details scroll inside the content');
+      assert.equal(await shop.evaluate(el => el.scrollTop), 0, 'long details do not move the outer frame');
+      await content.locator('[data-test-long-details]').evaluate(el => el.remove());
+      await content.evaluate(el => { el.scrollTop = 0; });
+    }
     const back=shop.locator('[data-shop-back]');
     const backBox=await back.boundingBox();
     assert.ok(backBox.y>=0 && backBox.y+backBox.height<=viewport.height,'return remains visible');
-    if(viewport.width<600){
+    {
       await press(shop.locator('[data-shop-grid-back]'));
       assert.equal(await tile.evaluate(el=>el===document.activeElement),true,'Back restores selected tile focus');
       await press(tile);

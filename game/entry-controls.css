@@ -12,6 +12,32 @@ dialog.fishing-shop[data-pane="details"] .fishing-shop-inspector { grid-template
 dialog.fishing-shop[data-pane="grid"] :is(.fishing-inspector-content, .fishing-inspector-action) { display: none; }
 dialog.fishing-shop[data-pane="details"] .fishing-shop-grid { display: none; }
 dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { display: block; justify-self: start; }
+/* Keep navigation and categories fixed while the short landscape content scrolls. */
+@media (max-height: 420px) and (min-width: 600px) {
+  body dialog.fishing-shop[data-pane][open] {
+    height: calc(100dvh - 20px);
+    overflow: hidden;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  dialog.fishing-shop .fishing-page-nav { position: static; }
+  dialog.fishing-shop [data-shop-items] { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  dialog.fishing-shop[data-pane] .fishing-shop-inspector { min-height: 0; height: 100%; }
+  dialog.fishing-shop[data-pane="grid"] .fishing-shop-inspector { grid-template-rows: minmax(0, 1fr); }
+  dialog.fishing-shop[data-pane="grid"] .fishing-shop-grid { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  dialog.fishing-shop[data-pane="details"] .fishing-shop-inspector {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, .45fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  dialog.fishing-shop[data-pane="details"] .fishing-inspector-content {
+    grid-area: 1 / 1 / 3 / 2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  dialog.fishing-shop[data-pane="details"] .fishing-inspector-action { grid-area: 1 / 2; align-self: start; }
+  dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { grid-area: 2 / 2; align-self: end; }
+}
 .fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
 
 .fishing-first-fish {
