@@ -1202,3 +1202,31 @@ window.addEventListener('popstate', event => {
     }
   }
 });
+const departments = document.querySelector('.canvas-shop-links');
+departments.addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (!link || !browsingStarted || !cartCount() || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const destination = new URL(link.href);
+  if (destination.hash === '#merch') {
+    event.preventDefault();
+    document.getElementById('canvas-product-dialog').close();
+    history.pushState({shopShelf:true}, '', shelfUrl);
+    showBrowsingShelf();
+  } else if (destination.hash === '#faq') {
+    event.preventDefault();
+    const product = document.getElementById('canvas-product-dialog');
+    product.close();
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-labelledby','leave-shop-title');
+    dialog.innerHTML = '<h2 id="leave-shop-title">Leave the preview cart?</h2><p>Going to FAQ will clear your preview cart.</p><button type="button">Stay</button> <a>Leave for FAQ</a>';
+    const stay = dialog.querySelector('button');
+    const leave = dialog.querySelector('a');
+    leave.href = destination.href;
+    function returnToOptions() { dialog.close(); dialog.remove(); product.showModal(); link.focus(); }
+    stay.addEventListener('click',returnToOptions);
+    dialog.addEventListener('cancel',event => { event.preventDefault(); returnToOptions(); });
+    document.body.append(dialog);
+    dialog.showModal();
+    stay.focus();
+  }
+});

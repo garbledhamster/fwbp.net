@@ -94,3 +94,25 @@ test('landscape Artwork close and Fishing have distinct hit targets',async t=>{
  if(process.env.SHOP_EVIDENCE_DIR) await page.screenshot({path:path.join(process.env.SHOP_EVIDENCE_DIR,'artwork-landscape.png')});
  await close.click(); assert.equal(await panel.isVisible(),false);
 });
+
+test('product options retain the cart for Merch and warn before leaving for FAQ',async t=>{
+ const page=await open(t); await page.locator('#add').click();
+ await page.locator('#canvas-product').click();
+ await page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}).press('Enter');
+ const warning=page.getByRole('dialog',{name:'Leave the preview cart?'});
+ assert.equal(await warning.isVisible(),true); assert.equal(await warning.getByRole('button',{name:'Stay'}).evaluate(e=>e===document.activeElement),true);
+ await warning.getByRole('button',{name:'Stay'}).press('Enter');
+ assert.equal(await page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}).evaluate(e=>e===document.activeElement),true);
+ assert.equal(await page.locator('#cart-count').innerText(),'1');
+ await page.locator('.canvas-shop-links').getByRole('link',{name:'Merch'}).press('Enter');
+ const shelf=page.locator('#session-shelf'); assert.equal(await shelf.isVisible(),true);
+ assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>e===document.activeElement),true);
+ await shelf.getByRole('link',{name:'BP',exact:true}).click(); await page.locator('#add').click();
+ await page.locator('.cart-toggle').click(); assert.equal(await page.locator('.cart-receipt').count(),2);
+ await page.getByRole('button',{name:'Continue editing'}).click(); await page.goBack(); assert.equal(await shelf.isVisible(),true);
+ await shelf.getByRole('button',{name:'Return to editor'}).click();
+ await page.locator('#canvas-product').click();
+ await page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}).click();
+ await page.getByRole('link',{name:'Leave for FAQ'}).click();
+ await page.waitForURL('**/index.html#faq'); assert.equal(await page.locator('#customizer').count(),0);
+});
