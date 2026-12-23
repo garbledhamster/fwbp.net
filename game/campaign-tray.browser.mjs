@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, packDayGear, practicePage, withBrowser } from './browser-qa.mjs';
 
 const luresBySpecies = {
   perch: 'Jig', 'rock-bass': 'Jig', walleye: 'Minnow',
@@ -224,6 +224,7 @@ async function checkOuting(browser) {
     }
     assert.equal(remainingDay, undefined, 'Finish outing clears the saved day before Fish again');
     await press(resultButton('Day Recap'), 'Enter');
+    await packDayGear(page, press);
     await page.getByRole('dialog', { name: 'Day Recap' }).waitFor();
     assert.equal(await page.locator('[data-recap-catch]').count(), 6, 'all six real landings reach the recap');
     await press(page.locator('[data-recap-next]'), 'Enter');
