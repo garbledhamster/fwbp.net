@@ -64,7 +64,8 @@ await withBrowser(async browser => {
 
       await page.evaluate(async () => {
         const { applyProfile } = await import('./game/profile.mjs?v=16');
-        await applyProfile({ type: 'award', key: 'coverage-practice:0', mode: 'practice',
+        // A historical Practice award remains visible after the Solo isolation change (#94).
+        await applyProfile({ type: 'award', key: 'legacy-practice:0', mode: 'practice',
           outcome: 'landed', speciesId: 'pike', catch: { points: 35 } });
       });
       const toggle = page.locator('#fish-guide-toggle');
@@ -82,10 +83,16 @@ await withBrowser(async browser => {
       assert.equal(await page.locator('#field-notes [data-fish-overlay]').isVisible(), true);
 
       await page.locator('.mast-game').click();
-      await page.getByRole('button', { name: 'Start Game', exact: true }).click();
-      await page.getByRole('button', { name: 'Practice', exact: true }).click();
+      const start = page.getByRole('button', { name: 'Start Game', exact: true });
+      await start.waitFor({ timeout: 15000 });
+      await start.click();
+      await page.getByRole('dialog', { name: 'Choose an outing' }).getByRole('button', { name: 'Tutorial', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Tutorial', exact: true }).getByRole('button', { name: 'Practice', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Choose a fish' }).getByRole('button', { name: 'Yellow perch', exact: true }).click();
       await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await page.locator('.fishing-pause').getByRole('button', { name: 'Leave outing', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Tutorial', exact: true }).getByRole('button', { name: 'Back to outings' }).click();
+      await page.getByRole('dialog', { name: 'Choose an outing' }).getByRole('button', { name: 'Back to the site' }).click();
       assert.equal(await page.locator('.mast-game').isVisible(), true);
 
       await page.emulateMedia({ reducedMotion: 'no-preference' });
