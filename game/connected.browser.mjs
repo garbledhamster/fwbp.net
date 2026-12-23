@@ -15,10 +15,11 @@ async function connected(browser, viewport, mobile) {
   const saved = () => page.evaluate(async () =>
     (await import('./game/profile.mjs?v=connected-rpg')).loadProfile());
   const seed = roll => page.evaluate(roll => {
-    const values = (roll === .6 ? [.6, .267, .933, .6, .267, .933] : Array(6).fill(roll)).flatMap(value => [value, .2, .5, .4, .1]);
-    let index = 0;
+    const rosterRolls = [.6, .267, .933].flatMap(value => [value, .2, .5, .4, .1]);
+    let rosterDraw = 0;
     window.connectedReelRoll = undefined;
-    Math.random = () => window.connectedReelRoll ?? values[index++ % values.length];
+    Math.random = () => window.connectedReelRoll ?? (roll === .6 && new Error().stack.includes('createCampaignRoster')
+      ? rosterRolls[rosterDraw++ % rosterRolls.length] : roll);
   }, roll);
   const selected = () => tray.locator('[data-lure][aria-pressed="true"]').getAttribute('data-lure');
   const lake = page.locator('#your-lake');
@@ -84,9 +85,10 @@ async function connected(browser, viewport, mobile) {
   await page.locator('.fish-mode-hint').filter({ hasText: /0 \/ 6/ }).waitFor();
   assert.equal(await page.locator('.fish-target:visible').count(), 0);
   await press(page.locator('#fish-guide-toggle'), 'Enter');
-  await seed(.6); // Walleye in all three A3 habitat-weighted candidate slots; no profile/award injection.
+  await seed(.6); // Keep the real roster generation while isolating it from unrelated random draws.
   await enter('Campaign'); // Real officer → free permit → selected area → outing.
   assert.ok((await saved()).owned.includes('starter-license'));
+  assert.ok((await saved()).day.rosters.A3.filter(fish => fish.speciesId === 'walleye').length >= 2, 'the saved hole contains both test fish');
   await land('Minnow', true);
   await action.filter({ hasText: 'Save catch' }).waitFor();
   assert.equal(await view.isVisible(), false, 'a failed save cannot claim a collection entry');
