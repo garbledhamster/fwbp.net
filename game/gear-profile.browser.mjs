@@ -38,7 +38,7 @@ await withBrowser(async browser => {
   const { leave, page, launch, tray, press, enter, errors } = await practicePage(browser);
   const fresh = await command(page);
   assert.equal(fresh.coins, 0);
-  assert.deepEqual(fresh.equipped, { line: 'starter-line', hook: 'starter-hook' });
+  assert.deepEqual(fresh.equipped, { line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', sonar: null, camera: null });
   assert.equal(fresh.owned.includes('starter-license'), false, 'a fresh player claims the free permit explicitly');
   const claimed = await command(page, { type: 'buy', id: 'starter-license', revision: fresh.revision });
   assert.equal(claimed.status, 'bought');
@@ -63,9 +63,11 @@ await withBrowser(async browser => {
   await storeProfile(page, legacy);
   await page.reload({ waitUntil: 'domcontentloaded' });
   const migrated = await command(page);
-  for (const field of ['elapsedMs', 'equipped', 'awards', 'owned']) {
+  for (const field of ['elapsedMs', 'awards']) {
     assert.deepEqual(migrated[field], legacy[field], `migration preserves ${field}`);
   }
+  assert.deepEqual(migrated.equipped, { ...legacy.equipped, auger: 'hand-auger', sonar: null, camera: null });
+  assert.deepEqual(migrated.owned, [...legacy.owned, 'hand-auger']);
   assert.equal(migrated.coins, legacy.coins + 25);
   const again = await command(page);
   assert.deepEqual(again, migrated, 'repeated reads do not change the migrated record');

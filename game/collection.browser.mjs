@@ -96,7 +96,7 @@ await withBrowser(async browser => {
     assert.equal(migrated.reefPermitRefunded, true);
     assert.equal(migrated.elapsedMs, 4567);
     assert.equal(migrated.custom, 'retained');
-    assert.deepEqual(migrated.owned, legacy.owned);
+    assert.deepEqual(migrated.owned, [...legacy.owned, 'hand-auger']);
     assert.deepEqual(migrated.caughtSpecies, []);
     assert.equal(migrated.revision, 9);
     assert.deepEqual(await command(second), migrated, 'migration runs once');
