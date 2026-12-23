@@ -274,6 +274,7 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   .fishing-catch-popup[data-catch-showcase] h2.pike-title { grid-area: title; width: 100%; min-height: 42px; aspect-ratio: auto; margin: 0; font-size: 25px; }
   .pike-mount { grid-area: mount; width: 100%; }
   .pike-plaque { grid-area: plaque; width: 100%; min-height: 55px; aspect-ratio: auto; padding: 5px 3%; }
+  .pike-showcase > .pike-plaque { background-image: none; border: 2px solid #a9793d; border-radius: 8px; }
   .pike-plaque div { padding-inline: 0; }
   .pike-plaque dt { font-size: 13px; }
   .pike-plaque dd { font-size: 15px; }

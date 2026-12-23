@@ -16,8 +16,9 @@ await withBrowser(async browser => {
      await page.setViewportSize({width:w,height:h});
      await page.evaluate(zoom => { document.documentElement.style.zoom=zoom+'%'; },zoom);
      const background = await receipt.locator('.pike-plaque').evaluate(el => getComputedStyle(el).backgroundImage);
-     if (zoom === 200 || w === 160) assert.equal(background, 'none', 'reflow omits four-column dividers');
+     if (zoom === 200 || w === 160 || (w === 568 && h === 320)) assert.equal(background, 'none', 'compact and reflow layouts omit baked dividers');
      else assert.match(background, /plaque-(desktop|phone)\.png/, 'standard sizes retain painted plate');
+     if (w === 568 && h === 320) assert.equal((await receipt.locator('.pike-plaque').evaluate(el => getComputedStyle(el).gridTemplateColumns)).split(' ').length, 4, 'compact landscape retains four columns');
      for (const grade of ['Standard','Trophy','Record','Exceptional Trophy']) {
        await receipt.locator('.pike-plaque div:last-child dd').evaluate((el,value)=>el.textContent=value,grade);
        const failures=await receipt.locator('.pike-plaque').evaluate(el=>{
