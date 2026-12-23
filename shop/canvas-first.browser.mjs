@@ -171,12 +171,18 @@ test('touch dragging changes layer order and the existing cart stays a snapshot'
   const to = await handles.nth(0).boundingBox();
   const point = box => ({x:box.x + box.width / 2,y:box.y + box.height / 2});
   const session = await page.context().newCDPSession(page);
+  // CDP gesture timestamps must advance across the drag and the following tap.
+  const time = Date.now() / 1000; let tick = 0;
   for (const [type,touchPoints] of [['touchStart',[point(from)]],['touchMove',[point(to)]],['touchEnd',[]]]) {
-    await session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints,timestamp:time + tick++ * .1});
   }
   const reordered = ['bp','walleye-catch','fwbp'];
   assert.deepEqual(await order(),reordered);
-  await list.getByRole('button',{name:'Down',exact:true}).tap();
+  const down = list.getByRole('button',{name:'Down',exact:true});
+  assert.equal(await down.evaluate(el => { const r=el.getBoundingClientRect(); return !el.disabled && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true);
+  const tapPoint = point(await down.boundingBox());
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[tapPoint],timestamp:time+1});
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[],timestamp:time+1.1});
   assert.deepEqual(await order(),['bp','fwbp','walleye-catch']);
   await list.getByRole('button',{name:'Up',exact:true}).tap();
   assert.deepEqual(await order(),reordered);
@@ -340,11 +346,11 @@ test('a rotated layer can be dragged past the guide and recovered by touch', asy
   const box = await area.boundingBox();
   const areaCenter = box.y + box.height / 2;
   const session = await page.context().newCDPSession(page);
-  const x = portion => box.x + box.width * portion;
+  const x = portion => box.x + box.width * portion; let stamp = Date.now() / 1000;
   async function touchDrag(from, to) {
-    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x(from),y:areaCenter}]});
-    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x(to),y:areaCenter}]});
-    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x(from),y:areaCenter}],timestamp:stamp});
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x(to),y:areaCenter}],timestamp:stamp+.1});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[],timestamp:stamp+.2}); stamp += 1;
   }
   const current = () => page.evaluate(() => positions(state).find(print => print.label === 'Back').geometry);
   await touchDrag(.5,1.12);
@@ -352,7 +358,11 @@ test('a rotated layer can be dragged past the guide and recovered by touch', asy
   assert.equal((await current()).rotation,15);
   await touchDrag(1.12,.67);
   assert.ok((await current()).x < 100);
-  await page.getByRole('button',{name:'Undo · Back',exact:true}).tap();
+  const undo = page.getByRole('button',{name:'Undo · Back',exact:true});
+  assert.equal(await undo.evaluate(el => { const r=el.getBoundingClientRect(); return !el.disabled && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true);
+  const undoBox = await undo.boundingBox();
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:undoBox.x+undoBox.width/2,y:undoBox.y+undoBox.height/2}],timestamp:stamp});
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[],timestamp:stamp+.1});
   assert.ok((await current()).x > 100);
 });
 
