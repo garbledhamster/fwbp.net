@@ -299,7 +299,7 @@ body.fishing .dive-ceiling { transform: none !important; }
   text-align: center;
 }
 .fishing-landing-scene {
-  --landing-scene-width: min(80vw, 330px);
+  --landing-scene-width: min(80vw, 330px, 65dvh);
   --landing-ice-width: min(calc(var(--landing-scene-width) * var(--landing-ice-scale, .57)), 95vw, 120dvh);
   position: relative;
   width: var(--landing-scene-width);
@@ -329,16 +329,25 @@ body.fishing .dive-ceiling { transform: none !important; }
     50% 72%, 58% 71.5%, 66% 69%, 74% 64%, 79% 58%, 81% 55%, 100% 55%, 100% 100%, 0 100%);
   z-index: 3;
 }
-.fishing-landing-line { position: absolute; z-index: 1; top: 0; left: 26%; height: calc(40% + min(12vw, 48px)); border-left: 2px solid #f5e6c2; animation: landing-line .65s ease-out both; }
-.fishing-landing-fish { position: absolute; z-index: 2; left: 50%; top: 40%; width: 60%; transform: translateX(-50%); animation: landing-rise .65s ease-out both; }
+/* Both animations use the mouth as their common anchor. The fish starts vertical
+   at the lip, clears it, then turns into the centered horizontal showcase. */
+.fishing-landing-line { position: absolute; z-index: 1; top: 0; left: calc(20% + var(--landing-scene-width) * .6 * var(--landing-mouth-x-number, .09) - 1px); height: calc(62% - var(--landing-scene-width) * .6 + var(--landing-ice-width) * .09); border-left: 2px solid #f5e6c2; animation: landing-line .65s ease-out both; }
+.fishing-landing-fish { position: absolute; z-index: 2; left: calc(20% + var(--landing-scene-width) * .6 * var(--landing-mouth-x-number, .09)); top: calc(62% - var(--landing-scene-width) * .6 + var(--landing-ice-width) * .09); width: 60%; transform-origin: var(--landing-mouth-x) var(--landing-mouth-y); transform: translate(calc(-1 * var(--landing-mouth-x)), calc(-1 * var(--landing-mouth-y))); animation: landing-rise .65s ease-out both; }
 .fishing-landing-fish svg { display: block; width: 100%; filter: drop-shadow(0 5px 5px #092425); }
 .fishing-landing-fish.gilded svg { filter: sepia(1) saturate(1.8) drop-shadow(0 3px 7px #e5bc59); }
 .fishing-landing-beat p { margin: 2px 0; font-weight: 750; }
 .fishing-landing-beat button { min-height: 44px; padding: 0 18px; border: 1px solid #e6d6ad; border-radius: 5px; background: #173c38; color: #fff4dd; }
 .fishing-landing-beat[data-still] :is(.fishing-landing-fish, .fishing-landing-line) { animation: none; }
 body[data-fishing-paused] :is(.fishing-landing-fish, .fishing-landing-line) { animation-play-state: paused; }
-@keyframes landing-rise { from { top: 62%; opacity: .7; } to { top: 40%; opacity: 1; } }
-@keyframes landing-line { from { height: calc(62% + min(12vw, 48px)); } }
+@keyframes landing-rise {
+  0% { left: 50%; top: calc(62% + var(--landing-ice-width) * .09); transform: translate(calc(-1 * var(--landing-mouth-x)), calc(-1 * var(--landing-mouth-y))) rotate(90deg); }
+  70% { left: 50%; top: calc(62% - var(--landing-scene-width) * .6 + var(--landing-ice-width) * .09); transform: translate(calc(-1 * var(--landing-mouth-x)), calc(-1 * var(--landing-mouth-y))) rotate(90deg); }
+  100% { transform: translate(calc(-1 * var(--landing-mouth-x)), calc(-1 * var(--landing-mouth-y))) rotate(0deg); }
+}
+@keyframes landing-line {
+  0% { left: calc(50% - 1px); height: calc(62% + var(--landing-ice-width) * .09); }
+  70% { left: calc(50% - 1px); height: calc(62% - var(--landing-scene-width) * .6 + var(--landing-ice-width) * .09); }
+}
 .fishing-landing-beat[data-showcase-landing] .fishing-landing-line {
   animation: landing-line .65s ease-out both, pike-line-release .18s .65s ease-out forwards;
 }

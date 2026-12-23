@@ -3404,6 +3404,10 @@ function presentLanding() {
   landingBeat.toggleAttribute('data-still', reducedMotion());
   const picture = landingBeat.querySelector('.fishing-landing-fish');
   picture.innerHTML = target?.innerHTML || illustratedFish(speciesId, 'swim');
+  const [mouthX, mouthY] = fishMouths[speciesId];
+  landingBeat.style.setProperty('--landing-mouth-x', `${mouthX * 100}%`);
+  landingBeat.style.setProperty('--landing-mouth-y', `${mouthY * 100}%`);
+  landingBeat.style.setProperty('--landing-mouth-x-number', mouthX);
   picture.classList.toggle('gilded', Boolean(fish.gilded));
   landingBeat.querySelector('[data-landing-label]').textContent = `${fish.name} · ${fish.length} in · ${fish.grade} · ${practice ? 'Practice only' : 'Saved'}`;
   landingBeat.querySelector('[data-landing-continue]').textContent = !practice ? 'Skip to catch' : 'Continue';

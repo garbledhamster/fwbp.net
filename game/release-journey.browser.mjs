@@ -170,7 +170,7 @@ async function checkTutorial(browser, input) {
     const motion = await landing.locator('.fishing-landing-fish').evaluate(el => {
       const style = getComputedStyle(el);
       return { animation: style.animationName, duration: style.animationDuration, layer: style.zIndex,
-        frameWidth: el.getBoundingClientRect().width };
+        frameWidth: el.offsetWidth };
     });
     const label = await landing.locator('[data-landing-label]').textContent();
     assert.match(label, /perch.*saved/i);
