@@ -21,6 +21,11 @@ test('a game video card opens exact footage in a new tab and keeps its parent di
       const page = await browser.newPage({ viewport, hasTouch: viewport.width === 320, reducedMotion: 'reduce' });
       page.setDefaultTimeout(4000);
       try {
+        // Keep thumbnail rendering deterministic without contacting YouTube.
+        await page.route('https://i.ytimg.com/**', route => route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX7sAAAAASUVORK5CYII=', 'base64'),
+        }));
         await page.context().route('https://www.youtube.com/watch?**', route =>
           route.fulfill({ body: '<title>YouTube watch page</title>', contentType: 'text/html' }));
         await page.route('https://www.youtube-nocookie.com/**', route => route.abort());

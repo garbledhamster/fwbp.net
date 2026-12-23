@@ -1,5 +1,5 @@
 import { applyProfile, dailyLakeQuest, loadProfile, hotDogEquipped } from './profile.mjs?v=v102';
-import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
+import { renderSpeciesVideo } from './species-video.mjs?v=labels-180';
 import { illustratedFish, collectibleSpecies, speciesArt, fishProfiles, lureTip } from './species-catalog.mjs?v=v102';
 import { spriteHref } from './lake-sprites.mjs';
 

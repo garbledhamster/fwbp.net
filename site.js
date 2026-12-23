@@ -1,4 +1,4 @@
-import { createVideoCard } from "./game/species-video.mjs?v=angler-1";
+import { createVideoCard } from "./game/species-video.mjs?v=labels-180";
 import { loadYouTubeApi, openVideo } from './game/video-player.mjs?v=tent-library';
 
 import { iceFishingVideos } from "./assets/ice-fishing-videos.mjs";

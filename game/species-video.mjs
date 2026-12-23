@@ -8,13 +8,14 @@ export function createVideoCard({ id, title, url, caption, artwork, external = f
   const link = document.createElement('a');
   link.className = 'episode-trigger';
   link.href = url;
+  const visibleLabel = [caption, title].filter(Boolean).join(' ');
   if (external) {
     link.target = '_blank';
     link.rel = 'noopener';
-    link.setAttribute('aria-label', `Watch now on YouTube. ${title} (opens in a new tab)`);
+    link.setAttribute('aria-label', `${visibleLabel} Watch now on YouTube (opens in a new tab)`);
   } else {
     link.dataset.watch = id;
-    link.setAttribute('aria-label', 'Watch ' + title);
+    link.setAttribute('aria-label', 'Watch ' + visibleLabel);
   }
 
   const art = document.createElement('span');
@@ -40,12 +41,14 @@ export function createVideoCard({ id, title, url, caption, artwork, external = f
     meta.className = 'episode-meta';
     meta.textContent = caption;
     copy.append(meta);
+    copy.append(' ');
   }
   const heading = document.createElement('strong');
   heading.className = 'episode-name';
   heading.textContent = title;
   copy.append(heading);
   if (external) {
+    copy.append(' ');
     const watch = document.createElement('span');
     watch.className = 'episode-watch';
     watch.textContent = 'Watch now';

@@ -2,7 +2,7 @@ import { fishProfiles } from "./assets/fish-profiles.js";
 
 import { speciesArt as species } from "./game/species-catalog.mjs";
 import { loadProfile } from "./game/profile.mjs?v=web-1.0";
-import { fillSpeciesCard } from "./game/collection.mjs?v=painted-fish";
+import { fillSpeciesCard } from "./game/collection.mjs?v=labels-180";
 import { spriteHref } from "./game/lake-sprites.mjs";
 
 const debris = {
@@ -151,6 +151,7 @@ async function setFishGuide(active) {
   document.body.toggleAttribute("data-fish-mode", active);
   guideToggle.setAttribute("aria-pressed", String(active));
   guideLabel.textContent = active ? "Exit Your Lake" : "Your Lake";
+  guideToggle.setAttribute("aria-label", `Fishing with Bryan ${guideLabel.textContent}`);
   guideHint.hidden = !active;
   navigation.hidden = active;
   overlayLink.inert = active;
@@ -194,7 +195,7 @@ async function setFishGuide(active) {
 }
 
 guideToggle.disabled = false;
-guideToggle.setAttribute("aria-label", "Fishing with Bryan, Your Lake");
+guideToggle.setAttribute("aria-label", "Fishing with Bryan Your Lake");
 guideLabel.textContent = "Your Lake";
 guideToggle.addEventListener("click", () => {
   setFishGuide(!document.body.hasAttribute("data-fish-mode"));

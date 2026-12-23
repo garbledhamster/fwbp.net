@@ -93,7 +93,7 @@ async function checkDesktop(browser) {
   assert.equal(await launch.evaluate(el => el === document.activeElement), true);
   assert.equal(await tray.isHidden(), true);
 
-  const guide = page.getByRole('button', { name: 'Fishing with Bryan, Your Lake' });
+  const guide = page.getByRole('button', { name: 'Fishing with Bryan Your Lake' });
   await guide.click();
   const perch = page.getByRole('button', { name: 'Yellow perch' }).first();
   await press(perch, 'Enter');

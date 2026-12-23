@@ -12,8 +12,8 @@ import { hotDogEquipped, areaPermit, hasAreaAccess, campaignGoal, campaignProgre
 import { equippedAuger } from './drilling.mjs';
 import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs?v=v102';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=v102';
-import { openYourLake } from './collection.mjs?v=v102';
-import { renderSpeciesVideo } from './species-video.mjs?v=angler-1';
+import { openYourLake } from './collection.mjs?v=labels-180';
+import { renderSpeciesVideo } from './species-video.mjs?v=labels-180';
 import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=recap-177';
 import { pendingGearPacking } from './gear-packing.mjs';
