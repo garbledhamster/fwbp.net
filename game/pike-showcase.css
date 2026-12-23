@@ -279,7 +279,12 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   .pike-plaque dd { font-size: 15px; }
   .pike-plaque div:last-child dd { font-size: 12px; }
   @container (max-width: 400px) {
-    .pike-showcase > .pike-plaque { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pike-showcase > .pike-plaque {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background-image: none;
+      border: 2px solid #a9793d;
+      border-radius: 8px;
+    }
   }
   .fishing-catch-popup[data-catch-showcase] .pike-saved { grid-area: saved; width: 100%; min-height: 32px; aspect-ratio: auto; margin: 0; font-size: 16px; }
   .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward { grid-area: reward; margin: 0; padding: 4px; text-align: center; }
@@ -289,6 +294,7 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
 }
 
 @container (max-width: 250px) {
+  .pike-showcase > .pike-plaque { grid-template-columns: repeat(2, minmax(0, 1fr)); background-image: none; border: 2px solid #a9793d; border-radius: 8px; }
   .pike-showcase > .pike-bryan strong { font-size: 5.4cqw; }
   .pike-showcase > .pike-plaque div:last-child dd { font-size: 12px; }
 }

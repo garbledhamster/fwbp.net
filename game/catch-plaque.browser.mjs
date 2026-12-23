@@ -12,9 +12,12 @@ await withBrowser(async browser => {
    assert.equal(await receipt.locator('.pike-plaque div').count(), 4);
    assert.deepEqual(await receipt.locator('.pike-plaque dt').allTextContents(), ['Size', 'Age', 'Quality', 'Grade']);
    // Exercise real labels and values plus a longer grade without changing the saved fish.
-   for (const [w,h,zoom] of [[568,320,100],[390,844,100],[1440,900,100],[720,320,200]]) {
+   for (const [w,h,zoom] of [[568,320,100],[390,844,100],[1440,900,100],[720,320,200],[160,568,100]]) {
      await page.setViewportSize({width:w,height:h});
      await page.evaluate(zoom => { document.documentElement.style.zoom=zoom+'%'; },zoom);
+     const background = await receipt.locator('.pike-plaque').evaluate(el => getComputedStyle(el).backgroundImage);
+     if (zoom === 200 || w === 160) assert.equal(background, 'none', 'reflow omits four-column dividers');
+     else assert.match(background, /plaque-(desktop|phone)\.png/, 'standard sizes retain painted plate');
      for (const grade of ['Standard','Trophy','Record','Exceptional Trophy']) {
        await receipt.locator('.pike-plaque div:last-child dd').evaluate((el,value)=>el.textContent=value,grade);
        const failures=await receipt.locator('.pike-plaque').evaluate(el=>{
@@ -28,6 +31,7 @@ await withBrowser(async browser => {
        assert.deepEqual(failures,[],`clipping at ${w}x${h} zoom ${zoom}, grade ${grade}`);
      }
      await receipt.locator('.pike-plaque div:last-child dd').evaluate(el=>el.textContent='Standard');
+
    }
    console.log('PASS geometry: all four labels and values, real grades and longer grade, desktop, portrait, landscape and 200%');
    await page.setViewportSize({width:720,height:320}); await page.evaluate(()=>{document.documentElement.style.zoom='200%'});
