@@ -77,12 +77,22 @@ test('a supported full front holds independently editable artwork and saves sepa
   assert.match(await first.innerText(),/BP/);
   assert.match(await first.innerText(),/FWBP/);
   assert.match(await first.innerText(),/Walleye/);
-  const receipt=await first.innerText();
+  // Only the asynchronous catalog-photo caption may change after saving.
+  const receiptText = () => first.evaluate(el => {
+    const copy = el.cloneNode(true);
+    const captions = copy.querySelectorAll('.cart-item-photo > figcaption');
+    if (captions.length !== 1) throw new Error('Expected exactly one catalog photo caption');
+    captions[0].remove();
+    return copy.textContent;
+  });
+  const receipt=await receiptText();
+  const savedItem=await page.evaluate(() => structuredClone(state.cart[0]));
   await page.locator('#canvas-undo').click();
   assert.deepEqual(await Promise.all([0,1,2].map(i=>geometry(marks.nth(i)))),moved);
   await page.getByRole('button',{name:'Column',exact:true}).click();
   await page.locator('#add').click();
-  assert.equal(await first.innerText(),receipt);
+  assert.equal(await receiptText(),receipt);
+  assert.deepEqual(await page.evaluate(() => state.cart[0]),savedItem, 'the first saved product, variant, layer order and geometry remain unchanged');
   assert.equal(await page.locator('#cart .cart-receipt').count(),2);
   await page.locator('#canvas-product').click();
   await page.getByText('Artwork and ink',{exact:true}).click();
