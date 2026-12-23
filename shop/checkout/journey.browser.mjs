@@ -66,10 +66,13 @@ function printFixture(drafts,url,init={}) {
 
 async function setup(t,{custom=false,live=false,sweatshirt=false}={}) {
   const root=mkdtempSync(join(tmpdir(),'fwbp-checkout-journey-'));
-  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  let sql;
+  t.after(()=>{
+    sql?.close();
+    rmSync(root,{recursive:true,force:true});
+  });
   await buildAssets(root,{ownerPilot:live});
-  const sql=new DatabaseSync(join(root,'private-orders.sqlite'));
-  t.after(()=>sql.close());
+  sql=new DatabaseSync(join(root,'private-orders.sqlite'));
   for (const migration of ['001-checkout.sql','002-fulfillment.sql',...(custom ? ['003-customer-art.sql','007-customer-render-rate.sql','008-customer-orphan-retention.sql'] : [])]) sql.exec(readFileSync(new URL(migration,import.meta.url),'utf8'));
   if (live) sql.exec(readFileSync(new URL('./010-invoices.sql',import.meta.url),'utf8'));
   const db={
