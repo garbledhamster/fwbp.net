@@ -1,6 +1,6 @@
 # Ice Fishing with Bryan changelog
 
-Choose **Changelog** beside **Start** on the title screen. Open the build picker to jump by date or use **Older** and **Newer**. A screenshot opens in a separate viewer. **Zoom** enlarges it for dragging or keyboard scrolling. **Back** or Escape returns to the selected build. **Close** returns to the title.
+Choose **Changelog** beside **Start** on the title screen. Open the build picker to jump by date or use **Older** and **Newer**. Use the arrows under a picture to see the other screenshots in that build. A screenshot opens in a separate viewer. **Zoom** enlarges it for dragging or keyboard scrolling. **Back** or Escape returns to the selected build. **Close** returns to the title.
 
 ## What the numbers mean
 
@@ -11,12 +11,22 @@ The backfill includes 80 entries between [v7](../v7/) and [v100](../v100/). The 
 - v13–17, v29–30, v34, v36, v38, v43 and v49–51 have no separate game entry. Their archived game, Play, fishing art, map and vendor files matched the preceding build. Some shared site art, page layout and displayed build labels changed. The review found no separate player change to describe with confidence.
 - v48 also kept those files, but [its footer](../v48/index.html) added a way to find the game.
 - The [v77 archive](../v77/game/) omitted three files. Its screenshot shows the load error. The [v78 archive](../v78/game/) restores the missing files.
-- Each dated image comes from the matching numbered folder at 177eae5. The pictures show the game as it looked in that build. Some changes, especially fixes to saving, are hard to show in a still image. To show the recovery prompts, the v98 capture interrupted a local save and the v99 capture reproduced a competing catch in a second tab. Screens captured with test gear, permits or progress used disposable local profiles.
+- The backfilled images through v100 come from the matching numbered folder at 177eae5. The pictures show the game as it looked in that build. Some changes, especially fixes to saving, are hard to show in a still image. To show the recovery prompts, the v98 capture interrupted a local save and the v99 capture reproduced a competing catch in a second tab. Screens captured with test gear, permits or progress used disposable local profiles.
 
 ## Add a build
 
 1. Check the version, date and commit against source control. Keep unreleased changes in a single `preview` entry. When promoting it, rename the screenshot and update the reader test. The title uses the published build number. Leave earlier published entries intact. Never assign the next number based on a branch name.
-2. Capture the matching revision in a fresh local profile. Block external traffic, APIs, counters, analytics, service workers and sockets before navigation. Save the actual game view at 16:9 in [assets/fishing/changelog](../assets/fishing/changelog/) as `vN.webp` or `preview.webp`. Check the result at phone size. Avoid personal details.
-3. Add the entry at the top of [changelog.json](../game/changelog.json). Use the existing fields for the build, ISO date, title, one or two short player notes, a description of the visible screen and the source commit. Keep dates and builds in descending order. The reader requests only the selected image.
-4. Run `node --test game/changelog.test.mjs` and `node game/changelog.browser.mjs` from the repository root. The browser test uses the project’s Playwright setup and serves local files through intercepted requests. Set `PLAYWRIGHT_MODULE` and `CHROME_PATH` if the local installation needs them. Set `SHOTS` to an existing output folder to save screenshots.
+2. Capture the matching revision in a fresh local profile. Block external traffic, APIs, counters, analytics, service workers and sockets before navigation. Save each actual game view at 16:9 in [assets/fishing/changelog](../assets/fishing/changelog/) as `vN.webp` and, for additional scenes, `vN-short-description.webp`. Use `preview` for unreleased work. Check the result at phone size. Avoid personal details.
+3. Add the entry at the top of [changelog.json](../game/changelog.json). Use the existing fields for the build, ISO date, title, player notes, a description of the visible screen and the source commit. For multiple scenes add `screenshots`, an ordered array of `{ "file": "vN.webp", "caption": "Short caption", "alt": "Description of what the picture shows." }` objects. Include the original image as the first object. Entries without the array still use `vN.webp` and the entry’s `alt`. Keep dates and builds in descending order. The reader requests only the selected image.
+4. Run `node --test game/changelog.test.mjs game/changelog-gallery.test.mjs` and `node game/changelog.browser.mjs` from the repository root. The browser test uses the project’s Playwright setup and serves local files through intercepted requests. Set `PLAYWRIGHT_MODULE` and `CHROME_PATH` if the local installation needs them. Set `SHOTS` to an existing output folder to save screenshots.
 5. Before publishing, check a local archive copy through Play. Confirm the reader, JSON, game dependencies and images are present. Verify that the numbered path resolves its own images and that returning to Start still opens the outing menu.
+
+## Additional capture provenance
+
+The added scenes were captured in isolated, disposable local profiles at 1280 × 720 from the numbered archives. The archive trees at the candidate commit match their original publication trees: v102 `5a4b350` / `635d3588`, v103 `343ea24` / `99b28a65`, and v104 `b4f328e` / `bfe81ac1`. These are archive publication commits; the entry `commit` fields record the corresponding game changes. The archives themselves were not edited.
+
+- **v102 Start, key and notes:** open Campaign, open Start; return to the map, open Map key; close it and select A3 for Fishing notes. No seeded progress.
+- **v103 Grant:** claim the free permit in a disposable profile, open Campaign and walk to A3. A deterministic random draw selects Grant; steer right and meet him. The quest is the archive’s own saved-day result.
+- **v104 Restore lake:** open Practice, choose Yellow perch, then open Pause. Restore lake appears in the archived menu.
+
+[The capture script](../game/changelog-capture.browser.mjs) uses the real archived game, blocks external requests, service workers and WebSockets, and records PNGs to `SHOTS`. Serve the repository locally on `127.0.0.1:18835`, set `PLAYWRIGHT_MODULE` to the Playwright module URL and `CHROME_PATH` to a local browser, then run `node game/changelog-capture.browser.mjs`. Convert the five PNGs to WebP (RGB, quality 82, method 6) without cropping; inspect the result. Keep the existing descriptions and any image credits when replacing or adding pictures. Never manufacture historical game screens.

@@ -8,7 +8,19 @@
       "If the lake goes dark, open Pause and choose Restore lake to keep fishing."
     ],
     "alt": "The lake and fishing line remain visible after using the fish finder.",
-    "commit": "f2d3e97"
+    "commit": "f2d3e97",
+    "screenshots": [
+      {
+        "file": "v104.webp",
+        "caption": "Lake after fish finder",
+        "alt": "The lake and fishing line remain visible after using the fish finder."
+      },
+      {
+        "file": "v104-restore.webp",
+        "caption": "Restore lake",
+        "alt": "The Pause screen offers Restore lake to recover the view."
+      }
+    ]
   },
   {
     "build": "v103",
@@ -19,7 +31,19 @@
       "Stop to talk when you pass their fishing hole and hear today’s quest."
     ],
     "alt": "Yendor's portrait and a yellow perch quest during a walk across the ice.",
-    "commit": "1e631a14"
+    "commit": "1e631a14",
+    "screenshots": [
+      {
+        "file": "v103.webp",
+        "caption": "Meet Yendor",
+        "alt": "Yendor's portrait and a yellow perch quest during a walk across the ice."
+      },
+      {
+        "file": "v103-grant.webp",
+        "caption": "Meet Grant",
+        "alt": "Grant's portrait and a yellow perch quest during a walk across the ice."
+      }
+    ]
   },
   {
     "build": "v102",
@@ -37,7 +61,29 @@
       "Watch your equipped auger cut through the ice until water shows through the shavings."
     ],
     "alt": "The shop asks whether to equip Hot dog now or keep it for later.",
-    "commit": "338a9b61"
+    "commit": "338a9b61",
+    "screenshots": [
+      {
+        "file": "v102.webp",
+        "caption": "Equip Hot dog",
+        "alt": "The shop asks whether to equip Hot dog now or keep it for later."
+      },
+      {
+        "file": "v102-start.webp",
+        "caption": "Campaign Start menu",
+        "alt": "The Start menu offers Resume, Gear, Tackle shop, Fishing camp, Practice, End day and Main menu."
+      },
+      {
+        "file": "v102-key.webp",
+        "caption": "Map key",
+        "alt": "The map key opens beside the lake, showing depth colors and map symbols."
+      },
+      {
+        "file": "v102-notes.webp",
+        "caption": "Fishing notes",
+        "alt": "Fishing notes describe the weed edge, depth and yellow perch before leaving the map."
+      }
+    ]
   },
   {
     "build": "v101",

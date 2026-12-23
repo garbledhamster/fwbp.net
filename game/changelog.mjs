@@ -1,19 +1,31 @@
-// One entry and one screenshot at a time. No archive requests during game startup.
+// Only the selected screenshot is requested, and only after opening the reader.
+export function screenshotsFor(entry) {
+  return entry.screenshots?.length ? entry.screenshots : [{ file: entry.build + '.webp', alt: entry.alt, caption: '' }];
+}
 export function attachChangelog(trigger) {
   const reader = document.createElement('dialog');
   reader.className = 'fishing-frame game-log';
   reader.setAttribute('aria-labelledby', 'game-log-title');
   reader.innerHTML = `
     <header><h2 id="game-log-title">Changelog</h2>
+      <span class="log-scroll-cue" aria-hidden="true" hidden>More ↓</span>
       <button type="button" autofocus>Close</button>
     </header>
     <p role="status">Loading history…</p>
     <article tabindex="0" aria-label="Build notes" hidden>
+      <section class="log-gallery" aria-label="Build screenshots">
       <button type="button" class="log-photo" aria-label="Enlarge screenshot" aria-haspopup="dialog">
         <img alt="" width="960" height="540">
       </button>
       <p class="log-missing" hidden>Screenshot unavailable</p>
-      <div aria-live="polite" aria-atomic="true">
+      <p class="log-caption" aria-live="polite"></p>
+      <div class="log-picture-nav" aria-label="Browse screenshots" hidden>
+        <button type="button" data-picture-previous aria-label="Previous screenshot">‹</button>
+        <span class="log-picture-count" aria-live="polite"></span>
+        <button type="button" data-picture-next aria-label="Next screenshot">›</button>
+      </div>
+      </section>
+      <div class="log-notes" tabindex="0" aria-label="Version details" aria-live="polite" aria-atomic="true">
         <p class="log-date"></p>
         <h3></h3>
         <ul></ul>
@@ -36,13 +48,69 @@ export function attachChangelog(trigger) {
   const status = reader.querySelector('[role=status]');
   const article = reader.querySelector('article');
   const nav = reader.querySelector('nav');
-  const [close, photo, newer, older] = reader.querySelectorAll('button');
+  const close = reader.querySelector('header button');
+  const photo = reader.querySelector('.log-photo');
+  const [newer, older] = nav.querySelectorAll('button');
+  const previousPicture = reader.querySelector('[data-picture-previous]');
+  const nextPicture = reader.querySelector('[data-picture-next]');
+  const pictureNav = reader.querySelector('.log-picture-nav');
+  const count = reader.querySelector('.log-picture-count');
+  const caption = reader.querySelector('.log-caption');
+  const notes = reader.querySelector('.log-notes');
+  const scrollCue = reader.querySelector('.log-scroll-cue');
   const image = photo.querySelector('img');
   const missing = reader.querySelector('.log-missing');
   const select = nav.querySelector('select');
   const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
   let entries;
   let loading = false;
+  let pictures = [];
+  let pictureIndex = 0;
+  let requestId = 0;
+
+  function updateScrollCue() {
+    if (!reader.open || article.hidden) { scrollCue.hidden = true; return; }
+    const hasMore = el => el.scrollHeight - el.clientHeight - el.scrollTop > 3;
+    scrollCue.hidden = !(hasMore(article) || hasMore(notes));
+  }
+  const refreshCue = () => requestAnimationFrame(updateScrollCue);
+  article.addEventListener('scroll', refreshCue, { passive: true });
+  notes.addEventListener('scroll', refreshCue, { passive: true });
+  window.addEventListener('resize', refreshCue, { passive: true });
+
+  function displayPicture(index) {
+    pictureIndex = index;
+    const picture = pictures[index];
+    const id = ++requestId;
+    previousPicture.disabled = index === 0;
+    nextPicture.disabled = index === pictures.length - 1;
+    if (document.activeElement === previousPicture && previousPicture.disabled) nextPicture.focus();
+    if (document.activeElement === nextPicture && nextPicture.disabled) previousPicture.focus();
+    count.textContent = `${index + 1} / ${pictures.length}`;
+    caption.textContent = picture.caption;
+    pictureNav.hidden = pictures.length < 2;
+    missing.hidden = true;
+    photo.hidden = false;
+    photo.disabled = true;
+    image.style.visibility = 'hidden';
+    image.removeAttribute('src');
+    image.alt = picture.alt;
+    const probe = new Image();
+    probe.onload = () => {
+      if (id !== requestId) return;
+      image.src = probe.src;
+      image.style.visibility = '';
+      photo.disabled = false;
+      refreshCue();
+    };
+    probe.onerror = () => {
+      if (id !== requestId) return;
+      photo.hidden = true;
+      missing.hidden = false;
+      refreshCue();
+    };
+    probe.src = new URL('../assets/fishing/changelog/' + picture.file, import.meta.url);
+  }
 
   function display(index) {
     const entry = entries[index];
@@ -59,24 +127,22 @@ export function attachChangelog(trigger) {
       item.textContent = note;
       return item;
     }));
-    missing.hidden = true;
-    photo.hidden = false;
-    // A slow download must never leave the previous build visible under new notes.
-    photo.disabled = true;
-    image.style.visibility = 'hidden';
-    image.alt = entry.alt;
-    image.src = new URL('../assets/fishing/changelog/' + entry.build + '.webp', import.meta.url);
-    article.scrollTop = 0;
+    pictures = screenshotsFor(entry);
+    displayPicture(0);
+    article.scrollTo({ top: 0, behavior: 'instant' });
+    notes.scrollTo({ top: 0, behavior: 'instant' });
+    refreshCue();
   }
 
   trigger.addEventListener('click', async () => {
     if (!reader.isConnected) document.body.append(reader, viewer);
     reader.showModal();
+    refreshCue();
     if (entries || loading) return;
     loading = true;
     status.textContent = 'Loading history…';
     try {
-      const response = await fetch(new URL('./changelog.json?v=v104', import.meta.url));
+      const response = await fetch(new URL('./changelog.json?v=gallery-179', import.meta.url));
       if (!response.ok) throw new Error('Archive unavailable');
       const data = await response.json();
       // Dates are the publication commits. Several builds can share a day.
@@ -104,14 +170,8 @@ export function attachChangelog(trigger) {
   newer.onclick = () => display(select.selectedIndex - 1);
   older.onclick = () => display(select.selectedIndex + 1);
   select.onchange = () => display(select.selectedIndex);
-  image.onload = () => {
-    photo.disabled = false;
-    image.style.visibility = '';
-  };
-  image.onerror = () => {
-    photo.hidden = true;
-    missing.hidden = false;
-  };
+  previousPicture.onclick = () => displayPicture(pictureIndex - 1);
+  nextPicture.onclick = () => displayPicture(pictureIndex + 1);
   photo.onclick = () => {
     const full = viewer.querySelector('img');
     full.alt = image.alt;

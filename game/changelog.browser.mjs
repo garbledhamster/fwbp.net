@@ -15,6 +15,7 @@ await withBrowser(async browser => {
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block',
       isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
     const art = [], errors = [];
+    let delay104 = false, missingKey = false;
     await context.routeWebSocket('**/*', socket => socket.close());
     await context.route('**/*', async route => {
       const request = route.request();
@@ -26,6 +27,8 @@ await withBrowser(async browser => {
       const contentType = types[extname(file)];
       if (!file.startsWith(root) || !contentType) return route.abort();
       if (path.includes('/changelog/')) art.push(path);
+      if (delay104 && path.endsWith('/v104-restore.webp')) await new Promise(resolve => setTimeout(resolve, 800));
+      if (missingKey && path.endsWith('/v102-key.webp')) return route.fulfill({ status: 404 });
       const body = await readFile(file).catch(() => null);
       return body ? route.fulfill({ contentType, body }) : route.fulfill({ status: 404 });
     });
@@ -53,11 +56,101 @@ await withBrowser(async browser => {
       assert.ok(await image.getAttribute('alt'));
       assert.equal(await reader.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     };
-    await check('v103');
-    await shot('v103');
+    await check('v104');
+    await shot('v104');
+    if (width === 320) {
+      const article = reader.locator('article');
+      const cue = reader.getByText('More ↓');
+      await cue.waitFor();
+      assert.ok(await cue.evaluate(el => el.closest('header') !== null), 'scroll cue has its own place outside the notes');
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: 435 }] });
+      for (const y of [410, 375, 340, 305, 270, 235, 200]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForFunction(el => el.scrollTop > 0, await article.elementHandle());
+      await article.focus();
+      await page.keyboard.press('End');
+      await page.waitForFunction(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 2, await article.elementHandle());
+      const finalLine = reader.locator('li').last();
+      const visible = await finalLine.evaluate(el => {
+        const item = el.getBoundingClientRect();
+        const area = el.closest('article').getBoundingClientRect();
+        return item.top >= area.top && item.bottom <= area.bottom;
+      });
+      assert.ok(visible, 'touch and keyboard reach the final note');
+      await cue.waitFor({ state: 'hidden' });
+      await shot('v104-scrolled');
+      await page.keyboard.press('Home');
+      await page.waitForFunction(el => el.scrollTop === 0, await article.elementHandle());
+      await cdp.detach();
+    }
     assert.equal(art.length, 1);
+    const nextPicture = button('Next screenshot');
+    const previousPicture = button('Previous screenshot');
+    assert.equal(await reader.locator('.log-picture-count').textContent(), '1 / 2');
+    await press(nextPicture);
+    await check('v104-restore');
+    assert.equal(await reader.locator('.log-caption').textContent(), 'Restore lake');
+    assert.ok(await previousPicture.evaluate(el => el === document.activeElement));
+    await press(button('Enlarge screenshot'));
+    await page.getByRole('dialog', { name: 'Screenshot' }).waitFor();
+    await shot('gallery-viewer');
+    await press(button('Back'));
+    assert.ok(await button('Enlarge screenshot').evaluate(el => el === document.activeElement));
+    assert.equal(await reader.locator('.log-picture-count').textContent(), '2 / 2');
+    await check('v104-restore');
+    await press(button('Older'));
+    await check('v103');
+    await press(nextPicture);
+    await check('v103-grant');
+    assert.match(await image.getAttribute('alt'), /Grant/);
     await press(button('Older'));
     await check('v102');
+    await press(nextPicture);
+    await check('v102-start');
+    await shot('gallery');
+    if (width !== 320) {
+      const boxes = await reader.evaluate(el => {
+        const img = el.querySelector('.log-photo').getBoundingClientRect();
+        const area = el.querySelector('article').getBoundingClientRect();
+        return { imgTop: img.top, imgBottom: img.bottom, top: area.top, bottom: area.bottom };
+      });
+      assert.ok(boxes.imgTop >= boxes.top && boxes.imgBottom <= boxes.bottom, 'the whole image stays visible beside long notes');
+      const notes = reader.locator('.log-notes');
+      await notes.focus();
+      await page.keyboard.press('End');
+      await page.waitForFunction(el => el.scrollTop > 0, await notes.elementHandle());
+      assert.ok(await notes.evaluate(el => el.scrollTop > 0), 'keyboard scrolls long notes independently');
+      await page.waitForTimeout(500);
+      await select.focus();
+      await select.selectOption('v103');
+      await check('v103');
+      await select.selectOption('v102');
+      await check('v102');
+      assert.equal(await notes.evaluate(el => el.scrollTop), 0, 'changing builds returns notes to the top');
+      await press(nextPicture);
+      await check('v102-start');
+    }
+    missingKey = true;
+    await press(nextPicture);
+    await reader.getByText('Screenshot unavailable').waitFor();
+    assert.equal(await reader.locator('.log-picture-count').textContent(), '3 / 4');
+    await press(nextPicture);
+    await check('v102-notes');
+    assert.equal(await reader.locator('.log-picture-count').textContent(), '4 / 4');
+    // A stale delayed success cannot replace the newer build's visible image.
+    delay104 = true;
+    await select.selectOption('v104');
+    await check('v104');
+    await press(nextPicture);
+    await select.selectOption('v102');
+    await check('v102');
+    await page.waitForTimeout(1000);
+    await check('v102');
+    assert.equal(await reader.locator('.log-caption').textContent(), 'Equip Hot dog');
+    delay104 = false;
     await press(button('Older'));
     await check('v101');
     await press(button('Older'));
