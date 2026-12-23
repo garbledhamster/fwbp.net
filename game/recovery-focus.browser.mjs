@@ -62,4 +62,3 @@ try {
   assert.equal(await pull.isVisible(), false, 'six pulls finish recovery');
   console.log('PASS: pause restores steering and recovery focus; Enter performs the next pull');
 } finally { await browser.close(); }
-
