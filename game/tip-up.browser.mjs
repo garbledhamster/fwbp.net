@@ -215,7 +215,13 @@ await withBrowser(async browser => {
   const choose = name => press(panel.getByRole('button', { name, exact: true }), 'Enter');
   const stage = name => page.locator(`.tip-panel[open][data-step="${name}"]`).waitFor();
   const reenter = async () => {
-    await page.reload({ waitUntil: 'load' });
+    const reloadStarted = Date.now();
+    try {
+      await page.reload({ waitUntil: 'load', timeout: 15000 });
+    } finally {
+      const reloadMs = Date.now() - reloadStarted;
+      console.log(`Recovery reload: ${reloadMs} ms${reloadMs > 5000 ? ' (above 5000 ms)' : ''}`);
+    }
     await enter('Campaign', 'A3');
   };
   try {
