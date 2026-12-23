@@ -17,10 +17,12 @@ await withBrowser(async browser => {
 
   // Reject the landed-specimen write, while allowing the outing clock to save.
   await page.evaluate(() => {
+    window.__landingAbortCount = 0;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (value, ...args) {
       const request = put.call(this, value, ...args);
       if (Object.keys(value?.landedFish ?? {}).length) {
+        window.__landingAbortCount++;
         IDBObjectStore.prototype.put = put;
         queueMicrotask(() => this.transaction.abort());
       }
@@ -28,14 +30,16 @@ await withBrowser(async browser => {
     };
   });
   await reelToHole();
-  await status.filter({ hasText: /couldn’t save.*catch/i }).waitFor();
+  await status.filter({ hasText: /(?:unsaved in this session|recovery pending).*save catch/i }).waitFor();
+  assert.equal(await page.evaluate(() => window.__landingAbortCount), 1, 'the landed-specimen write was aborted');
   assert.equal(await action.textContent(), 'Save catch', 'keep a retry on the earned catch');
   const wallet = tray.locator('[data-wallet]');
   assert.equal(await wallet.textContent(), '0 coins');
   await page.clock.fastForward(20 * 60 * 1000);
   assert.equal(await action.textContent(), 'Save catch', 'an expired outing keeps an earned catch available');
   await press(action);
-  await status.filter({ hasText: /yellow perch.*coins to collect/i }).waitFor();
+  await page.waitForFunction(async () => Object.keys((await (await import('./game/profile.mjs')).loadProfile()).landedFish).length === 1);
+  await tick(3000);
   assert.equal(await wallet.textContent(), '0 coins', 'retry records the catch without claiming its reward');
   const saved = await page.evaluate(async () => {
     const { loadProfile } = await import('./game/profile.mjs?v=16');
