@@ -38,6 +38,11 @@ dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { display: block;
   dialog.fishing-shop[data-pane="details"] .fishing-inspector-action { grid-area: 1 / 2; align-self: start; }
   dialog.fishing-shop[data-pane="details"] [data-shop-grid-back] { grid-area: 2 / 2; align-self: end; }
 }
+@media (orientation: landscape) and (max-height: 430px) and (max-width: 600px) {
+  .fishing-tray[data-line-physics] { --tray-art-size: 24px; }
+  .fishing-tray[data-line-physics] .fishing-lures button { gap: 2px; font-size: .86rem; }
+  .fishing-tray[data-line-physics] .fishing-lures button > span { white-space: nowrap; overflow-wrap: normal; }
+}
 .fishing-pause [data-pause-panel="controls"] h3 { margin: 1em 0 0; }
 
 .fishing-first-fish {

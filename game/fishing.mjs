@@ -386,6 +386,7 @@ tray.innerHTML = `
       <span class="fishing-dev-badge" data-dev-badge hidden>Dev mode</span>
       <ul class="fishing-skill-stats" data-skill-stats hidden>${Object.entries(anglerSkills).map(([id, label]) =>
         `<li title="${label}"><span class="fishing-announcement">${label}</span>${icon(id === 'rhythm' ? 'reel' : id)}<b data-rank="${id}">0</b></li>`).join('')}</ul>
+      <span data-outing-time hidden></span>
       <p class="fishing-countdown" role="timer" hidden></p>
     </div>
     <div class="fishing-timing" aria-hidden="true" hidden><i></i></div>
@@ -576,6 +577,8 @@ const holeReport = tray.querySelector('[data-hole-report]');
 holeReport.after(depthHint);
 const phaseLabel = tray.querySelector('[data-phase]');
 const countdown = tray.querySelector('.fishing-countdown');
+const outingTimeLabel = tray.querySelector('[data-outing-time]');
+const fishOccluders = [...tray.querySelectorAll('.fishing-dialogue, .fishing-location, .fishing-utilities')];
 const slots = [...tray.querySelectorAll('[data-lure]')];
 const reelUp = tray.querySelector('[data-reel-up]');
 let launch, previousScroll, run, state, token, target, busy, failed, biteAt, frame;
@@ -710,6 +713,7 @@ function saveCampaignClock(elapsedMs, dayId = campaignDayId) {
 
 function tickOutingClock() {
   const current = clock;
+  updateOutingTime();
   if (outingTime.now() >= current.until) {
     // An expired clock must not discard a landed catch whose payout is still pending.
     if (state?.stage === 'landed' && (busy || catchSaveFailed)) {
@@ -747,7 +751,17 @@ function startOutingClock(elapsedMs) {
     origin: now - elapsedMs, until: now + Math.max(0, run.expires - outingTime.dateNow()), phase, checkpoint: elapsedMs,
     save: mode === 'campaign' && !tutorial, timer: outingTime.interval(tickOutingClock, 250),
   };
+  updateOutingTime();
   showPhase(phase);
+}
+
+function updateOutingTime() {
+  const visible = mode === 'campaign' && !tutorial && clock && !tray.hidden;
+  outingTimeLabel.hidden = !visible;
+  if (!visible) return;
+  const seconds = Math.max(0, Math.ceil((clock.until - outingTime.now()) / 1000));
+  const text = `Outing ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  if (outingTimeLabel.textContent !== text) outingTimeLabel.textContent = text;
 }
 
 function stopOutingClock() {
@@ -756,6 +770,7 @@ function stopOutingClock() {
   const { save, timer } = clock;
   outingTime.clearInterval(timer);
   clock = undefined;
+  outingTimeLabel.hidden = true;
   return save ? saveCampaignClock(elapsedMs) : clockWrite;
 }
 
@@ -2189,8 +2204,10 @@ function updateCountdown() {
     return;
   }
   const remaining = deadline - (token ? outingTime.now() : outingTime.dateNow());
+  const effective = mode === 'campaign' && !tutorial && Number.isFinite(run?.expires)
+    ? Math.min(remaining, run.expires - outingTime.dateNow()) : remaining;
   countdown.hidden = false;
-  countdown.textContent = `${outingTime.now() < attemptNoticeUntil ? '1 attempt used · ' : ''}Search ends in ${Math.max(0, Math.ceil(remaining / 1000))}s`;
+  countdown.textContent = `${outingTime.now() < attemptNoticeUntil ? '1 attempt used · ' : ''}Search ends in ${Math.max(0, Math.ceil(effective / 1000))}s`;
   if (remaining <= 0) {
     if (!busy) void perform('expire');
   } else {
@@ -2221,6 +2238,16 @@ function fishInView(fish = target) {
   } = window.visualViewport ?? {};
   return x >= offsetLeft && x < offsetLeft + viewWidth
     && y >= offsetTop && y < Math.min(offsetTop + viewHeight, tray.getBoundingClientRect().top);
+}
+
+function visibleDeparture(fish) {
+  if (!fishInView(fish)) return false;
+  const box = fish.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  return !fishOccluders.some(element => {
+    const r = element.getBoundingClientRect();
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  });
 }
 
 function updateSearch() {
@@ -2560,7 +2587,7 @@ function render() {
       detail = cue.replace(/\+(\d+) points\b/, '$1 outing points');
       cue = catchSaveFailed
         ? catchSaveState === 'unsaved' ? 'Unsaved in this session. Closing could lose this fish. Save catch to retry.'
-          : catchSaveState === 'closed-day' ? 'Recovery pending. Day ended in another tab; catch not saved.'
+          : catchSaveState === 'closed-day' ? 'Recovery pending. Day ended in another tab. Catch not saved.'
             : catchSaveState === 'conflict' ? 'Recovery pending. This fish is no longer available at this hole.'
             : 'Recovery pending. This fish is kept for retry. Save catch to try again.'
         : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.'
@@ -4612,6 +4639,9 @@ function renderCampaignSearch(eye) {
   eye ??= searchRig(lake.getBoundingClientRect(), iceCeiling.getBoundingClientRect());
   if (quietHole()) {
     depthHint.hidden = true;
+    const visibleFlee = swimPositions?.fish.some(swimmer => swimmer.mood === 'flee'
+      && visibleDeparture(campaignSwimmers.get(swimmer.slot)));
+    if (visibleFlee) return setStatus('That fish spooked and swam off.');
     return setStatus(mode === 'practice' ? 'The fish swam away. Choose Fish again to try another one.' : 'This hole is quiet. Try another spot.');
   }
   const fish = swimPositions?.fish ?? [];
@@ -4695,6 +4725,7 @@ function animateCampaignFish() {
     campaignSwimmers.get(slot)?.remove();
     campaignSwimmers.delete(slot);
   }
+  if (swimPositions.departed.length && quietHole()) render();
   for (const { slot, x, y, right, facing, mood } of swimPositions.fish) {
     const fish = campaignSwimmers.get(slot);
     if (!fish) continue;
