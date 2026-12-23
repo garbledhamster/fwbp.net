@@ -174,6 +174,16 @@ export function attachChangelog(trigger) {
     displayPicture(index);
     article.scrollTo({ top: 0, behavior: 'instant' });
     notes.scrollTo({ top: 0, behavior: 'instant' });
+    // At extreme zoom the reader itself scrolls. On an explicit picture
+    // change, bring the photo back only when the gallery is outside the view.
+    if (matchMedia('(max-width: 250px)').matches) {
+      const viewport = reader.getBoundingClientRect();
+      const picture = photo.getBoundingClientRect();
+      const controls = pictureNav.getBoundingClientRect();
+      if (picture.top < viewport.top || controls.bottom > viewport.bottom) {
+        reader.scrollBy({ top: picture.top - viewport.top - 12, behavior: 'instant' });
+      }
+    }
     refreshCue();
   };
   previousPicture.onclick = () => showPicture(pictureIndex - 1);

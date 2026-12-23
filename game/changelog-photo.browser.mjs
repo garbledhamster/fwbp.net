@@ -61,6 +61,27 @@ try {
       console.log(JSON.stringify({ scenario: 'touch-swipe-previous', bounds }));
       if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'touch-swipe-previous.png') });
       assert.ok(bounds.top >= 0 && bounds.bottom <= 370, 'photo is visible after touch scrolling and previous');
+      await swipe(300, 100);
+      await page.waitForFunction(el => el.scrollTop > 105, await reader.elementHandle());
+      const beforePartial = await reader.evaluate(el => {
+        const photo = el.querySelector('.log-photo').getBoundingClientRect();
+        const arrow = el.querySelector('[data-picture-next]').getBoundingClientRect();
+        return { photoTop: photo.top, arrowTop: arrow.top, arrowBottom: arrow.bottom, scroll: el.scrollTop };
+      });
+      assert.ok(beforePartial.photoTop < 0 && beforePartial.arrowTop >= 0 && beforePartial.arrowBottom <= 370, JSON.stringify(beforePartial));
+      if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'partial-before.png') });
+      await next.tap();
+      await reader.locator('.log-picture-count').filter({ hasText: '4 / 4' }).waitFor();
+      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      const afterPartial = await reader.evaluate(el => {
+        const photo = el.querySelector('.log-photo').getBoundingClientRect();
+        const arrow = el.querySelector('[data-picture-previous]').getBoundingClientRect();
+        const count = el.querySelector('.log-picture-count').getBoundingClientRect();
+        return { photoTop: photo.top, photoBottom: photo.bottom, arrowTop: arrow.top, arrowBottom: arrow.bottom, countTop: count.top, countBottom: count.bottom, active: document.activeElement.getAttribute('aria-label'), scroll: el.scrollTop };
+      });
+      console.log(JSON.stringify({ scenario: 'partial-scroll-tap', beforePartial, afterPartial }));
+      if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'partial-after.png') });
+      assert.ok(afterPartial.photoTop >= 0 && afterPartial.countTop >= 0 && afterPartial.countBottom <= 370 && afterPartial.arrowBottom <= 370 && afterPartial.active === 'Previous screenshot', 'new photo, count and focused arrow visible after partial-scroll tap');
       await cdp.detach();
     }
     if (!touch) {
