@@ -35,6 +35,7 @@ await withBrowser(async browser => {
     try {
       await equipHotDog(page);
       await enter('Campaign', 'A3');
+      await page.evaluate(() => { window.__tipCatchEvents = 0; document.addEventListener('fishing:catch-saved', () => window.__tipCatchEvents++); });
       await press(page.locator('button[data-lure="hotdog"]'), 'Enter');
       assert.match(await page.locator('[data-rig-art]').getAttribute('href'), /hotdog\.webp$/);
       assert.equal(await page.locator('.fishing-bobber use[href$="#hotdog"]').count(), 0);
@@ -99,9 +100,24 @@ await withBrowser(async browser => {
       assert.equal(saved.day.attempts.length, 1);
       assert.equal(saved.day.catchKeys.length, 1);
       assert.equal(saved.day.tipUp, undefined);
+      const points = saved.landedFish[saved.day.catchKeys[0]].points;
+      assert.match(await page.locator('[data-run-progress]').innerText(), new RegExp(`${points} pts.*2/6`), 'saved catch updates the visible outing score and attempt');
+      assert.equal(await button.locator('span').innerText(), 'Tip-up', 'saved catch clears the raised flag label while the receipt is open');
+      assert.equal(await button.getAttribute('data-flag-up'), null);
+      assert.equal(await button.getAttribute('title'), 'Set a tip-up in this hole');
+      assert.equal(await page.locator('.tip-on-ice').isVisible(), false, 'the retrieved tip-up leaves the ice');
+      assert.doesNotMatch(await page.locator('.fishing-status').innerText(), /flag up/i);
+      assert.equal(await page.evaluate(() => window.__tipCatchEvents), 1);
+      assert.equal(await panel.getByRole('button', { name: 'Keep fishing' }).evaluate(el => el === document.activeElement), true);
+      const suspendedTime = await page.locator('[data-outing-time]').innerText();
+      await tick(1000);
+      assert.equal(await page.locator('[data-outing-time]').innerText(), suspendedTime, 'receipt continues to suspend the outing clock');
       assert.deepEqual(saved.day.rosters, armed.day.rosters);
       assert.equal(saved.landedFish[saved.day.catchKeys[0]].tipBait, 'hotdog');
-      await choose('Keep fishing');
+      if (mobile) await page.keyboard.press('Escape');
+      else await choose('Keep fishing');
+      await panel.waitFor({state:'detached'});
+      assert.equal(await button.evaluate(el => el === document.activeElement), true, 'closing returns focus to tip-up');
       await tick(300);
       const notice = page.locator('.fishing-announcement[role="status"]');
       assert.equal(await notice.textContent(), '', 'the handled flag announcement clears');
@@ -112,6 +128,21 @@ await withBrowser(async browser => {
       await tick(12500);
       await page.locator('[data-tip-up][data-flag-up]').waitFor();
       assert.match(await notice.textContent(), /Flag up at A3/, 'a later flag is announced again');
+      await press(button, 'Enter');
+      await choose('Pull the line');
+      for (let i = 0; i < 4; i++) await choose('Pull line');
+      await stage('landed');
+      const twice = await profile();
+      assert.equal(twice.day.attempts.length, 2);
+      assert.equal(twice.day.catchKeys.length, 2);
+      const total = twice.day.catchKeys.reduce((sum, key) => sum + twice.landedFish[key].points, 0);
+      assert.match(await page.locator('[data-run-progress]').innerText(), new RegExp(`${total} pts.*3/6`));
+      assert.equal(await button.locator('span').innerText(), 'Tip-up');
+      assert.equal(await button.getAttribute('data-flag-up'), null);
+      assert.equal(await page.locator('.tip-on-ice').isVisible(), false);
+      assert.equal(twice.coins, saved.coins, 'the receipt does not collect pending coins');
+      assert.equal(await page.evaluate(() => window.__tipCatchEvents), 2);
+      await shot('repeat-landed');
       assert.deepEqual(errors, []);
       console.log('PASS', width, height, bait, 'shared hole, pause, flag, pull, save and reuse');
     } catch (e) {
@@ -120,6 +151,54 @@ await withBrowser(async browser => {
       throw e;
     } finally { await page.close(); }
   }
+});
+
+// Start with five spent attempts to check the last saved tip-up without
+// replaying five unrelated rod interactions.
+await withBrowser(async browser => {
+  const q = await practicePage(browser);
+  const {page, press, enter, tick} = q;
+  try {
+    await equipHotDog(page); await enter('Campaign', 'A3');
+    await page.evaluate(async () => {
+      const {applyProfile, loadProfile} = await import('./game/profile.mjs');
+      const dayId = (await loadProfile()).day.id;
+      for (let index=0; index<5; index++) {
+        const result = await applyProfile({type:'commit-attempt', dayId, index, key:`prior:${index}`});
+        if (result.status !== 'attempt-committed') throw Error(result.status);
+      }
+    });
+    await page.reload({waitUntil:'domcontentloaded'}); await enter('Campaign', 'A3');
+    const button=page.locator('[data-tip-up]'), panel=page.locator('.tip-panel[open]');
+    const choose=name=>press(panel.getByRole('button',{name,exact:true}),'Enter');
+    await press(button,'Enter');await choose('Hot dog');await panel.waitFor({state:'detached'});
+    await tick(12500);await page.locator('[data-tip-up][data-flag-up]').waitFor();
+    await press(button,'Enter');await choose('Pull the line');for(let i=0;i<4;i++)await choose('Pull line');
+    await panel.filter({has:page.getByRole('button',{name:'Continue',exact:true})}).waitFor();
+    await panel.getByText(/Outing complete\. Continue to Day Recap\./).waitFor();
+    const saved=await page.evaluate(async()=>(await import('./game/profile.mjs')).loadProfile());
+    assert.equal(saved.day.attempts.length,6);
+    assert.equal(saved.day.catchKeys.length,1);
+    assert.match(await page.locator('[data-run-progress]').innerText(), /6\/6/);
+    assert.equal(await button.isVisible(),false);
+    assert.equal(await page.locator('.tip-on-ice').isVisible(),false);
+    assert.equal(await page.locator('.fishing-rack').isVisible(),false, 'finished outing hides obsolete tackle controls');
+    assert.equal(await page.locator('[data-outing-time]').isVisible(),false, 'finished outing hides its clock');
+    assert.equal(await page.getByRole('dialog',{name:'Day Recap'}).count(),0,'recap does not open underneath the receipt');
+    assert.equal(await panel.getByRole('button',{name:'Continue',exact:true}).evaluate(el => el === document.activeElement),true);
+    if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({path:process.env.FISHING_EVIDENCE_DIR+'/tip-sixth-receipt.png'});
+    await choose('Continue');
+    await q.action.filter({hasText:/Day Recap/i}).waitFor();
+    assert.equal(await q.action.evaluate(el => el === document.activeElement), true);
+    if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({path:process.env.FISHING_EVIDENCE_DIR+'/tip-sixth-focused.png'});
+    await press(q.action,'Enter');
+    await page.getByRole('dialog',{name:'Pack your gear'}).or(page.getByRole('dialog',{name:'Day Recap'})).first().waitFor();
+    const after=await page.evaluate(async()=>(await import('./game/profile.mjs')).loadProfile());
+    assert.deepEqual(after.landedFish,saved.landedFish);
+    assert.deepEqual(after.awards,saved.awards);
+    assert.equal(after.coins,saved.coins);
+    assert.deepEqual(q.errors,[]); console.log('PASS sixth tip-up holds recap until receipt closes');
+  } finally {await page.close();}
 });
 
 // A saved flag must survive reload, an aborted local transaction must remain
@@ -199,6 +278,9 @@ await withBrowser(async browser => {
     assert.equal(failed.day.tipUp.id, armed.day.tipUp.id);
     assert.equal(failed.day.attempts?.length ?? 0, 0);
     assert.equal(failed.day.catchKeys?.length ?? 0, 0);
+    assert.equal(await tipButton.locator('span').innerText(), 'Flag up!');
+    assert.notEqual(await tipButton.getAttribute('data-flag-up'), null);
+    assert.match(await page.locator('[data-run-progress]').innerText(), /0 pts.*1\/6/);
     console.log('PASS interrupted landing leaves flag and attempt intact');
     await reenter();
     await page.locator('[data-tip-up][data-flag-up]').waitFor();
@@ -212,6 +294,9 @@ await withBrowser(async browser => {
     assert.equal(saved.day.attempts.length, 1);
     assert.equal(saved.day.catchKeys.length, 1);
     assert.equal(saved.day.tipUp, undefined);
+    assert.equal(await tipButton.locator('span').innerText(), 'Tip-up');
+    assert.equal(await tipButton.getAttribute('data-flag-up'), null);
+    assert.match(await page.locator('[data-run-progress]').innerText(), new RegExp(`${saved.landedFish[saved.day.catchKeys[0]].points} pts.*2/6`));
     assert.deepEqual(saved.day.rosters, initial.day.rosters);
     assert.equal(saved.landedFish[saved.day.catchKeys[0]].tipBait, 'hotdog');
     await otherChoose('Pull line');

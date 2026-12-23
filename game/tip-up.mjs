@@ -161,7 +161,9 @@ export function openTipUp({ hole, profile, elapsed, audio, save, onClose, reduce
       reward.textContent = result.pendingCoins + ' coins to collect in My Lake';
       message.append(reward);
       audio.play('landed');
-      back.textContent = result.profile.day.attempts.length === 6 ? 'Day recap' : 'Keep fishing';
+      const outingComplete = result.profile.day.attempts.length === 6;
+      if (outingComplete) message.append(document.createTextNode(' Outing complete. Continue to Day Recap.'));
+      back.textContent = outingComplete ? 'Continue' : 'Keep fishing';
       back.focus();
     });
     pull.focus();

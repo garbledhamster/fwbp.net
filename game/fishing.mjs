@@ -10,7 +10,7 @@ import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=v102';
 import { hotDogEquipped, areaPermit, hasAreaAccess, campaignGoal, campaignProgress, anglerSkills, anglerSkillLimits, anglerSkillRanks, anglerProgress, shopAvailability, applyProfile, saveLandingWithRecovery, recoverPendingLandings, cheatOptions, campaignMilestone, loadProfile, shopItems, drillingPractice, dailyLakeQuest, dailyQuestLead, dailyRareLead, campaignDayAnglers, randomId, currentCampaignSpot, reachedCampaignSpot, firstFishTrial, readyStarterHole } from './profile.mjs?v=v102';
 import { equippedAuger } from './drilling.mjs';
-import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs?v=v102';
+import { createTipButton, showTipButton, openTipUp, mountIceTip } from './tip-up.mjs?v=v102-flag-168';
 import { illustratedFish, lureTip } from './species-catalog.mjs?v=v102';
 import { openYourLake } from './collection.mjs?v=practice-94';
 import { renderSpeciesVideo } from './species-video.mjs?v=labels-180';
@@ -2514,6 +2514,12 @@ function renderHoleReport() {
   if (holeReport.textContent !== text) holeReport.textContent = text;
 }
 
+function renderRunProgress() {
+  const label = { campaign: 'Campaign', practice: 'Practice', ranked: 'Ranked' }[mode];
+  runProgress.textContent = tutorial ? 'Tutorial' : mode === 'practice' ? 'Solo Practice' : state
+    ? `${label}${mode === 'campaign' && profile ? ` · Level ${campaignProgress(profile).level}` : ''} · ${state.score} pts · ${Math.min(state.index + 1, state.count)}/${state.count}` : '';
+}
+
 function render() {
   const thirdLure = usingHotDog() ? 'hotdog' : 'minnow';
   if (state?.stage === 'seek' && (lure === 'minnow' || lure === 'hotdog')) lure = thirdLure;
@@ -2526,7 +2532,6 @@ function render() {
   iceCampView.show(profile, campaign && !tutorial ? state?.hole : null);
   const baitOnly = anglerOuting() && !tutorial && !restoreCampaignLiveButtons && !(mode === 'practice' && quietHole());
   const linePhysics = usesLinePhysics();
-  const modeName = { campaign: 'Campaign', practice: 'Practice', ranked: 'Ranked' }[mode];
   const areaName = state?.hole ? ` · ${state.hole.id} · ${state.hole.depthFt} ft · ${state.hole.habitat}` : state?.area ? ` · ${state.area}` : '';
   const tutorialLanded = tutorial && state?.stage === 'landed';
   const tutorialRetry = tutorial && ['missed', 'done'].includes(state?.stage);
@@ -2549,8 +2554,7 @@ function render() {
   const ranks = run?.campaign?.anglerRanks;
   if (ranks) for (const rank of skillRanks) rank.textContent = ranks[rank.dataset.rank];
   scoreProgress.hidden = !state;
-  runProgress.textContent = tutorial ? 'Tutorial' : practice ? 'Solo Practice' : state
-    ? `${modeName}${campaign && profile ? ` · Level ${campaignProgress(profile).level}` : ''} · ${state.score} pts · ${Math.min(state.index + 1, state.count)}/${state.count}` : '';
+  renderRunProgress();
   const tight = linePhysics && state?.fight?.tight === true;
   const pullUp = linePhysics ? state?.fight?.pullUp : state?.fight?.pulls === 1;
   const practiceBite = !token && state?.stage === 'bite';
@@ -3827,6 +3831,15 @@ tipButton.addEventListener('click', () => {
             run.cue = 'Outing complete.';
           }
           state = publicRun(run);
+          // The receipt suspends normal rendering. Refresh only the visible
+          // underlay after the save, without opening other outcome panels.
+          renderRunProgress();
+          refreshTipUp(outingElapsed());
+          if (state.stage === 'done') {
+            tackleRack.hidden = true;
+            outingTimeLabel.hidden = true;
+          }
+          setStatus(state.stage === 'done' ? 'Outing complete.' : 'Tip-up catch saved.');
           document.dispatchEvent(new CustomEvent('fishing:catch-saved', { detail: { mode, key: result.key,
             speciesId: fish.speciesId, profile, milestoneReached: result.milestoneReached === true } }));
         }
