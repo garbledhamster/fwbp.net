@@ -44,8 +44,8 @@ test('the numbered archive includes the reader and its data', async () => {
   }
 });
 
-test('preview cache chain retains the deadline runtime key', async () => {
-  assert.match(await read('../index.html', 'utf8'), /fishing\.mjs\?v=deadline-78-preview-179/);
-  assert.match(await read('./fishing.mjs', 'utf8'), /changelog\.mjs\?v=gallery-history-preview-179/);
-  assert.match(await read('./changelog.mjs', 'utf8'), /changelog\.json\?v=gallery-history-preview-179/);
+test('v105 cache chain reaches the current runtime and changelog', async () => {
+  assert.match(await read('../index.html', 'utf8'), /fishing\.mjs\?v=v105/);
+  assert.match(await read('./fishing.mjs', 'utf8'), /changelog\.mjs\?v=v105/);
+  assert.match(await read('./changelog.mjs', 'utf8'), /changelog\.json\?v=v105/);
 });

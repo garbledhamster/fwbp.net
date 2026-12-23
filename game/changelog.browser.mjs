@@ -56,23 +56,23 @@ await withBrowser(async browser => {
       assert.ok(await image.getAttribute('alt'));
       assert.equal(await reader.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     };
-    await check('preview');
-    assert.match(await reader.locator('.log-date').textContent(), /^Preview · Updated /);
+    await check('v105');
+    assert.match(await reader.locator('.log-date').textContent(), /^v105 · /);
     assert.equal(art.length, 1, 'only the selected preview image loads');
     await press(button('Next screenshot'));
-    await check('preview-practice');
+    await check('v105-practice');
     await press(button('Next screenshot'));
-    await check('preview-crossing');
+    await check('v105-crossing');
     await press(button('Next screenshot'));
-    await check('preview-timer');
+    await check('v105-timer');
     await press(button('Previous screenshot'));
     await press(button('Previous screenshot'));
-    await check('preview-practice');
+    await check('v105-practice');
     await press(button('Enlarge screenshot'));
     await page.getByRole('dialog', { name: 'Screenshot' }).waitFor();
     await press(button('Back'));
     assert.ok(await button('Enlarge screenshot').evaluate(el => el === document.activeElement));
-    await check('preview-practice');
+    await check('v105-practice');
     const imageAndCaptionVisible = async () => reader.evaluate(el => {
       const area = el.querySelector('article').getBoundingClientRect();
       return ['.log-photo', '.log-caption'].every(selector => {
@@ -91,12 +91,12 @@ await withBrowser(async browser => {
       return item.top >= area.top && item.bottom <= area.bottom;
     }), 'preview notes are reachable by keyboard');
     await press(button('Next screenshot'));
-    await check('preview-crossing');
+    await check('v105-crossing');
     assert.ok(await imageAndCaptionVisible(), 'changing a picture after reading notes reveals the full image');
     await press(button('Previous screenshot'));
-    await check('preview-practice');
+    await check('v105-practice');
     assert.ok(await imageAndCaptionVisible(), 'returning to the previous picture reveals the full image');
-    await shot('preview');
+    await shot('v105');
     art.length = 0;
     await select.selectOption('v104');
     await check('v104');

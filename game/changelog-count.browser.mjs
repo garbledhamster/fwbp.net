@@ -71,8 +71,8 @@ try {
         if (out) await page.screenshot({ path: join(out, `${process.env.COUNT_WEBKIT ? 'webkit' : 'edge'}-${width}-${name}-${await button.getAttribute('data-picture-next') !== null ? 'next' : 'prev'}.png`) });
       }
     };
-    await activate(next); await check('preview-practice', '2 / 4');
-    await activate(next); await activate(next); await check('preview-timer', '4 / 4');
+    await activate(next); await check('v105-practice', '2 / 4');
+    await activate(next); await activate(next); await check('v105-timer', '4 / 4');
     await reader.getByRole('combobox', { name: 'Build' }).selectOption('v104');
     await activate(next); await check('v104-restore', '2 / 2');
     await reader.getByRole('combobox', { name: 'Build' }).selectOption('v7');
