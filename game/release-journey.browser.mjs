@@ -120,6 +120,7 @@ async function checkTutorial(browser, input) {
     for (const spot of ['A3', 'E4']) assert.equal(await choice.locator('[data-starter-spot="' + spot + '"]').getAttribute('aria-pressed'), null);
     const spot = 'A3';
     await press(choice.locator('[data-starter-spot="' + spot + '"]'), 'Enter');
+    await press(map.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
     await press(map.locator('[data-map-drill]'), 'Enter');
     const permit = page.getByRole('dialog', { name: 'Mille Lacs permit' });
     await permit.waitFor();
@@ -135,6 +136,7 @@ async function checkTutorial(browser, input) {
   const after = await readSave();
   assert.deepEqual(after.day.opened, [], 'a fresh Campaign begins without opening a hole');
   assert.deepEqual(after.awards, {}, 'the tutorial does not award a Campaign catch');
+  await press(map.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
   await press(map.locator('[data-map-drill]'), 'Enter');
   await finishDrilling(page);
   await tray.locator('[data-exit]:enabled').waitFor();
