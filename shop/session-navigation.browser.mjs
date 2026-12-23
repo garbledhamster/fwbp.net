@@ -45,7 +45,6 @@ test('cart survives shelf and Back navigation but reload clears it',async t=>{
  await page.locator('.cart-receipt').last().getByRole('button',{name:/Remove /}).click();
  assert.equal(await page.locator('#cart-count').innerText(),'2');
  await page.getByRole('button',{name:'Continue editing'}).click();
- await page.waitForFunction(()=>location.hash !== '#preview-cart');
  await page.goBack();
  await shelf('FWBP');
  assert.equal(await page.locator('#cart-count').innerText(),'2');
@@ -117,7 +116,7 @@ test('product dialog Merch returns to shelf with cart and focus',async t=>{
  assert.match(await page.locator('.cart-receipt').first().innerText(),/Walleye Catch/);
  assert.match(await page.locator('.cart-receipt').last().innerText(),/BP/);
  await page.getByRole('button',{name:'Continue editing'}).click();
- await page.waitForFunction(()=>location.hash!=='#preview-cart'); await page.goBack();
+ await page.goBack();
  assert.equal(await shelf.isVisible(),true);
  assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>document.activeElement===e),true);
 });
@@ -137,4 +136,23 @@ test('FAQ requires a clear choice before discarding a cart',async t=>{
  await faq.click(); await prompt.getByRole('button',{name:'Leave and discard cart'}).click();
  await page.waitForURL('**/index.html#faq');
  assert.equal(await page.locator('#customizer').count(),0);
+});
+
+test('immediate Back after cart close remains stable over ten independent sessions',async t=>{
+ for(let i=0;i<10;i++){
+  const page=await open(t); await page.locator('#add').click();
+  await page.locator('.cart-toggle').click(); await page.getByRole('button',{name:'Continue editing'}).click();
+  await page.locator('#canvas-product').click();
+  await page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}).click();
+  await page.getByRole('dialog',{name:'Leave preview cart?'}).getByRole('button',{name:'Stay'}).click();
+  await page.locator('.canvas-shop-links').getByRole('link',{name:'Merch'}).click();
+  const shelf=page.locator('#session-shelf'); await shelf.getByRole('link',{name:'BP',exact:true}).click();
+  await page.locator('#add').click(); const length=await page.evaluate(()=>history.length);
+  for(let n=0;n<2;n++){await page.locator('.cart-toggle').click(); await page.getByRole('button',{name:'Continue editing'}).click();}
+  assert.equal(await page.evaluate(()=>history.length),length);
+  await page.goBack(); await shelf.waitFor({state:'visible'});
+  assert.equal(await page.locator('#cart-count').innerText(),'2');
+  await page.goForward(); assert.equal(await page.locator('#cart-count').innerText(),'2');
+  await page.close();
+ }
 });

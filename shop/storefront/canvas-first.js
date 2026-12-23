@@ -610,7 +610,9 @@
     }
 
     for (const dialog of [productDialog, ideaDialog, cartDialog]) {
-      dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
+      dialog.querySelector("[data-close-dialog]").addEventListener("click", () => {
+        if (dialog === cartDialog) closeCart(); else dialog.close();
+      });
       dialog.addEventListener("close", () => {
         const trigger = dialogReturns.get(dialog);
         if (trigger?.isConnected && !trigger.disabled) trigger.focus({preventScroll:true});
@@ -627,15 +629,27 @@
 
     function openCart(returnToEntry = null) {
       if (location.hash !== cartHash) {
-        if (returnToEntry === null) history.pushState({canvasCart:true}, "", cartHash);
+        if (history.state?.shopEditor) history.replaceState({...history.state,canvasCart:false}, "", cartHash);
+        else if (returnToEntry === null) history.pushState({canvasCart:true}, "", cartHash);
         else history.replaceState({canvasCart:returnToEntry}, "", cartHash);
       }
       syncCart();
     }
+    function closeCart() {
+      if (location.hash === cartHash && history.state?.shopEditor) {
+        const {canvasCart, ...editorState} = history.state;
+        history.replaceState(editorState, "", location.pathname + location.search);
+      }
+      cartDialog.close();
+    }
+    cartDialog.addEventListener("cancel", event => { event.preventDefault(); closeCart(); });
     function leaveCart() {
       dialogReturns.delete(cartDialog);
       const hadHistory = Boolean(history.state?.canvasCart);
-      if (location.hash === cartHash) history.replaceState(null, "", location.pathname + location.search);
+      if (location.hash === cartHash) {
+        const {canvasCart, ...editorState} = history.state ?? {};
+        history.replaceState(editorState.shopEditor ? editorState : null, "", location.pathname + location.search);
+      }
       cartDialog.close();
       return hadHistory;
     }
