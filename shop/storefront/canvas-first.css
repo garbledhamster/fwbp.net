@@ -712,3 +712,32 @@ body.canvas-first { container: editor / inline-size; }
   .canvas-first .canvas-footer #add { flex: 1 0 100%; overflow-wrap: normal; }
   .canvas-first #print-quality-details { flex: 1 0 100%; }
 }
+/* Give magnified panels their own in-flow headings and reflow their controls. */
+.canvas-first .skip:focus { z-index: 100; }
+@container editor (max-width: 240px) {
+  #canvas-grid-settings .canvas-popout-header, #canvas-tools .canvas-popout-header { position: static; }
+  #canvas-grid-settings .canvas-popout-header h2, #canvas-tools .canvas-popout-header h2 {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+  }
+  #canvas-grid { grid-template-columns: repeat(2,minmax(44px,1fr)); padding-inline-end: 0; }
+  .canvas-grid-options-body { grid-template-columns: minmax(0,1fr); }
+  .canvas-grid-color-input { flex-wrap: wrap; }
+  #canvas-tools .canvas-tool-tabs { grid-template-columns: 1fr; padding-inline-end: 0; }
+  .canvas-tool-header-actions { flex-wrap: wrap; justify-content: end; }
+  .layer-order-controls { grid-template-columns: repeat(2,minmax(44px,1fr)); }
+  .canvas-first #canvas-controls:has(.placement-cell-size:not([hidden])),
+  .canvas-first #canvas-controls:has(.placement-directions:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+  #canvas-controls .placement-cell-size, .canvas-first #canvas-controls .placement-scale { grid-column: 1; }
+  .canvas-first #canvas-controls :is(.placement-rotation,.placement-opacity) { grid-template-columns: 44px minmax(0,1fr); }
+}
+@container editor (max-width: 240px) {
+  #canvas-art-dialog > #canvas-art-filters { flex-wrap: wrap; overflow: visible; }
+  .canvas-first #canvas-art-filters button { flex: 1 1 auto; }
+}
+@container editor (max-width: 240px) {
+  #canvas-tools .canvas-popout-header { flex-wrap: wrap; }
+  #canvas-tools .canvas-popout-header h2 { flex: 1 0 100%; }
+}
+@container editor (max-width: 240px) {
+  #canvas-art-dialog { max-height: none; grid-template-rows: auto auto auto auto 160px auto auto; }
+}

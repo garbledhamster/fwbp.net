@@ -69,3 +69,27 @@ test('short phone zoom reflows the whole editor and keeps controls reachable', a
   const add=page.locator('#add'); const addBox=await add.boundingBox(); assert.ok(addBox.width>=200 && addBox.height<200, 'cart label has room to wrap normally');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 });
+
+test('magnified panels keep grid choices and keyboard skip reachable', async t => {
+  for (const [width,height,zoom] of [[320,568,2],[320,568,1],[390,844,2]]) {
+    const page=await browser.newPage({viewport:{width,height},hasTouch:true}); t.after(()=>page.close());
+    await page.goto(target); if(zoom===2) await page.evaluate(()=>document.body.style.zoom='200%');
+    await page.locator('#canvas-view-grid').tap();
+    for (const label of ['2 × 2','3 × 3','4 × 4','1 × 3','1 × 1']) {
+      const button=page.getByRole('button',{name:label,exact:true}); await button.tap(); assert.equal(await button.getAttribute('aria-pressed'),'true',label);
+    }
+    const grid2=page.getByRole('button',{name:'2 × 2',exact:true}); await grid2.focus(); await page.keyboard.press('Enter'); assert.equal(await grid2.getAttribute('aria-pressed'),'true');
+    const shape=page.getByLabel('Cell shape'); await shape.scrollIntoViewIfNeeded(); await shape.focus(); assert.equal(await shape.evaluate(el=>document.activeElement===el),true); await shape.selectOption('circle'); assert.equal(await shape.inputValue(),'circle');
+    for(const selector of ['#canvas-grid-color','#canvas-grid-use-color']) { const el=page.locator(selector); await el.scrollIntoViewIfNeeded(); assert.equal(await el.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,selector); }
+    await page.getByRole('button',{name:'Close Grid'}).click();
+    await page.locator('#canvas-add-art').click();
+    const fishing=page.getByRole('button',{name:'Fishing',exact:true}); await fishing.click();
+    await page.getByRole('button',{name:'Close Artwork'}).click();
+    await page.locator('#add').focus();
+    let reached=false; for(let i=0;i<8;i++){await page.keyboard.press('Tab');if(await page.locator('.skip').evaluate(el=>document.activeElement===el)){reached=true;break;}}
+    assert.equal(reached,true,'skip link reached after cycling');
+    assert.equal(await page.locator('.skip').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,'focused skip is unobscured');
+    await page.keyboard.press('Enter'); assert.equal(await page.evaluate(()=>location.hash),'#customizer');
+    await page.close();
+  }
+});
