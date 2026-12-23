@@ -425,7 +425,7 @@ dialog.fishing-day-recap .recap-catch-list button {
 }
 .recap-display, .recap-receipt { display: flex; flex-direction: column; align-items: center; }
 .recap-display .pike-bryan { width: 47%; aspect-ratio: 416 / 106; }
-.recap-display .pike-bryan strong { font-size: clamp(16px, 3.3cqw, 30px); }
+.recap-display .pike-bryan strong { font-size: clamp(14px, 2.8cqw, 26px); translate: -4% 0; }
 dialog.fishing-day-recap [data-recap-fish-name] {
   z-index: 1;
   box-sizing: border-box;

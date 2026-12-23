@@ -42,6 +42,14 @@ await withBrowser(async browser => {
       assert.match(await art.evaluate(el => getComputedStyle(el).backgroundImage), settled ? /mount-.*png/ : /wooden-mount/);
       assert.match(await dialog.locator('[data-recap-details]').evaluate(el => getComputedStyle(el).backgroundImage), /plaque-/);
       assert.equal(await dialog.locator('[data-recap-cheer]').textContent(), settled ? 'Nice catch!' : 'Trophy catch!');
+      const ribbon = await dialog.locator('[data-recap-cheer]').evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const art = el.parentElement.getBoundingClientRect();
+        return { right: text.right, safeRight: art.left + art.width * .94 };
+      });
+      assert.ok(ribbon.right <= ribbon.safeRight, `${width} ${state} label clears the ribbon notch`);
       const issues = await dialog.evaluate(el => {
         const footer = el.querySelector('footer').getBoundingClientRect();
         const failures = [];
