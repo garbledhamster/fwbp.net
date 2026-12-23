@@ -246,6 +246,37 @@ async function checkToolbar(browser, viewport, mobile, text) {
     assert.equal(await controls.count(), 4);
     const findings = await hitTargets(controls);
     await capture(page, `toolbar-${label}`);
+    if (text) {
+      const layout = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const location = box('.fishing-location');
+        const utilities = box('.fishing-utilities');
+        const dialogue = box('.fishing-dialogue');
+        const rack = box('.fishing-tray-inner');
+        const minnow = document.querySelector('[data-lure="minnow"] span');
+        const range = document.createRange();
+        range.selectNodeContents(minnow);
+        const lines = [...range.getClientRects()].filter(rect => rect.width && rect.height);
+        return {
+          locationBeforeControls: location.bottom <= utilities.top + 1,
+          controlsBeforeDialogue: utilities.bottom <= dialogue.top + 1,
+          dialogueBeforeRack: dialogue.bottom <= rack.top + 1,
+          sceneGap: dialogue.top - utilities.bottom,
+          minnowLines: lines.length,
+          minnowInside: lines.every(rect => rect.left >= minnow.getBoundingClientRect().left - 1 && rect.right <= minnow.getBoundingClientRect().right + 1),
+          statusSize: parseFloat(getComputedStyle(document.querySelector('.fishing-words')).fontSize),
+          statusUnclipped: document.querySelector('.fishing-words').scrollHeight <= document.querySelector('.fishing-words').clientHeight + 1,
+        };
+      });
+      assert.equal(layout.locationBeforeControls, true, 'location stays clear of outing controls');
+      assert.equal(layout.controlsBeforeDialogue, true, 'Bryan stays clear of outing controls');
+      assert.equal(layout.dialogueBeforeRack, true, 'Bryan stays clear of the fishing rack');
+      assert.ok(layout.sceneGap >= 44, `water remains visible: ${layout.sceneGap}px`);
+      assert.equal(layout.minnowLines, 1, 'Minnow stays on one line');
+      assert.equal(layout.minnowInside, true, 'Minnow stays inside its button');
+      assert.ok(layout.statusSize >= 19, `enlarged feedback remains readable: ${layout.statusSize}px`);
+      assert.equal(layout.statusUnclipped, true, 'feedback is not clipped');
+    }
     assert.deepEqual(findings, [], 'the center and four quadrants of each toolbar button hit their own control');
     const overflowing = await page.locator('.fishing-location [data-water], .fishing-utilities button:visible > span').evaluateAll(labels => {
       return labels.flatMap(label => {
@@ -634,6 +665,7 @@ await withBrowser(async browser => {
     'toolbar-phone': () => checkToolbar(browser, { width: 320, height: 720 }, true),
     'toolbar-landscape': () => checkToolbar(browser, { width: 720, height: 320 }, true),
     'toolbar-large-text': () => checkToolbar(browser, { width: 320, height: 720 }, false, true),
+    'toolbar-short-text': () => checkToolbar(browser, { width: 320, height: 568 }, false, true),
     'C4-keyboard': () => checkC4(browser, false),
     'C4-touch': () => checkC4(browser, true),
     'same-day-return': () => checkReturn(browser),

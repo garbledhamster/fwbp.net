@@ -1567,10 +1567,19 @@ const minimumHookDepth = 11;
 
 function cameraCenter() {
   const { offsetLeft = 0, offsetTop = 0, width = innerWidth } = window.visualViewport ?? {};
-  return {
-    x: offsetLeft + width / 2,
-    y: (offsetTop + tray.getBoundingClientRect().top) / 2,
-  };
+  const x = offsetLeft + width / 2;
+  let top = offsetTop;
+  let bottom = tray.getBoundingClientRect().top;
+  const location = tray.querySelector('.fishing-location');
+  if (getComputedStyle(location).getPropertyValue('--large-text-reflow').trim() === '1') {
+    for (const element of tray.querySelectorAll('.fishing-hud > :not([hidden])')) {
+      const rect = element.getBoundingClientRect();
+      if (x >= rect.left && x <= rect.right) top = Math.max(top, rect.bottom);
+    }
+    const dialogue = tray.querySelector('.fishing-dialogue').getBoundingClientRect();
+    if (x >= dialogue.left && x <= dialogue.right) bottom = Math.min(bottom, dialogue.top);
+  }
+  return { x, y: (top + Math.max(top, bottom)) / 2 };
 }
 
 // Mouth coordinates in each fish's SVG viewBox, relative to the drawn image.
@@ -3385,11 +3394,29 @@ function finishTutorialLanding() {
   outingTime.cancel(swimFrame);
 }
 
+// Start only this receipt's art after the catch is saved. The lift provides
+// time to fetch and decode it, but skip, reduced motion and save never wait.
+function warmCatchArt(speciesId) {
+  const shortDialog = innerWidth >= 541 && innerHeight <= 760 &&
+    !(innerHeight <= 460 && matchMedia('(orientation: landscape)').matches);
+  const phone = Math.min(innerWidth, 950, shortDialog ? 1.2 * innerHeight : Infinity) - 4 <= 540;
+  const variant = phone ? 'phone' : 'desktop';
+  const art = ['water-texture.png', 'title.png', 'saved.png', 'action.png',
+    `bryan-${variant}.png`, `plaque-${variant}.png`,
+    speciesId === 'pike' ? `mount-${variant}.png` : 'wooden-mount.webp'];
+  for (const file of art) {
+    const image = new Image();
+    image.src = `./assets/fishing/catch-showcase/${file}`;
+    image.decode().catch(() => {});
+  }
+}
+
 function presentLanding() {
   const practice = mode === 'practice';
   const fish = practice ? state.catch : settledCatch?.fish;
   if (tutorial || catchSaveFailed || !fish) return Promise.resolve();
   const speciesId = practice ? state.fish.id : settledCatch.speciesId;
+  if (!practice) warmCatchArt(speciesId);
   // The showcase itself is the immediate result when the player prefers still visuals.
   if (!practice && reducedMotion()) return Promise.resolve();
   const measuredLength = Number(fish.length);

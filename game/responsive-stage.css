@@ -778,3 +778,39 @@ dialog:is(.fishing-pause, .fishing-shop) { filter: none; }
     min-width: 0;
   }
 }
+
+/* At enlarged text sizes, give the location the full width before the
+   controls, and keep lure labels on one line without covering the scene. */
+@media (max-width: 430px) and (orientation: portrait) {
+  .fishing-tray, .fishing-hud, .fishing-tray-inner { container-type: inline-size; }
+  @container (max-width: 12rem) {
+    .fishing-tray .fishing-words { font-size: min(1rem, 6vw); }
+    .fishing-location { --large-text-reflow: 1; grid-column: 1 / -1; max-width: 100%; }
+    .fishing-tray .fishing-location [data-score] { font-size: min(1rem, 7vw); }
+    .fishing-tray[data-line-physics] .fishing-location :is([data-run-progress], p) { font-size: min(1rem, 6vw); }
+    .fishing-tray[data-line-physics] .fishing-hud .fishing-utilities button {
+      flex-direction: row;
+      min-height: 44px;
+      gap: 2px;
+      font-size: min(.82rem, 5.5vw);
+    }
+    .fishing-utilities .tackle-icon { width: 14px; flex: none; }
+    .fishing-angler-meter { width: 100%; box-sizing: border-box; font-size: min(1rem, 6vw); }
+    .fishing-tray[data-mode="campaign"]:not([data-tutorial]) .fishing-hud .fishing-utilities {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: 100%;
+      max-width: none;
+    }
+    .fishing-tray .fishing-encounter, .fishing-tray .fishing-countdown { font-size: min(1rem, 6vw); }
+    .fishing-tray[data-line-physics] .fishing-rack { --tray-art-size: 32px; }
+    .fishing-tray[data-line-physics] .fishing-rack :is([data-lure], [data-reel-up], .fishing-action, [data-loosen], [data-audio-line]) {
+      min-height: 44px;
+      font-size: min(1.35rem, 6vw);
+    }
+    .fishing-tray[data-line-physics] .fishing-lures button {
+      font-size: min(1.75rem, 6vw);
+    }
+  }
+  .fishing-tray .fishing-dialogue .fishing-speech { padding-right: 10px; }
+}
