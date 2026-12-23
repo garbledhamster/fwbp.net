@@ -82,3 +82,8 @@ The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `
 ### v112 picture provenance
 
 The portrait (390 × 844) and landscape (568 × 320) pictures show game commit `1d40cc4330b9b5dcd5b2b487be0cabcac8cc7757` in browser emulation. They came from `catch-coins-qa/touch-before.png` and `catch-coins-qa/keyboard-after.png`. The PNGs were converted without cropping to RGB WebP quality 82, effort 6. These are not physical-phone captures.
+
+
+### v113 picture provenance
+
+The before and after images show the first v105 Changelog picture at 1205 × 660 in browser emulation, from `changelog113-qa/baseline-1205x660-v105.png` and `changelog113-qa/after-1205x660-v105.png`. The after uses product commit `6856343797332f6a203090b93fa7056ea3123478`. Nine historical catch pictures were recaptured from their respective historical builds without altering application source or painting out pixels; focus was moved before capture. The v95 picture now shows a real yellow perch rather than the former rock bass. See `changelog113-recapture/PROVENANCE.md` for source commits and capture details. Images were converted without cropping to RGB WebP quality 82, effort 6. These are emulated views, not physical-device captures.

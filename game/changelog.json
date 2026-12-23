@@ -1,5 +1,31 @@
 [
   {
+    "build": "v113",
+    "date": "2026-12-23",
+    "title": "Changelog picture controls",
+    "notes": [
+      "Picture arrows fit below the screenshot on short screens.",
+      "Keyboard focus uses a warmer outline, and catch pictures no longer show a focus ring around the title."
+    ],
+    "alt": "Before and after views of the Changelog picture controls.",
+    "commit": "6856343",
+    "comparisons": [
+      {
+        "title": "Changelog picture controls",
+        "before": {
+          "file": "v113-before.webp",
+          "alt": "The v105 Changelog screenshot with the bottoms of its picture arrows clipped.",
+          "callout": "The picture arrows are clipped at the bottom."
+        },
+        "after": {
+          "file": "v113-after.webp",
+          "alt": "The v105 Changelog screenshot with both picture arrows fully visible.",
+          "callout": "Both picture arrows fit below the screenshot."
+        }
+      }
+    ]
+  },
+  {
     "build": "v112",
     "date": "2026-12-23",
     "title": "Collect coins after a catch",
@@ -176,10 +202,26 @@
     "alt": "Day Recap shows a mounted northern pike, catch details and a reward to collect.",
     "commit": "6e73a73",
     "screenshots": [
-      { "file": "v105.webp", "caption": "Day Recap", "alt": "Day Recap shows a mounted northern pike, catch details and a reward to collect." },
-      { "file": "v105-practice.webp", "caption": "Solo Practice", "alt": "The Practice fish picker says the session earns no progress." },
-      { "file": "v105-crossing.webp", "caption": "Thin ice ahead", "alt": "A walker approaches a visible crack in the ice on the way to a fishing spot." },
-      { "file": "v105-timer.webp", "caption": "Time left to fish", "alt": "The fishing controls show the outing time and the time remaining in the current search." }
+      {
+        "file": "v105.webp",
+        "caption": "Day Recap",
+        "alt": "Day Recap shows a mounted northern pike, catch details and a reward to collect."
+      },
+      {
+        "file": "v105-practice.webp",
+        "caption": "Solo Practice",
+        "alt": "The Practice fish picker says the session earns no progress."
+      },
+      {
+        "file": "v105-crossing.webp",
+        "caption": "Thin ice ahead",
+        "alt": "A walker approaches a visible crack in the ice on the way to a fishing spot."
+      },
+      {
+        "file": "v105-timer.webp",
+        "caption": "Time left to fish",
+        "alt": "The fishing controls show the outing time and the time remaining in the current search."
+      }
     ]
   },
   {
@@ -363,12 +405,12 @@
       "On thin ice, the warning gives way to recovery steps."
     ],
     "commit": "7106ea36",
-    "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons.",
+    "alt": "The v95 catch showcase displays a yellow perch, measurements and action buttons.",
     "screenshots": [
       {
         "file": "v95.webp",
         "caption": "Catch results",
-        "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons."
+        "alt": "The v95 catch showcase displays a yellow perch, measurements and action buttons."
       },
       {
         "file": "v95-more.webp",
