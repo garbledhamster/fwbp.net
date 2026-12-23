@@ -1,5 +1,28 @@
 [
   {
+    "build": "v110",
+    "date": "2026-12-23",
+    "title": "Read your catch details",
+    "notes": [
+      "The catch plaque keeps size, age, quality and grade readable on narrow screens.",
+      "Very narrow views arrange the details in two rows."
+    ],
+    "alt": "A yellow perch catch receipt shows its size, age, quality and grade.",
+    "commit": "5a38d85",
+    "screenshots": [
+      {
+        "file": "v110.webp",
+        "caption": "Catch details in landscape",
+        "alt": "A yellow perch receipt shows size 7.5 inches, age 3 years, quality 0.94 and standard grade in landscape."
+      },
+      {
+        "file": "v110-portrait.webp",
+        "caption": "Catch details in portrait",
+        "alt": "The same yellow perch receipt shows its four catch details in portrait."
+      }
+    ]
+  },
+  {
     "build": "v109",
     "date": "2026-12-23",
     "title": "Retry a skill save",

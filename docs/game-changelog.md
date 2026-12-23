@@ -67,3 +67,8 @@ The two pictures show game commit `462febffe552d43832869207b48e4ccf67f5d447` in 
 ### v109 picture provenance
 
 The two pictures show game commit `2452cd78340ba52a54e6f778b9f7d9f222d6aaac` in a 1280 × 800 desktop viewport. A fresh disposable profile had one practice point. An isolated capture aborted one queued IndexedDB write, then retried with Enter. The first picture shows the error and unchanged point; the second shows rank one and the spent point. Reload confirmed persistence. The capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to RGB WebP at quality 82, method 6.
+
+
+### v110 picture provenance
+
+The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `5a38d855455a1b214c83b09189f087e15d257741` in browser emulation. Both show the same saved yellow perch. They came from `catch26-accept-final/receipt-568x320.png` and `catch26-accept-final/receipt-390x844.png`, respectively. The PNGs were converted without cropping to RGB WebP at quality 82, method 6. These are not physical-phone captures.
