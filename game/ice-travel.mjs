@@ -2,7 +2,7 @@ import { routeFor, vehicleById } from './ice-travel-catalog.mjs?v=mille-lacs';
 import { createTravelState, steerTravel, advanceTravel, advanceTravelVisual, pullUpTravel, travelProgress, nearbyEncounter, openTravelEncounter, recordTravelMarks } from './ice-travel-engine.mjs?v=visiting-cast';
 import { visitingAngler } from './ice-travel-anglers.mjs?v=visiting-cast';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=v102';
-import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=weak-ice-119';
+import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=ice-join-119';
 
 const stylesheet = new URL('./ice-travel.css?v=v102', import.meta.url).href;
 function ensureStyles() {
