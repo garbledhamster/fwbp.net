@@ -320,3 +320,17 @@ dialog.ice-travel {
   .ice-travel:not([data-mode="walk"]) .ice-travel-progress { font-size: min(.78rem, 20px); }
   .ice-travel:not([data-mode="walk"]) .ice-travel-top button { font-size: min(1rem, 24px); }
 }
+
+/* Recovery and the next visitor action must never share a touch target. */
+@media (max-width: 600px) {
+  .ice-travel[data-mode="walk"] .ice-travel-recovery {
+    top: max(8rem, calc(env(safe-area-inset-top) + 7rem));
+  }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .ice-travel[data-mode="walk"] .ice-travel-recovery {
+    top: max(6rem, calc(env(safe-area-inset-top) + 5rem));
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
+}

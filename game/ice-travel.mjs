@@ -4,7 +4,7 @@ import { visitingAngler } from './ice-travel-anglers.mjs?v=visiting-cast';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=v102';
 import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=v105';
 
-const stylesheet = new URL('./ice-travel.css?v=v102-angler-169', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=v107', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
