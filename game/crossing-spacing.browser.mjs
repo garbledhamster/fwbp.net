@@ -21,7 +21,7 @@ await withBrowser(async browser => {
       for (const { id } of travelVehicles) {
         const route = routeFor({ x: 90, y: 230, id: 'A3' }, id);
         const art = loadCrossingArt(route, id);
-        const visitors = [art.shelters.tent, ...art.rival, ...art.headset, art.hole];
+        const visitors = [art.shelters.tent, ...art.visitors.rival, ...art.visitors.headset, art.hole];
         const travelers = id === 'walk' ? [...art.walk, art.cycle, art.sled] : Object.values(art.rides);
         await Promise.all([...visitors, ...travelers].map(image => image.decode()));
         ctx.drawImage = (image, ...args) => {
