@@ -62,3 +62,8 @@ The three pictures show game commit `756c6a8592cd3654d26240afcecac2ed48c520fb`. 
 ### v108 picture provenance
 
 The two pictures show game commit `462febffe552d43832869207b48e4ccf67f5d447` in a 1280 × 720 desktop viewport. An isolated capture used a fresh disposable profile, a free permit and deterministic draws. At A3 the player pressed Escape during recovery after three pulls, resumed and pressed Enter to make the fourth pull. The capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to RGB WebP at quality 82, method 6. The pictures illustrate keyboard pause and resume; automatic interruption was checked separately.
+
+
+### v109 picture provenance
+
+The two pictures show game commit `2452cd78340ba52a54e6f778b9f7d9f222d6aaac` in a 1280 × 800 desktop viewport. A fresh disposable profile had one practice point. An isolated capture aborted one queued IndexedDB write, then retried with Enter. The first picture shows the error and unchanged point; the second shows rank one and the spent point. Reload confirmed persistence. The capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to RGB WebP at quality 82, method 6.

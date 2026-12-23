@@ -1,5 +1,28 @@
 [
   {
+    "build": "v109",
+    "date": "2026-12-23",
+    "title": "Retry a skill save",
+    "notes": [
+      "If a skill rank cannot be saved, the message stays visible and you can try again.",
+      "Your practice point remains available until the rank is saved."
+    ],
+    "alt": "Angler Skills shows a failed save and an available retry.",
+    "commit": "2452cd7",
+    "screenshots": [
+      {
+        "file": "v109.webp",
+        "caption": "Try the rank again",
+        "alt": "Hook timing is still at rank zero with one practice point after a save error."
+      },
+      {
+        "file": "v109-success.webp",
+        "caption": "Rank saved",
+        "alt": "Hook timing is at rank one with the practice point spent after retrying."
+      }
+    ]
+  },
+  {
     "build": "v108",
     "date": "2026-12-23",
     "title": "Resume your recovery",
