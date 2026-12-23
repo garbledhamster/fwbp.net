@@ -22,7 +22,7 @@ await withBrowser(async browser => {
     assert.ok(await comparison.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth));
     if (route === 'campaign') await comparison.getByText('One hold', { exact: true }).click();
     if (route === 'starter') await shot('comparison-portrait');
-    await comparison.locator(`[data-first-fish-route="${route}"]`).click();
+    await press(comparison.locator(`[data-first-fish-route="${route}"]`), 'Enter');
     await page.waitForURL(url => url.searchParams.get('first-fish') === route);
     const trialUrl = page.url();
 
@@ -59,6 +59,7 @@ await withBrowser(async browser => {
       await tick(500);
       await action.filter({ hasText: 'Jig · 1 attempt' }).waitFor();
     } else {
+      await press(map.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
       await press(map.locator('[data-map-drill]'), 'Enter');
       const permit = page.getByRole('dialog', { name: 'Mille Lacs permit' });
       await press(permit.getByRole('button', { name: 'Get this permit' }), 'Enter');
@@ -66,6 +67,7 @@ await withBrowser(async browser => {
       await press(item.getByRole('button', { name: /^(?:Buy|Claim) Mille Lacs permit$/ }), 'Enter');
       await item.getByText('Owned', { exact: true }).waitFor();
       await press(page.locator('[data-shop-back]'), 'Enter');
+      await press(map.locator('[data-map-cell][aria-pressed="true"]'), 'Enter');
       await press(map.locator('[data-map-drill]'), 'Enter');
       const drill = page.locator('.fishing-drill:visible').first();
       if (route === 'tutorial') await finishDrilling(page);
