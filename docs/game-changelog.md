@@ -52,3 +52,8 @@ The v105 pictures were captured before the final visual fixes. Four 1280 × 720 
 ### v106 picture provenance
 
 The two 1280 × 720 pictures show the map at game commit `7ad664bdcb001b4ef00e0c3e1d2166816ae96c80`. The capture used a disposable synthetic profile with a three-hole allowance, B1 open and previously visited, and B2 undrilled in daytime. B2 shows the new-hole notes; B1 shows the free return. The local capture blocked external requests, sockets and service workers. These are fixture views, not a player's progress. The PNGs were converted without cropping to RGB WebP at quality 82, method 6.
+
+
+### v107 picture provenance
+
+The three pictures show game commit `756c6a8592cd3654d26240afcecac2ed48c520fb`. The lead image uses a 640 × 360 landscape phone viewport at device scale factor 2; the other two use a 1280 × 720 desktop viewport. The isolated capture used fresh disposable profiles, a free permit and deterministic draws. The player fell through thin ice on the way to A3, pulled up six times and deliberately chose Talk to angler. The local capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to 1280 × 720 RGB WebP at quality 82, method 6.

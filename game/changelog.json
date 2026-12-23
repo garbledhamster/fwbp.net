@@ -1,5 +1,33 @@
 [
   {
+    "build": "v107",
+    "date": "2026-12-23",
+    "title": "Back on solid ice",
+    "notes": [
+      "The Pull up control stays clear of visitor actions on short phone screens.",
+      "Pull yourself out in six taps, then choose whether to visit an angler or keep walking."
+    ],
+    "alt": "On a landscape phone, the Pull up panel appears beside the player in a hole in the ice.",
+    "commit": "756c6a8",
+    "screenshots": [
+      {
+        "file": "v107.webp",
+        "caption": "Pull up from the ice",
+        "alt": "On a landscape phone, the Pull up panel appears beside the player in a hole in the ice."
+      },
+      {
+        "file": "v107-after.webp",
+        "caption": "Keep walking or talk",
+        "alt": "The player is back on solid ice with Talk to angler available."
+      },
+      {
+        "file": "v107-visitor.webp",
+        "caption": "Meet an angler",
+        "alt": "An angler gives the player a yellow perch challenge after the player chooses to talk."
+      }
+    ]
+  },
+  {
     "build": "v106",
     "date": "2026-12-23",
     "title": "Choose your fishing spot",

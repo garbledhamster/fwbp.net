@@ -63,6 +63,8 @@ await withBrowser(async browser => {
     assert.equal(art.length, 1, 'only the selected image loads');
     await press(button('Next screenshot'));
     await check(latest.screenshots[1].file.replace(/\.webp$/, ''));
+    await press(button('Next screenshot'));
+    await check(latest.screenshots[2].file.replace(/\.webp$/, ''));
     await select.selectOption('v105');
     await check('v105');
     await press(button('Next screenshot'));
