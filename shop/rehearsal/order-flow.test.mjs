@@ -13,7 +13,6 @@ const cart = [{ product:'tee', model:108, color:'White', size:'M', variantId:487
 
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), 'fwbp-proof-'));
-  t.after(() => rmSync(dir, { recursive:true, force:true }));
   const sessions = new Map();
   const drafts = new Map();
   let failAfterCreate = false;
@@ -38,7 +37,10 @@ function setup(t) {
     opened.push(orderFlow);
     return orderFlow;
   };
-  t.after(() => opened.forEach(flow => flow.close()));
+  t.after(() => {
+    opened.forEach(flow => flow.close());
+    rmSync(dir, { recursive:true, force:true });
+  });
   const flow = open();
   const id = 'rehearsal-1';
   const session = { id:'cs_test_proof', livemode:false, payment_status:'paid', currency:'usd', amount_total:3295 };
