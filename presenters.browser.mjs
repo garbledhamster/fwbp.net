@@ -85,8 +85,8 @@ await withBrowser(async browser => {
     }
 
     assert.match(await about.innerText(), /Minnesota.*kayak.*ice/s);
-    assert.match(await page.locator('#brand-mark').getAttribute('src'), /underwater-stamp\.svg$/);
-    assert.equal(await page.locator('link[rel="icon"][href*="underwater-stamp"]').count(), 2);
+    assert.match(await page.locator('#brand-mark').getAttribute('src'), /\/bp\.svg$/);
+    assert.equal(await page.locator('link[rel="icon"][href$="bp.svg"]').count(), 1);
     assert.equal(await page.locator('#channel-showcase .channel-logo').count(), 1);
     assert.equal(await hero.getByRole('heading', { level: 1 }).textContent(), 'Fishing with Bryan Prokuski');
     await hero.locator('.hero-portrait').evaluate(image => image.decode());

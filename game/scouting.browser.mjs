@@ -16,7 +16,7 @@ await withBrowser(async browser => {
         open.onsuccess = () => { const db = open.result; const tx = db.transaction('profile', 'readwrite');
           tx.objectStore('profile').put({ ...profile, owned: [...profile.owned, 'starter-license'], coins: 200, awards: { 'fixture:0': 100 },
             travel: { owned: ['walk', 'snowdog', 'truck'], equipped: 'truck', receipts: {} },
-            day: { id: 'fixture', allowance: 2, opened: ['E4'], rosters: { E4: roster } } }, 'campaign');
+            day: { id: 'fixture', allowance: 2, opened: ['E4'], currentSpot: 'E4', rosters: { E4: roster } } }, 'campaign');
           tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
       }), { profile, roster });
       await page.clock.resume();
@@ -45,6 +45,7 @@ await withBrowser(async browser => {
       if (await map.locator('[data-explore-map]').isVisible()) await press(map.locator('[data-explore-map]'), 'Enter');
       await press(map.locator('[data-map-cell="A3"]'), 'Enter');
       assert.equal(await map.locator('[data-map-scout]').isHidden(), true, 'cannot scan before drilling');
+      await press(map.locator('[data-spot-close]'), 'Enter');
       await press(map.locator('[data-map-cell="E4"]'), 'Enter');
       await map.locator('[data-map-cell="E4"][aria-current="location"]').waitFor({ timeout: 3000 });
       assert.match(await map.locator('[data-map-trip-summary]').textContent(), /You’re here/);
@@ -81,6 +82,7 @@ await withBrowser(async browser => {
         await trip.locator('[data-pause]').press('Enter');
         await trip.locator('[data-back]').press('Enter');
         await map.locator('[data-map-cell="E4"][aria-current="location"]').waitFor();
+        await press(map.locator('[data-map-cell="A3"]'), 'Enter');
         await press(map.locator('[data-map-drill]'), 'Enter');
         await page.locator('.ice-travel-drill .fishing-drill:visible').waitFor();
         await finishDrilling(page);
