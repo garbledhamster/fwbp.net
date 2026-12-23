@@ -1094,6 +1094,8 @@ function setShelfVisible(visible) {
 
 function ensureBrowsingHistory() {
   if (browsingStarted) return;
+  // The private editor owns its own saved cart and reload lifecycle.
+  if (persistCart) return;
   // Browsers reject cross-file history URLs for opaque file: origins. Keep
   // direct local-file previews functional; the shop runs on HTTPS.
   if (location.protocol === 'file:') return;
