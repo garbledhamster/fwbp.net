@@ -46,4 +46,3 @@ await withBrowser(async browser => {
     await page.close();
   }
 });
-
