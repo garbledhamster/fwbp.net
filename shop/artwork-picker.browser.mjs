@@ -29,13 +29,14 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) test(`a
 test('private artwork can only enter the tee front and stays out of the shop gallery',async t=>{
   const page=await browser.newPage(); t.after(()=>page.close());
   page.setDefaultTimeout(5000); await page.goto(target,{waitUntil:'domcontentloaded'});
-  const add=()=>page.evaluate(()=>window.TacklePrivateArtwork.add('upload:fixture',{src:'assets/ice-jig.svg',label:'My private art',width:1200,height:1200}));
+  const id='upload:0123456789abcdef0123456789abcdef';
+  const add=()=>page.evaluate(id=>window.TacklePrivateArtwork.add(id,{src:'assets/ice-jig.svg',label:'My private art',width:1200,height:1200}),id);
   assert.equal(await add(),false);
   await page.getByRole('group',{name:'Print side'}).getByRole('button',{name:/Front/}).click();
   assert.equal(await add(),true);
   await page.locator('#canvas-add-art').click();
-  assert.equal(await page.locator('[data-artwork="upload:fixture"]').count(),0);
-  assert.equal(await page.locator('figure:not([hidden]) .print[data-art="upload:fixture"]').count(),1);
+  assert.equal(await page.locator(`[data-artwork="${id}"]`).count(),0);
+  assert.equal(await page.locator(`figure:not([hidden]) .print[data-art="${id}"]`).count(),1);
 });
 
 for (const [utc, visible] of [

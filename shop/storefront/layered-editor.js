@@ -728,6 +728,7 @@
 
     function paint() {
       const {layers, record, selected} = current();
+      area.querySelector('.layer-contrast-halo')?.remove();
       const ids = new Set(layers.map(layer => layer.id));
       for (const [id, mark] of marks) if (!ids.has(id)) { mark.remove(); marks.delete(id); }
       for (const [id, row] of rows) if (!ids.has(id)) { row.parentElement.remove(); rows.delete(id); }
@@ -815,6 +816,7 @@
 
     function updateScope() {
       const {layers, selected} = current();
+      area.querySelector('.layer-contrast-halo')?.remove();
       const cell = getCell?.();
       fillPicker.disabled = !selected || !getArtworkCell(selected.geometry);
       const palette = selected && getPalette(selected.art);
@@ -864,6 +866,18 @@
           ghost.style.clipPath = TacklePlacement.clipPath(selected.geometry,ratio,clippedCell,true);
           updatePosition(ghost,selected.geometry,ratio);
         }
+      }
+      // This extra silhouette is only an editor locator. It is never serialized
+      // or sent to the print renderer, and cannot intercept drag gestures.
+      const selectedMark = selected && marks.get(selected.id);
+      if (selectedMark && document.body.classList.contains('canvas-first')) {
+        const halo = selectedMark.cloneNode(false);
+        halo.classList.replace('print','layer-contrast-halo');
+        halo.removeAttribute('role');
+        halo.removeAttribute('aria-label');
+        halo.removeAttribute('data-art');
+        halo.setAttribute('aria-hidden','true');
+        area.insertBefore(halo, selectedMark);
       }
       crop.hidden = !clippedSelection;
       crop.textContent = clippedCell ? "Cropped to cell" : "Cropped to print area";

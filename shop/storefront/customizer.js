@@ -839,6 +839,7 @@ function renderPrintQuality(prints) {
   }]);
   const low = results.filter(result => result.status === "low");
   const unknown = results.some(result => result.status === "unverified");
+  note.parentElement.querySelector("summary").textContent = low.length ? "Low resolution" : unknown ? "Review print" : "Print quality ✓";
   if (low.length) {
     note.textContent = "Print resolution may be below 200 dpi: " + low.map(result => result.label + " · " + result.name + " (about " + Math.floor(result.dpi) + " dpi)").join(", ") + ". Shrink the artwork or use a larger original. You can still preview or request review." + (unknown ? " Other placements still need a production template check." : "") + " The editor is a guide; final print size must be verified.";
   } else if (unknown) {

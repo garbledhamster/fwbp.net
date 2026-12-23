@@ -60,9 +60,10 @@
       <button id="canvas-zoom" type="button" aria-label="Zoom print area" aria-pressed="false" hidden>
         <span data-shop-icon="maximize-2"></span> Zoom
       </button>
+      <button id="canvas-contrast" type="button" aria-label="Show contrast view" aria-pressed="false" title="Change the editor backdrop to reveal dark artwork. This does not print.">Contrast</button>
     </section>
   <div class="canvas-editor-bar" id="canvas-editor-bar" role="group" aria-label="Editing dock">
-    <button id="canvas-add-art" disabled type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span>Add Artwork</button>
+    <button id="canvas-add-art" disabled type="button" data-panel="artwork" aria-expanded="false" aria-controls="canvas-art-dialog"><span data-shop-icon="image"></span><span>Add<span class="dock-label-space"> </span><br class="dock-label-break">Artwork</span></button>
     <button id="canvas-add-text" disabled type="button">Add text</button>
     <button id="canvas-view-grid" disabled type="button" data-panel="grid" aria-expanded="false" aria-controls="canvas-grid-settings"><span data-shop-icon="grid-2x2"></span>Grid</button>
     <button id="canvas-view-layers" disabled type="button" data-panel="layers" aria-expanded="false" aria-controls="canvas-artwork-settings"><span data-shop-icon="layers"></span>Layers</button>
@@ -135,7 +136,7 @@
 <footer class="canvas-footer">
   <div id="cart-edit-bar" hidden><span>Editing a cart item</span><button id="cancel-cart-edit" type="button" aria-label="Cancel editing cart item">Cancel</button></div>
   <p id="notice" role="status" aria-atomic="true"></p>
-  <p id="print-quality" role="status" aria-atomic="true" hidden></p>
+  <details id="print-quality-details"><summary>Print quality</summary><p id="print-quality" role="status" aria-atomic="true" hidden></p></details>
   <p id="season-link-notice" role="status" hidden></p>
   <button id="add" disabled class="button" type="button">
     <span data-shop-icon="shopping-cart"></span> <span id="cart-add-label">Add to preview cart</span>

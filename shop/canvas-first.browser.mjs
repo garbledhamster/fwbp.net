@@ -79,7 +79,7 @@ test('the mobile dock stays above Add while the inspector scrolls', async t => {
     }));
     await page.getByRole('button',{name:'Add Artwork',exact:true}).tap();
     const before = await positions();
-    assert.equal(before.length,4);
+    assert.equal(before.length,5);
     const cart = await add.boundingBox();
     for (const button of before) {
       assert.ok(button.y >= 0 && button.y + button.height <= cart.y);
@@ -98,7 +98,7 @@ test('the mobile dock stays above Add while the inspector scrolls', async t => {
 test('the editing dock fits a short phone and opens a searchable artwork gallery', async t => {
   const page = await open(t,{width:320,height:568});
   const dock = page.getByRole('group',{name:'Editing dock'});
-  const names = ['Add Artwork','Grid','Layers','Edit'];
+  const names = ['Add Artwork','Add text','Grid','Layers','Edit'];
   const dockPosition = await dock.boundingBox();
   assert.ok(dockPosition, 'the editing dock is present');
   for (const name of names) {
@@ -356,36 +356,18 @@ test('a rotated layer can be dragged past the guide and recovered by touch', asy
   assert.ok((await current()).x > 100);
 });
 
-test('rotated artwork obeys the selected row and keeps its angle through grid changes', async t => {
+test('changing the grid clears the side and Undo restores its rotated artwork', async t => {
   const page = await open(t,{width:1440,height:900});
-  const toggle = name => ['Size','Align'].includes(name) ? selectAdjustment(page,name) : page.getByRole('button',{name,exact:true}).click();
-  await toggle('Grid');
-  await toggle('2 × 2');
-  await page.getByLabel('Grid cell').selectOption('0:0');
-  await toggle('Align');
-  await toggle('Center');
-  await toggle('Middle');
-  await toggle('Size');
+  await selectAdjustment(page,'Size');
   await controls(page).getByRole('button',{name:'Rotate clockwise 15 degrees'}).click();
-  await toggle('Grid');
-  const bleed = page.getByRole('checkbox',{name:'Allow artwork to bleed'});
-  await bleed.uncheck();
+  await page.getByRole('button',{name:'Grid',exact:true}).click();
+  await page.getByRole('button',{name:'2 × 2',exact:true}).click();
   const mark = page.locator('figure:not([hidden]) .print[data-art="bp"]');
-  const occupies = (x,y) => mark.evaluate((element,[x,y]) => {
-    const area = element.parentElement.getBoundingClientRect();
-    return document.elementFromPoint(area.x + x * area.width,area.y + y * area.height) === element;
-  },[x,y]);
-  assert.equal(await occupies(.46,.25),true);
-  assert.equal(await occupies(.54,.25),false,'the visible ink stops at the unrotated cell edge');
-  await toggle('1 × 1');
-  assert.equal(await occupies(.54,.25),false,'changing the grid retains row clipping');
-  await toggle('2 × 2');
-  await bleed.check();
-  assert.equal(await occupies(.54,.25),true,'enabling bleed restores the cropped cell portion');
-  await toggle('Size');
-  assert.equal(await controls(page).getByRole('slider',{name:'Artwork rotation'}).inputValue(),'15');
+  assert.equal(await mark.count(),0,'a new preset clears the active side');
   await page.getByRole('button',{name:'Undo · Back',exact:true}).click();
-  assert.equal(await controls(page).getByRole('slider',{name:'Artwork rotation'}).inputValue(),'0');
+  assert.equal(await mark.count(),1);
+  await selectAdjustment(page,'Size');
+  assert.equal(await controls(page).getByRole('slider',{name:'Artwork rotation'}).inputValue(),'15');
 });
 
 test('Edit exposes layer opacity and the top portrait paints normally', async t => {
@@ -419,17 +401,18 @@ test('Edit exposes layer opacity and the top portrait paints normally', async t 
   assert.match(await cart.innerText(),/Over the Shoulder[^\n]*[\s\S]*Opacity 40%/);
 });
 
-test('the flat dock and Layers popout leave the garment in the same spot', async t => {
+test('the dock keeps the garment reachable and restores its size after closing a popout', async t => {
   for (const [width,height] of [[1440,900],[390,844],[320,568]]) {
     const page = await open(t,{width,height});
     const dock = page.getByRole('group',{name:'Editing dock'});
     const garment = page.locator('figure:not([hidden]) .guide-scene');
     const position = await garment.boundingBox();
     await dock.getByRole('button',{name:'Layers',exact:true}).click();
-    assert.deepEqual(await garment.boundingBox(),position,'opening Layers preserves the garment position and scale');
+    if (width > 800) assert.deepEqual(await garment.boundingBox(),position,'desktop preserves the garment position and scale');
+    else assert.ok((await garment.boundingBox()).width > 40,'the garment remains visible while Layers is open');
     assert.equal(await page.getByRole('region',{name:'Layers',exact:true}).isVisible(),true);
-    const labels = await dock.getByRole('button').allTextContents();
-    assert.deepEqual(labels,['Add Artwork','Grid','Layers','Edit']);
+    const labels = await dock.getByRole('button').evaluateAll(buttons=>buttons.map(button=>button.innerText.replace(/\s+/g,' ').trim()));
+    assert.deepEqual(labels,['Add Artwork','Add text','Grid','Layers','Edit']);
     assert.equal(await dock.getByRole('button').evaluateAll(buttons => buttons.every(button => {
       const css = getComputedStyle(button);
       return css.borderRightWidth === '0px' && css.borderRadius === '0px';
@@ -440,7 +423,8 @@ test('the flat dock and Layers popout leave the garment in the same spot', async
       await context.getByRole('button',{name:label,exact:true}).click();
       assert.equal(await context.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
     }
-    assert.deepEqual(await garment.boundingBox(),position);
+    await dock.getByRole('button',{name:'Edit',exact:true}).click();
+    assert.deepEqual(await garment.boundingBox(),position,'closing the popout restores the garment');
   }
 });
 

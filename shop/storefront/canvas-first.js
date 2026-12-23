@@ -75,6 +75,13 @@
     const editorBar = element("canvas-editor-bar");
     const panelButtons = [...editorBar.querySelectorAll("[data-panel]")];
     const zoom = element("canvas-zoom");
+    const contrast = element("canvas-contrast");
+    contrast.addEventListener("click", () => {
+      const enabled = contrast.getAttribute("aria-pressed") !== "true";
+      contrast.setAttribute("aria-pressed", String(enabled));
+      contrast.setAttribute("aria-label", enabled ? "Show black workspace" : "Show contrast view");
+      workspace.toggleAttribute("data-contrast-view", enabled);
+    });
     const layerItems = element("canvas-layer-items");
     const productButton = element("canvas-product");
     const addArtwork = element("canvas-add-art");

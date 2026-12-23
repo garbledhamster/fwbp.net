@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+test.after(() => browser.close());
+const target = new URL('?design=bp', pathToFileURL(fileURLToPath(new URL('./storefront/customizer.html', import.meta.url)))).href;
+
+test('dark artwork has an editor-only contrast view without moving the artwork', async t => {
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  t.after(() => page.close());
+  await page.goto(target);
+  const area = page.locator('figure:not([hidden]) .guide-area');
+  const artwork = area.locator('.print[data-art="bp"]');
+  const geometry = await artwork.getAttribute('style');
+  assert.equal(await area.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(0, 0, 0)');
+  const halo = area.locator('.layer-contrast-halo');
+  assert.equal(await halo.isVisible(), true, 'selected dark art has an editor-only locator');
+  assert.equal(await halo.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  const toggle = page.getByRole('button',{name:'Show contrast view'});
+  await toggle.focus();
+  await toggle.press('Enter');
+  assert.equal(await halo.isVisible(), false);
+  assert.equal(await area.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(238, 238, 238)');
+  assert.equal(await artwork.getAttribute('style'), geometry);
+  await page.getByRole('button',{name:'Show black workspace'}).click();
+  assert.equal(await area.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(0, 0, 0)');
+});
+
+test('five editing tools and a useful print area fit each screen', async t => {
+  for (const [width,height,minScene] of [[320,568,200],[390,844,350],[844,390,150],[1440,900,250]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    t.after(() => page.close());
+    await page.goto(target);
+    const buttons = page.getByRole('group',{name:'Editing dock'}).getByRole('button');
+    const boxes = await buttons.evaluateAll(items => items.map(item => {
+      const {x,y,width,height} = item.getBoundingClientRect(); return {x,y,width,height};
+    }));
+    assert.equal(boxes.length,5);
+    assert.ok(boxes.every(box => box.width >= 44 && box.height >= 44 && Math.abs(box.y-boxes[0].y)<1), `dock at ${width}x${height}`);
+    const scene = await page.locator('figure:not([hidden]) .guide-scene').boundingBox();
+    assert.ok(scene.width >= minScene, `scene at ${width}x${height}: ${scene.width}`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.close();
+  }
+});
