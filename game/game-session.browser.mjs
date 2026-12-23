@@ -29,12 +29,13 @@ try {
   const { page, openGame, chooseMode, closeDialog, press, launch, tray, errors } = await practicePage(browser, {
     viewport,
     async configure(page) {
-      await page.route('**/game/profile.mjs?v=mille-lacs', async route => {
+      await page.route('**/game/profile.mjs?v=v102', async route => {
         const response = await route.fetch();
         const entry = 'export function applyProfile(command) {';
         const script = await response.text();
         assert.ok(script.includes(entry));
         const body = script.replace(entry, `export async function applyProfile(command) {
+          globalThis.gameSessionInjectionActive = true;
           if (command?.type === 'begin-day' && globalThis.holdGameMap) await globalThis.holdGameMap;
           if (command?.type === 'clock' && globalThis.failNextGameClock) {
             globalThis.failNextGameClock = false;
@@ -61,6 +62,7 @@ try {
   await page.evaluate(() => { window.holdGameMap = new Promise(resolve => { window.releaseGameMap = resolve; }); });
   await press(picker.getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
   await picker.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => globalThis.gameSessionInjectionActive === true);
   assert.equal(await page.locator('dialog[open]').count(), 0, 'the map is still waiting for storage');
   assert.equal(await page.locator('main').isVisible(), false);
   await checkGameSurface(page);
@@ -72,6 +74,8 @@ try {
   await map.waitFor();
   await checkGameSurface(page);
   await page.keyboard.press('Escape');
+  await map.locator('[data-map-main]').waitFor();
+  await press(map.locator('[data-map-main]'), 'Enter');
   await picker.waitFor();
 
   await chooseMode('Campaign');
