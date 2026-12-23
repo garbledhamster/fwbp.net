@@ -257,7 +257,12 @@ const checks = [
   ['return after the entire outing expires', checkExpiredOuting],
 ];
 await withBrowser(async browser => {
-  const results = await Promise.allSettled(checks.map(([, check]) => check(browser)));
+  // Each scenario boots a fresh game; serial runs avoid starving the loader.
+  const results = [];
+  for (const [, check] of checks) {
+    try { await check(browser); results.push({ status: 'fulfilled' }); }
+    catch (reason) { results.push({ status: 'rejected', reason }); }
+  }
   for (const [i, result] of results.entries()) {
     if (result.status === 'fulfilled') console.log(`PASS: ${checks[i][0]}`);
     else console.error(`FAIL: ${checks[i][0]}`, result.reason);

@@ -78,14 +78,19 @@ await withBrowser(async browser => {
   await leave();
   const beforePractice = await savedProfile();
   await enter('Practice');
-  await expectPhase('Day');
+  assert.equal(await label.isHidden(), true, 'Solo Practice omits Campaign goal and phase from its HUD');
+  const expectPracticePhase = async phase => {
+    await page.waitForFunction(({phase}) => document.querySelector('[data-phase]')?.dataset.phase === phase.toLowerCase(), {phase});
+    assert.equal(await label.textContent(), phase);
+  };
+  await expectPracticePhase('Day');
   const practiceDay = await color();
   await page.clock.fastForward(31000);
-  await expectPhase('Dusk');
+  await expectPracticePhase('Dusk');
   const practiceDusk = await color();
   assert.notEqual(practiceDusk, practiceDay);
   await page.clock.fastForward(30000);
-  await expectPhase('Night');
+  await expectPracticePhase('Night');
   assert.notEqual(await color(), practiceDusk);
   await leave();
   assert.deepEqual(await savedProfile(), beforePractice, 'Practice does not write to the Campaign profile');
@@ -102,7 +107,7 @@ await withBrowser(async browser => {
   await page.keyboard.press('j');
   await waitForBite();
   await tick(3500);
-  await status.filter({ hasText: /slipped the hook/i }).waitFor();
+  await status.filter({ hasText: /hook window passed|slipped the hook/i }).waitFor();
   assert.equal(await tray.getByRole('timer').isVisible(), true, 'an expired hook window starts the committed search countdown');
   await page.clock.fastForward(27500);
   await action.getByText('Next fish', { exact: true }).waitFor();

@@ -127,7 +127,9 @@ export async function checkDevMode(browser) {
     await tray.getByText('Dev mode', { exact: true }).waitFor();
     assert.match(await tray.locator('[data-wallet]').innerText(), /∞/);
     assert.match(await tray.locator('[data-lure="jig"]').getAttribute('data-face'), /waxworm/);
-    assert.match(await tray.locator('[data-lure="minnow"]').getAttribute('data-face'), /live-minnow/);
+    assert.equal(await tray.locator('[data-lure="minnow"]').getAttribute('data-face'), 'minnow');
+    assert.ok((await savedProfile(page)).owned.includes('live-minnow'), 'unlocking gear grants Hot dog without equipping it');
+    assert.equal((await savedProfile(page)).equipped.bait ?? null, null, 'default Minnow stays equipped until the player chooses Hot dog');
     await page.locator('.fishing-swimmer[data-species="perch"]').first().waitFor();
     await findFish({ species: 'perch' });
     await page.keyboard.press('j');
@@ -152,9 +154,12 @@ export async function checkDevMode(browser) {
       return pageText;
     };
     const first = await readPage();
+    // The current receipt fits at 320 px. Constrain the text measure to exercise the real ResizeObserver pagination path.
+    await words.evaluate(el => { el.style.width = '80px'; });
     await more.waitFor();
     await press(more);
     assert.notEqual(await readPage(), first);
+    await words.evaluate(el => { el.style.width = ''; });
     await page.setViewportSize({ width: 1024, height: 768 });
 
     await press(tray.locator('[data-exit]'));
@@ -204,6 +209,7 @@ export async function checkInstantCatch(browser) {
     await waitForBite();
     await tick(650);
     await page.keyboard.press('r');
+    await tick(1500); // Let the landing reveal finish before checking its receipt.
     const landed = page.locator('.fishing-catch-popup[open]');
     await landed.waitFor();
     assert.equal(await page.getByRole('meter', { name: 'Reel feedback' }).isVisible(), false);
