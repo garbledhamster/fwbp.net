@@ -26,7 +26,7 @@ await withBrowser(async browser => {
     const starter = await profileCommand(first);
     assert.equal(starter.version, 3);
     assert.equal(starter.coins, 0);
-    assert.deepEqual(starter.equipped, { line: 'starter-line', hook: 'starter-hook' });
+    assert.deepEqual(starter.equipped, { line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', sonar: null, camera: null });
     assert.ok(!starter.owned.includes('starter-license'));
     assert.deepEqual(starter.caughtSpecies, []);
     assert.deepEqual(starter.studiedSpecies, []);
