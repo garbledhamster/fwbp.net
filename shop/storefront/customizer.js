@@ -990,11 +990,49 @@ function showBrowsingShelf() {
   setShelfVisible(true);
   browsingShelf.querySelector('button').focus();
 }
-document.querySelector('.canvas-brand').addEventListener('click', event => {
-  if (!browsingStarted || !cartCount() || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+function plainNavigation(event) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+function browseWithCart(event) {
+  if (!browsingStarted || !cartCount() || !plainNavigation(event)) return;
   event.preventDefault();
+  // Product options may be open when its Merch link is used.
+  const productDialog = $('canvas-product-dialog');
+  if (productDialog.open) productDialog.close();
+  if ($('canvas-cart-dialog').open) canvasEditor.leaveCart();
   history.pushState({shopShelf:true}, '', shelfUrl);
   showBrowsingShelf();
+}
+document.querySelector('.canvas-brand').addEventListener('click', browseWithCart);
+const shopLinks = document.querySelector('.canvas-shop-links');
+shopLinks.querySelector('a[href="index.html#merch"]').addEventListener('click', browseWithCart);
+shopLinks.querySelector('a[href="index.html#faq"]').addEventListener('click', event => {
+  if (!cartCount() || !plainNavigation(event)) return;
+  event.preventDefault();
+  const destination = event.currentTarget.href;
+  const trigger = event.currentTarget;
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby','leave-cart-title');
+  dialog.setAttribute('aria-describedby','leave-cart-description');
+  const title = document.createElement('h2');
+  title.id = 'leave-cart-title';
+  title.textContent = 'Leave preview cart?';
+  const description = document.createElement('p');
+  description.id = 'leave-cart-description';
+  description.textContent = 'Your preview cart will be cleared if you leave for FAQ.';
+  const stay = document.createElement('button');
+  stay.type = 'button';
+  stay.textContent = 'Stay';
+  const leave = document.createElement('button');
+  leave.type = 'button';
+  leave.textContent = 'Leave and discard cart';
+  stay.addEventListener('click', () => dialog.close());
+  leave.addEventListener('click', () => location.assign(destination));
+  dialog.addEventListener('close', () => { dialog.remove(); trigger.focus({preventScroll:true}); });
+  dialog.append(title,description,stay,leave);
+  document.body.append(dialog);
+  dialog.showModal();
+  stay.focus();
 });
 window.addEventListener('popstate', event => {
   // A reload clears the cart and the in-memory navigation state. Resolve any

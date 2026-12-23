@@ -101,3 +101,40 @@ test('clean public editor path retains cart through the shelf',async t=>{
  assert.equal(await page.locator('#session-shelf').isVisible(),true);
  await page.goForward(); assert.equal(await page.locator('#cart-count').innerText(),'2');
 });
+
+test('product dialog Merch returns to shelf with cart and focus',async t=>{
+ const page=await open(t); await page.locator('#add').click();
+ await page.locator('.cart-toggle').click(); await page.getByRole('button',{name:'Continue editing'}).click();
+ await page.locator('#canvas-product').click();
+ await page.locator('.canvas-shop-links').getByRole('link',{name:'Merch'}).click();
+ const shelf=page.locator('#session-shelf');
+ assert.equal(await page.locator('#canvas-product-dialog').evaluate(d=>d.open),false);
+ assert.equal(await shelf.isVisible(),true);
+ assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>document.activeElement===e),true);
+ await shelf.getByRole('link',{name:'BP',exact:true}).click();
+ await page.locator('#add').click(); await page.locator('.cart-toggle').click();
+ assert.equal(await page.locator('.cart-receipt').count(),2);
+ assert.match(await page.locator('.cart-receipt').first().innerText(),/Walleye Catch/);
+ assert.match(await page.locator('.cart-receipt').last().innerText(),/BP/);
+ await page.getByRole('button',{name:'Continue editing'}).click();
+ await page.waitForFunction(()=>location.hash!=='#preview-cart'); await page.goBack();
+ assert.equal(await shelf.isVisible(),true);
+ assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>document.activeElement===e),true);
+});
+test('FAQ requires a clear choice before discarding a cart',async t=>{
+ const page=await open(t); await page.locator('#add').click(); await page.locator('#canvas-product').click();
+ const faq=page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}); await faq.click();
+ const prompt=page.getByRole('dialog',{name:'Leave preview cart?'});
+ assert.equal(await prompt.isVisible(),true);
+ if(process.env.SHOP_EVIDENCE_DIR) await page.screenshot({path:path.join(process.env.SHOP_EVIDENCE_DIR,'faq-confirm-phone.png')});
+ assert.match(await prompt.innerText(),/cart.*cleared/i);
+ await prompt.getByRole('button',{name:'Stay'}).click();
+ assert.equal(await page.locator('#cart-count').innerText(),'1');
+ assert.equal(await faq.evaluate(e=>document.activeElement===e),true);
+ await faq.click(); await page.keyboard.press('Escape');
+ assert.equal(await page.locator('#cart-count').innerText(),'1');
+ assert.equal(await faq.evaluate(e=>document.activeElement===e),true);
+ await faq.click(); await prompt.getByRole('button',{name:'Leave and discard cart'}).click();
+ await page.waitForURL('**/index.html#faq');
+ assert.equal(await page.locator('#customizer').count(),0);
+});
