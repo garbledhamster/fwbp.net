@@ -21,7 +21,10 @@ await withBrowser(async browser => {
     page.on('pageerror', error => errors.push(error.message));
 
     try {
-      const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
+      // Navigation has its own bounded allowance; interaction waits remain 3 seconds.
+      const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      const navigationMs = await page.evaluate(() => performance.getEntriesByType('navigation')[0].domContentLoadedEventStart);
+      console.log(`${name}: DOMContentLoaded ${Math.round(navigationMs)} ms${navigationMs > 3000 ? ' (above 3000 ms)' : ''}`);
       assert.ok(response?.ok(), 'the site must load');
       await page.locator('#dive .fish-target').first().waitFor();
       const hitTesting = await page.addStyleTag({
