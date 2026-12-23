@@ -54,8 +54,13 @@ await withBrowser(async browser => {
     await press(page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('button', { name: 'Go ice fishing with Bryan', exact: true }), 'Enter');
     await tick(700);
     await title.waitFor();
+    const start = title.getByRole('button', { name: 'Start Game' });
+    const prepared = page.locator('.fishing-loader[open]').getByText('Getting ready to fish…', { exact: true });
+    await prepared.or(start).waitFor({ timeout: 15000 });
+    await page.clock.fastForward(10000);
+    await start.waitFor();
     await fillsViewport(page, title, `${size} title`);
-    await checkArt(title, 'bryan-pike.webp');
+    await checkArt(title, 'bryan-camera.webp');
     await capture(page, `${size}-title`);
     await press(title.getByRole('button', { name: 'Start Game' }), 'Enter');
     const picker = page.getByRole('dialog', { name: 'Choose an outing' });
@@ -154,6 +159,7 @@ await withBrowser(async browser => {
     const shop = page.getByRole('dialog', { name: 'Tackle shop' });
     const lineTile = shop.locator('[data-shop-select="stronger-line"]');
     await lineTile.waitFor();
+    await capture(page, `${size}-tackle-shop`);
     if (size === 'landscape') {
       assert.ok(await shop.locator('img[src$="/tackle-shop.webp"]').isHidden(), 'short landscape gives the shop controls more room');
       assert.equal(await shop.locator('img[src$="/marnie.webp"]').count(), 0, 'no separate Marnie portrait');
@@ -161,9 +167,8 @@ await withBrowser(async browser => {
       await checkArt(shop, 'tackle-shop.webp');
       assert.equal(await shop.locator('img[src$="/marnie.webp"]').count(), 0, 'Marnie belongs in the scene, without a portrait sticker');
       assert.ok(await shop.getByText('Marnie', { exact: true }).isVisible(), 'the shop names its keeper');
-      assert.ok(await inDialogViewport(shop, lineTile), 'the first upgrade stays visible when the shop opens');
+      assert.ok(await inDialogViewport(shop, shop.locator('[data-shop-select="fish-finder"]')), 'the first upgrade stays visible when the shop opens');
     }
-    await capture(page, `${size}-tackle-shop`);
 
     const categories = shop.getByRole('navigation', { name: 'Shop categories' });
     for (const name of ['Bait', 'Hooks', 'Training', 'Licenses', 'Fishing line']) {
@@ -191,8 +196,14 @@ await withBrowser(async browser => {
     await press(campaign);
     const map = page.locator('.fishing-map[open]');
     await map.waitFor();
-    await fillsViewport(page, map, `${size} campaign map`);
     await capture(page, `${size}-campaign-map`);
+    if (size === 'phone') {
+      // ride-picker.css deliberately sizes the portrait chart to its contents.
+      const bounds = await map.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 720,
+        'the portrait campaign map fits within the screen');
+      assert.ok(await map.locator('[data-map-start]').isVisible(), 'the map start action remains visible');
+    } else await fillsViewport(page, map, `${size} campaign map`);
     await press(map.locator('[data-map-start]'));
     await closeDialog(map, map.locator('[data-map-main]'));
     await picker.waitFor();
