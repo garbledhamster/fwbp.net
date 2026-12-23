@@ -149,6 +149,19 @@ assert.deepEqual((await readLayer()).geometry,stretched);
 assert.equal(await page.evaluate(()=>state.cart[0].prints[0].layers?.find(p=>p.art==='shape-half-ring-v1')?.geometry.height
   ?? state.cart[0].prints[0].geometry.height),stretched.height);
 await page.locator('.design-drafts summary').click();
+const reviewButton = page.getByRole('button',{name:'Submit Shape fixture for review'});
+await reviewButton.scrollIntoViewIfNeeded();
+assert.equal(await reviewButton.evaluate(el => { const r=el.getBoundingClientRect(); return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true,'submit reachable at original viewport');
+for (const [width,height] of [[390,844],[844,390],[1440,900]]) {
+  await page.setViewportSize({width,height});
+  const submit = page.getByRole('button',{name:'Submit Shape fixture for review'});
+  await submit.scrollIntoViewIfNeeded();
+  assert.equal(await submit.evaluate(el => { const r=el.getBoundingClientRect(); return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }),true,`submit reachable at ${width}x${height}`);
+  await submit.focus();
+  assert.equal(await submit.evaluate(el => document.activeElement===el),true,`submit focus at ${width}x${height}`);
+  assert.equal(await page.locator('.design-drafts summary').evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true,`close control reachable at ${width}x${height}`);
+  if (process.env.DESIGN_EVIDENCE_DIR) await page.screenshot({path:join(process.env.DESIGN_EVIDENCE_DIR,`drafts-${width}x${height}.png`)});
+}
 await page.getByRole('button',{name:'Submit Shape fixture for review'}).click();
 await page.getByText('Shape fixture was submitted for review.').waitFor();
 const reviewed = submitted.line.prints[0];

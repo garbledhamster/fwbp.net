@@ -1,5 +1,5 @@
-.design-drafts { position: relative; margin: .5rem 1rem; max-width: 42rem; }
-.design-drafts summary { cursor: pointer; font-weight: 700; }
+.design-drafts { position: fixed; z-index: 10; right: 12px; bottom: 130px; width: min(26rem, calc(100vw - 24px)); max-height: calc(100dvh - 150px); overflow: auto; margin: 0; }
+.design-drafts summary { position: sticky; top: 0; z-index: 1; cursor: pointer; font-weight: 700; width: fit-content; margin-left: auto; padding: .65rem; border: 1px solid #aaa; border-radius: .5rem; background: #fff; color: #202020; }
 .design-drafts-body { padding: .75rem; background: #fff; color: #202020; border: 1px solid #aaa; border-radius: .5rem; }
 .design-drafts form, .design-drafts li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .design-drafts label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
