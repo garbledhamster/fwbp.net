@@ -4856,7 +4856,7 @@ function renderCampaignSkills(message = '') {
     <p>${drilling.allowance} new holes per day, starting with your next fishing day.</p>
     <p>Finish all three passes to earn practice. Equip a better auger to drill faster.</p></article></section>
     <p>${canSpend ? 'New ranks take effect on your next fish.' : 'Spend points after a saved catch or between outings.'}</p>
-    <p data-skill-message role="status">${message}</p><footer><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button></footer>`;
+    <footer><p data-skill-message role="status">${message}</p><button type="button" data-reset-skills ${!canSpend || !progress.spent ? 'disabled' : ''}>Reset points for free</button></footer>`;
 }
 async function openCampaignSkills({ onClose } = {}) {
   if (skillsDialog.open) return;

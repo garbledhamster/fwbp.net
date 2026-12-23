@@ -1494,6 +1494,9 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing-skill-level h3 { margin: 0; }
 .fishing-skill-level button { align-self: start; margin-top: auto; }
 .fishing-campaign-skills footer, .fishing-catch-popup footer { position: sticky; bottom: -1px; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; background: #142d3b; }
+.fishing-campaign-skills { scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+.fishing-campaign-skills [data-skill-message] { flex-basis: 100%; margin: 0; }
+.fishing-campaign-skills [data-skill-message]:empty { display: none; }
 @media (min-width: 900px) { .fishing-dialogue { font-size: 1.12rem; line-height: 1.45; } }
 @media (max-width: 620px) { .fishing-skill-level { grid-template-columns: 1fr; } }
 /* Shared Field Comic menu frame: ice-blue steel, brass fittings and cream lettering. */
