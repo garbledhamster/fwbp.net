@@ -240,3 +240,32 @@ for (const [width, height, design] of [[844, 390, 'Walleye Catch'], [667, 375, '
     }, { width, height });
   });
 }
+
+ test('quantity focus rings remain inside their clipped group', async () => {
+  await visit(async page => {
+    await openDesign(page, 'bp');
+    await add(page).click();
+    await page.getByRole('link', {name:/^Preview cart/}).focus();
+    await page.keyboard.press('Enter');
+    const close = page.getByRole('button', {name:'Continue editing'});
+    await close.focus();
+    const closeStyle = await close.evaluate(el => { const s=getComputedStyle(el); return [s.outlineColor,s.outlineWidth,s.outlineOffset]; });
+    await page.keyboard.press('Tab');
+    const plus = cart(page).getByRole('button', {name:/Increase quantity/});
+    const minus = cart(page).getByRole('button', {name:/Decrease quantity/});
+    assert.equal(await plus.evaluate(el => el === document.activeElement),true);
+    await page.keyboard.press('Space');
+    assert.equal(await count(page).innerText(),'2');
+    const plusStyle = await plus.evaluate(el => {const s=getComputedStyle(el); return [s.outlineColor,s.outlineWidth,s.outlineOffset];});
+    if (process.env.SHOP_EVIDENCE) await page.screenshot({path:`${process.env.SHOP_EVIDENCE}/${process.env.SHOP_PHASE}-plus.png`});
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await minus.evaluate(el => el === document.activeElement),true);
+    const minusStyle = await minus.evaluate(el => {const s=getComputedStyle(el); return [s.outlineColor,s.outlineWidth,s.outlineOffset];});
+    if (process.env.SHOP_EVIDENCE) await page.screenshot({path:`${process.env.SHOP_EVIDENCE}/${process.env.SHOP_PHASE}-minus.png`});
+    await page.keyboard.press('Space');
+    assert.equal(await count(page).innerText(),'1');
+    assert.deepEqual(closeStyle,['rgb(8, 120, 233)','3px','2px']);
+    assert.deepEqual(plusStyle,['rgb(8, 120, 233)','3px','-3px']);
+    assert.deepEqual(minusStyle,plusStyle);
+  }, {width:667,height:375});
+});

@@ -116,6 +116,7 @@
   background: transparent;
   font-size: 1.1rem;
 }
+.canvas-first #preview-cart .cart-quantity button:focus-visible { outline-offset: -3px; }
 .canvas-first .cart-quantity output, .canvas-first .cart-quantity span {
   min-width: 2ch;
   text-align: center;
