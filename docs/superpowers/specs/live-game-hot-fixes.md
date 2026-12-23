@@ -445,6 +445,16 @@ Joe reported black water and hidden fish after drilling while the interface rema
 
 **Checks.** Enter Campaign through Play, drill and fish with scenery, fish, line and controls visible. Check the finder-to-fishing transition at C5 at night on desktop and phone; exercise Restore lake and verify the line and controls remain usable. Check the current and new numbered release and confirm v103 remains available.
 
+## Collect coins on the catch screen · December 23
+
+<!-- kal:section
+Say you land a perch and its catch screen offers 42 coins. You can collect the 42 coins there and see the receipt without leaving the fish. If you keep fishing, My Lake still has the reward the next time you open the perch.
+-->
+
+[Issue #181](https://github.com/garbledhamster/fwbp.net/issues/181). A saved Campaign catch with unpaid coins shows a **Collect Coins** action beside the reward amount. Collect the exact catch's coins using the same saved reward as Day Recap and My Lake. Show a collected receipt after a confirmed save, and keep the action available after a failed save. Leaving the screen without collecting keeps the coins available in My Lake, including after reload. Subsequent claims of the same reward do not add coins again. Practice and Tutorial follow their existing reward rules.
+
+Verify both paths through actual game controls. On desktop and phone, check that the amount and action are legible, the action works by touch or keyboard, and the next outing action and My Lake remain reachable. Check reload, repeated activation, and that collecting one catch leaves any other unpaid catch available.
+
 ## Further Notes
 
 <!-- kal:section

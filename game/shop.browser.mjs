@@ -96,7 +96,7 @@ async function checkShop(browser, mobile) {
   const credit = await popup.locator('.fishing-catch-credit').textContent();
   assert.match(credit, /\+10 Campaign XP · \+1 practice point/);
   const rewardText = await popup.locator('.fishing-catch-reward').textContent();
-  assert.match(rewardText, /^\d+ coins available to collect in My Lake$/);
+  assert.match(rewardText, /^\d+ coins available · Collect later in My Lake$/);
   const reward = Number(rewardText.match(/^(\d+)/)[1]);
   assert.equal(await button('Loosen').isHidden(), true, 'reeling only needs taps in Campaign');
   assert.equal(await wallet.textContent(), '0 coins', 'catch coins wait for an explicit claim');

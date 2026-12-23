@@ -212,7 +212,7 @@ async function checkTutorial(browser, input) {
   assert.match(await catchDialog.locator('[data-reward-goal]').textContent(), /goal complete.*pike/i);
   const receiptText = catchDialog.locator('.fishing-catch-reward');
   const available = await receiptText.textContent();
-  assert.match(available, /^\d+ coins available to collect in My Lake$/);
+  assert.match(available, /^\d+ coins available · Collect later in My Lake$/);
   const amount = Number(available.split(' ')[0]);
   const beforeClaim = (await readSave()).coins;
   await press(catchDialog.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');

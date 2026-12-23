@@ -288,7 +288,8 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
     }
   }
   .fishing-catch-popup[data-catch-showcase] .pike-saved { grid-area: saved; width: 100%; min-height: 32px; aspect-ratio: auto; margin: 0; font-size: 16px; }
-  .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward { grid-area: reward; margin: 0; padding: 4px; text-align: center; }
+  .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward-group { grid-area: reward; }
+  .fishing-catch-popup[data-catch-showcase] .fishing-catch-reward { margin: 0; padding: 4px; text-align: center; }
   .pike-actions { grid-area: actions; padding: 2px 0; gap: 6px; }
   dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { width: 50%; min-height: 44px; aspect-ratio: auto; font-size: 17px; }
   .pike-gear { grid-area: gear; width: 100%; }

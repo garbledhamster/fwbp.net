@@ -4904,6 +4904,7 @@ catchPopup.className = 'fishing-picker fishing-frame fishing-catch-popup';
 catchPopup.setAttribute('aria-labelledby', 'fishing-reward-title');
 document.body.append(catchPopup);
 let catchRelease;
+let collectingCatchKey;
 function renderCatchAdvice() {
   const host = catchPopup.querySelector('[data-bryan-advice]');
   if (!host || !settledCatch) return;
@@ -4934,8 +4935,12 @@ function refreshSavedCatchReward() {
   const receipt = profile?.campaignCatchRewards?.[settledCatch.key];
   const text = !receipt?.coins ? 'No new reward to collect'
     : receipt.claimed ? `${coins(receipt.coins)} collected`
-      : `${coins(receipt.coins)} available to collect in My Lake`;
+      : `${coins(receipt.coins)} available · Collect later in My Lake`;
   if (message.textContent !== text) message.textContent = text;
+  const collect = catchPopup.querySelector('[data-reward-collect]');
+  collect.hidden = !receipt?.coins || receipt.claimed;
+  collect.disabled = Boolean(collectingCatchKey);
+  collect.textContent = collect.disabled ? 'Collecting…' : 'Collect Coins';
 }
 function renderSavedCatch() {
   if (mode !== 'campaign' || state?.stage !== 'landed' || busy || catchSaveFailed || !settledCatch || catchPopup.dataset.key === settledCatch.key) return;
@@ -4974,7 +4979,7 @@ function renderSavedCatch() {
           : `<div class="pike-mount catch-mount" role="img" aria-label="Illustrated ${fish.name} on a carved wooden mount">${illustratedFish(speciesId, 'full')}</div>`}
         <dl class="fishing-catch-stats pike-plaque">${statRows(stats.slice(0, 4))}</dl>
         <p class="fishing-catch-saved pike-saved" role="status">Saved to My Lake</p>
-        <p class="fishing-catch-reward"></p>
+        <div class="fishing-catch-reward-group"><p class="fishing-catch-reward" role="status" tabindex="-1"></p><button type="button" data-reward-collect hidden></button></div>
         <dl class="fishing-catch-stats pike-gear">${statRows(stats.slice(4))}</dl>
         <div class="pike-actions">${mainActions}</div>
       </div>
@@ -5001,7 +5006,38 @@ function renderSavedCatch() {
 }
 catchPopup.addEventListener('cancel', event => event.stopPropagation());
 catchPopup.addEventListener('close', () => { catchRelease?.(); catchRelease = undefined; action.focus({ preventScroll: true }); });
-catchPopup.addEventListener('click', event => {
+catchPopup.addEventListener('click', async event => {
+  if (event.target.closest('[data-reward-collect]')) {
+    const key = settledCatch?.key;
+    if (!key || collectingCatchKey || catchPopup.dataset.key !== key) return;
+    collectingCatchKey = key;
+    refreshSavedCatchReward();
+    const message = catchPopup.querySelector('.fishing-catch-reward');
+    const control = catchPopup.querySelector('[data-reward-collect]');
+    message.textContent = 'Collecting coins…';
+    try {
+      const result = await applyProfile({ type: 'collect-catch', key });
+      if ((result.profile?.revision ?? -1) >= (profile?.revision ?? -1)) {
+        profile = result.profile;
+        walletAmount.textContent = coinBalance(profile);
+      }
+      if (settledCatch?.key !== key || !catchPopup.open || catchPopup.dataset.key !== key) return;
+      refreshSavedCatchReward();
+      if (!['claimed', 'nothing-to-claim'].includes(result.status)) catchPopup.querySelector('.fishing-catch-reward').textContent = 'Couldn’t collect coins. Try again.';
+    } catch {
+      if (settledCatch?.key === key && catchPopup.open && catchPopup.dataset.key === key) catchPopup.querySelector('.fishing-catch-reward').textContent = 'Couldn’t collect coins. Try again.';
+    } finally {
+      collectingCatchKey = undefined;
+      if (settledCatch?.key === key && catchPopup.open && catchPopup.dataset.key === key) {
+        const currentControl = catchPopup.querySelector('[data-reward-collect]');
+        const shouldRestoreFocus = currentControl === control && (document.activeElement === control || (document.activeElement === document.body && [...document.querySelectorAll(':modal')].at(-1) === catchPopup));
+        currentControl.disabled = false;
+        currentControl.textContent = 'Collect Coins';
+        if (shouldRestoreFocus) (currentControl.hidden ? catchPopup.querySelector('.fishing-catch-reward') : currentControl).focus({ preventScroll: true });
+      } else if (catchPopup.open) refreshSavedCatchReward();
+    }
+    return;
+  }
   if (event.target.closest('[data-advice-skills], [data-reward-skills]')) {
     void openCampaignSkills({ onClose: () => returnToCatch('[data-advice-skills], [data-reward-skills]') });
   }

@@ -174,7 +174,7 @@ async function assertCatchCredit(reward, saved, species, basePoints, discovery, 
   assert.equal(await reward.locator('.fishing-catch-credit').textContent(),
     `${fish.points} outing points · +${xp} Campaign XP · +1 practice point`);
   assert.equal(await reward.locator('.fishing-catch-reward').textContent(),
-    `${pending} coins available to collect in My Lake`);
+    `${pending} coins available · Collect later in My Lake`);
   return pending;
 }
 
