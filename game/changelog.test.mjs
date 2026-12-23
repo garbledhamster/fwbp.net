@@ -43,3 +43,9 @@ test('the numbered archive includes the reader and its data', async () => {
     assert.ok(files.split(/[\s()]/).includes(path), path);
   }
 });
+
+test('preview cache chain retains the deadline runtime key', async () => {
+  assert.match(await read('../index.html', 'utf8'), /fishing\.mjs\?v=deadline-78-preview-179/);
+  assert.match(await read('./fishing.mjs', 'utf8'), /changelog\.mjs\?v=gallery-history-preview-179/);
+  assert.match(await read('./changelog.mjs', 'utf8'), /changelog\.json\?v=gallery-history-preview-179/);
+});

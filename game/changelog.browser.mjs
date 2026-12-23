@@ -56,7 +56,51 @@ await withBrowser(async browser => {
       assert.ok(await image.getAttribute('alt'));
       assert.equal(await reader.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     };
+    await check('preview');
+    assert.match(await reader.locator('.log-date').textContent(), /^Preview · Updated /);
+    assert.equal(art.length, 1, 'only the selected preview image loads');
+    await press(button('Next screenshot'));
+    await check('preview-practice');
+    await press(button('Next screenshot'));
+    await check('preview-crossing');
+    await press(button('Next screenshot'));
+    await check('preview-timer');
+    await press(button('Previous screenshot'));
+    await press(button('Previous screenshot'));
+    await check('preview-practice');
+    await press(button('Enlarge screenshot'));
+    await page.getByRole('dialog', { name: 'Screenshot' }).waitFor();
+    await press(button('Back'));
+    assert.ok(await button('Enlarge screenshot').evaluate(el => el === document.activeElement));
+    await check('preview-practice');
+    const imageAndCaptionVisible = async () => reader.evaluate(el => {
+      const area = el.querySelector('article').getBoundingClientRect();
+      return ['.log-photo', '.log-caption'].every(selector => {
+        const rect = el.querySelector(selector).getBoundingClientRect();
+        return rect.top >= area.top - 1 && rect.bottom <= area.bottom + 1;
+      });
+    });
+    assert.ok(await imageAndCaptionVisible(), 'the photo and caption remain visible after picture changes and viewer return');
+    await shot('preview-resting');
+    const previewArticle = reader.locator('article');
+    await previewArticle.focus();
+    await page.keyboard.press('End');
+    await page.waitForFunction(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 2, await previewArticle.elementHandle());
+    assert.ok(await reader.locator('li').last().evaluate(el => {
+      const item = el.getBoundingClientRect(), area = el.closest('article').getBoundingClientRect();
+      return item.top >= area.top && item.bottom <= area.bottom;
+    }), 'preview notes are reachable by keyboard');
+    await press(button('Next screenshot'));
+    await check('preview-crossing');
+    assert.ok(await imageAndCaptionVisible(), 'changing a picture after reading notes reveals the full image');
+    await press(button('Previous screenshot'));
+    await check('preview-practice');
+    assert.ok(await imageAndCaptionVisible(), 'returning to the previous picture reveals the full image');
+    await shot('preview');
+    art.length = 0;
+    await select.selectOption('v104');
     await check('v104');
+    assert.ok(await imageAndCaptionVisible(), 'changing builds reveals the photo and caption');
     await shot('v104');
     if (width === 320) {
       const article = reader.locator('article');

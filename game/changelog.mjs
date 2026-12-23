@@ -120,7 +120,7 @@ export function attachChangelog(trigger) {
     older.disabled = index === entries.length - 1;
     if ((active === newer && newer.disabled) || (active === older && older.disabled)) select.focus();
     const label = entry.build === 'preview' ? 'Preview' : entry.build;
-    reader.querySelector('.log-date').textContent = label + ' · ' + dateFormat.format(new Date(entry.date));
+    reader.querySelector('.log-date').textContent = label + (entry.build === 'preview' ? ' · Updated ' : ' · ') + dateFormat.format(new Date(entry.date));
     reader.querySelector('h3').textContent = entry.title;
     reader.querySelector('ul').replaceChildren(...entry.notes.map(note => {
       const item = document.createElement('li');
@@ -142,7 +142,7 @@ export function attachChangelog(trigger) {
     loading = true;
     status.textContent = 'Loading history…';
     try {
-      const response = await fetch(new URL('./changelog.json?v=gallery-history-179', import.meta.url));
+      const response = await fetch(new URL('./changelog.json?v=gallery-history-preview-179', import.meta.url));
       if (!response.ok) throw new Error('Archive unavailable');
       const data = await response.json();
       // Dates are the publication commits. Several builds can share a day.
@@ -170,8 +170,14 @@ export function attachChangelog(trigger) {
   newer.onclick = () => display(select.selectedIndex - 1);
   older.onclick = () => display(select.selectedIndex + 1);
   select.onchange = () => display(select.selectedIndex);
-  previousPicture.onclick = () => displayPicture(pictureIndex - 1);
-  nextPicture.onclick = () => displayPicture(pictureIndex + 1);
+  const showPicture = index => {
+    displayPicture(index);
+    article.scrollTo({ top: 0, behavior: 'instant' });
+    notes.scrollTo({ top: 0, behavior: 'instant' });
+    refreshCue();
+  };
+  previousPicture.onclick = () => showPicture(pictureIndex - 1);
+  nextPicture.onclick = () => showPicture(pictureIndex + 1);
   photo.onclick = () => {
     const full = viewer.querySelector('img');
     full.alt = image.alt;
@@ -190,6 +196,10 @@ export function attachChangelog(trigger) {
     }
   };
   back.onclick = () => viewer.close();
-  viewer.onclose = () => photo.focus({ preventScroll: true });
+  viewer.onclose = () => {
+    article.scrollTo({ top: 0, behavior: 'instant' });
+    photo.focus({ preventScroll: true });
+    refreshCue();
+  };
   reader.onclose = () => trigger.focus({ preventScroll: true });
 }

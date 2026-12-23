@@ -1,5 +1,23 @@
 [
   {
+    "build": "preview",
+    "date": "2026-12-23",
+    "title": "Your catch on display",
+    "notes": [
+      "See your fish on the wall in Day Recap.",
+      "Spot thin ice sooner and see how much time is left to fish.",
+      "Use the arrows to see more pictures."
+    ],
+    "alt": "Day Recap shows a mounted northern pike, catch details and a reward to collect.",
+    "commit": "69f6cdae88a84fc806340b84569e627ab14bd5d2",
+    "screenshots": [
+      { "file": "preview.webp", "caption": "Day Recap", "alt": "Day Recap shows a mounted northern pike, catch details and a reward to collect." },
+      { "file": "preview-practice.webp", "caption": "Solo Practice", "alt": "The Practice fish picker says the session earns no progress." },
+      { "file": "preview-crossing.webp", "caption": "Thin ice ahead", "alt": "A walker approaches a visible crack in the ice on the way to a fishing spot." },
+      { "file": "preview-timer.webp", "caption": "Time left to fish", "alt": "The fishing controls show the outing time and the time remaining in the current search." }
+    ]
+  },
+  {
     "build": "v104",
     "date": "2026-12-22",
     "title": "Keep the lake in view",
