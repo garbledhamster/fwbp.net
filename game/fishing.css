@@ -1495,6 +1495,15 @@ html:has(body[data-fishing-paused]) { overflow: hidden; }
 .fishing-skill-level button { align-self: start; margin-top: auto; }
 .fishing-campaign-skills footer, .fishing-catch-popup footer { position: sticky; bottom: -1px; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; background: #142d3b; }
 .fishing-campaign-skills { scroll-padding-top: 6rem; scroll-padding-bottom: 10rem; }
+/* Keep scrolling content behind the top and bottom frame edges. */
+body dialog.fishing-campaign-skills.fishing-frame[open] {
+  border-block: 8px solid transparent;
+  padding-block: calc(max(var(--skills-inset), env(safe-area-inset-top)) - 8px)
+    calc(max(var(--skills-inset), env(safe-area-inset-bottom)) - 8px);
+}
+/* Cover the dialog inset while the navigation and footer are sticky. */
+.fishing-campaign-skills .fishing-page-nav { box-shadow: 0 calc(8px - max(var(--skills-inset), env(safe-area-inset-top))) 0 #0a2424; }
+.fishing-campaign-skills footer { z-index: 2; box-shadow: 0 calc(max(var(--skills-inset), env(safe-area-inset-bottom)) - 8px) 0 #102826; }
 .fishing-campaign-skills [data-skill-message] { flex-basis: 100%; margin: 0; }
 .fishing-campaign-skills [data-skill-message]:empty { display: none; }
 @media (min-width: 900px) { .fishing-dialogue { font-size: 1.12rem; line-height: 1.45; } }
