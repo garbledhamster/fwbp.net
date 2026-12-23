@@ -53,8 +53,8 @@ async function scrollStep(page, direction, mobile) {
 }
 
 async function checkTray(browser, mobile) {
-  const { page, tray, launch, openGame, action, button, status, press, tick, findFish, waitForBite, chooseMode, errors, reelToHole, closeSavedCatch } =
-    await practicePage(browser, { mobile });
+  const qa = await practicePage(browser, { mobile });
+  const { page, tray, launch, openGame, action, button, status, press, tick, findFish, waitForBite, chooseMode, errors, reelToHole, closeSavedCatch } = qa;
   const tapWater = async () => {
     const y = (await tray.boundingBox()).y * .42;
     if (mobile) await page.touchscreen.tap(32, y);
@@ -74,12 +74,14 @@ async function checkTray(browser, mobile) {
   await chooseMode('Campaign');
   await tray.locator('[data-wallet]').waitFor();
   assert.match(await tray.locator('[data-score]').textContent(), /Mille Lacs.*Campaign/);
-  assert.match(await action.innerText(), /1 attempt/i, 'first Jig states its cost');
+  assert.match(await action.innerText(), /lower lure/i, 'the surfaced rig offers the first depth action');
   assert.equal(await tray.getByRole('timer').isVisible(), false, 'looking for fish does not start the attempt');
-  assert.match(await status.textContent(), /tap to jig|drag or scroll|choose a lure.*(?:down arrow|drag down)/i);
+  assert.match(await status.textContent(), /drag down.*lower lure.*down arrow/i);
 
   const initial = await assertAttached(page);
   await scrollStep(page, 1, mobile);
+  assert.match(await action.innerText(), /1 attempt/i, 'first submerged Jig states its cost');
+  assert.equal(await tray.getByRole('timer').isVisible(), false, 'lowering the lure does not spend an attempt');
   const deeper = await assertAttached(page);
   assert.ok(deeper.depth > initial.depth + 30, 'scrolling down pays out line');
   await scrollStep(page, -1, mobile);
@@ -130,7 +132,18 @@ async function checkTray(browser, mobile) {
   const jigCenter = (await tray.boundingBox()).y / 2;
   assert.ok(Math.abs(still.endY - stillCenter) < 1, 'the lure starts centered in the visible water');
   assert.ok(Math.abs(jiggled.endY - jigCenter) < 1, 'the jig remains centered when the tray height changes');
-  assert.match(await status.textContent(), /backed off.*reel up/i);
+  const visibleFish = await page.locator('.fishing-swimmer').evaluateAll(nodes => nodes.filter(el => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    return !el.hidden && x >= 0 && x < innerWidth && y >= 0 && y < document.querySelector('.fishing-tray').getBoundingClientRect().top;
+  }).length);
+  if (mobile) {
+    assert.ok(visibleFish > 0, 'the responding fish remains in view');
+    assert.match(await status.textContent(), /backed off.*reel up/i, 'visible refusal gives the useful response');
+  } else {
+    assert.equal(visibleFish, 0, 'this wrong-lure fixture has no visible fish after the jig');
+    assert.match(await status.textContent(), /explore another depth/i, 'an unseen response does not reveal a fish');
+  }
   assert.equal(await tray.getByRole('timer').isVisible(), true, 'a wrong-lure jig starts the committed attempt');
 
   await press(button('Reel up'));
@@ -144,8 +157,10 @@ async function checkTray(browser, mobile) {
   await tick(3250);
   assert.match(await status.textContent(), /hook window passed/i, 'a tap before the buffer leaves the bite to expire');
   const elapsed = await page.evaluate(start => Date.now() - start, committedAt);
-  await tick(Math.max(0, 28000 - elapsed));
+  await tick(Math.max(0, 25000 - elapsed));
   await findFish({ species: 'perch', depthTolerance: 48 });
+  const alignedAt = await page.evaluate(() => Date.now());
+  await tick(Math.max(0, committedAt + 28000 - alignedAt));
   assert.match(await tray.getByRole('timer').textContent(), /[1-3]s/);
   await tapWater();
   await waitForBite();
@@ -161,6 +176,12 @@ async function checkTray(browser, mobile) {
     assert.equal(await action.evaluate(el => el === document.activeElement && el.matches(':focus-visible')), true);
     await page.keyboard.press('Escape');
     await press(page.locator('.fishing-pause').getByRole('button', { name: 'Leave outing', exact: true }));
+    const confirmation = page.getByRole('dialog', { name: 'Leave outing?' });
+    await confirmation.waitFor();
+    await press(confirmation.locator('[data-settings-confirm]'));
+    const title = page.getByRole('dialog', { name: 'Ice Fishing with Bryan', exact: true });
+    await title.waitFor();
+    await qa.closeDialog(title, title.getByRole('button', { name: 'Exit Game', exact: true }));
     assert.equal(await launch.evaluate(el => el === document.activeElement), true);
   }
   assert.deepEqual(errors, []);
