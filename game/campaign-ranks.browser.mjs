@@ -54,7 +54,7 @@ await withBrowser(async browser => {
   await press(add);
   await skills.getByText('Rank added.', { exact: true }).waitFor();
   assert.match(await bank.textContent(), new RegExp(`${available - 1} practice point available`));
-  await closeDialog(skills, skills.getByRole('button', { name: 'Back', exact: true }));
+  await closeDialog(skills, skills.getByRole('button', { name: 'Back to catch', exact: true }));
   assert.equal(await catchDialog.isVisible(), true, 'skills return to the saved catch');
   await closeDialog(catchDialog, catchDialog.locator('[data-reward-close]'));
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
