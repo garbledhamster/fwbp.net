@@ -1,5 +1,29 @@
 [
   {
+    "build": "v106",
+    "date": "2026-12-23",
+    "title": "Choose your fishing spot",
+    "notes": [
+      "See how many holes you can drill. Returning to an open hole is free.",
+      "Your first jig uses one attempt and starts the search timer.",
+      "Compare the reef and basin by depth and habitat, and see what stays at an open hole."
+    ],
+    "alt": "The map shows fishing notes and the cost of visiting a new basin hole.",
+    "commit": "7ad664bd",
+    "screenshots": [
+      {
+        "file": "v106.webp",
+        "caption": "Choose a new hole",
+        "alt": "The map shows fishing notes and the cost of visiting a new basin hole."
+      },
+      {
+        "file": "v106-return.webp",
+        "caption": "Return to an open hole",
+        "alt": "The map shows an open reef hole with a free return and remaining fish."
+      }
+    ]
+  },
+  {
     "build": "v105",
     "date": "2026-12-23",
     "title": "Your catch on display",

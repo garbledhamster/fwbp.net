@@ -47,3 +47,8 @@ The script blocks external requests, service workers and WebSockets, uses seeded
 ### v105 picture provenance
 
 The v105 pictures were captured before the final visual fixes. Four 1280 × 720 captures come from `69f6cdae88a84fc806340b84569e627ab14bd5d2` via [the preview capture script](../game/changelog-preview-capture.browser.mjs). It uses a fresh disposable profile for each screen, blocks external requests and sockets, and disables service workers. From the homepage: choose Tutorial → Practice for the picker, and open Campaign → A3 → Walk for the thin ice warning. In a separate Campaign, lower the lure and jig to show the outing and search clocks. For Day Recap, the script seeds an A3 roster with deterministic random `.72`, records a controlled 25-inch pike through the profile command, then ends the day and packs gear through the normal interface. This is a fixture, not a claimed player catch. With a local server on port 18835, set `SHOTS`, `PLAYWRIGHT_MODULE` and `CHROME_PATH`, then run the script. Convert the four PNGs to RGB WebP at quality 82, method 6; the recap is `preview.webp`. The v105 entry identifies the game fix commit; these four pictures retain their stated earlier capture source.
+
+
+### v106 picture provenance
+
+The two 1280 × 720 pictures show the map at game commit `7ad664bdcb001b4ef00e0c3e1d2166816ae96c80`. The capture used a disposable synthetic profile with a three-hole allowance, B1 open and previously visited, and B2 undrilled in daytime. B2 shows the new-hole notes; B1 shows the free return. The local capture blocked external requests, sockets and service workers. These are fixture views, not a player's progress. The PNGs were converted without cropping to RGB WebP at quality 82, method 6.

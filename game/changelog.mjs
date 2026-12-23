@@ -142,7 +142,7 @@ export function attachChangelog(trigger) {
     loading = true;
     status.textContent = 'Loading history…';
     try {
-      const response = await fetch(new URL('./changelog.json?v=v105', import.meta.url));
+      const response = await fetch(new URL('./changelog.json?v=v106', import.meta.url));
       if (!response.ok) throw new Error('Archive unavailable');
       const data = await response.json();
       // Dates are the publication commits. Several builds can share a day.

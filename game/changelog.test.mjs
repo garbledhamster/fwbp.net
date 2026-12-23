@@ -44,8 +44,10 @@ test('the numbered archive includes the reader and its data', async () => {
   }
 });
 
-test('v105 cache chain reaches the current runtime and changelog', async () => {
-  assert.match(await read('../index.html', 'utf8'), /fishing\.mjs\?v=v105/);
-  assert.match(await read('./fishing.mjs', 'utf8'), /changelog\.mjs\?v=v105/);
-  assert.match(await read('./changelog.mjs', 'utf8'), /changelog\.json\?v=v105/);
+test('latest cache chain reaches the current runtime and changelog', async () => {
+  const version = entries[0].build;
+  assert.notEqual(version, 'preview');
+  for (const [path, resource] of [['../index.html', 'fishing.mjs'], ['./fishing.mjs', 'changelog.mjs'], ['./changelog.mjs', 'changelog.json']]) {
+    assert.ok((await read(path, 'utf8')).includes(resource + '?v=' + version), path);
+  }
 });

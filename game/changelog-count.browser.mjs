@@ -71,6 +71,11 @@ try {
         if (out) await page.screenshot({ path: join(out, `${process.env.COUNT_WEBKIT ? 'webkit' : 'edge'}-${width}-${name}-${await button.getAttribute('data-picture-next') !== null ? 'next' : 'prev'}.png`) });
       }
     };
+    const latest = await page.evaluate(async () => (await (await fetch('./game/changelog.json')).json())[0]);
+    assert.ok(latest.screenshots.length >= 2);
+    await activate(next);
+    await check(latest.screenshots[1].file.replace(/\.webp$/, ''), '2 / ' + latest.screenshots.length);
+    await reader.getByRole('combobox', { name: 'Build' }).selectOption('v105');
     await activate(next); await check('v105-practice', '2 / 4');
     await activate(next); await activate(next); await check('v105-timer', '4 / 4');
     await reader.getByRole('combobox', { name: 'Build' }).selectOption('v104');

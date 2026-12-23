@@ -56,9 +56,15 @@ await withBrowser(async browser => {
       assert.ok(await image.getAttribute('alt'));
       assert.equal(await reader.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     };
+    const entries = JSON.parse(await readFile(resolve(root, 'game/changelog.json'), 'utf8'));
+    const latest = entries[0];
+    await check(latest.screenshots[0].file.replace(/\.webp$/, ''));
+    assert.ok((await reader.locator('.log-date').textContent()).startsWith(latest.build + ' · '));
+    assert.equal(art.length, 1, 'only the selected image loads');
+    await press(button('Next screenshot'));
+    await check(latest.screenshots[1].file.replace(/\.webp$/, ''));
+    await select.selectOption('v105');
     await check('v105');
-    assert.match(await reader.locator('.log-date').textContent(), /^v105 · /);
-    assert.equal(art.length, 1, 'only the selected preview image loads');
     await press(button('Next screenshot'));
     await check('v105-practice');
     await press(button('Next screenshot'));
