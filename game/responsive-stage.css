@@ -814,3 +814,12 @@ dialog:is(.fishing-pause, .fishing-shop) { filter: none; }
   }
   .fishing-tray .fishing-dialogue .fishing-speech { padding-right: 10px; }
 }
+
+/* Keep the first instruction above the water on a portrait phone. */
+@media (max-width: 480px) and (min-height: 700px) and (orientation: portrait) {
+  .fishing-tray[data-opening-coach] .fishing-dialogue {
+    position: fixed;
+    top: var(--opening-coach-top);
+    bottom: auto;
+  }
+}

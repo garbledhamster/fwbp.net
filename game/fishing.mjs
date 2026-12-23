@@ -1,6 +1,6 @@
 import { bindInfoCard } from './info-card.mjs';
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { runIceTravel } from './ice-travel.mjs?v=ice-join-119-angler-169';
+import { runIceTravel } from './ice-travel.mjs?v=v105';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=v102';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
@@ -18,7 +18,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=recap-177';
 import { pendingGearPacking } from './gear-packing.mjs';
 import { openGearPacking } from './gear-packing-view.mjs?v=v102';
-import { attachChangelog } from './changelog.mjs?v=gallery-history-preview-179-photo-179';
+import { attachChangelog } from './changelog.mjs?v=v105';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance, tacklePath } from './rig-appearance.mjs?v=v102';
 import { prepareGame } from './game-loading.mjs?v=v102';
@@ -2549,6 +2549,7 @@ function render() {
   mapButton.querySelector('span').textContent = tutorial ? 'Skip tutorial' : 'Move hole';
   mapButton.disabled = busy || !state || !['seek', 'bite', 'fight'].includes(state.stage);
   refreshTipUp(outingElapsed());
+  if (state?.stage !== 'seek') tray.removeAttribute('data-opening-coach');
   tray.dataset.mode = mode;
   tray.toggleAttribute('data-tutorial', tutorial);
   tray.toggleAttribute('data-line-physics', linePhysics);
@@ -4675,6 +4676,12 @@ function startCampaignSwimmers() {
 
 const flagCue = 'Flag up! Select the flag to pull in your fish.';
 function renderCampaignSearch(eye) {
+  const openingCoach = mode === 'campaign' && !tutorial && !rigSubmerged() && !tipOccupiesHole() && !quietHole();
+  tray.toggleAttribute('data-opening-coach', openingCoach);
+  if (openingCoach) {
+    const bottom = tray.querySelector('.fishing-hud').getBoundingClientRect().bottom;
+    tray.style.setProperty('--opening-coach-top', `${Math.ceil(bottom + 6)}px`);
+  }
   if (tipOccupiesHole()) {
     depthHint.hidden = true;
     if (outingElapsed() >= profile.day.tipUp.flagAt) return setStatus(flagCue);

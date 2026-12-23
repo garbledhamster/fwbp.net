@@ -323,7 +323,7 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
         ctx.moveTo(edges[0].x, edges[0].y);
         for (const edge of edges.slice(1)) ctx.lineTo(edge.x, edge.y);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(224, 240, 244, .15)';
+        ctx.fillStyle = 'rgba(224, 240, 244, .20)';
         ctx.fill();
         const fracture = [[4.5, -.18], [4.15, -.14], [3.9, -.05], [3.65, -.10],
           [3.4, -.16], [3.1, -.03], [2.9, .04], [2.6, -.01], [2.2, -.07],
@@ -338,11 +338,11 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         trace(fracture);
-        ctx.strokeStyle = 'rgba(229, 243, 246, .40)';
-        ctx.lineWidth = Math.max(1.2, size * .014);
+        ctx.strokeStyle = 'rgba(229, 243, 246, .62)';
+        ctx.lineWidth = Math.max(1.8, size * .018);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(40, 78, 93, .65)';
-        ctx.lineWidth = Math.max(.7, size * .007);
+        ctx.strokeStyle = 'rgba(32, 69, 84, .82)';
+        ctx.lineWidth = Math.max(1, size * .009);
         ctx.stroke();
         trace([[3.4, -.16], [3.15, -.30], [2.8, -.33]]);
         ctx.stroke();
@@ -357,8 +357,8 @@ function paintLandmarks(ctx, art, state, project, route, distance, size, reduced
         ctx.moveTo(join.x, join.y);
         ctx.lineTo(anchor.x, anchor.y + propSize * .035);
         ctx.lineCap = 'round';
-        ctx.lineWidth = Math.max(.7, size * .007);
-        ctx.strokeStyle = 'rgba(40, 78, 93, .65)';
+        ctx.lineWidth = Math.max(1, size * .009);
+        ctx.strokeStyle = 'rgba(32, 69, 84, .82)';
         ctx.stroke();
         ctx.restore();
       }

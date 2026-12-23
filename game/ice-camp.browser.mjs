@@ -151,6 +151,25 @@ try {
   });
   assert.equal(aligned, true, 'both segments of the live rig pass through the same small hole');
   if (output) await page.screenshot({ path: output + (useWebKit ? '/camp-inside-a3-phone.png' : '/camp-inside-a3-desktop.png') });
+  if (useWebKit) {
+    const geometry = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const coach = rect('.fishing-dialogue'), hud = rect('.fishing-hud');
+      const control = rect('.fishing-tray-inner');
+      const fish = [...document.querySelectorAll('.fishing-swimmer, .fishing-target')].map(el => el.getBoundingClientRect());
+      const visibleFish = fish.filter(r => r.width && r.height && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= control.top);
+      return { coachBelowHud: coach.top >= hud.bottom, coachAboveControl: coach.bottom < control.top,
+        fishClear: visibleFish.some(r => r.bottom <= coach.top || r.top >= coach.bottom || r.right <= coach.left || r.left >= coach.right),
+        instruction: document.querySelector('.fishing-status').textContent,
+        control: document.querySelector('.fishing-action').textContent };
+    });
+    assert.ok(geometry.coachBelowHud && geometry.coachAboveControl && geometry.fishClear, JSON.stringify(geometry));
+    assert.match(geometry.instruction, /lower lure/i);
+    assert.match(geometry.control, /lower lure/i);
+    await press(page.locator('.fishing-action'), 'Enter');
+    await page.clock.runFor(1000);
+    await page.waitForFunction(() => !document.querySelector('.fishing-tray').hasAttribute('data-opening-coach'));
+  }
   const profile = await load();
   assert.equal(profile.coins, 60);
   assert.ok(Object.values(profile.travel?.receipts ?? {}).some(receipt => receipt.cellId === 'A3' && receipt.modeId === 'walk'));

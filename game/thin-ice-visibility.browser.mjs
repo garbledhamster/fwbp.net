@@ -38,10 +38,14 @@ await withBrowser(async browser => {
       for (let i = 0; i < withPatch.length; i += 4) {
         if (withoutPatch[i] + withoutPatch[i+1] + withoutPatch[i+2] - withPatch[i] - withPatch[i+1] - withPatch[i+2] >= 30) count++;
       }
-      return { count, crackSprites };
+      const spritesInFirstDraw = crackSprites;
+      state.objects = createTravelState({ ...route, distance: route.courseDistance, cellId: spot, modeId: 'walk', random: () => .5, randomVisitor: () => 0 }).objects;
+      draw();
+      return { count, crackSprites: spritesInFirstDraw };
     }, { spot, viewport, reduced });
     assert.equal(changed.crackSprites, 1, 'one weak spot uses one original fissure sprite');
     assert.ok(changed.count >= 60, `${spot} ${viewport.width} ${reduced ? 'reduced' : 'normal'}: only ${changed.count} visible crack pixels at 25%`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/thin-${spot}-${viewport.width}-${reduced ? 'reduced' : 'motion'}.png` });
     console.log('PASS weak ice pixels', spot, viewport.width, reduced, changed.count);
     await page.close();
   }
