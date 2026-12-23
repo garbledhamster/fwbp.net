@@ -37,6 +37,7 @@ test('cart survives shelf and Back navigation but reload clears it',async t=>{
  await first.getByRole('button',{name:/Increase quantity/}).click();
  assert.equal(await page.locator('#cart-count').innerText(),'3');
  await first.getByRole('button',{name:/Edit design/}).click();
+ assert.ok(await page.evaluate(()=>history.state?.shopEditor));
  await page.getByRole('button',{name:'Save to preview cart'}).click();
  assert.equal(await page.locator('.cart-receipt').count(),2);
  await page.locator('.cart-receipt').last().getByRole('button',{name:/Remove /}).click();
@@ -109,7 +110,7 @@ test('product options retain the cart for Merch and warn before leaving for FAQ'
  assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>e===document.activeElement),true);
  await shelf.getByRole('link',{name:'BP',exact:true}).click(); await page.locator('#add').click();
  await page.locator('.cart-toggle').click(); assert.equal(await page.locator('.cart-receipt').count(),2);
- await page.getByRole('button',{name:'Continue editing'}).click(); await page.goBack(); assert.equal(await shelf.isVisible(),true);
+ await page.getByRole('button',{name:'Continue editing'}).click(); await page.goBack(); await shelf.waitFor({state:'visible',timeout:5000}); assert.equal(await page.evaluate(()=>history.state?.shopShelf),true); assert.equal(await shelf.getByRole('button',{name:'Return to editor'}).evaluate(e=>e===document.activeElement),true);
  await shelf.getByRole('button',{name:'Return to editor'}).click();
  await page.locator('#canvas-product').click();
  await page.locator('.canvas-shop-links').getByRole('link',{name:'FAQ'}).click();
