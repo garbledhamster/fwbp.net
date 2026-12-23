@@ -455,6 +455,18 @@ Say you land a perch and its catch screen offers 42 coins. You can collect the 4
 
 Verify both paths through actual game controls. On desktop and phone, check that the amount and action are legible, the action works by touch or keyboard, and the next outing action and My Lake remain reachable. Check reload, repeated activation, and that collecting one catch leaves any other unpaid catch available.
 
+## Changelog comparisons and controls · December 23
+
+<!-- kal:section
+When a release changes what you see, open its Changelog entry and look at the same spot before and after. Short callouts tell you where to look. The pictures can sit next to one another on a wide screen and reflow on a phone while each stays available to enlarge.
+-->
+
+For each user-visible change going forward, publish matching **Before** and **After** game captures with short callouts identifying what changed. Show the pair side by side where the layout fits, in the same reading order at narrow widths. Preserve one-picture and multi-picture entries and allow either picture to enlarge.
+
+Make the picture picker and build controls fully visible and usable across desktop, portrait, short landscape and enlarged text. Keep all labels, focus, and controls reachable. In the live game, remove the blue focus and selection highlights shown around the catch title and elsewhere in the game interface. Keep keyboard focus visible in the game's warm palette and keep programmatic focus on the title for reading. Replace current Changelog images that visibly contain the reported catch-title outline with fresh captures from their respective builds. Preserve numbered releases and record capture provenance.
+
+Verify the current release comparison, both picture viewer return paths, fast build switching, legacy picker controls, desktop and phone layouts, and the normal catch journey with keyboard and touch.
+
 ## Further Notes
 
 <!-- kal:section

@@ -28,7 +28,10 @@ test('builds descend from the latest changes to the first game', async () => {
 });
 
 test('each build has its own local WebP and no orphan art', async () => {
-  const names = entries.flatMap(entry => entry.screenshots?.map(picture => picture.file) ?? [entry.build + '.webp']);
+  const names = [...new Set(entries.flatMap(entry => [
+    ...(entry.comparisons?.flatMap(pair => [pair.before.file, pair.after.file]) ?? []),
+    ...(entry.screenshots?.map(picture => picture.file) ?? (entry.comparisons?.length ? [] : [entry.build + '.webp']))
+  ]))];
   assert.deepEqual((await readdir(new URL(folder, import.meta.url))).sort(), names.sort());
   for (const name of names) {
     const bytes = await read(folder + name);

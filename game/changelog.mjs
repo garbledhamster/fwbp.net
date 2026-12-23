@@ -14,10 +14,16 @@ export function attachChangelog(trigger) {
     <p role="status">Loading history…</p>
     <article tabindex="0" aria-label="Build notes" hidden>
       <section class="log-gallery" aria-label="Build screenshots">
-      <button type="button" class="log-photo" aria-label="Enlarge screenshot" aria-haspopup="dialog">
+      <div class="log-comparison" hidden>
+        <h4></h4><div class="log-comparison-pair">
+          <figure><figcaption>Before</figcaption><button type="button" class="log-photo log-before" aria-label="Enlarge before screenshot" aria-haspopup="dialog"><img alt="" width="960" height="540"></button><p class="log-missing" hidden>Screenshot unavailable</p><p class="log-callout"></p></figure>
+          <figure><figcaption>After</figcaption><button type="button" class="log-photo log-after" aria-label="Enlarge after screenshot" aria-haspopup="dialog"><img alt="" width="960" height="540"></button><p class="log-missing" hidden>Screenshot unavailable</p><p class="log-callout"></p></figure>
+        </div>
+      </div>
+      <button type="button" class="log-photo log-single" aria-label="Enlarge screenshot" aria-haspopup="dialog">
         <img alt="" width="960" height="540">
       </button>
-      <p class="log-missing" hidden>Screenshot unavailable</p>
+      <p class="log-missing log-single-missing" hidden>Screenshot unavailable</p>
       <p class="log-caption" aria-live="polite"></p>
       <div class="log-picture-nav" aria-label="Browse screenshots" hidden>
         <button type="button" data-picture-previous aria-label="Previous screenshot">‹</button>
@@ -49,7 +55,7 @@ export function attachChangelog(trigger) {
   const article = reader.querySelector('article');
   const nav = reader.querySelector('nav');
   const close = reader.querySelector('header button');
-  const photo = reader.querySelector('.log-photo');
+  const photo = reader.querySelector('.log-single');
   const [newer, older] = nav.querySelectorAll('button');
   const previousPicture = reader.querySelector('[data-picture-previous]');
   const nextPicture = reader.querySelector('[data-picture-next]');
@@ -57,13 +63,17 @@ export function attachChangelog(trigger) {
   const count = reader.querySelector('.log-picture-count');
   const caption = reader.querySelector('.log-caption');
   const notes = reader.querySelector('.log-notes');
+  const gallery = reader.querySelector('.log-gallery');
   const scrollCue = reader.querySelector('.log-scroll-cue');
   const image = photo.querySelector('img');
-  const missing = reader.querySelector('.log-missing');
+  const missing = reader.querySelector('.log-single-missing');
   const select = nav.querySelector('select');
   const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
   let entries;
   let loading = false;
+  const comparison = reader.querySelector('.log-comparison');
+  let comparisons = [];
+  let viewerOpener = photo;
   let pictures = [];
   let pictureIndex = 0;
   let requestId = 0;
@@ -71,12 +81,27 @@ export function attachChangelog(trigger) {
   function updateScrollCue() {
     if (!reader.open || article.hidden) { scrollCue.hidden = true; return; }
     const hasMore = el => el.scrollHeight - el.clientHeight - el.scrollTop > 3;
-    scrollCue.hidden = !(hasMore(article) || hasMore(notes));
+    scrollCue.hidden = !(hasMore(article) || hasMore(notes) || hasMore(gallery));
   }
   const refreshCue = () => requestAnimationFrame(updateScrollCue);
   article.addEventListener('scroll', refreshCue, { passive: true });
   notes.addEventListener('scroll', refreshCue, { passive: true });
+  gallery.addEventListener('scroll', refreshCue, { passive: true });
   window.addEventListener('resize', refreshCue, { passive: true });
+
+  function loadComparisonPicture(figure, picture, id) {
+    const button = figure.querySelector('button'), img = figure.querySelector('img');
+    const missing = figure.querySelector('.log-missing');
+    figure.querySelector('.log-callout').textContent = picture.callout;
+    button.hidden = false; button.disabled = true; missing.hidden = true;
+    img.removeAttribute('src'); img.style.visibility = 'hidden'; img.alt = picture.alt;
+    const probe = new Image();
+    probe.onload = () => { if (id !== requestId) return; img.src = probe.src; img.style.visibility = ''; button.disabled = false; refreshCue(); };
+    probe.onerror = () => { if (id !== requestId) return; button.hidden = true; missing.hidden = false; refreshCue(); };
+    const source = new URL('../assets/fishing/changelog/' + picture.file, import.meta.url);
+    source.search = new URL(import.meta.url).search;
+    probe.src = source;
+  }
 
   function displayPicture(index) {
     pictureIndex = index;
@@ -87,8 +112,21 @@ export function attachChangelog(trigger) {
     if (document.activeElement === previousPicture && previousPicture.disabled) nextPicture.focus();
     if (document.activeElement === nextPicture && nextPicture.disabled) previousPicture.focus();
     count.textContent = `${index + 1} / ${pictures.length}`;
-    caption.textContent = picture.caption;
     pictureNav.hidden = pictures.length < 2;
+    comparison.hidden = !comparisons.length;
+    previousPicture.setAttribute('aria-label', comparisons.length ? 'Previous comparison' : 'Previous screenshot');
+    nextPicture.setAttribute('aria-label', comparisons.length ? 'Next comparison' : 'Next screenshot');
+    pictureNav.setAttribute('aria-label', comparisons.length ? 'Browse comparisons' : 'Browse screenshots');
+    caption.hidden = !!comparisons.length;
+    if (comparisons.length) {
+      photo.hidden = true; missing.hidden = true;
+      comparison.querySelector('h4').textContent = picture.title;
+      const figures = comparison.querySelectorAll('figure');
+      loadComparisonPicture(figures[0], picture.before, id);
+      loadComparisonPicture(figures[1], picture.after, id);
+      return;
+    }
+    caption.textContent = picture.caption;
     missing.hidden = true;
     photo.hidden = false;
     photo.disabled = true;
@@ -109,7 +147,9 @@ export function attachChangelog(trigger) {
       missing.hidden = false;
       refreshCue();
     };
-    probe.src = new URL('../assets/fishing/changelog/' + picture.file, import.meta.url);
+    const source = new URL('../assets/fishing/changelog/' + picture.file, import.meta.url);
+    source.search = new URL(import.meta.url).search;
+    probe.src = source;
   }
 
   function display(index) {
@@ -127,10 +167,13 @@ export function attachChangelog(trigger) {
       item.textContent = note;
       return item;
     }));
-    pictures = screenshotsFor(entry);
+    comparisons = entry.comparisons?.length ? entry.comparisons : [];
+    pictures = comparisons.length ? comparisons : screenshotsFor(entry);
+    article.classList.toggle('has-comparisons', !!comparisons.length);
     displayPicture(0);
     article.scrollTo({ top: 0, behavior: 'instant' });
     notes.scrollTo({ top: 0, behavior: 'instant' });
+    gallery.scrollTo({ top: 0, behavior: 'instant' });
     refreshCue();
   }
 
@@ -178,7 +221,7 @@ export function attachChangelog(trigger) {
     // change, bring the photo back only when the gallery is outside the view.
     if (matchMedia('(max-width: 250px)').matches) {
       const viewport = reader.getBoundingClientRect();
-      const picture = photo.getBoundingClientRect();
+      const picture = (comparisons.length ? comparison : photo).getBoundingClientRect();
       const controls = pictureNav.getBoundingClientRect();
       if (picture.top < viewport.top || controls.bottom > viewport.bottom) {
         reader.scrollBy({ top: picture.top - viewport.top - 12, behavior: 'instant' });
@@ -188,14 +231,16 @@ export function attachChangelog(trigger) {
   };
   previousPicture.onclick = () => showPicture(pictureIndex - 1);
   nextPicture.onclick = () => showPicture(pictureIndex + 1);
-  photo.onclick = () => {
+  reader.querySelectorAll('.log-photo').forEach(button => button.onclick = () => {
+    viewerOpener = button;
+    const source = button.querySelector('img');
     const full = viewer.querySelector('img');
-    full.alt = image.alt;
-    full.src = image.src;
+    full.alt = source.alt;
+    full.src = source.src;
     detail.classList.remove('zoomed');
     zoom.setAttribute('aria-pressed', 'false');
     viewer.showModal();
-  };
+  });
   zoom.onclick = () => {
     const enlarged = detail.classList.toggle('zoomed');
     zoom.setAttribute('aria-pressed', String(enlarged));
@@ -207,8 +252,7 @@ export function attachChangelog(trigger) {
   };
   back.onclick = () => viewer.close();
   viewer.onclose = () => {
-    article.scrollTo({ top: 0, behavior: 'instant' });
-    photo.focus({ preventScroll: true });
+    viewerOpener.focus({ preventScroll: true });
     refreshCue();
   };
   reader.onclose = () => trigger.focus({ preventScroll: true });

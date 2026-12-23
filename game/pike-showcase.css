@@ -168,7 +168,7 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   cursor: pointer;
 }
 .fishing-catch-popup[data-catch-showcase] .pike-actions button:enabled:is(:hover, :focus-visible) { filter: brightness(1.18); }
-.fishing-catch-popup[data-catch-showcase] :is(button, a):focus-visible { outline: 3px solid #bceeed; outline-offset: 3px; }
+.fishing-catch-popup[data-catch-showcase] :is(button, a):focus-visible { outline: 3px solid #ffdb86; outline-offset: 3px; }
 .fishing-catch-popup[data-catch-showcase] button:disabled { opacity: .6; cursor: default; }
 .pike-showcase-details {
   box-sizing: border-box;

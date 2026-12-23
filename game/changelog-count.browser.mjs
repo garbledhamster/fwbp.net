@@ -28,14 +28,14 @@ try {
     await page.getByRole('button', { name: 'Start Game', exact: true }).waitFor({ timeout: 45000 });
     await activate(page.getByRole('button', { name: 'Changelog', exact: true }));
     const reader = page.getByRole('dialog', { name: 'Changelog', exact: true });
-    const img = reader.locator('img');
+    const img = reader.locator('.log-single img');
     await reader.waitFor();
     const prev = reader.getByRole('button', { name: 'Previous screenshot' });
     const next = reader.getByRole('button', { name: 'Next screenshot' });
     const check = async (name, count) => {
       await page.waitForFunction(([expected, n]) => {
-        const image = document.querySelector('.game-log img');
-        return image?.complete && image.naturalWidth > 0 && image.currentSrc.endsWith('/' + expected + '.webp') &&
+        const image = document.querySelector('.game-log .log-single img');
+        return image?.complete && image.naturalWidth > 0 && new URL(image.currentSrc).pathname.endsWith('/' + expected + '.webp') &&
           document.querySelector('.log-picture-count')?.textContent.trim() === n;
       }, [name, count]);
       for (const button of [prev, next]) {
@@ -71,7 +71,8 @@ try {
         if (out) await page.screenshot({ path: join(out, `${process.env.COUNT_WEBKIT ? 'webkit' : 'edge'}-${width}-${name}-${await button.getAttribute('data-picture-next') !== null ? 'next' : 'prev'}.png`) });
       }
     };
-    const latest = await page.evaluate(async () => (await (await fetch('./game/changelog.json')).json())[0]);
+    const latest = await page.evaluate(async () => (await (await fetch('./game/changelog.json')).json()).find(entry => entry.build === 'v112'));
+    await reader.getByRole('combobox', { name: 'Build' }).selectOption(latest.build);
     assert.ok(latest.screenshots.length >= 2);
     await activate(next);
     await check(latest.screenshots[1].file.replace(/\.webp$/, ''), '2 / ' + latest.screenshots.length);

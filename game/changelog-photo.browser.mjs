@@ -29,10 +29,10 @@ try {
     for (let i = 2; i <= 4; i++) {
       if (touch) await next.tap(); else await page.keyboard.press('Enter');
       await reader.locator('.log-picture-count').filter({ hasText: `${i} / 4` }).waitFor();
-      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      await reader.locator('.log-single:not(:disabled) img').waitFor();
       const state = await reader.evaluate(el => {
         const rect = s => { const r = el.querySelector(s).getBoundingClientRect(); return { top:r.top, bottom:r.bottom }; };
-        return { image:rect('.log-photo'), count:rect('.log-picture-count'), prev:rect('[data-picture-previous]'), next:rect('[data-picture-next]'), scroll:el.scrollTop, active:document.activeElement.getAttribute('aria-label') };
+        return { image:rect('.log-single'), count:rect('.log-picture-count'), prev:rect('[data-picture-previous]'), next:rect('[data-picture-next]'), scroll:el.scrollTop, active:document.activeElement.getAttribute('aria-label') };
       });
       console.log(JSON.stringify({ touch, i, state }));
       if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, `${touch?'touch':'keyboard'}-${i}.png`) });
@@ -53,9 +53,9 @@ try {
       await page.waitForFunction(([el, previous]) => el.scrollTop < previous, [await reader.elementHandle(), scrolled]);
       await prev.tap();
       await reader.locator('.log-picture-count').filter({ hasText: '3 / 4' }).waitFor();
-      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      await reader.locator('.log-single:not(:disabled) img').waitFor();
       const bounds = await reader.evaluate(el => {
-        const r = el.querySelector('.log-photo').getBoundingClientRect();
+        const r = el.querySelector('.log-single').getBoundingClientRect();
         return { top: r.top, bottom: r.bottom, scroll: el.scrollTop };
       });
       console.log(JSON.stringify({ scenario: 'touch-swipe-previous', bounds }));
@@ -64,7 +64,7 @@ try {
       await swipe(300, 100);
       await page.waitForFunction(el => el.scrollTop > 105, await reader.elementHandle());
       const beforePartial = await reader.evaluate(el => {
-        const photo = el.querySelector('.log-photo').getBoundingClientRect();
+        const photo = el.querySelector('.log-single').getBoundingClientRect();
         const arrow = el.querySelector('[data-picture-next]').getBoundingClientRect();
         return { photoTop: photo.top, arrowTop: arrow.top, arrowBottom: arrow.bottom, scroll: el.scrollTop };
       });
@@ -72,9 +72,9 @@ try {
       if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'partial-before.png') });
       await next.tap();
       await reader.locator('.log-picture-count').filter({ hasText: '4 / 4' }).waitFor();
-      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      await reader.locator('.log-single:not(:disabled) img').waitFor();
       const afterPartial = await reader.evaluate(el => {
-        const photo = el.querySelector('.log-photo').getBoundingClientRect();
+        const photo = el.querySelector('.log-single').getBoundingClientRect();
         const arrow = el.querySelector('[data-picture-previous]').getBoundingClientRect();
         const count = el.querySelector('.log-picture-count').getBoundingClientRect();
         return { photoTop: photo.top, photoBottom: photo.bottom, arrowTop: arrow.top, arrowBottom: arrow.bottom, countTop: count.top, countBottom: count.bottom, active: document.activeElement.getAttribute('aria-label'), scroll: el.scrollTop };
@@ -94,10 +94,10 @@ try {
       assert.ok(await next.evaluate(el => el === document.activeElement), 'Shift+Tab reaches screenshot control');
       await page.keyboard.press('Enter');
       await reader.locator('.log-picture-count').filter({ hasText: '2 / 2' }).waitFor();
-      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      await reader.locator('.log-single:not(:disabled) img').waitFor();
       const state = await reader.evaluate(el => {
         const rect = selector => { const r = el.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
-        return { image: rect('.log-photo'), count: rect('.log-picture-count'), prev: rect('[data-picture-previous]'), scroll: el.scrollTop };
+        return { image: rect('.log-single'), count: rect('.log-picture-count'), prev: rect('[data-picture-previous]'), scroll: el.scrollTop };
       });
       console.log(JSON.stringify({ scenario: 'selector-shift-tab', state }));
       if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'selector-shift-tab.png') });
@@ -119,10 +119,10 @@ try {
       assert.ok(await prev.evaluate(el => el === document.activeElement), 'Tab returns from photo to previous arrow');
       await page.keyboard.press('Enter');
       await reader.locator('.log-picture-count').filter({ hasText: '1 / 2' }).waitFor();
-      await reader.locator('.log-photo:not(:disabled) img').waitFor();
+      await reader.locator('.log-single:not(:disabled) img').waitFor();
       const afterScroll = await reader.evaluate(el => {
         const rect = selector => { const r = el.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
-        return { image: rect('.log-photo'), count: rect('.log-picture-count'), next: rect('[data-picture-next]'), scroll: el.scrollTop };
+        return { image: rect('.log-single'), count: rect('.log-picture-count'), next: rect('[data-picture-next]'), scroll: el.scrollTop };
       });
       console.log(JSON.stringify({ scenario: 'wheel-notes-tab', state: afterScroll }));
       if (process.env.FISHING_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'wheel-notes-tab.png') });

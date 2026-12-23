@@ -40,7 +40,7 @@
 .fishing-pause .fishing-menu-actions .tackle-icon { display: none; }
 .fishing-pause .fishing-menu-actions button:is(:hover, :focus-visible) { border-color: #fff0bc; filter: brightness(1.15); }
 .fishing-pause .fishing-menu-actions button:focus-visible,
-.fishing-settings :is(button, input, select):focus-visible { outline: 3px solid #bdeee5; outline-offset: 3px; }
+.fishing-settings :is(button, input, select):focus-visible { outline: 3px solid #ffdb86; outline-offset: 3px; }
 .fishing-settings [hidden], .fishing-pause [hidden] { display: none !important; }
 body dialog.fishing-settings[open] {
   display: grid;

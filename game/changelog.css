@@ -195,3 +195,29 @@ dialog.log-viewer[open] {
   .game-log .log-picture-count { grid-column: 1 / -1; grid-row: 1; min-width: 0; white-space: nowrap; }
   .game-log .log-picture-nav button { width: 44px; justify-self: center; scroll-margin-top: 3.5rem; }
 }
+
+/* The gallery can scroll if captions or enlarged text exceed the available height. */
+@media (min-width: 721px), (max-height: 480px) {
+  .game-log .log-gallery { min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .game-log .log-single img { max-height: 38dvh; aspect-ratio: auto; }
+}
+.game-log .log-comparison h4 { margin: 0 0 .35em; font-size: 1em; }
+.game-log .log-comparison-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.game-log .log-comparison figure { min-width: 0; margin: 0; }
+.game-log .log-comparison figcaption { color: var(--fishing-gold); font-weight: 700; }
+.game-log .log-callout { margin-top: .3em; font-size: .88em; line-height: 1.25; }
+@media (max-width: 480px) {
+  .game-log .log-comparison-pair { grid-template-columns: 1fr; }
+}
+@media (max-width: 250px) {
+  .game-log .log-gallery { max-height: none; overflow: visible; }
+  .game-log .log-single img { max-height: none; }
+}
+
+/* Comparisons use the full width so both views remain useful at a glance. */
+.game-log article.has-comparisons { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; overflow-y: auto; }
+.game-log .has-comparisons .log-gallery, .game-log .has-comparisons .log-notes { max-height: none; overflow: visible; }
+
+@media (min-width: 721px), (max-height: 480px) {
+  .game-log .log-comparison .log-photo img { max-height: 29dvh; aspect-ratio: auto; }
+}
