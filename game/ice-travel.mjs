@@ -176,7 +176,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
 
     function pause(hidden = false) {
       if (phase !== 'travel') return;
-      pausedFocus = controls.contains(document.activeElement) ? document.activeElement : pauseButton;
+      pausedFocus = controls.contains(document.activeElement) ? document.activeElement : state.recovery ? recoveryPull : pauseButton;
       state.paused = true;
       showOverlay('paused', 'Paused', hidden ? 'You left the crossing. Resume when you’re ready.' : 'Your trip is paused.', [resume, back]);
     }
