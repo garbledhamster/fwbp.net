@@ -1,0 +1,869 @@
+@font-face {
+  font-family: "Carter One";
+  src: url("../assets/fishing/fonts/carter-one.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("../assets/fishing/fonts/barlow-condensed-semibold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+/* The frame and plates are raster art. Nine-slice placement keeps the corners
+   intact as dialogs and controls change size. */
+:root {
+  --case-frame: url('../assets/fishing/ui/case-frame.webp');
+  --plate-rest: url('../assets/fishing/ui/plate-rest.webp');
+  --plate-hover: url('../assets/fishing/ui/plate-hover.webp');
+  --plate-held: url('../assets/fishing/ui/plate-held.webp');
+  --fishing-gold: #ffd18a;
+  --sign-lettering: "Carter One", Georgia, serif;
+  --sign-caption: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+dialog:is(.fishing-picker, .fishing-frame) {
+  --case-rim: 40px;
+  color: #fff0ce;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--case-frame) 150 / var(--case-rim) round;
+  background: #0a2424;
+  box-shadow: none;
+  filter: drop-shadow(0 15px 24px #010b0eaa);
+}
+
+dialog:is(.fishing-picker, .fishing-frame) button:not([data-map-cell], [data-video-close]) {
+  --plate: var(--plate-rest);
+  --plate-rim: 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--plate) 75 80 fill / var(--plate-rim) calc(var(--plate-rim) * 80 / 75) stretch;
+  background: transparent;
+  color: #fff0ce;
+  min-height: 44px;
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+  line-height: 1.15;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  dialog:is(.fishing-picker, .fishing-frame) button:enabled:not([data-map-cell], [data-video-close]):hover {
+    --plate: var(--plate-hover);
+    background: transparent;
+    color: #fff0ce;
+  }
+}
+dialog:is(.fishing-picker, .fishing-frame) button:not([data-map-cell], [data-video-close]):is(:focus-visible, [aria-pressed="true"]) {
+  --plate: var(--plate-hover);
+  background: transparent;
+  color: #fff0ce;
+}
+dialog:is(.fishing-picker, .fishing-frame) button:enabled:not([data-map-cell], [data-video-close]):is(:active, [data-plate-held]) {
+  --plate: var(--plate-held);
+  background: transparent;
+  color: #fff0ce;
+}
+dialog:is(.fishing-picker, .fishing-frame) button:disabled:not([data-map-cell]) { opacity: .65; }
+dialog:is(.fishing-picker, .fishing-frame) button:focus-visible { outline: 2px solid #fff0b2; outline-offset: 2px; }
+dialog:is(.fishing-picker, .fishing-frame) button:is([data-recap-next], [data-start-game]) { font-weight: 800; }
+dialog:is(.fishing-picker, .fishing-frame) :is(h2,h3):focus-visible { outline-offset: 3px; }
+
+.fishing-title[open] { overflow: hidden; isolation: isolate; }
+dialog.fishing-picker.fishing-title:is([open], [data-from-ice]) {
+  background: linear-gradient(95deg,#092125ee 5%,#09212599 46%,#09212526 74%),
+    url('../assets/branding/tent-cutaway.webp') 50% 75% / cover;
+  background-origin: padding-box;
+}
+.fishing-title-bryan {
+  position: absolute;
+  inset: auto 6% 10% auto;
+  width: min(41%, 320px);
+  height: min(78%, 330px);
+  object-fit: contain;
+  object-position: bottom right;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 14px #00181e99);
+}
+.fishing-title h2, .fishing-title-actions { position: relative; }
+.fishing-title .fishing-version { inset: auto max(18px, 4%) max(16px, 5%) auto; }
+
+dialog.fishing-picker.fishing-outing-picker[open] {
+  background: #0a2424;
+  border-image: var(--case-frame) 150 / var(--case-rim) round;
+  border-radius: 0;
+  box-shadow: none;
+  width: min(1080px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  height: auto;
+  padding: clamp(18px, 3.4vw, 44px);
+  margin: auto;
+}
+/* The outing board uses the screen itself. The lesson inside the same dialog
+   keeps its own content-sized layout. */
+dialog.fishing-picker.fishing-outing-picker[open]:has([data-picker-page="outings"]:not([hidden])) {
+  --board-edge: clamp(10px, min(2.4vw, 2.6dvh), 32px);
+  --case-rim: calc(var(--board-edge) * 1.65);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  box-sizing: border-box;
+  padding: max(var(--board-edge), env(safe-area-inset-top))
+           max(var(--board-edge), env(safe-area-inset-right))
+           max(var(--board-edge), env(safe-area-inset-bottom))
+           max(var(--board-edge), env(safe-area-inset-left));
+  overflow: auto;
+  filter: none;
+}
+.fishing-outing-picker [data-picker-page="outings"]:not([hidden]) {
+  height: 100%;
+  min-height: 246px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--board-edge);
+}
+.fishing-outing-deck {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--board-edge);
+}
+.fishing-outing-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  align-content: center;
+  padding: clamp(14px, 4vw, 74px);
+  background: #2d403f url('../assets/fishing/outings/mille-lacs-horizon.webp') left 90% / 88% 124% no-repeat;
+  border-block-end: 2px solid #a98c52;
+}
+/* Extend the lake behind the title, keeping the selected sled painting intact. */
+.fishing-outing-cover > img {
+  position: absolute;
+  inset: -4% 0 auto auto;
+  z-index: -2;
+  height: 108%;
+  width: auto;
+  max-width: none;
+  mask-image: linear-gradient(to right, transparent, black 15%);
+}
+.fishing-outing-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #10292ce8, #15343783 38%, transparent 70%);
+}
+.fishing-outing-cover [data-outing-message]:empty { display: none; }
+.fishing-outing-cover [data-outing-message]:not(:empty) {
+  padding: 4px 8px; margin: 0; background: #092729; font-size: .9rem;
+}
+.fishing-outing-choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(6px, 1.1vw, 18px);
+  min-height: 0;
+}
+dialog.fishing-outing-picker button.fishing-outing-card:not([data-map-cell], [data-video-close]) {
+  --plate-rim: clamp(8px, 1vw, 15px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-height: 0;
+  gap: 0;
+  padding: var(--plate-rim);
+}
+.fishing-outing-card::after { content: none; }
+.fishing-card-art { position: relative; display: block; min-height: 0; overflow: hidden; pointer-events: none; }
+.fishing-card-art > img { display: block; width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
+:is(.fishing-outing-shop, .fishing-outing-tutorial) .fishing-card-art img { object-position: 50% 24%; }
+.fishing-outing-picker .fishing-outing-footer { justify-content: center; }
+
+@media (max-width: 680px) and (min-height: 461px) {
+  .fishing-outing-deck { grid-template-rows: minmax(min(68vw, 37dvh), .8fr) minmax(0, 1.2fr); }
+  .fishing-outing-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fishing-outing-cover { align-content: start; padding: clamp(14px, 4vw, 24px); }
+  .fishing-outing-cover > img {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 50%;
+    mask-image: none;
+  }
+  .fishing-outing-cover::before {
+    background: linear-gradient(135deg, #172d2de3, #14292470 33%, transparent 58%);
+  }
+  .fishing-outing-picker .fishing-outing-cover h2 { max-width: 55%; }
+}
+@media (max-height: 460px) {
+  .fishing-outing-deck { grid-template-rows: minmax(65px, .78fr) minmax(82px, 1.22fr); }
+  .fishing-outing-cover { padding: 5px 3.5vw; }
+}
+/* Painted captions from the shop, backed by the original brass-edged plates. */
+dialog.fishing-title h2,
+.fishing-outing-picker .fishing-outing-cover h2 {
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  text-shadow: 2px 3px #12362f, 3px 5px #512f1db3;
+}
+.fishing-outing-picker .fishing-outing-cover h2 {
+  max-width: 65%;
+  font-size: clamp(2rem, min(6.2vw, 9.4dvh), 6.25rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.fishing-outing-cover > div { width: 100%; }
+.fishing-outing-picker .fishing-outing-cover .fishing-menu-kicker,
+.fishing-outing-cover [data-outing-message], .fishing-title .fishing-version,
+.fishing-outing-picker .fishing-art-help {
+  font: 600 clamp(.82rem, 1.5vw, 1.25rem)/1.15 var(--sign-caption);
+}
+.fishing-outing-picker .fishing-outing-cover .fishing-menu-kicker {
+  margin: 0 0 .45em;
+  letter-spacing: .18em;
+  color: #ffda8c;
+}
+.fishing-outing-card { --paint: #28503e; }
+.fishing-outing-tutorial { --paint: #88432b; }
+.fishing-outing-shop { --paint: #74542f; }
+.fishing-outing-skills { --paint: #2c5259; }
+.fishing-outing-card .fishing-sign {
+  position: relative;
+  min-height: clamp(43px, 7.7dvh, 84px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 .45em;
+  padding: .35em .25em;
+  background: var(--paint);
+  border-block: 1px solid #dfba72;
+  color: #fff1cf;
+}
+.fishing-outing-card strong, dialog.fishing-title .fishing-title-actions button,
+.fishing-outing-picker .fishing-outing-footer button {
+  font: 400 clamp(1.05rem, min(2.5vw, 5.2dvh), 2.55rem)/1.12 var(--sign-lettering);
+  text-shadow: 1px 2px #15342a;
+}
+.fishing-outing-card strong { transform: rotate(-2deg); }
+.fishing-outing-card .fishing-mode-note {
+  font: 600 clamp(.7rem, 1.05vw, .98rem)/1.1 var(--sign-caption);
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  color: #ffe6ad;
+}
+.fishing-outing-picker .fishing-outing-footer button {
+  padding: 6px clamp(18px, 2vw, 34px);
+  text-decoration: none;
+  font-size: clamp(.98rem, 1.45vw, 1.4rem);
+}
+@media (max-width: 680px) and (min-height: 461px) {
+  .fishing-outing-picker .fishing-outing-cover h2 { font-size: clamp(2rem, 8.3vw, 3.2rem); }
+  .fishing-outing-card .fishing-sign { min-height: 43px; flex-direction: column; gap: 2px; }
+  .fishing-outing-card strong { font-size: clamp(1.05rem, 4.5vw, 1.65rem); }
+}
+@media (max-height: 460px) {
+  .fishing-outing-card .fishing-sign { min-height: 31px; padding-block: 3px; }
+  .fishing-outing-cover .fishing-menu-kicker { font-size: .72rem; }
+}
+.fishing-catch-popup[data-campaign-finale] [data-reward-goal] {
+  border-block: 1px solid #a68e58;
+  padding-block: .65rem;
+  color: #f7e3b6;
+  line-height: 1.4;
+}
+.fishing-outing-picker .fishing-menu-footer { border: 0; padding: 0; }
+.fishing-outing-picker .fishing-menu-footer button { padding-inline: 14px; }
+.fishing-art-help {
+  position: fixed;
+  z-index: 20;
+  display: block;
+  width: max-content;
+  max-width: min(255px, calc(100vw - 16px));
+  padding: 11px 14px;
+  border: 0;
+  border-image: var(--case-frame) 150 / 24px round;
+  background: #102b2b;
+  color: #fff0ce;
+  font-size: .8rem;
+  line-height: 1.35;
+  filter: drop-shadow(0 4px 12px #010b0ebb);
+}
+.fishing-art-help[hidden] { display: none; }
+.fishing-art-help[data-touch] { pointer-events: none; }
+.tackle-art { display: inline-block; width: 30px; height: 25px; object-fit: contain; vertical-align: middle; }
+.fishing-item-grid .tackle-art { width: 100%; height: clamp(40px, 8vh, 62px); }
+.fishing-inspector-content .tackle-art, [data-item-description] .tackle-art { width: min(100%, 190px); height: clamp(54px, 14vh, 126px); }
+.fishing-shop-categories .tackle-art { width: 29px; height: 26px; }
+.fishing-lesson, .fishing-training-practice, .fishing-skill-level article {
+  border: 0;
+  border-radius: 0;
+  border-image: var(--case-frame) 150 / 27px round;
+  background: #092523;
+}
+.fishing-campaign-skills footer, .fishing-catch-popup footer { background: #102826; }
+
+.fishing-map-actions { position: relative; z-index: 1; background: #0a2424; }
+.fishing-map-scroll { position: relative; z-index: 0; }
+.fishing-day-recap [data-recap-empty] {
+  margin: 0;
+  min-height: clamp(100px, 26dvh, 220px);
+  display: grid;
+  place-items: center start;
+  padding: 14px;
+  border: 1px solid #9e8155;
+  background: linear-gradient(90deg, #102624e8, #10262412),
+    url('../assets/fishing/recap/shelter-at-dusk.webp') 75% 53% / cover;
+  font: 400 clamp(1rem, 3vw, 1.35rem)/1.2 var(--sign-lettering);
+}
+.fishing-day-recap [data-recap-empty][hidden] { display: none; }
+@media (max-width: 600px) {
+  dialog:is(.fishing-picker, .fishing-frame) { --case-rim: 26px; }
+  .fishing-title-bryan { width: 72%; height: 45%; inset: 8% 2% auto auto; }
+}
+
+@media (max-height: 460px) and (min-width: 601px) {
+  dialog:is(.fishing-picker, .fishing-frame) { --case-rim: 27px; }
+  .fishing-picker.fishing-outing-picker[open] { padding: 14px 18px; }
+}
+/* Day Recap shares the mounted catch artwork with the landing dialog. */
+dialog.fishing-day-recap[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1040px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-content: center;
+  gap: clamp(3px, .85dvh, 10px);
+  overflow: hidden;
+  background: #0c2929 url('../assets/fishing/catch-showcase/water-texture.png') center / cover;
+}
+.fishing-day-recap #fishing-recap-title:focus-visible { outline: none; }
+.fishing-day-recap::backdrop { background: #07191be0; }
+.recap-header {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #9e8155;
+  background: linear-gradient(90deg, #071c1ed9 10%, #081b1c55 45%, #071c1ec9),
+    url('../assets/fishing/recap/shelter-at-dusk.webp') center 46% / cover;
+}
+.recap-header > div {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 2px 16px;
+}
+.recap-header button { grid-row: 1 / 3; }
+.recap-header p { grid-area: 2 / 2; margin: 0; color: #ffdfa5; font: 600 1rem/1.1 var(--sign-caption); }
+.recap-header h2 { grid-area: 1 / 2; margin: 0; font: bold clamp(22px, 3.2vw, 38px)/1.1 Georgia, serif; }
+.recap-totals, .recap-tackle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.recap-totals div + div, .recap-tackle div + div { border-left: 1px solid #cca96c88; }
+.recap-totals dt, .recap-tackle dt { color: #f4e5cb; font: 600 16px/1.1 var(--sign-caption); }
+.recap-totals dd, .recap-tackle dd { margin: 3px 0 0; color: #ffda91; font: bold clamp(16px, 2vw, 24px)/1.1 Georgia, serif; }
+.recap-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 4px;
+  overscroll-behavior: contain;
+  scrollbar-color: #d7ad65 #102c2b;
+}
+.recap-rewards:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #d9ac635c;
+}
+.recap-rewards h3 { margin: 0; color: #ffd995; font: bold 18px/1.1 Georgia, serif; }
+.recap-catch-list {
+  display: flex;
+  overflow: auto;
+  gap: 6px;
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #d7ad65 #102c2b;
+}
+dialog.fishing-day-recap .recap-catch-list button {
+  flex: none;
+  display: grid;
+  grid-template-columns: 64px auto;
+  align-items: center;
+  gap: 1px 8px;
+  padding: 7px 14px;
+  text-align: left;
+  font: bold 16px/1.15 Georgia, serif;
+}
+.recap-catch-list button[aria-pressed="true"] { outline: 2px solid #ffcf72; outline-offset: -3px; }
+.recap-catch-list svg { grid-row: span 2; width: 100%; height: 34px; }
+.recap-catch-list small { color: #ffdc98; font: 600 15px/1 var(--sign-caption); }
+.recap-inspection {
+  flex: none;
+  container-type: inline-size;
+  width: min(100%, 88dvh, 870px);
+  margin: auto;
+  padding-block: 4px;
+}
+.recap-display, .recap-receipt { display: flex; flex-direction: column; align-items: center; }
+.recap-display .pike-bryan { width: 47%; aspect-ratio: 416 / 106; }
+.recap-display .pike-bryan strong { font-size: clamp(14px, 2.8cqw, 26px); translate: -4% 0; }
+dialog.fishing-day-recap [data-recap-fish-name] {
+  z-index: 1;
+  box-sizing: border-box;
+  width: 56%;
+  margin: -1cqw 0 0;
+  padding: 1.8cqw 3cqw;
+  background: url('../assets/fishing/catch-showcase/title.png') center / 100% 100% no-repeat;
+  color: #ffdfa5;
+  font: bold clamp(23px, 5cqw, 44px)/1.1 Georgia, serif;
+  text-align: center;
+}
+.recap-display .pike-mount { width: 100%; margin: 0; }
+.recap-receipt .pike-plaque {
+  width: 86%;
+  grid-template-columns: 24fr 18.5fr 22fr 25.5fr;
+  min-height: 0;
+  margin: 0;
+  aspect-ratio: auto;
+  padding: 2.3cqw 5%;
+}
+.recap-receipt .pike-plaque dt { font-size: clamp(13px, 2.5cqw, 20px); }
+.recap-receipt .pike-plaque dd { font-size: clamp(16px, 3.3cqw, 30px); }
+.recap-receipt .pike-plaque div:last-child dd { font-size: clamp(14px, 2.95cqw, 27px); }
+dialog.fishing-day-recap .recap-receipt button[data-recap-claim] {
+  width: min(100%, max(240px, 54%));
+  margin: 8px auto;
+  padding: 6px 14px;
+  font: italic bold clamp(18px, 3.2cqw, 26px)/1.15 Georgia, serif;
+}
+dialog.fishing-day-recap .recap-receipt button[data-collected]:disabled {
+  opacity: 1;
+  border-image: none;
+  color: #ffdfa5;
+  background: url('../assets/fishing/catch-showcase/saved.png') center / 100% 100% no-repeat;
+  cursor: default;
+}
+.recap-tackle {
+  width: 100%;
+  grid-template-columns: .65fr 1fr 1.3fr 1.3fr;
+  padding-block: 6px;
+  border-block: 1px solid #cfa46680;
+}
+.recap-tackle dd { font-size: clamp(14px, 2.6cqw, 19px); }
+.recap-status { color: #ffdb97; margin: 0; text-align: center; }
+.recap-status:empty { display: none; }
+.recap-actions {
+  grid-row: 4;
+  display: grid;
+  width: min(100%, 850px);
+  margin-inline: auto;
+  grid-template-columns: 1fr 1fr 1.16fr;
+  gap: 8px;
+}
+dialog.fishing-day-recap footer.recap-actions button[type] {
+  min-width: 0;
+  min-height: clamp(44px, 7dvh, 68px);
+  padding: 7px 10px;
+  border-image: none;
+  background: url('../assets/fishing/catch-showcase/action.png') center / 100% 100% no-repeat;
+  color: #ffe3ae;
+  font: italic bold clamp(17px, 2.3vw, 26px)/1.05 Georgia, serif;
+  white-space: normal;
+}
+dialog.fishing-day-recap footer.recap-actions button[data-recap-next] { color: #ffdc86; filter: brightness(1.2); }
+dialog.fishing-day-recap footer.recap-actions button:enabled:is(:hover,:focus-visible) { filter: brightness(1.45); }
+
+@media (max-width: 760px) and (min-height: 461px), (max-width: 519px) {
+  .recap-header { grid-template-columns: 1fr; padding: 5px; }
+  .recap-header > div { gap: 0 12px; }
+  .recap-header h2 { font-size: 25px; }
+  .recap-rewards h3 { display: none; }
+  .recap-totals dt, .recap-tackle dt { font-size: 14px; }
+  .recap-catch-list { gap: 4px; }
+  dialog.fishing-day-recap .recap-catch-list button { grid-template-columns: 1fr; padding: 6px 10px; text-align: center; font-size: 14px; }
+  .recap-catch-list svg { display: none; }
+  .recap-display .pike-bryan { width: 78%; aspect-ratio: 336 / 110; }
+  .recap-display .pike-bryan strong { font-size: 4.7cqw; translate: -3% 15%; }
+  dialog.fishing-day-recap [data-recap-fish-name] { width: 94%; padding-block: 3cqw; font-size: 7.2cqw; }
+  .recap-receipt .pike-plaque { width: 100%; padding: 4cqw 5%; }
+  .recap-tackle { grid-template-columns: 1fr 1fr; row-gap: 6px; }
+  .recap-tackle div:nth-child(3) { border: none; }
+  .recap-actions { gap: 4px; }
+  dialog.fishing-day-recap footer.recap-actions button[type] { font-size: clamp(15px, 4.2vw, 20px); padding: 8px; }
+}
+@media (max-height: 460px) and (min-width: 520px) {
+  .recap-header { grid-template-columns: 40% 1fr; padding: 2px 6px; }
+  .recap-header > div { gap: 0 6px; }
+  .recap-header p { font-size: 13px; }
+  .recap-totals dt, .recap-tackle dt { font-size: 13px; }
+  .recap-totals dd, .recap-tackle dd { font-size: 14px; }
+  .recap-rewards h3, .recap-catch-list svg { display: none; }
+  .recap-rewards:not([hidden]) { padding: 0; }
+  dialog.fishing-day-recap .recap-catch-list button { grid-template-columns: auto auto; padding: 4px 12px; font-size: 14px; }
+  .recap-inspection:not([hidden]) { width: 100%; display: grid; grid-template-columns: 44% 1fr; gap: 8px; align-items: start; }
+  .recap-display .pike-bryan {
+    width: min(86%, 57dvh);
+    background-image: url('../assets/fishing/catch-showcase/bryan-desktop.png');
+  }
+  .recap-display .pike-bryan strong { font-size: clamp(11px, 3.65dvh, 15px); translate: -2% 12%; }
+  .recap-display .pike-mount { width: min(100%, 64dvh); aspect-ratio: 890 / 242; }
+  .recap-display .pike-mount:not(.catch-mount) { background-image: url('../assets/fishing/catch-showcase/mount-desktop.png'); }
+  .recap-tackle { padding-block: 2px; }
+  .recap-tackle dd { margin-top: 0; font: 600 15px/1.1 var(--sign-caption); }
+  dialog.fishing-day-recap [data-recap-fish-name] { width: 96%; font-size: 18px; padding: 5px; margin: -2px 0 0; }
+  .recap-receipt .pike-plaque { width: 100%; padding: 8px 5%; }
+  .recap-receipt .pike-plaque dt { font-size: 13px; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 14px; }
+  dialog.fishing-day-recap .recap-receipt button[data-recap-claim] { margin: 4px; font-size: 17px; }
+}
+
+@media (max-width: 519px) {
+  .recap-receipt .pike-plaque { grid-template-columns: 24fr 18.5fr 21.5fr 26fr; }
+  .recap-receipt .pike-plaque div:last-child dd { font-size: clamp(12px, 4cqw, 17px); }
+  .recap-totals dt { min-height: 2.2em; display: grid; align-items: center; }
+}
+@media (max-width: 519px) and (max-height: 700px) {
+  .recap-header { gap: 2px; padding: 2px; }
+  .recap-tackle { grid-template-columns: .6fr 1fr 1.3fr 1.2fr; padding-block: 3px; }
+  .recap-tackle dt, .recap-tackle dd { font: 600 13px/1.08 var(--sign-caption); }
+  .recap-tackle div:nth-child(3) { border-left: 1px solid #cca96c88; }
+  .recap-display .pike-bryan { width: min(68%, 32dvh); }
+  .recap-display .pike-bryan strong { font-size: min(4.1cqw, 1.95dvh); }
+  .recap-display .pike-mount {
+    width: min(100%, 49dvh);
+    aspect-ratio: 890 / 242;
+    background-image: url('../assets/fishing/catch-showcase/mount-desktop.png');
+  }
+  .recap-display .pike-mount.catch-mount { background-image: url('../assets/fishing/catch-showcase/wooden-mount.webp'); }
+  .recap-receipt .pike-plaque { padding-block: 8px; }
+  dialog.fishing-day-recap .recap-receipt button[data-recap-claim] { margin: 3px; }
+  .recap-rewards:not([hidden]) { padding-bottom: 0; }
+  dialog.fishing-day-recap [data-recap-fish-name] { padding-block: 6px; font-size: 21px; }
+}
+.fishing-item-grid button[aria-pressed="true"] { padding: 10px; }
+.fishing-lesson-art { background: #1b3734; }
+.fishing-lesson-art img {
+  object-fit: cover;
+  object-position: 50% 14%;
+  filter: none;
+}
+@media (max-width: 600px) {
+  dialog.fishing-outing-picker[open]:has([data-picker-page="tutorial"]:not([hidden])) { padding: 14px; }
+  .fishing-lesson {
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    grid-template-areas: "art title" "art description" "steps steps" "start start";
+    gap: 6px 12px;
+    padding: 12px;
+  }
+  .fishing-lesson-art { grid-area: art; height: auto; aspect-ratio: 1; align-self: center; }
+  .fishing-lesson-copy { display: contents; }
+  .fishing-lesson-copy h3 { grid-area: title; align-self: end; }
+  .fishing-lesson-copy > p { grid-area: description; margin: 0; }
+  .fishing-lesson-steps { grid-area: steps; margin-block: 4px; }
+  .fishing-lesson-start { grid-area: start; justify-self: start; }
+}
+@media (max-height: 460px) and (min-width: 601px) {
+  dialog.fishing-outing-picker.fishing-picker[open] { padding-block: 13px; }
+}
+
+@media (max-height: 460px) and (min-width: 601px) {
+  [data-picker-page="tutorial"] .fishing-lesson-copy > p,
+  [data-picker-page="tutorial"] .fishing-practice-copy p { margin-block: 3px 0; font-size: .75rem; line-height: 1.28; }
+  [data-picker-page="tutorial"] .fishing-lesson-steps {
+    margin-block: 5px;
+    padding-block: 2px;
+  }
+  [data-picker-page="tutorial"] .fishing-lesson-steps li { padding-block: 2px; }
+  [data-picker-page="tutorial"] .fishing-lesson-steps .tackle-icon { width: 15px; height: 15px; }
+}
+
+dialog:is(.fishing-picker, .fishing-frame) button:is([data-start-game], [data-recap-next]):enabled:not(:active, [data-plate-held]) {
+  --plate: var(--plate-hover);
+}
+
+/* A collectible reward is an action; the filled plate image otherwise hides
+   the existing gold background. Collected and empty states keep the neutral plate. */
+dialog.fishing-frame button:is([data-collect-fish], [data-collect-quest], [data-recap-claim]):enabled {
+  border: 2px solid #fff0b2;
+  border-image: none;
+  border-radius: 5px;
+  background: #ffd070;
+  color: #172c24;
+  font-weight: 800;
+}
+dialog.fishing-frame button:is([data-collect-fish], [data-collect-quest], [data-recap-claim]):enabled:is(:hover, :focus-visible) {
+  border-image: none;
+  background: #ffe5a4;
+  color: #172c24;
+}
+
+.fishing-tray button {
+  font-family: var(--sign-lettering);
+  font-weight: 400;
+}
+
+dialog.fishing-loader[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  border-image: none;
+  background: linear-gradient(0deg, #071e20ec 5%, #071e20ba 50%, #071e2045),
+    #0a2424 url('../assets/fishing/outings/mille-lacs-horizon.webp') center / cover;
+  text-align: center;
+}
+
+dialog.fishing-loader::backdrop { background: #0a2424; }
+.fishing-loader > div { width: min(100%, 28rem); padding: clamp(12px, 3vmin, 26px) clamp(6px, 2vmin, 26px); }
+.fishing-loader h2 {
+  margin: 0 0 .4em;
+  font: 400 clamp(2.05rem, min(8vw, 13dvh), 4.65rem)/1.03 var(--sign-lettering);
+  text-shadow: 0 3px 12px #081d1b;
+}
+.fishing-loader [data-load-message] {
+  margin: 0 0 .45em;
+  font: 600 clamp(1.15rem, 3.8vmin, 1.5rem)/1.2 var(--sign-caption);
+}
+.fishing-loader-progress:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 0 .5rem;
+  margin-bottom: .75rem;
+  font: 600 1.05rem/1 var(--sign-caption);
+  font-variant-numeric: tabular-nums;
+  color: #ffe2a5;
+  text-align: end;
+}
+/* A long line moves with the tackle. The window hides its upper end. */
+.fishing-loader-jig {
+  grid-column: 1 / -1;
+  position: relative;
+  height: clamp(34px, 8dvh, 58px);
+  overflow: hidden;
+}
+.fishing-loader-jig span {
+  position: absolute;
+  top: 48%;
+  left: calc(50% - 18px);
+  width: clamp(31px, 6vmin, 40px);
+  animation: fishing-loader-jigging 1.85s ease-in-out infinite;
+}
+.fishing-loader-jig span::before {
+  position: absolute;
+  bottom: 94%;
+  left: 8%;
+  width: 1px;
+  height: 64px;
+  background: #f6e2b3;
+  content: "";
+}
+.fishing-loader-jig img { display: block; width: 100%; height: auto; }
+@keyframes fishing-loader-jigging {
+  0%, 100% { transform: translateY(0); }
+  34% { transform: translateY(-10px); }
+  51% { transform: translateY(-7px); }
+}
+.fishing-loader[data-load-failed] .fishing-loader-jig span,
+body[data-reduced] .fishing-loader-jig span { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fishing-loader .fishing-loader-jig span { animation: none; }
+}
+
+.fishing-loader progress {
+  width: 100%;
+  height: .65rem;
+  accent-color: var(--fishing-gold);
+  appearance: none;
+  border: 1px solid #bea575;
+  border-radius: 3px;
+  background: #0a2424;
+  overflow: hidden;
+}
+.fishing-loader progress::-webkit-progress-bar { background: #0a2424; }
+.fishing-loader progress::-webkit-progress-value { background: #ffd18a; }
+.fishing-loader progress::-moz-progress-bar { background: #ffd18a; }
+.fishing-loader-guide {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.2vw, 14px);
+  margin: 0 auto .75rem;
+  padding: clamp(5px, 1.15vmin, 9px) clamp(8px, 2vmin, 14px);
+  border: 1px solid #efc786;
+  border-radius: 5px 14px 14px 5px;
+  background: #102625;
+  box-shadow: 0 4px 14px #05141066;
+  color: #fff2d5;
+  text-align: start;
+}
+.fishing-loader-guide img {
+  width: clamp(46px, 9vmin, 60px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #bd9965;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  background: #26463f;
+  flex: 0 0 auto;
+}
+.fishing-loader-guide > div { flex: 1; min-width: 0; container-type: inline-size; }
+.fishing-loader-guide p { margin: 0; }
+.fishing-loader-guide-label {
+  font: 400 clamp(.76rem, 1.8vmin, .9rem)/1.2 var(--sign-lettering);
+  color: #ffd18a;
+}
+.fishing-loader-guide [data-load-tip] {
+  font: 600 clamp(.91rem, 7.15cqw, 1.42rem)/1.16 var(--sign-caption);
+}
+.fishing-loader-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.fishing-loader-actions a:not([hidden]), .fishing-loader-actions button:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  padding: .4em .85em;
+  min-height: 44px;
+  font: 400 1rem/1.2 var(--sign-lettering);
+  color: #fff0ce;
+  border-image: var(--plate-rest) 75 80 fill / 12px stretch;
+  text-decoration: none;
+}
+.fishing-loader-actions :is(a, button):is(:hover, :focus-visible) {
+  border-image-source: var(--plate-hover);
+}
+.fishing-loader-actions :is(a, button):focus-visible { outline: 2px solid var(--fishing-gold); }
+
+@media (orientation: landscape) and (max-height: 420px) {
+  .fishing-loader h2 { font-size: clamp(1.65rem, 5.4vw, 2.2rem); }
+  .fishing-loader h2 br { display: none; }
+}
+
+/* The Practice board reuses the painted fish and the outing menu's plates. */
+[data-picker-page="practice"] { width: min(100%, 1040px); margin-inline: auto; }
+[data-picker-page="practice"] .fishing-menu-masthead > p:last-child {
+  margin: 0;
+  color: #e2eee8;
+  font: 600 clamp(1rem, 2.5vw, 1.2rem)/1.25 var(--sign-caption);
+}
+.fishing-practice-fish {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(7px, 1.5vw, 14px);
+}
+.fishing-outing-picker .fishing-practice-fish button {
+  --plate-rim: 16px;
+  display: grid;
+  grid-template-rows: clamp(48px, 13vh, 104px) auto;
+  place-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 6px 11px;
+  font-size: clamp(.87rem, 2.6vw, 1.32rem);
+  text-align: center;
+}
+.fishing-practice-fish svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  filter: drop-shadow(0 4px 4px #001a19b0);
+}
+.fishing-practice-gear-note { margin: 0 0 12px; }
+.fishing-practice-gear { display: grid; gap: 14px; }
+.fishing-practice-gear h3 { margin: 0 0 5px; }
+.fishing-practice-gear section > p { margin: 0; }
+dialog.fishing-pause .fishing-practice-gear .fishing-item-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+dialog.fishing-pause .fishing-practice-gear .fishing-item-grid [data-practice-gear] {
+  --item-art-size: 46px;
+  display: grid;
+  grid-template-columns: var(--item-art-size) minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: center;
+  min-height: 65px;
+  padding: 6px 9px;
+  text-align: left;
+}
+.fishing-practice-gear [data-practice-gear][aria-pressed="true"] small { color: var(--fishing-gold); }
+
+@media (max-width: 500px) {
+  .fishing-practice-fish { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fishing-outing-picker .fishing-practice-fish button { grid-template-rows: 52px auto; }
+  dialog.fishing-pause .fishing-practice-gear .fishing-item-grid [data-practice-gear] {
+    --item-art-size: 40px;
+    min-height: 59px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  [data-picker-page="practice"] { gap: 7px; }
+  .fishing-outing-picker .fishing-practice-fish button {
+    grid-template-rows: 39px auto;
+    gap: 4px;
+    padding-block: 7px;
+  }
+}
+
+/* At high zoom the whole recap scrolls, including its actions, rather than
+   letting fixed header and footer consume the available inspection area. */
+@media (max-width: 250px), (max-height: 200px) {
+  dialog.fishing-day-recap[open] {
+    display: grid;
+    grid-template-rows: max-content max-content max-content max-content;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .fishing-day-recap .recap-body { overflow: visible; }
+}
+@media (max-width: 250px) {
+  .fishing-day-recap :is(.recap-header, .recap-header > div, .recap-body, .recap-actions) { min-width: 0; }
+  .fishing-day-recap .recap-header > div { grid-template-columns: 1fr; }
+  .fishing-day-recap .recap-header button, .fishing-day-recap .recap-header h2, .fishing-day-recap .recap-header p { grid-area: auto; }
+  .fishing-day-recap .recap-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 250px) {
+  .recap-receipt .pike-plaque { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 10%; row-gap: 5px; }
+  .recap-receipt .pike-plaque dt { font-size: 12px; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 13px; overflow-wrap: normal; }
+  .recap-tackle { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 0; }
+  .recap-tackle div:nth-child(3) { border-left: 0; }
+  .recap-tackle :is(dt, dd) { overflow-wrap: anywhere; }
+}
+@media (max-width: 250px) {
+  dialog.fishing-day-recap [data-recap-fish-name] { font-size: 14px; padding-inline: 10%; overflow-wrap: normal; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 10px; }
+}
+
+/* A short landscape viewport still has horizontal room for the plaque. */
+@media (orientation: landscape) and (max-width: 519px) and (max-height: 300px) {
+  .recap-inspection { width: 100%; }
+  .recap-receipt .pike-plaque :is(dt, dd) { line-height: 1.2; }
+  .recap-receipt .pike-plaque dd { margin-top: .2em; }
+}
