@@ -150,7 +150,7 @@ map.innerHTML = `<header class="fishing-map-heading">
         <p data-map-info></p>
         <p data-map-water-choice></p>
         <p data-travel-default></p>
-        <p>Your first jig starts an attempt and the search timer. The map pauses the clock. Returning to an open hole is free.</p>
+        <p>Your first jig uses 1 attempt and starts the search timer. The outing clock changes the light. It pauses on the map.</p>
       </details>
       <p data-map-message role="status"></p>
     </div>
@@ -439,14 +439,14 @@ function drawMap() {
     : alreadyOpen ? 'No familiar fish spotted here yet.' : '';
   map.querySelector('[data-map-history]').hidden = !pastCatches.has(cell.id);
   const depthChoice = cell.habitat === 'Reef edge'
-    ? `${cell.depthFt} ft reef edge. Reef and basin start with the same fish odds; the basin is deeper. Your goal can favor its matching habitat.`
+    ? `${cell.depthFt} ft reef edge. Try the slope into deeper water. Reef and basin start with the same fish odds. Your goal can favor its matching habitat.`
     : cell.habitat === 'Deep basin'
-      ? `${cell.depthFt} ft basin. Basin and reef start with the same fish odds; this is deeper water. Your goal can favor its matching habitat.`
+      ? `${cell.depthFt} ft basin. Try deeper water near the slope. Basin and reef start with the same fish odds. Your goal can favor its matching habitat.`
       : `${cell.depthFt} ft weed edge. Shore spots share the same species odds.`;
   const phase = context.phase ?? 'day';
   map.querySelector('[data-map-water-choice]').textContent = alreadyOpen
-    ? `${depthChoice} Open hole: its remaining fish stay here; returning does not draw fresh fish as light changes.`
-    : `${depthChoice} New hole: a fresh draw uses the current ${phase} light when opened. Light can change the odds.`;
+    ? `${depthChoice} Open hole: The remaining fish stay here when the light changes. Returning does not draw new fish.`
+    : `${depthChoice} New hole: It’s ${{ day: 'daylight', dusk: 'dusk', night: 'night' }[phase] ?? 'daylight'}. The light when you drill affects which fish appear.`;
   map.querySelector('[data-map-budget]').textContent =
     `${context.budget ?? 6} of 6 attempts`;
   map.querySelector('[data-map-goal]').textContent = context.goalClue;
@@ -461,7 +461,7 @@ function drawMap() {
     : returning ? 'You reached this spot earlier today. Return directly.'
     : from ? `Walk from ${from.id} · about ${estimate}. Vehicles leave from the ramp.` : estimate ? `From the ramp · about ${estimate}` : '';
   map.querySelector('[data-map-trip-summary]').textContent =
-    [cell.id, alreadyHere ? 'You’re here' : returning ? 'Return directly' : rideName, estimate].filter(Boolean).join(' · ');
+    [cell.id, alreadyHere ? 'You’re here' : returning ? 'Return directly' : rideName, estimate, alreadyOpen ? 'Return free' : 'Uses 1 new hole'].filter(Boolean).join(' · ');
 
   map.querySelector('[data-map-allowance]').textContent = `${remaining} of ${allowance} new holes`;
   const scout = map.querySelector('[data-map-scout]');

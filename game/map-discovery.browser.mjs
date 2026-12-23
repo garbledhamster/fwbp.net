@@ -51,8 +51,9 @@ await withBrowser(async browser => {
     assert.equal(await fishInfo.isHidden(), true);
     assert.equal(await fishInfo.textContent(), '');
     assert.match(await map.locator('[data-map-budget]').textContent(), /6 of 6 attempts/i);
-    await map.locator('.spot-notes').getByText(/first jig starts an attempt/i).waitFor();
-    assert.match(await map.locator('[data-map-water-choice]').textContent(), /new hole.*fresh.*current.*dusk/i);
+    await map.locator('.spot-notes').getByText(/first jig uses 1 attempt.*search timer.*outing clock changes the light.*pauses on the map/i).waitFor();
+    assert.match(await map.locator('[data-map-trip-summary]').textContent(), /Uses 1 new hole/);
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /new hole.*dusk.*light when you drill.*fish/i);
     await press(map.locator('[data-spot-close]'), 'Enter');
     await press(map.locator('[data-map-cell="B1"]'), 'Enter');
     assert.match(await map.locator('[data-map-water-choice]').textContent(), /25 ft.*basin.*same fish odds.*goal.*habitat/i);
@@ -89,7 +90,8 @@ await withBrowser(async browser => {
 
     await press(tray.locator('[data-open-map]'), 'Enter');
     await map.waitFor();
-    assert.match(await map.locator('[data-map-water-choice]').textContent(), /open hole.*remaining fish.*not.*fresh/i);
+    assert.match(await map.locator('[data-map-water-choice]').textContent(), /open hole.*remaining fish.*light changes.*not.*new fish/i);
+    assert.match(await map.locator('[data-map-trip-summary]').textContent(), /Return free/);
     assert.match(await map.locator('[data-map-allowance]').textContent(), /0 of 2 new holes/);
     assert.match(await fishInfo.textContent(), /Recognized at this hole.*Yellow perch/);
     assert.doesNotMatch(await fishInfo.textContent(), /pike/i);

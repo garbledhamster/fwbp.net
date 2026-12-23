@@ -4,7 +4,7 @@ import { runIceTravel } from './ice-travel.mjs?v=v105';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=v102';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
-import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=v102';
+import { openCampaignMap, mapCells, firstShoreHole, confirmEndAttempt } from './campaign-map.mjs?v=v106';
 import { createTutorialAudio } from './tutorial-audio.mjs?v=drill-sound';
 import { createSuspensionClock } from './suspension.mjs';
 import { moveToHole, stepCampaignFish, abandonHoleFish, advanceCampaignBite, advanceTutorialBite, advanceLineFight, apply, campaignDepthBand, campaignMaxPayout, campaignPhase, lakes, lineBalanceLimits, lineEffort, lures, publicRun, skills, start, starterArea, startTutorial } from './rules.mjs?v=v102';
