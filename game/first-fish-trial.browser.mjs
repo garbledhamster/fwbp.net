@@ -23,7 +23,7 @@ await withBrowser(async browser => {
     if (route === 'campaign') await comparison.getByText('One hold', { exact: true }).click();
     if (route === 'starter') await shot('comparison-portrait');
     await press(comparison.locator(`[data-first-fish-route="${route}"]`), 'Enter');
-    await page.waitForURL(url => url.searchParams.get('first-fish') === route);
+    await page.waitForURL(url => url.searchParams.get('first-fish') === route, { waitUntil: 'domcontentloaded' });
     const trialUrl = page.url();
 
     async function hook() {
@@ -35,7 +35,7 @@ await withBrowser(async browser => {
       await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
     }
     if (route === 'tutorial') {
-      await page.locator('[data-exit]:enabled').waitFor();
+      await page.locator('[data-exit]:enabled').waitFor({ timeout: 15000 });
       await hook();
       await q.reelToHole({ keyboard: true });
       await action.filter({ hasText: 'Open Campaign map' }).waitFor();
@@ -47,7 +47,7 @@ await withBrowser(async browser => {
     }
 
     if (route === 'starter') {
-      await tray.locator('[data-exit]:enabled').waitFor();
+      await tray.locator('[data-exit]:enabled').waitFor({ timeout: 15000 });
       await action.filter({ hasText: 'Lower lure' }).waitFor();
       const ready = await readSave(page);
       assert.equal(ready.day.currentSpot, 'A3');
@@ -84,7 +84,7 @@ await withBrowser(async browser => {
       }
     }
 
-    await tray.locator('[data-exit]:enabled').waitFor();
+    await tray.locator('[data-exit]:enabled').waitFor({ timeout: 15000 });
     await hook();
     await q.reelToHole({ keyboard: true, keepLandingOpen: true });
     const caught = page.locator('.fishing-catch-popup[open]');
