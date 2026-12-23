@@ -143,6 +143,11 @@ async function checkClosedDayReturn(browser, startNext) {
     await action.focus();
     await q.reelToHole({ keyboard: true });
     await status.filter({ hasText: /recovery pending.*day ended in another tab/i }).waitFor();
+    assert.equal(await action.evaluate(control => control === document.activeElement), true);
+    assert.match(await status.innerText(), /catch not saved/i);
+    const more = q.tray.getByRole('button', { name: 'More from Bryan' });
+    if (await more.isVisible()) await q.press(more);
+    assert.match(await status.innerText(), /10 outing points/i, 'the local score is identified as outing points');
     const readJournal = () => page.evaluate(() => Object.keys(localStorage)
       .filter(key => key.startsWith('fwbp:pending-landing:'))
       .map(key => localStorage.getItem(key)));
@@ -152,7 +157,7 @@ async function checkClosedDayReturn(browser, startNext) {
     assert.equal(pending.dayId, original.day.id);
     assert.equal(pending.catch.speciesId, 'perch');
     assert.equal(await action.innerText(), 'Return to Campaign');
-    assert.equal(await action.evaluate(control => control === document.activeElement), true);
+    await action.focus();
     await page.keyboard.press('Enter');
     const map = page.locator('.fishing-map[open]');
     const recap = page.getByRole('dialog', { name: 'Day Recap' });

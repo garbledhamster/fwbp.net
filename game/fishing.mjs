@@ -2556,10 +2556,11 @@ function render() {
   } else if (state?.stage === 'landed' && cue.endsWith('points')) {
     if (campaign && campaignMilestoneNotice) cue += '. Lake Regular! Two Campaign catches saved.';
     if (linePhysics) {
-      detail = cue;
+      // The run score is local to the outing; it is not saved Campaign credit.
+      detail = cue.replace(/\+(\d+) points\b/, '$1 outing points');
       cue = catchSaveFailed
         ? catchSaveState === 'unsaved' ? 'Unsaved in this session. Closing could lose this fish. Save catch to retry.'
-          : catchSaveState === 'closed-day' ? 'Recovery pending. This day ended in another tab. Your fish is still in the recovery record.'
+          : catchSaveState === 'closed-day' ? 'Recovery pending. Day ended in another tab; catch not saved.'
             : catchSaveState === 'conflict' ? 'Recovery pending. This fish is no longer available at this hole.'
             : 'Recovery pending. This fish is kept for retry. Save catch to try again.'
         : busy ? 'Saving your catch…' : tutorial ? 'Nice! You got one.'
