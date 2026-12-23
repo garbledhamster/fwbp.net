@@ -277,12 +277,29 @@ await withBrowser(async browser => {
   assert.deepEqual(saved.day.opened, ['A3']);
 
   // Two tabs finishing the same spot share a single hole and practice receipt.
+  const { occupied, available } = await page.evaluate(async day => {
+    const { campaignDayAnglers } = await import('./game/profile.mjs');
+    const { default: lakeMap } = await import('./game/lake-map-data.mjs');
+    const occupied = campaignDayAnglers(day).map(angler => angler.cellId);
+    return { occupied, available: lakeMap.cells.find(cell =>
+      !day.opened.includes(cell.id) && !occupied.includes(cell.id))?.id };
+  }, saved.day);
+  if (occupied.length) {
+    const rejected = await profileCommand(page, { type: 'open-hole', cellId: occupied[0], dayId: saved.day.id, drilled: true });
+    assert.equal(rejected.status, 'guest-occupied');
+    assert.deepEqual(await profileCommand(page), saved, 'occupied hole grants no credit or receipt');
+  }
+  assert.ok(available, 'a valid unopened unoccupied spot is available');
+  console.log(`Two-tab fixture: occupied=${occupied.join(',') || 'none'}; selected=${available}`);
   const other = await page.context().newPage();
   await other.goto(page.url(), { waitUntil: 'domcontentloaded' });
-  const claim = { type: 'open-hole', cellId: 'B1', dayId: saved.day.id, drilled: true };
+  const claim = { type: 'open-hole', cellId: available, dayId: saved.day.id, drilled: true };
   const results = await Promise.all([profileCommand(other, claim), profileCommand(page, claim)]);
   assert.deepEqual(results.map(result => result.status).sort(), ['hole-current', 'hole-opened']);
   assert.equal((await profileCommand(page)).drilledHoles, 4);
+  const afterClaim = await profileCommand(page);
+  assert.equal(afterClaim.day.manualDrills, (saved.day.manualDrills ?? 0) + 1);
+  assert.deepEqual(afterClaim.day.opened, [...saved.day.opened, available]);
   await other.close();
 
   await page.reload({ waitUntil: 'load' });
