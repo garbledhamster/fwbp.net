@@ -5,7 +5,7 @@ import { practicePage, withBrowser } from './browser-qa.mjs';
 // targeted-shop returns, and profile gear changing a fight already in progress.
 await withBrowser(async browser => {
   for (const viewport of [{ width: 1200, height: 720 }, { width: 320, height: 720 }, { width: 720, height: 320 }]) {
-    const { page, tray, action, enter, press, closeDialog, findFish, tick, errors } = await practicePage(browser, { mobile: viewport.width === 320 });
+    const { page, tray, action, enter, press, closeDialog, findFish, waitForBite, tick, errors } = await practicePage(browser, { mobile: viewport.width === 320 });
     await page.setViewportSize(viewport);
     const saved = () => page.evaluate(async () => (await import('./game/profile.mjs?v=16')).loadProfile());
     await page.evaluate(async () => {
@@ -34,10 +34,10 @@ await withBrowser(async browser => {
     const shop = page.getByRole('dialog', { name: 'Tackle shop', exact: true });
     const before = await saved();
     assert.equal(await shop.locator('[data-item="finesse-hook"]').isVisible(), true, 'target hook is selected');
-    if (viewport.width === 320) await press(shop.locator('[data-shop-grid-back]'));
+    await press(shop.locator('[data-shop-grid-back]'));
     await press(shop.locator('[data-shop-select="starter-hook"]'));
     assert.match(await shop.locator('[data-shop-inspector]').textContent(), /Standard hooks/);
-    if (viewport.width === 320) await press(shop.locator('[data-shop-grid-back]'));
+    await press(shop.locator('[data-shop-grid-back]'));
     await press(shop.locator('[data-shop-select="finesse-hook"]'));
     assert.match(await shop.locator('[data-shop-inspector]').textContent(), /200 ms/);
     assert.deepEqual(await saved(), before, 'browsing does not alter coins, ownership or equipment');
@@ -47,8 +47,9 @@ await withBrowser(async browser => {
     assert.equal(await page.locator('.fishing-picker[open]').count(), 0, 'custom return replaces picker return');
 
     await enter('Campaign', 'A3');
-    await findFish();
+    await findFish({ species: 'perch' });
     await press(action);
+    await waitForBite();
     await tick(700);
     await press(action);
     const max = await tray.locator('meter').evaluate(el => el.max);
