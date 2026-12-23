@@ -9,9 +9,11 @@ await withBrowser(async browser => {
     } });
   page.setDefaultTimeout(8000);
   const label = tray.locator('[data-phase]');
-  const lake = page.locator('.lake');
-  const color = () => lake.evaluate(el => getComputedStyle(el,
-    document.body.hasAttribute('data-campaign-camera') ? '::before' : null).backgroundImage);
+  const scenery = page.locator('.fishing-scenery:visible');
+  const color = () => scenery.evaluate(el => {
+    const style = getComputedStyle(el);
+    return JSON.stringify({ filter: style.filter, sky: style.getPropertyValue('--scene-sky'), art: style.getPropertyValue('--scene-art') });
+  });
   const expectPhase = async name => {
     await label.filter({ hasText: name }).waitFor();
     assert.equal(await label.getAttribute('data-phase'), name.toLowerCase());
@@ -42,12 +44,12 @@ await withBrowser(async browser => {
   await expectPhase('Dusk');
   const dusk = await color();
   assert.notEqual(dusk, daylight);
-  assert.match(await status.textContent(), /tap to hook/i, 'the phase change keeps the active bite window');
+  assert.match(await status.textContent(), /hook now.*set hook/i, 'the phase change keeps the active bite window');
   await page.keyboard.press('r');
   await page.getByRole('meter', { name: 'Reel feedback' }).waitFor();
   await reelToHole({ keyboard: true });
   const catchDialog = page.getByRole('dialog', { name: 'Yellow perch', exact: true });
-  await catchDialog.locator('.fishing-catch-credit').filter({ hasText: /\+10 XP.*coins to collect/ }).waitFor();
+  await catchDialog.locator('.fishing-catch-credit').filter({ hasText: /\+10 Campaign XP.*\+1 practice point/ }).waitFor();
   await leave();
 
   await openGame();
@@ -77,11 +79,14 @@ await withBrowser(async browser => {
   const beforePractice = await savedProfile();
   await enter('Practice');
   await expectPhase('Day');
+  const practiceDay = await color();
   await page.clock.fastForward(31000);
   await expectPhase('Dusk');
-  assert.equal(await color(), dusk);
+  const practiceDusk = await color();
+  assert.notEqual(practiceDusk, practiceDay);
   await page.clock.fastForward(30000);
   await expectPhase('Night');
+  assert.notEqual(await color(), practiceDusk);
   await leave();
   assert.deepEqual(await savedProfile(), beforePractice, 'Practice does not write to the Campaign profile');
   assert.equal((await savedProfile()).revision, beforePractice.revision, 'clock saves do not change shop revisions');

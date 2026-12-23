@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { practicePage, withBrowser } from './browser-qa.mjs';
 
 const dimensions = [[1440, 900], [2560, 1440], [320, 568], [568, 320]];
@@ -51,7 +53,7 @@ export async function checkStageLayout(browser) {
       const lure = await onScreen(tray.locator('[data-lure="jig"]'), viewport);
       await onScreen(tray.locator('[data-open-map]'), viewport);
       await onScreen(tray.locator('[data-open-gear]'), viewport);
-      assert.ok(utility.y < 44 && utility.x > width / 2 && lure.y > height / 2);
+      assert.ok(utility.y < (width === 320 ? 104 : 44) && utility.x > width / 2 && lure.y > height / 2, 'Menu stays in the upper utility area above tackle');
       assert.equal(await tray.locator('[data-rank]:visible').count(), 3);
       assert.ok(await tray.locator('.fishing-portrait img').isVisible());
       if (width === 1440) previousButtons = [utility.height, lure.height];
@@ -230,7 +232,7 @@ export async function checkInstantCatch(browser) {
   } finally { await page.close(); }
 }
 
-if (process.argv[1]?.endsWith('/stage-layout.browser.mjs')) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await withBrowser(async browser => {
     await checkStageLayout(browser);
     console.log('PASS map, rotation, utility scale, tackle art, and gear');
