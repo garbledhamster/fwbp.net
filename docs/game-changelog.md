@@ -77,3 +77,8 @@ The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `
 ### v111 picture provenance
 
 The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `38b5638e0b3976cdab964c2eb809da5bc83f92e9` in browser emulation. They came from `compact111-accept/receipt-568x320.png` and `compact111-accept/receipt-390x844.png`. The PNGs were converted without cropping to RGB WebP at quality 82, effort 6. These are not physical-phone captures.
+
+
+### v112 picture provenance
+
+The portrait (390 × 844) and landscape (568 × 320) pictures show game commit `1d40cc4330b9b5dcd5b2b487be0cabcac8cc7757` in browser emulation. They came from `catch-coins-qa/touch-before.png` and `catch-coins-qa/keyboard-after.png`. The PNGs were converted without cropping to RGB WebP quality 82, effort 6. These are not physical-phone captures.

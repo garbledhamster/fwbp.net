@@ -18,7 +18,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=recap-177';
 import { pendingGearPacking } from './gear-packing.mjs';
 import { openGearPacking } from './gear-packing-view.mjs?v=v102';
-import { attachChangelog } from './changelog.mjs?v=v111';
+import { attachChangelog } from './changelog.mjs?v=v112';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance, tacklePath } from './rig-appearance.mjs?v=v102';
 import { prepareGame } from './game-loading.mjs?v=v102';

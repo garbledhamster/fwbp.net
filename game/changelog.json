@@ -1,5 +1,27 @@
 [
   {
+    "build": "v112",
+    "date": "2026-12-23",
+    "title": "Collect coins after a catch",
+    "notes": [
+      "Collect your saved Campaign catch reward right away, or collect it later in My Lake."
+    ],
+    "alt": "A saved yellow perch catch offers its coin reward.",
+    "commit": "1d40cc4",
+    "screenshots": [
+      {
+        "file": "v112.webp",
+        "caption": "Collect now or later",
+        "alt": "A saved yellow perch offers 17 coins and a Collect Coins button, with collection later in My Lake available."
+      },
+      {
+        "file": "v112-paid.webp",
+        "caption": "Coins collected",
+        "alt": "The yellow perch catch shows 17 coins collected."
+      }
+    ]
+  },
+  {
     "build": "v111",
     "date": "2026-12-23",
     "title": "Clear catch details",
