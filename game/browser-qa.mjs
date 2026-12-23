@@ -113,12 +113,13 @@ export async function withBrowser(check) {
   }
 }
 
-export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false, chooseRide = false, autoFinishTravel = true } = {}) {
+export async function practicePage(browser, { mobile = false, viewport, configure, seeded = true, campaignLiveButtons = false, chooseRide = false, autoFinishTravel = true, realtimeLoader = false } = {}) {
   const page = await browser.newPage({
     viewport: viewport ?? { width: mobile ? 320 : 1200, height: 720 },
     hasTouch: mobile,
     isMobile: mobile,
     reducedMotion: mobile ? 'reduce' : 'no-preference',
+    ...(realtimeLoader ? { serviceWorkers: 'block' } : {}),
   });
   page.setDefaultTimeout(5000);
   // Game fixtures own Math.random. The site's YouTube widget otherwise
@@ -134,8 +135,10 @@ export async function practicePage(browser, { mobile = false, viewport, configur
   }));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.clock.install({ time: clockStart });
-  await page.clock.pauseAt(clockStart + 1000);
+  if (!realtimeLoader) {
+    await page.clock.install({ time: clockStart });
+    await page.clock.pauseAt(clockStart + 1000);
+  }
   if (seeded) await page.addInitScript(seed => {
     let draw = 0;
     Math.random = () => seed[draw++ % seed.length];

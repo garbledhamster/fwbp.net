@@ -61,8 +61,8 @@ async function capture(page, fish, label) {
 
 async function check(browser, engine, gilded) {
   const network = [];
-  const { page, tray, action, press, launch, startGame, chooseMode, leave, findFish, reelToHole, tick, errors } =
-    await practicePage(browser, { viewport, configure: async page => {
+  const { page, tray, action, press, openGame, launch, chooseMode, leave, findFish, waitForBite, reelToHole, tick, errors } =
+    await practicePage(browser, { viewport, seeded: engine !== 'webkit', realtimeLoader: engine === 'webkit', configure: async page => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       page.on('response', response => {
         if (/\/assets\/(?:lake-life|scenes|fish)\.svg$/.test(response.url())) {
@@ -111,49 +111,86 @@ async function check(browser, engine, gilded) {
       await press(page.locator('#fish-guide-toggle'), 'Enter');
     }
 
-    // Use the same fish in each real Practice phase. Rock bass weights differ
-    // under dusk and night, so the seeded draw changes with the pool.
-    await page.evaluate(gilded => {
-      const rolls = [.35, .18, .1].flatMap(species => [species, .53, .48, .4, gilded ? .99 : .1]);
-      let draw = 0;
-      Math.random = () => rolls[draw++ % rolls.length];
-    }, gilded);
-    // Reduced motion opens the title immediately; avoid advancing WebKit's
-    // paused clock while the long illustrated page is offscreen.
-    await press(launch, 'Enter');
-    await startGame();
-    await chooseMode('Practice');
-    for (const phase of phases) {
-      await tray.locator(`[data-phase="${phase}"]`).waitFor();
-      const result = await artwork('live-' + phase, '.fishing-target svg');
-      painted('live ' + phase, result, /\/rock-bass\.webp$/);
-      assert.equal(result.filter.includes('sepia'), gilded, 'only gilded targets use the gilded filter');
-      if (phase === 'night') {
-        await findFish();
-        await press(action);
-        await tick(700);
-        await press(action);
-        await reelToHole();
-        await press(action);
-        await press(tray.getByRole('button', { name: 'My Lake', exact: true }), 'Enter');
-        const collection = page.getByRole('dialog', { name: 'My Lake', exact: true });
-        await collection.getByRole('heading', { name: 'Rock bass', exact: true }).waitFor();
-        painted('saved rock bass', await artwork('caught-your-lake', '#your-lake .collection-fish-art'),
-          /\/rock-bass\.webp$/);
-        await press(collection.getByRole('button', { name: 'Return to outing', exact: true }), 'Enter');
-        await collection.waitFor({ state: 'detached' });
-      }
-      if (phase !== 'night') {
-        await page.clock.fastForward(31000);
-        await action.filter({ hasText: 'Next fish' }).waitFor();
-        await press(action);
-      }
-    }
+    // Solo is temporary. Land the selected rock bass and prove the full
+    // saved profile remains unchanged before beginning the earning route.
+    const profile = () => page.evaluate(async () => (await import('./game/profile.mjs')).loadProfile());
+    const beforePractice = await profile();
+    if (engine === 'webkit') {
+      await press(launch, 'Enter');
+      const start = page.locator('.fishing-title').getByRole('button', { name: 'Start Game' });
+      await start.waitFor({ timeout: 40000 });
+      const now = Date.now();
+      await page.clock.install({ time: now });
+      await page.clock.pauseAt(now + 1000);
+      await press(start, 'Enter');
+    } else await openGame();
+    await chooseMode('Practice', 'Rock bass');
+    await findFish({ species: 'rock-bass' });
+    await press(action);
+    await waitForBite();
+    await tick(700);
+    await press(action);
+    await reelToHole();
+    const practiceLanding = page.locator('[data-landing-beat]:visible');
+    if (await practiceLanding.isVisible()) await press(practiceLanding.locator('[data-landing-continue]'));
+    await action.filter({ hasText: 'Fish again' }).waitFor();
+    assert.deepEqual(await profile(), beforePractice, 'Solo landing leaves the saved profile unchanged');
     await leave();
     const tutorialMenu = page.getByRole('dialog', { name: 'Tutorial', exact: true });
     if (await tutorialMenu.isVisible()) await press(tutorialMenu.getByRole('button', { name: 'Back to outings' }), 'Enter');
-    const outings = page.getByRole('dialog', { name: 'Choose an outing' });
-    if (await outings.isVisible()) await press(outings.getByRole('button', { name: 'Back to the site' }), 'Enter');
+
+    // Supported saved roster fixture keeps one actual Campaign rock bass in
+    // the water through the real clock transitions and subsequent landing.
+    await page.evaluate(async gilded => {
+      const { applyProfile, loadProfile } = await import('./game/profile.mjs');
+      const initial = await loadProfile();
+      await applyProfile({ type: 'buy', id: 'starter-license', revision: initial.revision });
+      const { profile: begun } = await applyProfile({ type: 'begin-day' });
+      const { profile: opened } = await applyProfile({ type: 'open-hole', dayId: begun.day.id, cellId: 'A3' });
+      opened.day.rosters.A3 = [{ key: 'A3:0:0', lane: 0, speciesId: 'rock-bass', sizeRoll: .4, colorRoll: gilded ? .99 : .1 }];
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open('fwbp-campaign', 1);
+        request.onsuccess = () => { const db = request.result; const tx = db.transaction('profile', 'readwrite');
+          tx.objectStore('profile').put(opened, 'campaign'); tx.oncomplete = () => { db.close(); resolve(); }; tx.onabort = () => reject(tx.error); };
+        request.onerror = () => reject(request.error);
+      });
+    }, gilded);
+    await chooseMode('Campaign', 'A3');
+    for (const phase of phases) {
+      await tray.locator(`[data-phase="${phase}"]`).waitFor();
+      await findFish({ species: 'rock-bass' });
+      const result = await artwork('live-' + phase, '.fishing-swimmer svg');
+      painted('live ' + phase, result, /\/rock-bass\.webp$/);
+      assert.equal(result.filter.includes('sepia'), false, 'pre-bite swimmers remain neutral');
+      if (phase !== 'night') await page.clock.runFor(31000);
+    }
+    await findFish({ species: 'rock-bass' });
+    await press(action);
+    await waitForBite();
+    const target = await artwork('disclosed-target', '.fishing-target svg');
+    painted('disclosed target', target, /\/rock-bass\.webp$/);
+    assert.equal(target.filter.includes('sepia'), gilded, 'disclosed target shows its actual gilded state');
+    await tick(700);
+    await press(action);
+    await reelToHole();
+    const landing = page.locator('[data-landing-beat]:visible');
+    const caught = page.locator('.fishing-catch-popup[open]');
+    await landing.or(caught).first().waitFor();
+    if (await landing.isVisible()) {
+      assert.equal(await landing.locator('.fishing-landing-fish').evaluate(el => el.classList.contains('gilded')), gilded);
+      await press(landing.locator('[data-landing-continue]'));
+    }
+    await caught.waitFor();
+    assert.ok(Object.values((await profile()).landedFish).some(fish => fish.speciesId === 'rock-bass' && fish.gilded === gilded), 'receipt saved the disclosed specimen');
+    await press(caught.locator('[data-reward-lake]'), 'Enter');
+    const collection = page.getByRole('dialog', { name: 'My Lake', exact: true });
+    await collection.getByRole('heading', { name: 'Rock bass', exact: true }).waitFor();
+    painted('saved rock bass', await artwork('caught-your-lake', '#your-lake .collection-fish-art'), /\/rock-bass\.webp$/);
+    await press(collection.getByRole('button', { name: 'Back to catch', exact: true }), 'Enter');
+    await press(caught.locator('[data-reward-close]'), 'Enter');
+    await leave();
+    await page.goto(new URL('./', page.url()).href, { waitUntil: 'domcontentloaded' });
+    assert.ok((await profile()).caughtSpecies.includes('rock-bass'), 'Campaign catch persists after normal homepage reload');
     if (!gilded) {
       await press(page.locator('#fish-guide-toggle'), 'Enter');
       await page.locator('.fish-mode-hint').filter({ hasText: /1 \/ 6/ }).waitFor();
@@ -200,7 +237,8 @@ for (const engine of engines) {
   try {
     const normal = await check(browser, engine, false);
     const gilded = await check(browser, engine, true);
-    assert.ok(gilded['live-day'].samples[2][0] > normal['live-day'].samples[2][0] + 15,
+    const meanRed = record => record.samples.reduce((sum, pixel) => sum + pixel[0], 0) / record.samples.length;
+    assert.ok(meanRed(gilded['disclosed-target']) > meanRed(normal['disclosed-target']) + 15,
       'gilded fish visibly paints a warmer, brighter body');
   } finally {
     await browser.close();
