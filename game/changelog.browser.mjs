@@ -187,7 +187,7 @@ await withBrowser(async browser => {
     }
     missingKey = true;
     await press(nextPicture);
-    await reader.getByText('Screenshot unavailable').waitFor();
+    await reader.locator('.log-single-missing').waitFor();
     assert.equal(await reader.locator('.log-picture-count').textContent(), '3 / 4');
     await press(nextPicture);
     await check('v102-notes');

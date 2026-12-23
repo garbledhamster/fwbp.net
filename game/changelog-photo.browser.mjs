@@ -19,6 +19,7 @@ try {
     await page.getByRole('button', { name: 'Start Game', exact: true }).waitFor({ timeout: 45000 });
     await page.getByRole('button', { name: 'Changelog', exact: true }).click();
     const reader = page.getByRole('dialog', { name: 'Changelog', exact: true });
+    await reader.getByRole('combobox', { name: 'Build' }).selectOption('v105');
     const next = reader.getByRole('button', { name: 'Next screenshot' });
     const prev = reader.getByRole('button', { name: 'Previous screenshot' });
     await next.waitFor();
