@@ -6,19 +6,33 @@ const savedProfile = page => page.evaluate(async () => (await import('./game/pro
 await withBrowser(async browser => {
   const qa = await practicePage(browser);
   const { page, press, tick, tray, findFish, waitForBite, reelToHole, closeDialog } = qa;
-  await page.evaluate(async () => {
+  const reefId = await page.evaluate(async () => {
     Math.random = () => .30;
     const { applyProfile } = await import('./game/profile.mjs');
-    await applyProfile({ type: 'award', key: 'rank-fixture:0', outcome: 'landed', catch: { points: 400 } });
+    const prior = await applyProfile({ type: 'award', key: 'rank-fixture:0', outcome: 'landed', catch: { points: 400 } });
+    if (prior.status !== 'awarded') throw Error(`Rank fixture: ${prior.status}`);
+    // This test exercises rank persistence, not permit checkout. Own the free
+    // permit before entry so a closing shop cannot race the A2 inspector.
+    const { loadProfile } = await import('./game/profile.mjs');
+    const profile = await loadProfile();
+    const permit = await applyProfile({ type: 'buy', id: 'starter-license', revision: profile.revision });
+    if (permit.status !== 'bought') throw Error(`Permit fixture: ${permit.status}`);
+    const started = await applyProfile({ type: 'begin-day' });
+    if (started.status !== 'day-started') throw Error(`Day fixture: ${started.status}`);
+    const { campaignDayAnglers } = await import('./game/profile.mjs');
+    const occupied = new Set(campaignDayAnglers(started.profile.day).map(a => a.cellId));
+    const available = ['A2', 'B1', 'D1', 'D4', 'C5'].find(id => !occupied.has(id));
+    if (!available) throw Error('No unoccupied deep reef');
+    return available;
   });
   await qa.openGame();
   const picker = page.getByRole('dialog', { name: 'Choose an outing' });
   assert.equal(await picker.getByRole('button', { name: 'Deep Reef', exact: true }).count(), 0);
-  await qa.chooseMode('Campaign', 'A2');
-  assert.match(await tray.locator('[data-water]').textContent(), /A2.*25 ft.*Reef edge/);
+  await qa.chooseMode('Campaign', reefId);
+  assert.match(await tray.locator('[data-water]').textContent(), new RegExp(`${reefId}.*25 ft.*Reef edge`));
   const before = await savedProfile(page);
-  assert.deepEqual(before.day.opened, ['A2']);
-  const species = before.day.rosters.A2.find(entry => ['perch', 'rock-bass'].includes(entry.speciesId))?.speciesId;
+  assert.deepEqual(before.day.opened, [reefId]);
+  const species = before.day.rosters[reefId].find(entry => ['perch', 'rock-bass'].includes(entry.speciesId))?.speciesId;
   assert.ok(species, 'the seeded reef hole includes a fish that takes Jig');
 
   await findFish({ species });
@@ -36,8 +50,8 @@ await withBrowser(async browser => {
   const landed = await savedProfile(page);
   const records = Object.values(landed.catchLocations);
   assert.equal(records.length, 1);
-  assert.equal(records[0].cellId, 'A2');
-  assert.equal(landed.day.rosters.A2.length, before.day.rosters.A2.length - 1);
+  assert.equal(records[0].cellId, reefId);
+  assert.equal(landed.day.rosters[reefId].length, before.day.rosters[reefId].length - 1);
   const [fish] = Object.values(landed.landedFish);
   assert.equal(fish.line.id, 'starter-line');
   assert.equal(fish.hook.id, 'starter-hook');
@@ -70,7 +84,7 @@ await withBrowser(async browser => {
   await closeDialog(skills, skills.getByRole('button', { name: 'Back', exact: true }));
   await press(picker.getByRole('button', { name: 'Campaign', exact: true }));
   const map = page.locator('.fishing-map');
-  const reef = map.locator('[data-map-cell="A2"]');
+  const reef = map.locator(`[data-map-cell="${reefId}"]`);
   await press(reef);
   assert.equal(await reef.getAttribute('data-hole-open'), '');
   assert.equal(await map.locator('[data-map-history]').isVisible(), true);

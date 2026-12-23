@@ -237,11 +237,13 @@ async function checkToolbar(browser, viewport, mobile, text) {
   try {
     await savedHole(page);
     await openCampaign(q);
+    await press(map(page).locator('[data-map-cell="A3"]'), 'Enter');
     await press(map(page).locator('[data-map-drill]'), 'Enter');
     await button('Move hole').waitFor();
+    await button('Tip-up').waitFor();
     if (text) await page.locator('html').evaluate(el => { el.style.fontSize = '200%'; });
     const controls = page.locator('.fishing-utilities button:visible:enabled');
-    assert.equal(await controls.count(), 3);
+    assert.equal(await controls.count(), 4);
     const findings = await hitTargets(controls);
     await capture(page, `toolbar-${label}`);
     assert.deepEqual(findings, [], 'the center and four quadrants of each toolbar button hit their own control');
@@ -257,11 +259,11 @@ async function checkToolbar(browser, viewport, mobile, text) {
     assert.deepEqual(overflowing, [], 'location and control labels stay inside their visible surfaces');
     const actualOrder = [];
     await controls.first().focus();
-    for (let index = 0; index < 3; index++) {
+    for (let index = 0; index < 4; index++) {
       actualOrder.push(await page.evaluate(() => document.activeElement.textContent.trim()));
-      if (index < 2) await page.keyboard.press('Tab');
+      if (index < 3) await page.keyboard.press('Tab');
     }
-    assert.deepEqual(actualOrder, ['Gear', 'Menu', 'Move hole']);
+    assert.deepEqual(actualOrder, ['Gear', 'Tip-up', 'Menu', 'Move hole']);
     await press(button('Gear'), 'Enter');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.activeElement.matches('[data-open-gear]'));
@@ -372,6 +374,7 @@ async function checkOutingCommand(browser, command, fromSettings) {
   try {
     await savedHole(page);
     await openCampaign(q);
+    await press(map(page).locator('[data-map-cell="A3"]'), 'Enter');
     await press(map(page).locator('[data-map-drill]'), 'Enter');
     await press(q.button('Menu'), 'Enter');
     const pause = page.getByRole('dialog', { name: 'Paused', exact: true });
@@ -422,6 +425,7 @@ async function checkSettingsPages(browser) {
   try {
     await savedHole(page, { funds: 200 });
     await openCampaign(q);
+    await press(map(page).locator('[data-map-cell="A3"]'), 'Enter');
     await press(map(page).locator('[data-map-drill]'), 'Enter');
     await press(q.button('Menu'), 'Enter');
     const pause = page.getByRole('dialog', { name: 'Paused', exact: true });
@@ -495,6 +499,7 @@ async function checkReturn(browser) {
     const trip = page.locator('.ice-travel[open]');
     const before = await load(page);
     await cell('E4').and(page.locator('[aria-current="location"]')).waitFor();
+    await press(cell('E4'), 'Enter');
     await press(go, 'Enter');
     await tray.locator('[data-water]').filter({ hasText: 'E4' }).waitFor();
     assert.equal(await trip.count(), 0);
@@ -549,11 +554,16 @@ async function checkShop(browser, mobile) {
   try {
     await savedHole(page, { funds: 200 });
     await openCampaign(q);
+    await press(map(page).locator('[data-map-cell="A3"]'), 'Enter');
     await press(map(page).locator('[data-map-drill]'), 'Enter');
     await press(button('Menu'), 'Enter');
     await press(pause.getByRole('button', { name: 'Tackle shop', exact: true }), 'Enter');
     await shop.locator('[data-shop-grid]').waitFor();
     const pick = async id => {
+      if (await shop.getAttribute('data-pane') === 'details') await press(shop.locator('[data-shop-grid-back]'), 'Enter');
+      const grid = shop.locator('[data-shop-grid]');
+      assert.equal(await grid.isVisible(), true, 'the browse grid is visible before selection');
+      assert.equal(await grid.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'the browse grid has no horizontal overflow');
       await press(shop.locator(`[data-shop-select="${id}"]`), 'Enter');
       return shop.locator(`[data-item="${id}"]`);
     };
@@ -563,13 +573,15 @@ async function checkShop(browser, mobile) {
     const layout = await locked.evaluate(el => {
       const panel = el.closest('dialog').getBoundingClientRect();
       const desc = el.querySelector('.fishing-inspector-content').getBoundingClientRect();
-      const grid = el.querySelector('[data-shop-grid]').getBoundingClientRect();
       const action = el.querySelector('.fishing-inspector-action').getBoundingClientRect();
       return { centered: Math.abs(panel.x + panel.width / 2 - innerWidth / 2) < 2,
         noSideScroll: el.closest('dialog').scrollWidth <= el.closest('dialog').clientWidth,
-        ordered: desc.bottom <= grid.top && grid.bottom <= action.top };
+        ordered: desc.bottom <= action.top && action.width > 0 && action.height > 0 };
     });
     assert.deepEqual(layout, { centered: true, noSideScroll: true, ordered: true });
+    assert.equal(await shop.getAttribute('data-pane'), 'details');
+    assert.equal(await shop.locator('[data-shop-grid]').isVisible(), false);
+    assert.equal(await shop.locator('[data-shop-grid-back]').isVisible(), true);
     const snowdog = await pick('snowdog');
     await press(snowdog.getByRole('button', { name: 'Buy Snowdog' }), 'Enter');
     await snowdog.getByRole('button', { name: 'Equip Snowdog' }).waitFor();
