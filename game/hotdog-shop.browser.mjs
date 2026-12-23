@@ -40,7 +40,7 @@ await withBrowser(async browser => {
       if (choice !== 'Equip now') {
         await button(shop, 'Equip Hot dog').waitFor();
         assert.equal((await read()).equipped.bait, null);
-        await page.reload({ waitUntil: 'load' });
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
         await open();
         assert.equal(await buy.count(), 0);
         await press(button(shop, 'Equip Hot dog'));
@@ -53,7 +53,7 @@ await withBrowser(async browser => {
         await press(button(shop, 'Use Minnow'));
         await button(shop, 'Equip Hot dog').waitFor();
       }
-      await page.reload({ waitUntil: 'load' });
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
       await enter('Campaign', 'A3');
       const active = choice === 'Escape' ? 'minnow' : 'hotdog';
       const ids = await tray.locator('[data-lure]:visible').evaluateAll(els => els.map(el => el.dataset.lure));
