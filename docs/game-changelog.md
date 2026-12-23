@@ -72,3 +72,8 @@ The two pictures show game commit `2452cd78340ba52a54e6f778b9f7d9f222d6aaac` in 
 ### v110 picture provenance
 
 The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `5a38d855455a1b214c83b09189f087e15d257741` in browser emulation. Both show the same saved yellow perch. They came from `catch26-accept-final/receipt-568x320.png` and `catch26-accept-final/receipt-390x844.png`, respectively. The PNGs were converted without cropping to RGB WebP at quality 82, method 6. These are not physical-phone captures.
+
+
+### v111 picture provenance
+
+The landscape (568 × 320) and portrait (390 × 844) pictures show game commit `38b5638e0b3976cdab964c2eb809da5bc83f92e9` in browser emulation. They came from `compact111-accept/receipt-568x320.png` and `compact111-accept/receipt-390x844.png`. The PNGs were converted without cropping to RGB WebP at quality 82, effort 6. These are not physical-phone captures.

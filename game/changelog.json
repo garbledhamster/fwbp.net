@@ -1,5 +1,27 @@
 [
   {
+    "build": "v111",
+    "date": "2026-12-23",
+    "title": "Clear catch details",
+    "notes": [
+      "Catch details stay clear in short landscape views."
+    ],
+    "alt": "A yellow perch catch receipt shows its four details.",
+    "commit": "38b5638",
+    "screenshots": [
+      {
+        "file": "v111.webp",
+        "caption": "Catch details in landscape",
+        "alt": "A yellow perch receipt shows size 7.5 inches, age 3 years, quality 0.94 and standard grade in landscape."
+      },
+      {
+        "file": "v111-portrait.webp",
+        "caption": "Catch details in portrait",
+        "alt": "The yellow perch receipt shows the four details on the painted plaque in portrait."
+      }
+    ]
+  },
+  {
     "build": "v110",
     "date": "2026-12-23",
     "title": "Read your catch details",
