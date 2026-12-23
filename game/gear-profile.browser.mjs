@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { practicePage, withBrowser } from './browser-qa.mjs';
+import { finishDrilling, practicePage, withBrowser } from './browser-qa.mjs';
 import lakeMap from './lake-map-data.mjs';
 
-const reefId = lakeMap.cells.find(cell => cell.area === 'deep-reef').id;
+const reefIds = lakeMap.cells.filter(cell => cell.area === 'deep-reef').map(cell => cell.id);
 
 // Real IndexedDB writes establish old/current persisted records at the public save boundary.
 async function storeProfile(page, saved) {
@@ -35,7 +35,7 @@ const legacy = {
 };
 
 await withBrowser(async browser => {
-  const { leave, page, launch, tray, press, enter, errors } = await practicePage(browser);
+  const { leave, page, tray, press, openGame, errors } = await practicePage(browser);
   const fresh = await command(page);
   assert.equal(fresh.coins, 0);
   assert.deepEqual(fresh.equipped, { line: 'starter-line', hook: 'starter-hook', auger: 'hand-auger', sonar: null, camera: null });
@@ -71,8 +71,21 @@ await withBrowser(async browser => {
   assert.equal(migrated.coins, legacy.coins + 25);
   const again = await command(page);
   assert.deepEqual(again, migrated, 'repeated reads do not change the migrated record');
-  await enter('Campaign', reefId);
+  await openGame();
+  await press(page.getByRole('dialog', { name: 'Choose an outing' }).getByRole('button', { name: 'Campaign', exact: true }), 'Enter');
+  const map = page.locator('.fishing-map');
+  await map.waitFor();
+  const day = (await command(page)).day;
+  const occupied = await map.locator('[data-map-cell][data-guest]').evaluateAll(cells => cells.map(cell => cell.dataset.mapCell));
+  const reefId = reefIds.find(id => !occupied.includes(id) && !day.opened.includes(id));
+  assert.ok(reefId, 'an unopened, unoccupied deep-reef cell is available');
+  console.log(`Deep reef: occupied=${occupied.join(',') || 'none'}; selected=${reefId}`);
+  await press(map.locator(`[data-map-cell="${reefId}"]`), 'Enter');
+  await press(map.locator('[data-map-drill]'), 'Enter');
+  await finishDrilling(page);
+  await tray.locator('[data-exit]:enabled').waitFor();
   assert.match(await tray.locator('[data-water]').textContent(), new RegExp(reefId));
+  assert.ok((await command(page)).day.opened.includes(reefId), 'the free deep-reef cell was opened');
   await leave();
 
   assert.deepEqual(errors, []);
