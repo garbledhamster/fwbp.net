@@ -25,6 +25,7 @@ const action = async (name, message) => {
 };
 const setSlot = async (name, value, message) => {
   await camp.getByLabel(name, { exact: true }).selectOption(value);
+  await page.locator('.ice-camp-picker[open]:not([aria-busy="true"])').waitFor();
   await camp.getByRole('status').filter({ hasText: message }).waitFor();
 };
 const waitForAssets = async () => {
