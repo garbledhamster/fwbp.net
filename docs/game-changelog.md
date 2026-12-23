@@ -57,3 +57,8 @@ The two 1280 × 720 pictures show the map at game commit `7ad664bdcb001b4ef00e0c
 ### v107 picture provenance
 
 The three pictures show game commit `756c6a8592cd3654d26240afcecac2ed48c520fb`. The lead image uses a 640 × 360 landscape phone viewport at device scale factor 2; the other two use a 1280 × 720 desktop viewport. The isolated capture used fresh disposable profiles, a free permit and deterministic draws. The player fell through thin ice on the way to A3, pulled up six times and deliberately chose Talk to angler. The local capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to 1280 × 720 RGB WebP at quality 82, method 6.
+
+
+### v108 picture provenance
+
+The two pictures show game commit `462febffe552d43832869207b48e4ccf67f5d447` in a 1280 × 720 desktop viewport. An isolated capture used a fresh disposable profile, a free permit and deterministic draws. At A3 the player pressed Escape during recovery after three pulls, resumed and pressed Enter to make the fourth pull. The capture blocked external requests, APIs, counters, sockets and service workers. The PNGs were converted without cropping to RGB WebP at quality 82, method 6. The pictures illustrate keyboard pause and resume; automatic interruption was checked separately.

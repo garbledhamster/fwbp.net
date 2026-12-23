@@ -1,6 +1,6 @@
 import { bindInfoCard } from './info-card.mjs';
 import { travelVehicles, travelOptions, routeFor, formatTravelTime } from './ice-travel-catalog.mjs?v=mille-lacs';
-import { runIceTravel } from './ice-travel.mjs?v=v107';
+import { runIceTravel } from './ice-travel.mjs?v=v108';
 import { openTentPuzzle } from './tent-puzzle-view.mjs?v=mille-lacs';
 import { mountIceCampView, openIceCamp, openPersonalShelter } from './ice-camp.mjs?v=v102';
 import { campDecor, campState, equippedCampShelter } from './ice-camp-model.mjs?v=shelter-fishing';
@@ -18,7 +18,7 @@ import { createSaveId } from './save-id.mjs';
 import { openDayRecap } from './day-recap.mjs?v=recap-177';
 import { pendingGearPacking } from './gear-packing.mjs';
 import { openGearPacking } from './gear-packing-view.mjs?v=v102';
-import { attachChangelog } from './changelog.mjs?v=v107';
+import { attachChangelog } from './changelog.mjs?v=v108';
 import { addMenuHelp } from './menu-help.mjs?v=viewport-help';
 import { createRigAppearance, tacklePath } from './rig-appearance.mjs?v=v102';
 import { prepareGame } from './game-loading.mjs?v=v102';

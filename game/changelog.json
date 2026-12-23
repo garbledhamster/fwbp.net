@@ -1,5 +1,28 @@
 [
   {
+    "build": "v108",
+    "date": "2026-12-23",
+    "title": "Resume your recovery",
+    "notes": [
+      "When a trip is interrupted during recovery, Resume returns you to Pull up if no trip control had focus.",
+      "The count stays in place, so you can continue pulling yourself out."
+    ],
+    "alt": "The trip is paused with three of six pulls complete.",
+    "commit": "462febf",
+    "screenshots": [
+      {
+        "file": "v108.webp",
+        "caption": "Pause during recovery",
+        "alt": "The A3 crossing is paused after three of six pulls."
+      },
+      {
+        "file": "v108-resume.webp",
+        "caption": "Resume and pull up",
+        "alt": "The Pull up button has keyboard focus after the fourth pull."
+      }
+    ]
+  },
+  {
     "build": "v107",
     "date": "2026-12-23",
     "title": "Back on solid ice",
