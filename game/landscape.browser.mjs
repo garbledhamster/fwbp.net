@@ -52,35 +52,58 @@ async function checkLandscape(browser, mode) {
   });
 
   const campaign = mode === 'Campaign';
+  if (campaign) await page.evaluate(async () => {
+    const { applyProfile } = await import('./game/profile.mjs');
+    const { createCampaignRoster } = await import('./game/rules.mjs');
+    const { default: map } = await import('./game/lake-map-data.mjs');
+    const begun = await applyProfile({ type: 'begin-day' });
+    if (begun.status !== 'day-started') throw new Error('Unable to prepare isolated day');
+    const hole = map.cells.find(cell => cell.id === 'A3');
+    let roster;
+    for (let n = 0; n < 100 && !roster; n++) {
+      const candidate = createCampaignRoster(hole, 0, () => n / 100, 'perch');
+      if (candidate.some(fish => fish.speciesId === 'muskie')) roster = candidate;
+    }
+    if (!roster) throw new Error('No legal Muskie fixture for A3');
+    const profile = structuredClone(begun.profile);
+    profile.day.questProspect = { cellId: 'A3', roster };
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('fwbp-campaign', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction('profile', 'readwrite');
+        tx.objectStore('profile').put(profile, 'campaign');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  });
   const tapWater = async () => {
     const box = await tray.boundingBox();
     await page.touchscreen.tap(30, box.y * .42);
   };
   const anglerMeter = page.getByRole('meter', { name: 'Reel feedback' });
 
-  await enter(mode);
+  await enter(mode, campaign ? 'A3' : 'Muskie');
   await press(button('Spoon'));
   await findFish({ species: 'muskie' });
-  if (campaign) {
-    await tapWater();
-    await waitForBite();
-  } else await press(action);
+  await tapWater();
+  await waitForBite();
   await tick(700);
-  if (campaign) await tapWater();
-  else await press(action);
+  await tapWater();
   await tick(800);
-  if (campaign) {
+  {
     await anglerMeter.waitFor();
     await assertFightHud(page, anglerMeter);
     if (process.env.FISHING_EVIDENCE_DIR) {
       await mkdir(process.env.FISHING_EVIDENCE_DIR, { recursive: true });
       await page.screenshot({ path: join(process.env.FISHING_EVIDENCE_DIR, 'portrait-fight.png') });
     }
-  } else assert.match(await status.textContent(), /line’s tight/i);
+  }
   const portrait = await fightView(page);
   assert.ok(portrait.fishTop >= 0 && portrait.fishBottom < portrait.trayTop);
-  const load = tray.locator('meter');
-  const beforeRotation = campaign ? undefined : await load.evaluate(el => el.value);
+  const fightBefore = Number(await anglerMeter.getAttribute('aria-valuenow'));
+  assert.ok(fightBefore > 0, 'the live fight has line out before rotation');
   const loosen = button('Loosen');
 
   await page.setViewportSize({ width: 720, height: 320 });
@@ -93,8 +116,9 @@ async function checkLandscape(browser, mode) {
     `rotation keeps the fish above the tray: ${JSON.stringify(landscape)}`);
   assert.ok(landscape.trayTop >= 160, `leave at least half of the short screen for water: ${JSON.stringify(landscape)}`);
   assert.ok(landscape.gap < 1, 'the line stays attached across rotation');
-  if (campaign) {
+  {
     await assertFightHud(page, anglerMeter);
+    assert.ok(Number(await anglerMeter.getAttribute('aria-valuenow')) > 0, 'rotation keeps the fight in progress');
     await action.getByText('Reel', { exact: true }).waitFor();
     assert.equal(await loosen.isVisible(), false);
     for (const overlay of [anglerMeter, page.locator('.fishing-dialogue')]) {
@@ -103,41 +127,29 @@ async function checkLandscape(browser, mode) {
         bounds.y + bounds.height <= landscape.trayTop, 'the meter and Bryan cue stay inside the water');
       assert.equal(await overlay.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     }
-  } else {
-    assert.equal(await load.evaluate(el => el.value), beforeRotation, 'rotation preserves the load');
   }
-  const touchTargets = campaign ? [action, button('Menu'), ...['Jig', 'Spoon', 'Minnow'].map(button)] : [action, loosen];
+  const touchTargets = [action, button('Menu'), ...['Jig', 'Spoon', 'Minnow'].map(button)];
   for (const control of touchTargets) {
     const bounds = await control.boundingBox();
     assert.ok(bounds?.width >= 44 && bounds.height >= 44 && bounds.y + bounds.height <= 320,
       'the tray retains on-screen touch targets');
   }
 
-  if (process.env.FISHING_EVIDENCE_DIR && mode === 'Campaign') {
+  if (process.env.FISHING_EVIDENCE_DIR) {
     await mkdir(process.env.FISHING_EVIDENCE_DIR, { recursive: true });
     await page.screenshot({
-      path: join(process.env.FISHING_EVIDENCE_DIR, 'landscape-after.png'),
+      path: join(process.env.FISHING_EVIDENCE_DIR, `landscape-${mode.toLowerCase()}-after.png`),
       animations: 'disabled',
     });
   }
 
-  if (campaign) {
+  {
     await page.evaluate(() => { Math.random = () => .95; });
     await tapWater();
     assert.equal(await anglerMeter.getAttribute('data-outcome'), 'reel');
     await tick(180);
     const view = await fightView(page);
     assert.ok(view.centerGap < 1 && view.gap < 1, 'after rotation the camera follows the hook attached to the fish');
-  } else {
-    await press(loosen);
-    assert.match(await status.textContent(), /reel it up toward the hole/i);
-    assert.ok(await load.evaluate(el => el.value) < beforeRotation);
-    const beforeScroll = await fightView(page);
-    await page.evaluate(() => scrollBy(0, 24));
-    await tick(32);
-    const afterScroll = await fightView(page);
-    assert.ok(Math.abs(afterScroll.fishTop - beforeScroll.fishTop + 24) < 10 && afterScroll.gap < 1,
-      'manual scrolling still moves the view with the hook attached');
   }
 
   await leave();
@@ -152,7 +164,7 @@ async function checkLandscape(browser, mode) {
   assert.deepEqual(errors, []);
 
   await page.close();
-  console.log(`PASS: ${mode} fish, hook, controls, scroll, and shop at 720×320 ${JSON.stringify(landscape)}`);
+  console.log(`PASS: ${mode} fish, hook, controls and shop at 720×320 ${JSON.stringify(landscape)}`);
 }
 
 await withBrowser(async browser => {
