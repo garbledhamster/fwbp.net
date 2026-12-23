@@ -10,8 +10,8 @@ const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/ja
   '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 await withBrowser(async browser => {
-  for (const [width, height] of [[1280, 800], [320, 568], [568, 320]]) {
-    const touch = width < 800;
+  for (const [width, height] of [[1280, 800], [320, 568], [568, 320], [160, 370]]) {
+    const touch = width < 800 && width > 250;
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block',
       isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
     const art = [], errors = [];
@@ -163,17 +163,18 @@ await withBrowser(async browser => {
       });
       assert.ok(boxes.imgTop >= boxes.top && boxes.imgBottom <= boxes.bottom, 'the whole image stays visible beside long notes');
       const notes = reader.locator('.log-notes');
-      await notes.focus();
+      const scrollArea = width === 160 ? reader : notes;
+      await scrollArea.focus();
       await page.keyboard.press('End');
-      await page.waitForFunction(el => el.scrollTop > 0, await notes.elementHandle());
-      assert.ok(await notes.evaluate(el => el.scrollTop > 0), 'keyboard scrolls long notes independently');
+      await page.waitForFunction(el => el.scrollTop > 0, await scrollArea.elementHandle());
+      assert.ok(await scrollArea.evaluate(el => el.scrollTop > 0), 'keyboard reaches long notes');
       await page.waitForTimeout(500);
       await select.focus();
       await select.selectOption('v103');
       await check('v103');
       await select.selectOption('v102');
       await check('v102');
-      assert.equal(await notes.evaluate(el => el.scrollTop), 0, 'changing builds returns notes to the top');
+      if (width !== 160) assert.equal(await notes.evaluate(el => el.scrollTop), 0, 'changing builds returns notes to the top');
       await press(nextPicture);
       await check('v102-start');
     }

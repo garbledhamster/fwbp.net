@@ -283,3 +283,12 @@ dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button {
   dialog.fishing-catch-popup[data-catch-showcase][open] .pike-actions button { width: 50%; min-height: 44px; aspect-ratio: auto; font-size: 17px; }
   .pike-gear { grid-area: gear; width: 100%; }
 }
+
+@container (max-width: 250px) {
+  .pike-showcase > .pike-bryan strong { font-size: 5.4cqw; }
+  .pike-showcase > .pike-plaque div:last-child dd { font-size: 12px; white-space: nowrap; }
+}
+@media (orientation: landscape) and (min-width: 541px) and (max-height: 460px) {
+  .pike-showcase > .pike-bryan { grid-template-columns: 48% 52%; }
+  .pike-showcase > .pike-bryan strong { font-size: clamp(9px, 1.6cqw, 12px); }
+}

@@ -175,3 +175,21 @@ dialog.log-viewer[open] {
   .game-log ul { margin-top: .35em; }
   .game-log li + li { margin-top: .2em; }
 }
+/* Extreme zoom: let the reader itself scroll so its header, gallery,
+   notes and build controls remain reachable in their natural order. */
+@media (max-width: 250px) {
+  dialog.game-log[open] { grid-template-rows: max-content max-content max-content; align-content: start; overflow-y: auto; }
+  .game-log article { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow: visible; }
+  .game-log .log-notes { max-height: none; overflow: visible; }
+  .game-log .log-photo img { height: auto; aspect-ratio: 16 / 9; }
+}
+@media (max-width: 250px) {
+  .game-log nav { grid-template-columns: minmax(0, 1fr); }
+  .game-log nav :is(select, button:last-child) { grid-column: 1; }
+  .game-log nav button { justify-self: stretch !important; }
+  .game-log .log-picture-nav { gap: 2px; }
+  .game-log .log-picture-count { min-width: 0; }
+}
+@media (max-width: 250px) {
+  .game-log .log-picture-count { font-size: 11px; white-space: nowrap; }
+}

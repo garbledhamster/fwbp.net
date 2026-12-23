@@ -829,3 +829,34 @@ dialog.fishing-pause .fishing-practice-gear .fishing-item-grid [data-practice-ge
     padding-block: 7px;
   }
 }
+
+/* At high zoom the whole recap scrolls, including its actions, rather than
+   letting fixed header and footer consume the available inspection area. */
+@media (max-width: 250px), (max-height: 200px) {
+  dialog.fishing-day-recap[open] {
+    display: grid;
+    grid-template-rows: max-content max-content max-content max-content;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .fishing-day-recap .recap-body { overflow: visible; }
+}
+@media (max-width: 250px) {
+  .fishing-day-recap :is(.recap-header, .recap-header > div, .recap-body, .recap-actions) { min-width: 0; }
+  .fishing-day-recap .recap-header > div { grid-template-columns: 1fr; }
+  .fishing-day-recap .recap-header button, .fishing-day-recap .recap-header h2, .fishing-day-recap .recap-header p { grid-area: auto; }
+  .fishing-day-recap .recap-actions { grid-template-columns: 1fr; }
+}
+@media (max-width: 250px) {
+  .recap-receipt .pike-plaque { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 10%; row-gap: 5px; }
+  .recap-receipt .pike-plaque dt { font-size: 12px; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 13px; overflow-wrap: normal; }
+  .recap-tackle { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 0; }
+  .recap-tackle div:nth-child(3) { border-left: 0; }
+  .recap-tackle :is(dt, dd) { overflow-wrap: anywhere; }
+}
+@media (max-width: 250px) {
+  dialog.fishing-day-recap [data-recap-fish-name] { font-size: 14px; padding-inline: 10%; overflow-wrap: normal; }
+  .recap-receipt .pike-plaque dd, .recap-receipt .pike-plaque div:last-child dd { font-size: 10px; }
+}

@@ -47,9 +47,9 @@ await withBrowser(async browser => {
         range.selectNodeContents(el);
         const text = range.getBoundingClientRect();
         const art = el.parentElement.getBoundingClientRect();
-        return { right: text.right, safeRight: art.left + art.width * .94 };
+        return { left: text.left, right: text.right, safeLeft: art.left + art.width * .42, safeRight: art.left + art.width * .94 };
       });
-      assert.ok(ribbon.right <= ribbon.safeRight, `${width} ${state} label clears the ribbon notch`);
+      assert.ok(ribbon.left >= ribbon.safeLeft && ribbon.right <= ribbon.safeRight, `${width} ${state} label clears the ribbon notch`);
       const issues = await dialog.evaluate(el => {
         const footer = el.querySelector('footer').getBoundingClientRect();
         const failures = [];
