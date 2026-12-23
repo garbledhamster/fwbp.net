@@ -734,6 +734,7 @@ $("add").onclick = () => {
   const previous = state;
   state = change(state,{type:cartEdit ? "update-cart-item" : "add",id:cartEdit?.id,prints:formattedPrints(),editor:cartEditorSnapshot()});
   if (state === previous) return;
+  ensureBrowsingHistory();
   if (cartEdit) { finishCartEdit(); return; }
   renderCart();
   const item = state.cart.at(-1);
@@ -881,3 +882,135 @@ const canvasEditor = TackleCanvas.create({name:artName, layers:renderedLayers, r
 const productSelector = TackleProductPicker.mount({productSelect:productPicker,modelSelect:$("model"),catalog,models});
 render();
 renderCart();
+
+// Keep a shopping trip in this document's memory. Reloading or leaving the
+// shop still clears the public preview; private artwork never enters storage.
+const freshEditor = cartEditorSnapshot();
+const browsingDrafts = new Map();
+const browsingUrls = new Map();
+const editorUrl = new URL(location.href);
+const shelfUrl = new URL('index.html#merch', editorUrl);
+let browsingStarted = false, browsingId = 0, browsingShelf;
+const shelfInert = new Map();
+
+function setShelfVisible(visible) {
+  if (!browsingShelf) return;
+  if (visible && !browsingShelf.open) browsingShelf.showModal();
+  if (!visible && browsingShelf.open) browsingShelf.close();
+  for (const child of document.body.children) {
+    if (child === browsingShelf) continue;
+    if (visible) {
+      if (!shelfInert.has(child)) shelfInert.set(child, child.inert);
+      child.inert = true;
+    } else if (shelfInert.has(child)) child.inert = shelfInert.get(child);
+  }
+  if (!visible) shelfInert.clear();
+}
+
+function ensureBrowsingHistory() {
+  if (browsingStarted) return;
+  // Browsers reject cross-file history URLs for opaque file: origins. Keep
+  // direct local-file previews functional; the shop runs on HTTPS.
+  if (location.protocol === 'file:') return;
+  browsingStarted = true;
+  history.replaceState({shopShelf:true}, '', shelfUrl);
+  history.pushState({shopEditor:++browsingId}, '', editorUrl);
+  browsingUrls.set(browsingId, editorUrl.href);
+}
+function saveBrowsingDraft() {
+  if (browsingId) browsingDrafts.set(browsingId, cartEditorSnapshot());
+}
+function returnToBrowsingEditor() {
+  setShelfVisible(false);
+  history.pushState({shopEditor:browsingId}, '', browsingUrls.get(browsingId));
+  $('customizer').focus({preventScroll:true});
+}
+function showBrowsingShelf() {
+  saveBrowsingDraft();
+  if (!browsingShelf) {
+    browsingShelf = document.createElement('dialog');
+    browsingShelf.id = 'session-shelf';
+    browsingShelf.setAttribute('aria-labelledby','session-shelf-title');
+    const heading = document.createElement('h2');
+    heading.id = 'session-shelf-title';
+    heading.textContent = 'Choose a design';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = 'Return to editor';
+    back.addEventListener('click',returnToBrowsingEditor);
+    const intro = document.createElement('p');
+    intro.textContent = 'Choose another design. Your preview cart stays with you.';
+    const grid = document.createElement('div');
+    grid.className = 'session-shelf-grid';
+    // Match the public shelf, using the same catalog entries and assets.
+    const ids = ['bp','fwbp','fwbp-classic','bryan-thumbs-up','walleye-catch','northern-pike',
+      'kayak-bryan','underwater-camera','keep-on-jigging','over-the-shoulder','on-the-jig',
+      'walleye-portrait','bryan-portrait','face-to-face','leaning-in','welcome-bryan',
+      'sunburst-spoon-v1','river-stripe-spoon-v1'];
+    for (const id of ids) {
+      const entry = artwork[id];
+      if (!entry) continue;
+      const link = document.createElement('a');
+      link.className = 'design-card';
+      const destination = new URL('customizer.html',editorUrl);
+      destination.searchParams.set('design',id);
+      link.href = destination.href;
+      const picture = document.createElement('span');
+      picture.className = 'design-art';
+      const image = document.createElement('img');
+      image.alt = '';
+      image.src = entry.src;
+      picture.append(image);
+      const label = document.createElement('strong');
+      label.textContent = entry.name;
+      link.append(picture,label);
+      grid.append(link);
+    }
+    browsingShelf.append(back,heading,intro,grid);
+    browsingShelf.addEventListener('cancel',event => { event.preventDefault(); returnToBrowsingEditor(); });
+    browsingShelf.addEventListener('click', event => {
+      const link = event.target.closest('a.design-card');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const destination = new URL(link.href);
+      const chosen = destination.searchParams.get('design');
+      setShelfVisible(false);
+      cartEdit = null;
+      restoreCartEditor(freshEditor);
+      if (Object.hasOwn(artwork, chosen)) {
+        state = change(state,{type:'art',slot:'primary',value:chosen});
+      }
+      render();
+      history.pushState({shopEditor:++browsingId}, '', destination);
+      browsingUrls.set(browsingId, destination.href);
+      $('customizer').focus({preventScroll:true});
+    });
+    document.body.append(browsingShelf);
+  }
+  setShelfVisible(true);
+  browsingShelf.querySelector('button').focus();
+}
+document.querySelector('.canvas-brand').addEventListener('click', event => {
+  if (!browsingStarted || !cartCount() || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState({shopShelf:true}, '', shelfUrl);
+  showBrowsingShelf();
+});
+window.addEventListener('popstate', event => {
+  // A reload clears the cart and the in-memory navigation state. Resolve any
+  // older virtual entry as a real page if the shopper subsequently goes Back.
+  if (!browsingStarted) {
+    if (event.state?.shopShelf || event.state?.shopEditor) location.reload();
+    return;
+  }
+  if (event.state?.shopShelf) showBrowsingShelf();
+  else if (event.state?.shopEditor) {
+    setShelfVisible(false);
+    if (event.state.shopEditor !== browsingId) {
+      saveBrowsingDraft();
+      browsingId = event.state.shopEditor;
+      const draft = browsingDrafts.get(browsingId);
+      if (draft) restoreCartEditor(draft);
+    }
+  }
+});
