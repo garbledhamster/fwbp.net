@@ -30,3 +30,16 @@ The added scenes were captured in isolated, disposable local profiles at 1280 ×
 - **v104 Restore lake:** open Practice, choose Yellow perch, then open Pause. Restore lake appears in the archived menu.
 
 [The capture script](../game/changelog-capture.browser.mjs) uses the real archived game, blocks external requests, service workers and WebSockets, and records PNGs to `SHOTS`. Serve the repository locally on `127.0.0.1:18835`, set `PLAYWRIGHT_MODULE` to the Playwright module URL and `CHROME_PATH` to a local browser, then run `node game/changelog-capture.browser.mjs`. Convert the five PNGs to WebP (RGB, quality 82, method 6) without cropping; inspect the result. Keep the existing descriptions and any image credits when replacing or adding pictures. Never manufacture historical game screens.
+
+### Six additional historical views
+
+Captured at 1280 × 720 with [the history capture script](../game/changelog-history-capture.browser.mjs) from the unmodified numbered archives. Each entry retains its original image first: v101 ride picker, v99 competing-catch prompt, v95 catch showcase, v78 fish finder, v66 drilling controls and v53 outing menu. The new scenes show:
+
+- v101: claim the free permit, choose A3 and walk toward the visible fellow angler.
+- v99: start Bryan’s Tutorial, touch the water and confirm the Tutorial remains active.
+- v95: claim the free permit and walk to A3 until thin ice opens the Pull up recovery controls.
+- v78: use a disposable profile with the free permit and a visiting angler at B1; open Campaign and select that occupied spot.
+- v66: open the tackle shop, choose Augers and select the cordless auger.
+- v53: open Tutorial → Practice and show the fishing scene.
+
+The script blocks external requests, service workers and WebSockets, uses seeded random draws and disposable local profiles, and writes PNGs to `SHOTS`. Serve the repository containing those original numbered folders on `127.0.0.1:18835`; set `PLAYWRIGHT_MODULE` and `CHROME_PATH` as above. Convert each PNG to `vN-more.webp` with the same WebP settings. The v99, v95, v78, v66 and v53 archive trees match `177eae5`; v101 matches its publication commit `72c84cf` (tree `7c7918ba`).

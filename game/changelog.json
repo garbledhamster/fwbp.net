@@ -94,7 +94,19 @@
       "Look for a fellow angler on the walk out. Set a tip-up with a hot dog and watch for the flag."
     ],
     "alt": "The B1 trip menu offers a snow tractor, walking and a Snowdog.",
-    "commit": "0667255"
+    "commit": "0667255",
+    "screenshots": [
+      {
+        "file": "v101.webp",
+        "caption": "Ride picker",
+        "alt": "The B1 trip menu offers a snow tractor, walking and a Snowdog."
+      },
+      {
+        "file": "v101-more.webp",
+        "caption": "Walking across the ice",
+        "alt": "Walking toward A3 with a fellow angler fishing nearby."
+      }
+    ]
   },
   {
     "build": "v100",
@@ -115,7 +127,19 @@
       "Touching the water keeps you in the Tutorial."
     ],
     "commit": "d610d416",
-    "alt": "The v99 return-to-Campaign prompt after a simulated competing catch."
+    "alt": "The v99 return-to-Campaign prompt after a simulated competing catch.",
+    "screenshots": [
+      {
+        "file": "v99.webp",
+        "caption": "Return to Campaign",
+        "alt": "The v99 return-to-Campaign prompt after a simulated competing catch."
+      },
+      {
+        "file": "v99-more.webp",
+        "caption": "Touch the water in Tutorial",
+        "alt": "The Tutorial remains open at Bryan’s practice hole after touching the water."
+      }
+    ]
   },
   {
     "build": "v98",
@@ -156,7 +180,19 @@
       "On thin ice, the warning gives way to recovery steps."
     ],
     "commit": "7106ea36",
-    "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons."
+    "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons.",
+    "screenshots": [
+      {
+        "file": "v95.webp",
+        "caption": "Catch results",
+        "alt": "The v95 catch showcase displays a rock bass, measurements and action buttons."
+      },
+      {
+        "file": "v95-more.webp",
+        "caption": "Thin ice recovery",
+        "alt": "The walker has broken through thin ice; the Pull up control shows zero of six pulls."
+      }
+    ]
   },
   {
     "build": "v94",
@@ -327,7 +363,19 @@
       "Meet a visiting angler on the lake."
     ],
     "commit": "22f25782",
-    "alt": "The v78 fish finder displays fish returns at different depths."
+    "alt": "The v78 fish finder displays fish returns at different depths.",
+    "screenshots": [
+      {
+        "file": "v78.webp",
+        "caption": "Fish finder",
+        "alt": "The v78 fish finder displays fish returns at different depths."
+      },
+      {
+        "file": "v78-more.webp",
+        "caption": "Visiting angler",
+        "alt": "A visiting angler occupies B1 and suggests trying A2 instead."
+      }
+    ]
   },
   {
     "build": "v77",
@@ -448,7 +496,19 @@
       "Upgrade your auger and practice to earn more holes each day."
     ],
     "commit": "75e598a6",
-    "alt": "The v66 ice-hole drilling controls."
+    "alt": "The v66 ice-hole drilling controls.",
+    "screenshots": [
+      {
+        "file": "v66.webp",
+        "caption": "Drilling a hole",
+        "alt": "The v66 ice-hole drilling controls."
+      },
+      {
+        "file": "v66-more.webp",
+        "caption": "Auger upgrades",
+        "alt": "The tackle shop describes the cordless auger and lists hand and brushless augers."
+      }
+    ]
   },
   {
     "build": "v65",
@@ -579,7 +639,19 @@
       "Land fish, collect rewards and get ready for your next outing."
     ],
     "commit": "ae1e6e53",
-    "alt": "The outing menu in v53."
+    "alt": "The outing menu in v53.",
+    "screenshots": [
+      {
+        "file": "v53.webp",
+        "caption": "Choose an outing",
+        "alt": "The outing menu in v53."
+      },
+      {
+        "file": "v53-more.webp",
+        "caption": "Practice fishing",
+        "alt": "Practice fishing shows a northern pike, fishing line and lure controls."
+      }
+    ]
   },
   {
     "build": "v52",

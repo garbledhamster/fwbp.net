@@ -169,6 +169,15 @@ await withBrowser(async browser => {
       await shot('large');
       await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     }
+    for (const version of ['v101', 'v99', 'v95', 'v78', 'v66', 'v53']) {
+      await select.selectOption(version);
+      await check(version);
+      await press(nextPicture);
+      await check(version + '-more');
+      await shot('history-' + version);
+      assert.ok((await image.getAttribute('alt')).length > 12);
+      assert.equal(await reader.locator('.log-picture-count').textContent(), '2 / 2');
+    }
     await select.selectOption('v7');
     await check('v7');
     await shot('first');
