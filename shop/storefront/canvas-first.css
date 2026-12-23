@@ -657,6 +657,17 @@ body.canvas-first {
   padding: 4px 9px; background: var(--popout); font-size: .8rem;
 }
 .canvas-first #canvas-contrast[aria-pressed="true"] { background: var(--active-fill); color: var(--active-ink); }
+.canvas-background-note {
+  display: block; font-size: .72rem; font-weight: normal; line-height: 1.2;
+}
+#session-shelf { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: clamp(16px,3vw,36px); border: 0; background: #f7f3ea; color: #173c35; overflow: auto; }
+#session-shelf h2 { margin: 24px 0 8px; }
+#session-shelf p { margin: 0 0 20px; }
+.session-shelf-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; }
+#session-shelf .design-card { color: #173c35; background: #fff9ed; border: 1px solid #c5bda9; }
+#session-shelf .design-art { background: #fff9ed; }
+@media (max-width: 900px) { .session-shelf-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media (max-width: 600px) { .session-shelf-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
 /* Keep the full resolution guidance available without shrinking the editor. */
 .canvas-first #print-quality-details { flex: none; position: relative; }
