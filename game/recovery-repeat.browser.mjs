@@ -7,7 +7,8 @@ const cases = [
   ['E4', 320, 568, false, false], ['E4', 320, 568, true, false],
   ['A3', 500, 450, true, false], ['A3', 640, 360, true, false],
   ['A3', 1200, 720, true, false], ['A3', 320, 720, true, true],
-  ['A3', 568, 320, true, false],
+  ['A3', 568, 320, true, false], ['A3', 400, 320, true, false],
+  ['A3', 480, 320, true, false],
 ];
 
 await withBrowser(async browser => {
@@ -41,6 +42,11 @@ await withBrowser(async browser => {
       await pull.waitFor({ timeout: 35000 });
       const box = await pull.boundingBox();
       assert.ok(box && box.y >= 0 && box.y + box.height <= height, 'Pull up fits on screen');
+      const header = await trip.locator('.ice-travel-top').boundingBox();
+      const panel = await trip.locator('.ice-travel-recovery').boundingBox();
+      assert.ok(header && panel && (header.y + header.height <= panel.y || panel.y + panel.height <= header.y || header.x + header.width <= panel.x || panel.x + panel.width <= header.x), 'recovery panel leaves the trip header visible');
+      assert.equal(await trip.locator('.ice-travel-destination').textContent(), `To ${spot}`);
+      assert.ok(await trip.locator('progress').isVisible(), 'trip progress remains visible');
       if (process.env.FISHING_EVIDENCE_DIR) {
         await page.screenshot({ path: `${process.env.FISHING_EVIDENCE_DIR}/recovery-${width}x${height}-${reduced}.png` });
       }

@@ -328,6 +328,10 @@ dialog.ice-travel {
   }
 }
 @media (orientation: landscape) and (max-height: 420px) {
+  .ice-travel[data-mode="walk"] .ice-travel-controls:has(.ice-travel-recovery:not([hidden])) .ice-travel-top {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
   .ice-travel[data-mode="walk"] .ice-travel-recovery {
     top: max(6rem, calc(env(safe-area-inset-top) + 5rem));
     right: auto;
