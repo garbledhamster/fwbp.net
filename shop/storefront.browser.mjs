@@ -6,12 +6,22 @@ const root = process.argv[2] ?? fileURLToPath(new URL('./storefront/', import.me
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--allow-file-access-from-files'] });
 try {
   const page = await browser.newPage({viewport:{width:1440,height:900}});
+  await page.route('**/*', route => route.request().url().startsWith('file:') && route.request().method() === 'GET' ? route.continue() : route.abort());
   await page.goto(pathToFileURL(`${root}/index.html`).href);
   const bg = await page.locator('.collection').evaluate(el => getComputedStyle(el).backgroundColor);
   assert.equal(bg, 'rgb(242, 234, 215)', 'the artwork shelf has the approved light surface');
   assert.equal(await page.locator('.merch-grid .design-card').count(),18);
   assert.equal(await page.locator('.merch-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),6,'six artwork cards fit across desktop');
-  assert.ok(await page.getByText('Ordering is closed.',{exact:true}).isVisible());
+  assert.ok(await page.locator('.shop-hero').getByText('Ordering is closed.',{exact:true}).isVisible());
+  for (const [width, height] of [[390,844], [1440,900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(pathToFileURL(`${root}/index.html`).href + '#merch');
+    const notice = page.locator('#merch').getByText('Ordering is closed.', {exact:true});
+    assert.ok(await notice.isVisible());
+    if (process.env.SHOP_EVIDENCE) await page.screenshot({path:`${process.env.SHOP_EVIDENCE}/shelf-${width}.png`});
+    assert.ok(await notice.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'shelf notice appears in the initial viewport');
+  }
+  await page.setViewportSize({width:1440,height:900});
   assert.equal(await page.getByRole('link', { name: 'Tackle', exact: true }).count(), 0);
   assert.equal(await page.locator('#tackle').count(), 0);
   assert.equal(await page.getByRole('button', { name: /preview cart/i }).count(), 0,

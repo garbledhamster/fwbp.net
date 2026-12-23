@@ -211,6 +211,7 @@ dialog::backdrop { background: #051719d9; }
   background: #f2ead7; color: #173c35;
 }
 .storefront .collection h2 { font-size: clamp(2rem, 3vw, 3rem); margin-bottom: .9rem; }
+.storefront .shelf-ordering-status { font-size: .85rem; font-weight: 700; color: #173c35; }
 .storefront .merch-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .65rem; }
 .storefront .design-card { color: #173c35; background: #fff9ed; border: 1px solid #c5bda9; border-radius: 2px; }
 .storefront .design-card:hover { border-color: #173c35; }

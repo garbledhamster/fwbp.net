@@ -1044,6 +1044,11 @@ window.addEventListener('popstate', event => {
   if (event.state?.shopShelf) showBrowsingShelf();
   else if (event.state?.shopEditor) {
     setShelfVisible(false);
+    // The cart may have opened while the shelf still made the editor inert.
+    // Restore its reading position only if no element retained focus.
+    if ($('canvas-cart-dialog').open && document.activeElement === document.body) {
+      $('canvas-cart-dialog').querySelector('[data-close-dialog]').focus({preventScroll:true});
+    }
     if (event.state.shopEditor !== browsingId) {
       saveBrowsingDraft();
       browsingId = event.state.shopEditor;

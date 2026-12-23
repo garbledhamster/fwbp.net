@@ -24,7 +24,10 @@ async function visit(check, viewport = { width: 390, height: 844 }) {
     const page = await browser.newPage({ viewport, hasTouch: viewport.width < 500 });
     page.setDefaultTimeout(3500);
     if (candidate) {
+      // Block external services and all writes before the first navigation.
+      await page.route('**/*', route => route.abort());
       await page.route(`${origin}/**`, async route => {
+        if (route.request().method() !== 'GET') return route.abort();
         const pathname = new URL(route.request().url()).pathname;
         const file = pathname === '/customizer' ? '/customizer.html' : pathname === '/' ? '/index.html' : pathname;
         const contentType = contentTypes[file.split('.').at(-1)] ?? 'application/octet-stream';
@@ -191,3 +194,49 @@ test('each receipt keeps the position and size saved from the guide', async () =
       `Center ${percent(x)} from left, ${percent(y)} from top · Size ${percent(size)} of box`));
   });
 });
+
+for (const [width, height, design] of [[844, 390, 'Walleye Catch'], [667, 375, 'BP']]) {
+  test(`history restores visible cart focus at ${width}x${height}`, async () => {
+    await visit(async page => {
+      await page.goto(`${origin}/index.html#merch`);
+      await page.getByRole('link', { name: design, exact: true }).click();
+      await add(page).click();
+      const link = page.getByRole('link', { name: /^Preview cart/ });
+      await link.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await cart(page).evaluate(el => el === document.activeElement), true);
+      await page.evaluate(() => {
+        window.focusAttempts = [];
+        const focus = HTMLElement.prototype.focus;
+        HTMLElement.prototype.focus = function (...args) {
+          const inert = Boolean(this.closest('[inert]'));
+          focus.apply(this, args);
+          window.focusAttempts.push({id:this.id, inert, focused:document.activeElement === this});
+        };
+      });
+      await page.goBack();
+      await page.locator('#session-shelf[open]').waitFor();
+      assert.equal(await page.locator('#session-shelf').evaluate(el => el.open), true);
+      await page.evaluate(() => { window.focusAttempts = []; });
+      await page.goForward();
+      await page.locator('#canvas-cart-dialog[open]').waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('#canvas-cart-dialog').evaluate(el => el.matches(':modal')), true);
+      assert.ok(await page.evaluate(() => window.focusAttempts.some(a => a.id === 'preview-cart' && a.inert && !a.focused)), 'cart focus was attempted while its editor was inert');
+      assert.equal(await cart(page).evaluate(el => el.contains(document.activeElement) || el === document.activeElement), true, 'history restores focus inside the cart');
+      assert.equal(await page.getByRole('button', {name:'Continue editing'}).evaluate(el => el === document.activeElement && el.matches(':focus-visible')), true, 'the restored control has a visible keyboard focus indicator');
+      if (process.env.SHOP_EVIDENCE) await page.screenshot({path:`${process.env.SHOP_EVIDENCE}/cart-${width}.png`});
+      const focus = await page.evaluate(() => { const el = document.activeElement; const r = el.getBoundingClientRect(); return { width:r.width, height:r.height, top:r.top, left:r.left }; });
+      assert.ok(focus.width > 0 && focus.height > 0 && focus.top < height && focus.left < width);
+      await page.keyboard.press('Tab');
+      assert.equal(await cart(page).evaluate(el => el.contains(document.activeElement)), true, 'Tab stays within the modal');
+      const remove = cart(page).getByRole('button', {name:/Remove /});
+      await remove.focus();
+      await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate', {state:history.state})));
+      assert.equal(await remove.evaluate(el => el === document.activeElement), true, 'restoration preserves existing focused controls');
+      assert.equal(await cart(page).locator('.cart-receipt').count(), 1);
+      await page.keyboard.press('Escape');
+      assert.equal(await link.evaluate(el => el === document.activeElement), true);
+    }, { width, height });
+  });
+}
