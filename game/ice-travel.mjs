@@ -4,7 +4,7 @@ import { visitingAngler } from './ice-travel-anglers.mjs?v=visiting-cast';
 import { createDrillingDialog } from './drilling-dialog.mjs?v=v102';
 import { paintIceTravel, loadCrossingArt, waitCrossingArt } from './ice-travel-art.mjs?v=ice-join-119';
 
-const stylesheet = new URL('./ice-travel.css?v=v102', import.meta.url).href;
+const stylesheet = new URL('./ice-travel.css?v=v102-angler-169', import.meta.url).href;
 function ensureStyles() {
   if (document.querySelector('link[data-ice-travel-style]')) return;
   const link = document.createElement('link');
@@ -107,6 +107,12 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
   const talk = $('[data-encounter-talk]');
   const help = $('[data-encounter-help]');
   const interact = $('[data-interact]');
+  // Resize only when the HUD wraps or text settings change, never per frame.
+  const hud = $('.ice-travel-top');
+  const hudSize = modeId === 'walk' ? null : new ResizeObserver(() => {
+    dialog.style.setProperty('--travel-hud-height', `${hud.getBoundingClientRect().height}px`);
+  });
+  hudSize?.observe(hud);
   const stopPanel = $('[data-stop]');
   const stopMessage = $('[data-stop-message]');
   const stopAction = $('[data-stop-action]');
@@ -147,6 +153,7 @@ export function runIceTravel({ cell, from, modeId, arrivalCoins, applyArrival, g
       clearTimeout(closeTimer);
       document.removeEventListener('visibilitychange', visibility);
       drillController?.dispose();
+      hudSize?.disconnect();
       if (dialog.open) dialog.close();
       dialog.remove();
       if (previousFocus?.isConnected) previousFocus.focus();

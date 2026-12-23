@@ -293,3 +293,30 @@ dialog.ice-travel {
   .ice-travel-drill .drill-console .drill-gauges label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .ice-travel-drill .drill-gauges :is(meter, progress) { width: min(15vw, 100px); }
 }
+
+/* Keep the encounter action beside the scene on compact powered crossings. */
+@media (max-width: 1000px), (max-height: 420px) {
+  .ice-travel:not([data-mode="walk"]) .ice-travel-interact {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + var(--travel-hud-height, 108px) + 6px);
+    font-size: min(1rem, 24px);
+    bottom: auto;
+    transform: none;
+  }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-steering button { font-size: min(.86rem, 20px); }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-steering button span { font-size: min(1.17rem, 25px); }
+}
+
+/* A wider short-screen header avoids wrapping over the flag at enlarged text. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .ice-travel:not([data-mode="walk"]) .ice-travel-top {
+    max-width: max(410px, 28rem);
+    gap: 8px;
+    padding: 4px 8px;
+  }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-ticket [data-destination] { font-size: min(1.12rem, 26px); }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-ticket [data-context] { font-size: min(.86rem, 20px); }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-progress { font-size: min(.78rem, 20px); }
+  .ice-travel:not([data-mode="walk"]) .ice-travel-top button { font-size: min(1rem, 24px); }
+}
